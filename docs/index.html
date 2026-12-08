@@ -248,8 +248,260 @@
       </div>
     </section>
 
+    <!-- Hypothetical PR Comparison: Blok vs Contemporary JS/TS -->
+    <section id="pr-comparison" class="section section--tinted">
+      <div class="site-container">
+        <div class="section__header">
+          <span class="eyebrow">The Review Lift</span>
+          <h2 class="section__title">What a real feature PR looks like in Blok vs. contemporary frameworks</h2>
+          <p class="section__lead">
+            Consider a routine feature PR: <strong>&ldquo;Add Guarded Production Promotion + Confirmation Modal across Desktop &amp; Mobile.&rdquo;</strong>
+            In React/Next.js + Tailwind, TypeScript checks syntax while reviewers must manually audit duplicated guards, focus traps, CSS z-index/overflow footguns, and async double-click races across six files. In Blok, ~85% of the PR is JVM-verified leaf layout—leaving a tiny ~15% business-rule surface for engineers to review.
+          </p>
+        </div>
+
+        <div class="pr-compare" data-pr-tabs>
+          <div class="pr-compare__bar">
+            <div class="pr-compare__title-group">
+              <span class="pill pill--accent">PR #418</span>
+              <span class="pr-compare__title">Guarded Production Promotion &amp; Confirmation Modal (Desktop + Mobile)</span>
+            </div>
+            <div class="pr-tabs" role="tablist" aria-label="Compare PR #418 implementations">
+              <button
+                type="button"
+                class="pr-tab"
+                id="home-tab-blok"
+                role="tab"
+                aria-selected="true"
+                aria-controls="home-panel-blok"
+                tabindex="0"
+              >
+                Blok PR (15% Review Surface)
+              </button>
+              <button
+                type="button"
+                class="pr-tab"
+                id="home-tab-react"
+                role="tab"
+                aria-selected="false"
+                aria-controls="home-panel-react"
+                tabindex="-1"
+              >
+                React / Next.js + Tailwind PR
+              </button>
+            </div>
+          </div>
+
+          <div class="pr-panel" id="home-panel-blok" role="tabpanel" aria-labelledby="home-tab-blok">
+            <div class="pr-meta">
+              <span class="pr-stat pr-stat--pass">4 files changed</span>
+              <span class="pr-stat pr-stat--add">1 DomainInvariant &middot; 1 BlokContract</span>
+              <span class="pr-stat pr-stat--pass">0 manual disabled booleans</span>
+              <span class="pr-stat pr-stat--pass">48ms JVM Proof (0 Browser Tests)</span>
+            </div>
+
+            <div class="pr-grid">
+              <div class="code-block">
+                <div class="code-block__header">
+                  <span class="code-block__label">PR #418 · ReleaseBlok.kt (Blok Diff)</span>
+                  <span class="code-block__lang">Kotlin</span>
+                  <button type="button" class="code-copy-btn">Copy</button>
+                </div>
+                <pre><code class="language-kotlin">// 1. Business rule (~15% human review surface — backend-shareable)
+chronicle.registerInvariant("release.prod-gates", "All gates must pass") {
+    val target = store.environment.value
+    if (target == Env.Production &amp;&amp;
+        (!store.securityPassed.value || store.inReleaseCount.value &lt; 1 ||
+         (store.strictCanary.value &amp;&amp; !store.fuzzerPassed.value))
+    ) InvariantVerdict.Fail("Blocked: security, release item, or fuzzer gate incomplete")
+    else InvariantVerdict.Pass
+}
+
+// 2. Headless capability manifest (no manual `enabled` boolean!)
+class ReleaseContract(store: ReleaseStore) : BlokContract() {
+    val confirmModal = overlay("release.confirm", store.confirmOpen,
+        onOpen = { ReleaseIntent.OpenConfirm }, onClose = { ReleaseIntent.CloseConfirm })
+    val promote = action("release.promote") { ReleaseIntent.PromoteToProd }
+    val cancel  = action("release.cancel")  { ReleaseIntent.CloseConfirm }
+}
+
+// 3. Explicit Desktop &amp; Mobile leaves (verified bijectively by JVM)
+confirmDialog(
+    id = "dialog.promote",
+    overlay = c.confirmModal,
+    title = "Promote to Production?",
+    message = "Applies active canary artifacts to production traffic.",
+    confirmAction = c.promote,
+    cancelAction = c.cancel,
+    destructive = true,
+    showImpactPreview = true, // Auto-renders SimulatedGuard impact &amp; block reason!
+)
+
+// 4. CI proof gate — runs on JVM in ~48ms without Playwright
+check(SemanticAuditor.auditAllProjections(instance).values.all { it.passed })
+check(ChaosExplorer.explore(releaseDefinition).passed)</code></pre>
+              </div>
+
+              <div class="pr-findings">
+                <h3 class="pr-findings__heading">What the Reviewer Sees</h3>
+                <div class="pr-finding pr-finding--proof">
+                  <h4 class="pr-finding__title">1. Single source of truth for guards</h4>
+                  <p class="pr-finding__body">
+                    The reviewer inspects <strong>one</strong> <code>DomainInvariant</code> and <strong>one</strong> <code>BlokContract</code>. <code>ActionHandle</code> auto-attaches <code>Chronicle.dryRun</code>—so <code>aria-disabled=&quot;true&quot;</code>, <code>aria-description</code>, and <code>confirmDialog</code>&rsquo;s blast-radius preview can never drift from the invariant.
+                  </p>
+                </div>
+                <div class="pr-finding pr-finding--proof">
+                  <h4 class="pr-finding__title">2. Desktop &amp; Mobile parity proven automatically</h4>
+                  <p class="pr-finding__body">
+                    If the coding agent forgot to bind <code>c.promote</code> on Mobile or tried to smuggle an un-contracted button, <code>SemanticAuditor.auditAllProjections</code> fails the build with <code>contract.unbound</code> or <code>contract.unregistered-interactive</code>.
+                  </p>
+                </div>
+                <div class="pr-finding pr-finding--proof">
+                  <h4 class="pr-finding__title">3. Contrast, focus &amp; modal stacking built-in</h4>
+                  <p class="pr-finding__body">
+                    Native <code>&lt;dialog closedby=&quot;any&quot;&gt;</code> eliminates <code>z-[9999]</code> and <code>overflow-hidden</code> traps, while font-size-aware APCA <code>|Lc|</code> checks and <code>24px</code>/<code>36px</code> hit-target rules run deterministically on the JVM.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pr-panel" id="home-panel-react" role="tabpanel" aria-labelledby="home-tab-react" hidden>
+            <div class="pr-meta">
+              <span class="pr-stat pr-stat--warn">6 files changed</span>
+              <span class="pr-stat pr-stat--add">+248 / -31 lines</span>
+              <span class="pr-stat pr-stat--del">2 duplicated guard expressions</span>
+              <span class="pr-stat pr-stat--warn">Playwright E2E required</span>
+            </div>
+
+            <div class="pr-grid">
+              <div class="code-block">
+                <div class="code-block__header">
+                  <span class="code-block__label">PR #418 · Desktop + Mobile + Modal (React / Next.js + Tailwind)</span>
+                  <span class="code-block__lang">TSX</span>
+                  <button type="button" class="code-copy-btn">Copy</button>
+                </div>
+                <pre><code class="language-tsx">// ReleaseToolbar.tsx (Desktop) — guard #1 duplicated in UI
+const canPromote =
+  securityPassed &amp;&amp; inReleaseCount &gt;= 1 &amp;&amp; (!strictCanary || fuzzerPassed);
+
+export function ReleaseToolbar() {
+  return (
+    &lt;button disabled={!canPromote || isSubmitting} onClick={() =&gt; setOpen(true)}&gt;
+      Promote to Prod
+    &lt;/button&gt;
+  );
+}
+
+// MobileReleaseSheet.tsx — SUBTLE BUG: agent forgot `strictCanary` here!
+const canPromoteMobile = securityPassed &amp;&amp; inReleaseCount &gt;= 1;
+
+// ConfirmPromoteModal.tsx — manual modal stacking, focus, race &amp; contrast risk
+export function ConfirmPromoteModal({ open, onClose }: Props) {
+  const [submitting, setSubmitting] = useState(false);
+  if (!open) return null;
+  return (
+    &lt;div className="fixed inset-0 z-[9999] overflow-hidden bg-black/60"&gt;
+      &lt;div role="dialog" className="bg-slate-900 text-slate-400 p-6"&gt;
+        &lt;button
+          disabled={submitting} // Drops keyboard focus; no reason shown if blocked
+          onClick={async () =&gt; {
+            setSubmitting(true); // Double-click race before re-render
+            try { await promoteToProd(); onClose(); } finally { setSubmitting(false); }
+          }}
+        &gt;
+          Confirm Production Rollout
+        &lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+              </div>
+
+              <div class="pr-findings">
+                <h3 class="pr-findings__heading">What Slips Past TypeScript &amp; ESLint</h3>
+                <div class="pr-finding pr-finding--risk">
+                  <h4 class="pr-finding__title">1. Silent Desktop / Mobile rule drift</h4>
+                  <p class="pr-finding__body">
+                    <code>tsc</code> compiles cleanly even though <code>MobileReleaseSheet.tsx</code> omitted <code>strictCanary</code>. A human reviewer has to compare every branch across files by eye to spot the discrepancy.
+                  </p>
+                </div>
+                <div class="pr-finding pr-finding--risk">
+                  <h4 class="pr-finding__title">2. Lost focus &amp; zero causal hints</h4>
+                  <p class="pr-finding__body">
+                    Native <code>disabled={!canPromote}</code> strips keyboard focus and gives screen-reader and sighted users zero explanation for <em>why</em> promotion is blocked unless the author hand-wires extra tooltips everywhere.
+                  </p>
+                </div>
+                <div class="pr-finding pr-finding--risk">
+                  <h4 class="pr-finding__title">3. CSS &amp; async regressions need a browser</h4>
+                  <p class="pr-finding__body">
+                    <code>z-[9999]</code>, <code>overflow-hidden</code>, borderline <code>text-slate-400</code> contrast, missing Escape/focus trapping, and double-click async races all compile cleanly—forcing slow, flaky Playwright suites into CI.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>PR Review Dimension</th>
+                <th>Contemporary JS/TS Frameworks (React / Vue / Svelte)</th>
+                <th>Blok (`:blok-core` + `:blok-primitives` + `:blok-components`)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Human Review Surface</strong></td>
+                <td>~100% of components must be inspected for hidden state, hook deps, and CSS side effects</td>
+                <td><strong>~15% business rules</strong> (<code>BlokStore</code>, <code>DomainInvariant</code>, <code>BlokContract</code>) + deterministic leaf projections</td>
+              </tr>
+              <tr>
+                <td><strong>Disabled &amp; Validation Sync</strong></td>
+                <td>Manually duplicated <code>disabled={...}</code> booleans and ad-hoc helper text per component</td>
+                <td>Auto-derived <code>SimulatedGuard</code> (<code>Chronicle.dryRun</code>) emits <code>aria-disabled</code>, <code>aria-description</code> &amp; live hints</td>
+              </tr>
+              <tr>
+                <td><strong>Desktop / Mobile Parity</strong></td>
+                <td>Convention-only; easy for one layout to drop a button, validation message, or guard clause</td>
+                <td><strong>Bijective <code>SemanticAuditor</code></strong> fails on <code>contract.unbound</code>, <code>contract.duplicate</code> &amp; <code>contract.unregistered-interactive</code></td>
+              </tr>
+              <tr>
+                <td><strong>Contrast &amp; Accessibility</strong></td>
+                <td>Manual axe/Lighthouse runs in headless Chrome after building the full client bundle</td>
+                <td><strong>Headless JVM proofs</strong> verify heading ranks, landmarks, target density, and font-size APCA <code>|Lc|</code> in ms</td>
+              </tr>
+              <tr>
+                <td><strong>Async Race Conditions</strong></td>
+                <td><code>useEffect</code> cleanup and overlapping fetches tested with mocked timers or E2E flakiness</td>
+                <td>Atomic MVCC <code>transact</code> + <code>EffectRuntime</code> + deterministic <code>AsyncChaosDriver</code> interleavings</td>
+              </tr>
+              <tr>
+                <td><strong>Backend Alignment</strong></td>
+                <td>Validation &amp; types duplicated across TypeScript frontend and JVM/Go/Python backend</td>
+                <td>Shared <code>commonMain</code> Kotlin store, invariants, and reflection-free <code>AutoIntentCodec</code> ready for JVM backends</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout--info">
+          <p class="callout__title">Want the full side-by-side diffs?</p>
+          <p>
+            Read the two complete PR case studies—including a second comparison on a sortable audit table, validated settings form, and theme refresh—or play with every primitive and component live in the browser.
+          </p>
+          <div class="callout__actions">
+            <a class="btn btn--primary" href="blog/index.html#pr-comparison">Read Full PR Case Studies &rarr;</a>
+            <a class="btn btn--secondary" href="docs/gallery.html">Explore Live UI Gallery</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Real Compilable Kotlin Showcase -->
-    <section class="section section--tinted">
+    <section class="section">
       <div class="site-container">
         <div class="section__header">
           <span class="eyebrow">Real Code, Zero Magic</span>
@@ -341,7 +593,7 @@ check(reports.values.all { it.passed }) {
     </section>
 
     <!-- 3-Layer UI Stack & Escape-Hatch Ladder -->
-    <section class="section">
+    <section class="section section--tinted">
       <div class="site-container">
         <div class="section__header">
           <span class="eyebrow">The 90% Stack &amp; Escape Hatches</span>
@@ -409,7 +661,7 @@ check(reports.values.all { it.passed }) {
     </section>
 
     <!-- Module Reference Grid -->
-    <section class="section section--tinted">
+    <section class="section">
       <div class="site-container">
         <div class="section__header">
           <span class="eyebrow">Modules</span>

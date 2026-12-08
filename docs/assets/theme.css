@@ -105,6 +105,11 @@
     --syn-comment: oklch(58.0% 0.022 250);
     --syn-tag: oklch(78.0% 0.140 205);
     --syn-attr: oklch(82.0% 0.125 78);
+    --syn-diff-add: oklch(82.0% 0.135 154);
+    --syn-diff-add-bg: oklch(23.5% 0.045 154 / 0.55);
+    --syn-diff-del: oklch(80.0% 0.155 24);
+    --syn-diff-del-bg: oklch(24.5% 0.055 24 / 0.55);
+    --syn-diff-hunk: oklch(80.0% 0.140 205);
 
     /* Shadows */
     --shadow-sm: 0 1px 2px oklch(5% 0.01 250 / 0.45);
@@ -170,6 +175,11 @@
     --syn-comment: oklch(52.0% 0.018 250);
     --syn-tag: oklch(43.0% 0.165 256);
     --syn-attr: oklch(46.0% 0.150 38);
+    --syn-diff-add: oklch(34.0% 0.125 154);
+    --syn-diff-add-bg: oklch(93.5% 0.038 154 / 0.75);
+    --syn-diff-del: oklch(38.0% 0.165 24);
+    --syn-diff-del-bg: oklch(94.0% 0.038 24 / 0.75);
+    --syn-diff-hunk: oklch(39.0% 0.155 256);
 
     --shadow-sm: 0 1px 2px oklch(25% 0.02 250 / 0.08);
     --shadow-md: 0 10px 28px oklch(25% 0.02 250 / 0.10);
@@ -1288,6 +1298,234 @@
   .tok-comment { color: var(--syn-comment); font-style: italic; }
   .tok-tag { color: var(--syn-tag); font-weight: 500; }
   .tok-attr { color: var(--syn-attr); }
+  .tok-diff-add {
+    display: inline-block;
+    inline-size: 100%;
+    color: var(--syn-diff-add);
+    background: var(--syn-diff-add-bg);
+    border-radius: 2px;
+  }
+  .tok-diff-del {
+    display: inline-block;
+    inline-size: 100%;
+    color: var(--syn-diff-del);
+    background: var(--syn-diff-del-bg);
+    border-radius: 2px;
+  }
+  .tok-diff-hunk {
+    display: inline-block;
+    inline-size: 100%;
+    color: var(--syn-diff-hunk);
+    font-weight: 600;
+  }
+
+  /* Hypothetical PR Comparison Switcher & Reviewer Cards */
+  .pr-compare {
+    margin-block: var(--sp-5);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-md);
+    overflow: clip;
+  }
+
+  .section--tinted .pr-compare {
+    background: var(--bg-canvas);
+  }
+
+  .pr-compare__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding: 0.75rem 1rem;
+    background: var(--bg-elevated);
+    border-block-end: 1px solid var(--border);
+  }
+
+  .pr-compare__title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
+    min-inline-size: 0;
+  }
+
+  .pr-compare__title {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .pr-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0.25rem;
+    border-radius: var(--radius-md);
+    background: var(--bg-canvas);
+    border: 1px solid var(--border);
+  }
+
+  .pr-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-block-size: 2.5rem;
+    padding-inline: 0.85rem;
+    padding-block: 0.35rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
+
+  .pr-tab:hover {
+    color: var(--ink-primary);
+    background: var(--bg-elevated);
+  }
+
+  .pr-tab[aria-selected="true"] {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+
+  .pr-tab:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .pr-panel {
+    padding: var(--sp-4);
+  }
+
+  .pr-panel[hidden] {
+    display: none;
+  }
+
+  .pr-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-block-end: var(--sp-4);
+  }
+
+  .pr-stat {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.58rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+
+  .pr-stat--add {
+    background: var(--success-soft);
+    border-color: var(--success-border);
+    color: var(--success);
+  }
+
+  .pr-stat--del {
+    background: var(--danger-soft);
+    border-color: var(--danger-border);
+    color: var(--danger);
+  }
+
+  .pr-stat--warn {
+    background: var(--warn-soft);
+    border-color: var(--warn-border);
+    color: var(--warn);
+  }
+
+  .pr-stat--pass {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .pr-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr);
+    gap: var(--sp-4);
+    align-items: start;
+  }
+
+  .pr-grid .code-block {
+    margin-block: 0;
+  }
+
+  @media (max-width: 60rem) {
+    .pr-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .pr-findings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+  }
+
+  .pr-findings__heading {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+  }
+
+  .pr-finding {
+    padding: var(--sp-3) var(--sp-4);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    border-inline-start-width: 4px;
+    background: var(--bg-elevated);
+  }
+
+  .pr-finding__title {
+    margin: 0 0 0.25rem 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .pr-finding__body {
+    margin: 0;
+    font-size: 0.87rem;
+    line-height: 1.55;
+    color: var(--ink-secondary);
+  }
+
+  .pr-finding--proof {
+    background: var(--success-soft);
+    border-color: var(--success-border);
+  }
+  .pr-finding--proof .pr-finding__title {
+    color: var(--success);
+  }
+
+  .pr-finding--risk {
+    background: var(--danger-soft);
+    border-color: var(--danger-border);
+  }
+  .pr-finding--risk .pr-finding__title {
+    color: var(--danger);
+  }
 
   /* Callouts */
   .callout {

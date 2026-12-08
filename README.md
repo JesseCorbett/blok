@@ -18,6 +18,23 @@
 
 ---
 
+## What a Feature PR Looks Like: Blok vs. Contemporary Frameworks
+
+Compare a typical feature PR (*"Add guarded production promotion + confirmation modal across Desktop & Mobile"*) reviewed by an engineer:
+
+| PR Dimension | Contemporary JS/TS Frameworks (React / Vue / Svelte) | Blok (`:blok-core` + `:blok-primitives` + `:blok-components`) |
+| :--- | :--- | :--- |
+| **Human Review Surface** | ~100% of UI files must be audited for hidden hooks, duplicated guards, and CSS leaks | **~15% business rules** (`BlokStore`, `DomainInvariant`, `BlokContract`) + explicit, locally readable leaves |
+| **Disabled & Validation Sync** | Duplicated `disabled={...}` booleans across Desktop & Mobile components | Auto-derived `SimulatedGuard` (`Chronicle.dryRun`) emits `aria-disabled`, `aria-description` & modal previews |
+| **Multi-Layout Parity** | Convention-only; missing buttons or guards slip past `tsc` / ESLint | **Bijective `SemanticAuditor`** fails CI on `contract.unbound`, `contract.duplicate`, or `contract.unregistered-interactive` |
+| **Contrast & Accessibility** | Requires booting Playwright + axe against built client bundles | **Headless JVM proofs** verify heading ranks, landmarks, touch targets, and font-size APCA `\|Lc\|` in ~48ms |
+| **Async Race Safety** | Hand-rolled loading flags + mocked timer / E2E tests | Atomic MVCC `transact` + `EffectRuntime` + deterministic `AsyncChaosDriver` interleavings |
+| **Backend Domain Sharing** | Validation duplicated between TypeScript client and JVM/Go/Python server | Shared `commonMain` Kotlin store, invariants, and reflection-free `AutoIntentCodec` |
+
+See the interactive side-by-side diffs on the [Home Page](docs/index.html#pr-comparison) and the two complete PR case studies in the [Engineering Essay](docs/blog/index.html#pr-comparison).
+
+---
+
 ## Project Modules (8 Gradle Modules)
 
 | Module | Targets | Responsibility |

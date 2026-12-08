@@ -490,6 +490,49 @@ fun allProjectionsBindEveryRequiredContractHandleWithoutDuplicates() {
           </div>
         </div>
 
+        <h2 id="pr-diff-walkthrough">PR Diff Walkthrough: Catching Drift Before Code Review</h2>
+        <p>
+          Suppose a coding agent opens a PR adding a <code>strictCanary</code> toggle and a <code>promoteCanary</code>
+          button across projections, wires them on Desktop, forgets to bind <code>strictCanary</code> on Mobile, and
+          tries to sneak in an un-contracted shortcut button:
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">PR #419 · feature/strict-canary.diff</span>
+            <span class="code-block__lang">Diff</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-diff">--- a/ReleaseContract.kt
++++ b/ReleaseContract.kt
+@@ -12,4 +12,6 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
+     val rollback = action("release.rollback") { ReleaseIntent.Rollback }
++    val strictCanary = booleanField("release.strict-canary", store.strictCanary) { ReleaseIntent.SetStrict(it) }
++    val promoteCanary = action("release.promote-canary") { ReleaseIntent.PromoteToCanary }
+ }
+--- a/DesktopProjection.kt
++++ b/DesktopProjection.kt
+@@ -18,2 +18,4 @@ fun TopologyScope.buildDesktop(c: ReleaseContract) {
+     settingToggleCard("desktop.strict", "Strict Canary", c.strictCanary)
++    button("desktop.promote", c.promoteCanary, "Promote Canary", variant = ButtonVariant.Primary)
+ }
+--- a/MobileProjection.kt
++++ b/MobileProjection.kt
+@@ -14,2 +14,3 @@ fun TopologyScope.buildMobile(c: ReleaseContract) {
++    // BUG 1: Forgot to bind required handle `c.strictCanary`!
++    // BUG 2: Agent wired an un-registered ad-hoc button instead of `c.promoteCanary`!
++    button("mobile.quick-promote", adHocUnregisteredHandle, "Promote")
+ }</code></pre>
+        </div>
+
+        <div class="callout callout--warning">
+          <p class="callout__title">Headless SemanticAuditor Output (~12ms on JVM)</p>
+          <p>
+            <code>contract.unbound [release.strict-canary]</code> &mdash; Required contract handle &lsquo;release.strict-canary&rsquo; is not bound in projection &lsquo;mobile&rsquo;.<br>
+            <code>contract.unregistered-interactive [mobile.quick-promote]</code> &mdash; Interactive primitive &lt;button&gt; &lsquo;mobile.quick-promote&rsquo; references handle &lsquo;adhoc.promote&rsquo; which is not registered on the active BlokContract.
+          </p>
+        </div>
+
         <nav class="docs-pager" aria-label="Pagination">
           <a class="docs-pager__link" href="components.html">
             <span class="docs-pager__dir">&larr; Previous</span>

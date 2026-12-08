@@ -448,6 +448,124 @@
     return out.join("");
   }
 
+  var TS_KEYWORDS = new Set([
+    "import", "export", "from", "default", "const", "let", "var", "function",
+    "return", "if", "else", "for", "while", "switch", "case", "break", "continue",
+    "type", "interface", "enum", "class", "extends", "implements", "new",
+    "async", "await", "try", "catch", "finally", "throw", "typeof", "keyof",
+    "as", "in", "of", "true", "false", "null", "undefined", "void", "readonly"
+  ]);
+
+  function highlightTypeScript(source) {
+    var out = [];
+    var re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b0x[0-9A-Fa-f_]+\b|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][A-Za-z0-9_$]*\b)/g;
+    var last = 0;
+    var match;
+    while ((match = re.exec(source)) !== null) {
+      if (match.index > last) {
+        out.push(escapeHtml(source.slice(last, match.index)));
+      }
+      var tok = match[0];
+      if (tok.indexOf("//") === 0 || tok.indexOf("/*") === 0) {
+        out.push(span("tok-comment", tok));
+      } else if (tok.charAt(0) === '"' || tok.charAt(0) === "'" || tok.charAt(0) === "`") {
+        out.push(span("tok-str", tok));
+      } else if (/^\d/.test(tok)) {
+        out.push(span("tok-num", tok));
+      } else if (TS_KEYWORDS.has(tok)) {
+        out.push(span("tok-kw", tok));
+      } else if (/^[A-Z][A-Za-z0-9_$]*$/.test(tok)) {
+        out.push(span("tok-type", tok));
+      } else {
+        var nextChar = source.charAt(re.lastIndex);
+        if (nextChar === "(" || nextChar === "<") {
+          out.push(span("tok-fn", tok));
+        } else {
+          out.push(escapeHtml(tok));
+        }
+      }
+      last = re.lastIndex;
+    }
+    if (last < source.length) {
+      out.push(escapeHtml(source.slice(last)));
+    }
+    return out.join("");
+  }
+
+  function highlightDiff(source) {
+    var lines = source.split("\n");
+    return lines
+      .map(function (line) {
+        if (
+          line.indexOf("diff --git") === 0 ||
+          line.indexOf("index ") === 0 ||
+          line.indexOf("+++ ") === 0 ||
+          line.indexOf("--- ") === 0
+        ) {
+          return span("tok-attr", line);
+        }
+        if (line.indexOf("@@") === 0) {
+          return span("tok-diff-hunk", line);
+        }
+        if (line.charAt(0) === "+") {
+          return span("tok-diff-add", line);
+        }
+        if (line.charAt(0) === "-") {
+          return span("tok-diff-del", line);
+        }
+        return escapeHtml(line);
+      })
+      .join("\n");
+  }
+
+  function initPrTabs() {
+    var groups = document.querySelectorAll("[data-pr-tabs]");
+    for (var i = 0; i < groups.length; i++) {
+      (function (group) {
+        var tabs = Array.prototype.slice.call(group.querySelectorAll('[role="tab"]'));
+        if (tabs.length === 0) return;
+
+        function activateTab(targetTab, focusTab) {
+          for (var j = 0; j < tabs.length; j++) {
+            var tab = tabs[j];
+            var selected = tab === targetTab;
+            tab.setAttribute("aria-selected", String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            var panelId = tab.getAttribute("aria-controls");
+            if (panelId) {
+              var panel = document.getElementById(panelId);
+              if (panel) {
+                panel.hidden = !selected;
+              }
+            }
+          }
+          if (focusTab) {
+            targetTab.focus();
+          }
+        }
+
+        for (var k = 0; k < tabs.length; k++) {
+          (function (idx, tab) {
+            tab.addEventListener("click", function () {
+              activateTab(tab, false);
+            });
+            tab.addEventListener("keydown", function (ev) {
+              var nextIdx = null;
+              if (ev.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+              else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+              else if (ev.key === "Home") nextIdx = 0;
+              else if (ev.key === "End") nextIdx = tabs.length - 1;
+              if (nextIdx !== null) {
+                ev.preventDefault();
+                activateTab(tabs[nextIdx], true);
+              }
+            });
+          })(k, tabs[k]);
+        }
+      })(groups[i]);
+    }
+  }
+
   function initSyntaxHighlighting() {
     var blocks = document.querySelectorAll("pre > code");
     for (var i = 0; i < blocks.length; i++) {
@@ -461,6 +579,10 @@
 
       if (/\blanguage-(kotlin|kt|kts)\b/.test(cls)) {
         html = highlightKotlin(raw);
+      } else if (/\blanguage-(ts|tsx|typescript|jsx|js)\b/.test(cls)) {
+        html = highlightTypeScript(raw);
+      } else if (/\blanguage-diff\b/.test(cls)) {
+        html = highlightDiff(raw);
       } else if (/\blanguage-(html|xml|markup)\b/.test(cls)) {
         html = highlightHtml(raw);
       } else if (/\blanguage-(bash|sh|shell|zsh)\b/.test(cls)) {
@@ -480,6 +602,7 @@
     initThemeToggle();
     initMobileDrawers();
     initCopyButtons();
+    initPrTabs();
     initToc();
     initSyntaxHighlighting();
   }
