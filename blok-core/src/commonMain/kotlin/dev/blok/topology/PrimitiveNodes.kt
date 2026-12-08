@@ -7,6 +7,7 @@ import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.contract.HandleId
+import dev.blok.contract.SelectedFileMeta
 import dev.blok.style.ApcaContrastTier
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceContext
@@ -30,16 +31,25 @@ import dev.blok.style.SurfaceContext
  * @property text Optional reactive text content bound to this element.
  * @property inputValue Optional reactive `value` property for form controls.
  * @property checked Optional reactive `checked` property for checkboxes/radio inputs.
+ * @property indeterminate Optional reactive `indeterminate` DOM property for mixed-state checkboxes
+ *   (for example, a "Select All" checkbox in `checkboxGroup`).
  * @property disabled Optional reactive disabled state (`disabled` / `aria-disabled`).
  * @property open Optional reactive open state for `<dialog>`, `<details>`, or popovers.
  * @property guard Optional reactive [SimulationVerdict] from `SimulatedGuard` that automatically
  *   synchronizes enabled/blocked state and explanatory hints with domain invariants.
  * @property showGuardHint When `true` and [guard] is attached, renderers emit an inline
- *   `.blok-guard-hint` element displaying the blocked invariant reason alongside the button.
+ *   `.blok-guard-hint` element displaying the blocked invariant reason alongside the control or form.
  * @property onClick Optional click/activation event callback.
  * @property onInput Optional input event callback receiving the current string value.
  * @property onChange Optional change/commit event callback receiving the committed string value.
  * @property onClose Optional close callback for native `<dialog>` or popover dismissal.
+ * @property onSubmit Optional form submission callback wired to `<form>` `submit` events.
+ * @property onCheckedChange Optional boolean toggle callback wired to `<input type="checkbox">` `change` events.
+ * @property onFilesSelected Optional file selection callback receiving extracted [SelectedFileMeta] descriptors
+ *   from `<input type="file">` `change` or drag-and-drop `drop` events.
+ * @property interceptSpaNavigation When `true` on an `<a href>` element with [onClick], browser mounts
+ *   intercept unmodified primary left-clicks (`!metaKey && !ctrlKey && !shiftKey && !altKey && button == 0`)
+ *   for SPA routing while preserving Cmd/Ctrl+click, middle-click, and SSR crawlability.
  * @property surfaceContext Resolved OKLCH [SurfaceContext] active at this node for contrast auditing.
  * @property boundHandleId Optional [HandleId] recording which [dev.blok.contract.BlokContract] handle
  *   this interactive control binds for bijective accounting.
@@ -80,6 +90,11 @@ data class PrimitiveElementNode(
     val modifier: StyleModifier = StyleModifier.Empty,
     val children: List<SemanticNode> = emptyList(),
     val contrastTier: ApcaContrastTier? = null,
+    val indeterminate: Signal<Boolean>? = null,
+    val onSubmit: (() -> Any)? = null,
+    val onCheckedChange: ((Boolean) -> Any)? = null,
+    val onFilesSelected: ((List<SelectedFileMeta>) -> Any)? = null,
+    val interceptSpaNavigation: Boolean = false,
 ) : SemanticNode
 
 /**

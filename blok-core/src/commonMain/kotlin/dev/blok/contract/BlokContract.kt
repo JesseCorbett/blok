@@ -4,8 +4,10 @@ import dev.blok.BlokInternal
 import dev.blok.chronicle.Computed
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.map as mapChronicleSignal
 import dev.blok.topology.IntentGuardFactory
+import kotlinx.serialization.Serializable
 import kotlin.jvm.JvmInline
 
 /**
@@ -144,7 +146,91 @@ class ActionHandle<I : Any>(
 }
 
 /**
- * Contract handle representing a single- or multi-line text input field.
+ * Closed set of standard HTML `autocomplete` attribute tokens for [TextFieldHandle] fields,
+ * preventing typos in browser autofill hints while preserving serialization across targets.
+ *
+ * @property attrValue Exact HTML `autocomplete` attribute string rendered onto `<input>` / `<textarea>`.
+ */
+@Serializable
+enum class AutocompleteToken(val attrValue: String) {
+    /** Disables browser autofill for this field (`autocomplete="off"`). */
+    Off("off"),
+
+    /** Allows browser autofill without a more specific semantic hint (`autocomplete="on"`). */
+    On("on"),
+
+    /** Full personal name (`autocomplete="name"`). */
+    Name("name"),
+
+    /** Given / first name (`autocomplete="given-name"`). */
+    GivenName("given-name"),
+
+    /** Family / last name (`autocomplete="family-name"`). */
+    FamilyName("family-name"),
+
+    /** Email address (`autocomplete="email"`). */
+    Email("email"),
+
+    /** Account username or login handle (`autocomplete="username"`). */
+    Username("username"),
+
+    /** Existing account password (`autocomplete="current-password"`). */
+    CurrentPassword("current-password"),
+
+    /** Newly created or updated password (`autocomplete="new-password"`). */
+    NewPassword("new-password"),
+
+    /** Single-use verification or MFA code (`autocomplete="one-time-code"`). */
+    OneTimeCode("one-time-code"),
+
+    /** Company or organization name (`autocomplete="organization"`). */
+    Organization("organization"),
+
+    /** Job title within an organization (`autocomplete="organization-title"`). */
+    OrganizationTitle("organization-title"),
+
+    /** Multi-line or single-line street address (`autocomplete="street-address"`). */
+    StreetAddress("street-address"),
+
+    /** Postal or ZIP code (`autocomplete="postal-code"`). */
+    PostalCode("postal-code"),
+
+    /** Country code (`autocomplete="country"`). */
+    Country("country"),
+
+    /** Human-readable country name (`autocomplete="country-name"`). */
+    CountryName("country-name"),
+
+    /** Full telephone number (`autocomplete="tel"`). */
+    Tel("tel"),
+
+    /** Website or resource URL (`autocomplete="url"`). */
+    Url("url"),
+
+    /** Search query field (`autocomplete="search"`). */
+    Search("search"),
+}
+
+/**
+ * Platform-independent metadata describing a user-selected file for [FileDropHandle].
+ *
+ * Keeps file upload invariants, size limits, and MIME checks purely testable in `commonMain`
+ * via `ChaosExplorer` and `SimulatedGuard` on the JVM without browser `File` / `Blob` handles.
+ *
+ * @property name Original filename reported by the file chooser or drag-and-drop payload.
+ * @property mimeType Reported MIME media type (for example `"application/json"` or `"image/png"`), or empty if unknown.
+ * @property sizeBytes File size in bytes.
+ */
+@Serializable
+data class SelectedFileMeta(
+    val name: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+)
+
+/**
+ * Contract handle representing a single- or multi-line text input field with reactive validation
+ * errors, helper hint copy, requiredness, and typed [AutocompleteToken] autofill semantics.
  *
  * @param I Intent type dispatched when the user edits the text value.
  * @property id Unique handle identifier within the owning [BlokContract].
@@ -153,11 +239,204 @@ class ActionHandle<I : Any>(
  * @property enabled Optional reactive signal controlling whether the field is editable.
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this text field.
+ * @property error Optional reactive validation error message; non-blank values set `aria-invalid="true"`
+ *   and associate an error element via `aria-describedby`.
+ * @property hint Optional static helper text associated with the input via `aria-describedby`.
+ * @property requiredField Whether the underlying form input carries `required` / `aria-required="true"`.
+ * @property autocomplete Typed HTML `autocomplete` autofill token for the input.
  */
 class TextFieldHandle<I : Any>(
     override val id: HandleId,
     val value: Signal<String>,
     val onInput: (String) -> I,
+    val enabled: Signal<Boolean>? = null,
+    override val required: Boolean = true,
+    override val description: String = "",
+    val error: Signal<String?> = constSignal(null),
+    val hint: String? = null,
+    val requiredField: Boolean = false,
+    val autocomplete: AutocompleteToken = AutocompleteToken.Off,
+) : ContractHandle
+
+/**
+ * Contract handle representing a discrete boolean toggle control such as a checkbox or switch.
+ *
+ * @param I Intent type dispatched when the boolean state toggles.
+ * @property id Unique handle identifier within the owning [BlokContract].
+ * @property checked Reactive signal holding the current boolean state.
+ * @property onToggle Factory converting the next boolean value into an intent to dispatch.
+ * @property enabled Optional reactive signal controlling whether the control is interactive.
+ * @property required Whether every projection must bind this handle.
+ * @property description Human-readable description of this boolean field.
+ */
+class BooleanFieldHandle<I : Any>(
+    override val id: HandleId,
+    val checked: Signal<Boolean>,
+    val onToggle: (Boolean) -> I,
+    val enabled: Signal<Boolean>? = null,
+    override val required: Boolean = true,
+    override val description: String = "",
+) : ContractHandle
+
+/**
+ * Contract handle representing a semantic navigation link (`<a href="...">`) that supports both
+ * crawlable external URLs and SPA route transitions via [onNavigate].
+ *
+ * @param I Intent type dispatched on plain left-click when [onNavigate] is provided and [external] is `false`.
+ * @property id Unique handle identifier within the owning [BlokContract].
+ * @property href Reactive signal supplying the destination `href` URL or route path.
+ * @property isCurrent Reactive signal indicating whether this link targets the active page (`aria-current="page"`).
+ * @property external When `true`, renders with `rel="noopener noreferrer"` and bypasses SPA click interception.
+ * @property onNavigate Optional factory producing the navigation intent on plain left-click.
+ * @property required Whether every projection must bind this handle (defaults to `false`).
+ * @property description Human-readable description of this navigation link.
+ */
+class NavigationHandle<I : Any>(
+    override val id: HandleId,
+    val href: Signal<String>,
+    val isCurrent: Signal<Boolean> = constSignal(false),
+    val external: Boolean = false,
+    val onNavigate: (() -> I)? = null,
+    override val required: Boolean = false,
+    override val description: String = "",
+) : ContractHandle
+
+/**
+ * Contract handle representing a semantic `<form>` submission workflow with dirty/valid/submitting
+ * signals and automatic MVCC `SimulatedGuard` derivation for [onSubmit].
+ *
+ * Just like [ActionHandle], when instantiated inside a [dev.blok.spec.BlokDefinition],
+ * [BlokContract] automatically populates [guard] via [dev.blok.chronicle.Chronicle.dryRun]
+ * whenever [autoGuard] is `true`.
+ *
+ * @param I Intent type dispatched when the form is submitted.
+ * @property id Unique handle identifier within the owning [BlokContract].
+ * @property onSubmit Factory producing the submit intent to dispatch on valid submission.
+ * @property dirty Reactive signal indicating whether the user has modified form fields.
+ * @property valid Reactive signal indicating whether client/domain form validation passes.
+ * @property submitting Reactive signal indicating an in-flight submission.
+ * @property guard Optional reactive [Computed] [SimulationVerdict] auto-populated via
+ *   [dev.blok.chronicle.Chronicle.dryRun] when [autoGuard] is `true`.
+ * @property showGuardHint When `true`, form renderers surface an inline `.blok-guard-hint` when [guard] is blocked.
+ * @property autoGuard When `true`, [BlokContract] automatically derives [guard] when attached to a [dev.blok.spec.BlokDefinition].
+ * @property required Whether every projection must bind this handle.
+ * @property description Human-readable description of this form.
+ */
+class FormHandle<I : Any>(
+    override val id: HandleId,
+    val onSubmit: () -> I,
+    val dirty: Signal<Boolean> = constSignal(false),
+    val valid: Signal<Boolean> = constSignal(true),
+    val submitting: Signal<Boolean> = constSignal(false),
+    guard: Computed<SimulationVerdict>? = null,
+    val showGuardHint: Boolean = true,
+    val autoGuard: Boolean = true,
+    override val required: Boolean = true,
+    override val description: String = "",
+) : ContractHandle {
+    /**
+     * Reactive [SimulationVerdict] derived via MVCC dry-run simulation of [onSubmit], or `null`
+     * if [autoGuard] is `false` or no [IntentGuardFactory] has been attached.
+     */
+    var guard: Computed<SimulationVerdict>? = guard
+        internal set
+
+    /**
+     * Lazily attaches an auto-derived [SimulatedGuard] from [factory] when [autoGuard] is `true`
+     * and [guard] has not already been supplied.
+     *
+     * @param factory Enclosing [IntentGuardFactory] bound to the live store and transition reducer.
+     * @param guardNodeId Stable guard identifier used for the backing [Computed] signal.
+     */
+    @BlokInternal
+    @Suppress("UNCHECKED_CAST")
+    fun bindGuardFactory(factory: IntentGuardFactory<*>, guardNodeId: String = id.value) {
+        if (!autoGuard || guard != null) return
+        val typedFactory = factory as? IntentGuardFactory<I> ?: return
+        guard = typedFactory.guardFor(guardNodeId, onSubmit)
+    }
+}
+
+/**
+ * Contract handle representing a multi-selection choice over a finite list of options
+ * (for example, tag filters, permission matrices, or bulk selection checkbox groups).
+ *
+ * @param T Domain value type of the selectable options.
+ * @param I Intent type dispatched when the selected set changes.
+ * @property id Unique handle identifier within the owning [BlokContract].
+ * @property selected Reactive signal holding the currently selected set of domain values.
+ * @property options Ordered list of available [ChoiceHandleOption]s.
+ * @property onToggle Factory converting the updated selection set into an intent to dispatch.
+ * @property enabled Optional reactive signal controlling whether selection changes are permitted.
+ * @property required Whether every projection must bind this handle.
+ * @property description Human-readable description of this multi-choice group.
+ */
+class MultiChoiceHandle<T, I : Any>(
+    override val id: HandleId,
+    val selected: Signal<Set<T>>,
+    val options: List<ChoiceHandleOption<T>>,
+    val onToggle: (Set<T>) -> I,
+    val enabled: Signal<Boolean>? = null,
+    override val required: Boolean = true,
+    override val description: String = "",
+) : ContractHandle
+
+/**
+ * Contract handle representing a numeric input field with optional bounds, step increment,
+ * reactive validation error, and helper hint copy.
+ *
+ * @param I Intent type dispatched when a valid numeric value is committed.
+ * @property id Unique handle identifier within the owning [BlokContract].
+ * @property value Reactive signal holding the current numeric value.
+ * @property onChange Factory converting the committed numeric value into an intent to dispatch.
+ * @property min Optional inclusive minimum allowed value.
+ * @property max Optional inclusive maximum allowed value.
+ * @property step Numeric increment step (defaults to `1.0`).
+ * @property error Optional reactive validation error message.
+ * @property hint Optional static helper text associated via `aria-describedby`.
+ * @property enabled Optional reactive signal controlling whether the input is editable.
+ * @property required Whether every projection must bind this handle.
+ * @property description Human-readable description of this numeric field.
+ */
+class NumberFieldHandle<I : Any>(
+    override val id: HandleId,
+    val value: Signal<Double>,
+    val onChange: (Double) -> I,
+    val min: Double? = null,
+    val max: Double? = null,
+    val step: Double = 1.0,
+    val error: Signal<String?> = constSignal(null),
+    val hint: String? = null,
+    val enabled: Signal<Boolean>? = null,
+    override val required: Boolean = true,
+    override val description: String = "",
+) : ContractHandle
+
+/**
+ * Contract handle representing a file picker or drag-and-drop file upload zone carrying
+ * metadata-only [SelectedFileMeta] descriptors so file-type and size invariants remain
+ * headlessly verifiable on the JVM.
+ *
+ * @param I Intent type dispatched when files are selected or dropped.
+ * @property id Unique handle identifier within the owning [BlokContract].
+ * @property selectedFiles Reactive signal holding the currently selected file metadata list.
+ * @property onFilesSelected Factory converting newly selected [SelectedFileMeta] items into an intent.
+ * @property accept Optional list of accepted MIME types or filename extensions (e.g. `".json"`, `"image/png"`).
+ * @property multiple Whether multiple files may be selected at once.
+ * @property maxBytes Optional maximum allowed file size in bytes per file (surfaced as metadata/hints).
+ * @property error Optional reactive validation error message.
+ * @property enabled Optional reactive signal controlling whether file selection is interactive.
+ * @property required Whether every projection must bind this handle.
+ * @property description Human-readable description of this file drop zone.
+ */
+class FileDropHandle<I : Any>(
+    override val id: HandleId,
+    val selectedFiles: Signal<List<SelectedFileMeta>>,
+    val onFilesSelected: (List<SelectedFileMeta>) -> I,
+    val accept: List<String> = emptyList(),
+    val multiple: Boolean = false,
+    val maxBytes: Long? = null,
+    val error: Signal<String?> = constSignal(null),
     val enabled: Signal<Boolean>? = null,
     override val required: Boolean = true,
     override val description: String = "",
@@ -403,6 +682,10 @@ open class BlokContract {
                 val guardNodeId = if (idPrefix.isNotBlank()) "$idPrefix.${handle.id.value}" else handle.id.value
                 handle.bindGuardFactory(factory, guardNodeId)
             }
+            is FormHandle<*> -> {
+                val guardNodeId = if (idPrefix.isNotBlank()) "$idPrefix.${handle.id.value}" else handle.id.value
+                handle.bindGuardFactory(factory, guardNodeId)
+            }
             is ListHandle<*, *> -> {
                 handle.attachGuardFactory(factory, idPrefix)
             }
@@ -497,6 +780,10 @@ open class BlokContract {
      * @param id Non-blank handle identifier.
      * @param value Reactive signal holding the current field text.
      * @param enabled Optional reactive enabled signal.
+     * @param error Optional reactive validation error message signal.
+     * @param hint Optional static helper text displayed alongside the input.
+     * @param requiredField Whether the rendered input is marked as required.
+     * @param autocomplete Typed HTML `autocomplete` token (defaults to [AutocompleteToken.Off]).
      * @param required Whether every projection must bind this handle.
      * @param description Human-readable description of the text field.
      * @param onInput Factory converting the updated string into an intent.
@@ -506,6 +793,10 @@ open class BlokContract {
         id: String,
         value: Signal<String>,
         enabled: Signal<Boolean>? = null,
+        error: Signal<String?> = constSignal(null),
+        hint: String? = null,
+        requiredField: Boolean = false,
+        autocomplete: AutocompleteToken = AutocompleteToken.Off,
         required: Boolean = true,
         description: String = "",
         onInput: (String) -> I,
@@ -514,6 +805,268 @@ open class BlokContract {
             id = HandleId(id),
             value = value,
             onInput = onInput,
+            enabled = enabled,
+            required = required,
+            description = description,
+            error = error,
+            hint = hint,
+            requiredField = requiredField,
+            autocomplete = autocomplete,
+        ),
+    )
+
+    /**
+     * Declares and registers a [BooleanFieldHandle] on this contract.
+     *
+     * @param I Intent type dispatched when the boolean value toggles.
+     * @param id Non-blank handle identifier.
+     * @param checked Reactive signal holding the current boolean state.
+     * @param enabled Optional reactive enabled signal.
+     * @param required Whether every projection must bind this handle.
+     * @param description Human-readable description of the boolean field.
+     * @param onToggle Factory converting the next boolean value into an intent.
+     * @return The registered [BooleanFieldHandle].
+     */
+    protected fun <I : Any> booleanField(
+        id: String,
+        checked: Signal<Boolean>,
+        enabled: Signal<Boolean>? = null,
+        required: Boolean = true,
+        description: String = "",
+        onToggle: (Boolean) -> I,
+    ): BooleanFieldHandle<I> = register(
+        BooleanFieldHandle(
+            id = HandleId(id),
+            checked = checked,
+            onToggle = onToggle,
+            enabled = enabled,
+            required = required,
+            description = description,
+        ),
+    )
+
+    /**
+     * Declares and registers a [NavigationHandle] with a reactive [href] signal on this contract.
+     *
+     * @param I Intent type dispatched on plain left-click navigation when [onNavigate] is supplied.
+     * @param id Non-blank handle identifier.
+     * @param href Reactive signal holding the destination URL or route path.
+     * @param isCurrent Reactive signal indicating whether this link represents the current page.
+     * @param external When `true`, treats the destination as external (`rel="noopener noreferrer"`).
+     * @param required Whether every projection must bind this handle (defaults to `false`).
+     * @param description Human-readable description of the navigation link.
+     * @param onNavigate Optional factory producing the SPA navigation intent on plain left-click.
+     * @return The registered [NavigationHandle].
+     */
+    protected fun <I : Any> navigation(
+        id: String,
+        href: Signal<String>,
+        isCurrent: Signal<Boolean> = constSignal(false),
+        external: Boolean = false,
+        required: Boolean = false,
+        description: String = "",
+        onNavigate: (() -> I)? = null,
+    ): NavigationHandle<I> = register(
+        NavigationHandle(
+            id = HandleId(id),
+            href = href,
+            isCurrent = isCurrent,
+            external = external,
+            onNavigate = onNavigate,
+            required = required,
+            description = description,
+        ),
+    )
+
+    /**
+     * Convenience [navigation] overload accepting a static [href] string.
+     *
+     * @param I Intent type dispatched on plain left-click navigation when [onNavigate] is supplied.
+     * @param id Non-blank handle identifier.
+     * @param href Static destination URL or route path.
+     * @param isCurrent Reactive signal indicating whether this link represents the current page.
+     * @param external When `true`, treats the destination as external (`rel="noopener noreferrer"`).
+     * @param required Whether every projection must bind this handle (defaults to `false`).
+     * @param description Human-readable description of the navigation link.
+     * @param onNavigate Optional factory producing the SPA navigation intent on plain left-click.
+     * @return The registered [NavigationHandle].
+     */
+    protected fun <I : Any> navigation(
+        id: String,
+        href: String,
+        isCurrent: Signal<Boolean> = constSignal(false),
+        external: Boolean = false,
+        required: Boolean = false,
+        description: String = "",
+        onNavigate: (() -> I)? = null,
+    ): NavigationHandle<I> = navigation(
+        id = id,
+        href = constSignal(href),
+        isCurrent = isCurrent,
+        external = external,
+        required = required,
+        description = description,
+        onNavigate = onNavigate,
+    )
+
+    /**
+     * Declares and registers a [FormHandle] on this contract, automatically wiring [FormHandle.guard]
+     * via MVCC dry-run simulation when [autoGuard] is `true`.
+     *
+     * @param I Intent type dispatched when the form is submitted.
+     * @param id Non-blank handle identifier.
+     * @param dirty Reactive signal indicating whether any field in the form has unsaved edits.
+     * @param valid Reactive signal indicating whether the form currently passes validation.
+     * @param submitting Reactive signal indicating an active async submission.
+     * @param autoGuard When `true` (default), derives a `SimulatedGuard` via `Chronicle.dryRun`.
+     * @param showGuardHint When `true` (default), renders an inline `.blok-guard-hint` when blocked.
+     * @param required Whether every projection must bind this handle.
+     * @param description Human-readable description of the form.
+     * @param guard Optional explicit [Computed] [SimulationVerdict] overriding automatic guard derivation.
+     * @param onSubmit Factory producing the submission intent.
+     * @return The registered [FormHandle].
+     */
+    protected fun <I : Any> form(
+        id: String,
+        dirty: Signal<Boolean> = constSignal(false),
+        valid: Signal<Boolean> = constSignal(true),
+        submitting: Signal<Boolean> = constSignal(false),
+        autoGuard: Boolean = true,
+        showGuardHint: Boolean = true,
+        required: Boolean = true,
+        description: String = "",
+        guard: Computed<SimulationVerdict>? = null,
+        onSubmit: () -> I,
+    ): FormHandle<I> = register(
+        FormHandle(
+            id = HandleId(id),
+            onSubmit = onSubmit,
+            dirty = dirty,
+            valid = valid,
+            submitting = submitting,
+            guard = guard,
+            showGuardHint = showGuardHint,
+            autoGuard = autoGuard,
+            required = required,
+            description = description,
+        ),
+    )
+
+    /**
+     * Declares and registers a [MultiChoiceHandle] on this contract.
+     *
+     * @param T Domain value type of the selectable options.
+     * @param I Intent type dispatched when the selected set changes.
+     * @param id Non-blank handle identifier.
+     * @param selected Reactive signal holding the currently selected set of values.
+     * @param options Ordered list of available [ChoiceHandleOption]s.
+     * @param enabled Optional reactive enabled signal.
+     * @param required Whether every projection must bind this handle.
+     * @param description Human-readable description of the multi-choice group.
+     * @param onToggle Factory converting the updated selection set into an intent.
+     * @return The registered [MultiChoiceHandle].
+     */
+    protected fun <T, I : Any> multiChoice(
+        id: String,
+        selected: Signal<Set<T>>,
+        options: List<ChoiceHandleOption<T>>,
+        enabled: Signal<Boolean>? = null,
+        required: Boolean = true,
+        description: String = "",
+        onToggle: (Set<T>) -> I,
+    ): MultiChoiceHandle<T, I> = register(
+        MultiChoiceHandle(
+            id = HandleId(id),
+            selected = selected,
+            options = options,
+            onToggle = onToggle,
+            enabled = enabled,
+            required = required,
+            description = description,
+        ),
+    )
+
+    /**
+     * Declares and registers a [NumberFieldHandle] on this contract.
+     *
+     * @param I Intent type dispatched when a numeric value is committed.
+     * @param id Non-blank handle identifier.
+     * @param value Reactive signal holding the current numeric value.
+     * @param min Optional inclusive minimum value.
+     * @param max Optional inclusive maximum value.
+     * @param step Numeric increment step (defaults to `1.0`).
+     * @param error Optional reactive validation error signal.
+     * @param hint Optional static helper text.
+     * @param enabled Optional reactive enabled signal.
+     * @param required Whether every projection must bind this handle.
+     * @param description Human-readable description of the numeric field.
+     * @param onChange Factory converting the committed [Double] into an intent.
+     * @return The registered [NumberFieldHandle].
+     */
+    protected fun <I : Any> numberField(
+        id: String,
+        value: Signal<Double>,
+        min: Double? = null,
+        max: Double? = null,
+        step: Double = 1.0,
+        error: Signal<String?> = constSignal(null),
+        hint: String? = null,
+        enabled: Signal<Boolean>? = null,
+        required: Boolean = true,
+        description: String = "",
+        onChange: (Double) -> I,
+    ): NumberFieldHandle<I> = register(
+        NumberFieldHandle(
+            id = HandleId(id),
+            value = value,
+            onChange = onChange,
+            min = min,
+            max = max,
+            step = step,
+            error = error,
+            hint = hint,
+            enabled = enabled,
+            required = required,
+            description = description,
+        ),
+    )
+
+    /**
+     * Declares and registers a [FileDropHandle] on this contract.
+     *
+     * @param I Intent type dispatched when files are selected or dropped.
+     * @param id Non-blank handle identifier.
+     * @param selectedFiles Reactive signal holding currently selected [SelectedFileMeta] descriptors.
+     * @param accept Optional list of accepted MIME types or file extensions.
+     * @param multiple Whether multiple files may be selected simultaneously.
+     * @param maxBytes Optional maximum allowed size in bytes per file.
+     * @param error Optional reactive validation error signal.
+     * @param enabled Optional reactive enabled signal.
+     * @param required Whether every projection must bind this handle.
+     * @param description Human-readable description of the file drop zone.
+     * @param onFilesSelected Factory converting the selected [SelectedFileMeta] list into an intent.
+     * @return The registered [FileDropHandle].
+     */
+    protected fun <I : Any> fileDrop(
+        id: String,
+        selectedFiles: Signal<List<SelectedFileMeta>>,
+        accept: List<String> = emptyList(),
+        multiple: Boolean = false,
+        maxBytes: Long? = null,
+        error: Signal<String?> = constSignal(null),
+        enabled: Signal<Boolean>? = null,
+        required: Boolean = true,
+        description: String = "",
+        onFilesSelected: (List<SelectedFileMeta>) -> I,
+    ): FileDropHandle<I> = register(
+        FileDropHandle(
+            id = HandleId(id),
+            selectedFiles = selectedFiles,
+            onFilesSelected = onFilesSelected,
+            accept = accept,
+            multiple = multiple,
+            maxBytes = maxBytes,
+            error = error,
             enabled = enabled,
             required = required,
             description = description,

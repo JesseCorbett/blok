@@ -3,6 +3,7 @@
 package dev.blok.runtime.browser
 
 import dev.blok.BlokInternal
+import dev.blok.contract.SelectedFileMeta
 import dev.blok.runtime.dom.CustomElementHandle
 import dev.blok.runtime.dom.DomElement
 import dev.blok.runtime.dom.WindowAgentApiCallbacks
@@ -10,9 +11,11 @@ import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.MessageEvent
 import org.w3c.dom.Node
 import org.w3c.dom.ParentNode
+import org.w3c.dom.events.Event
 import kotlin.random.Random
 
 /**
@@ -83,6 +86,32 @@ object JsDomAdapter : AbstractWebDomAdapter() {
     }
 
     override fun extractMessageText(event: MessageEvent): String? = event.data as? String
+
+    override fun extractFilesFromInput(input: HTMLInputElement): List<SelectedFileMeta> {
+        val dyn: dynamic = input
+        val files: dynamic = dyn.files ?: return emptyList()
+        return extractJsFileList(files)
+    }
+
+    override fun extractFilesFromDropEvent(event: Event): List<SelectedFileMeta> {
+        val dyn: dynamic = event
+        val dt: dynamic = dyn.dataTransfer ?: return emptyList()
+        val files: dynamic = dt.files ?: return emptyList()
+        return extractJsFileList(files)
+    }
+
+    private fun extractJsFileList(files: dynamic): List<SelectedFileMeta> {
+        val len = (files.length as? Int) ?: 0
+        return buildList(len) {
+            for (i in 0 until len) {
+                val f = files[i] ?: continue
+                val name = (f.name as? String) ?: ""
+                val mime = (f.type as? String) ?: ""
+                val size = (f.size as? Number)?.toLong() ?: 0L
+                add(SelectedFileMeta(name = name, mimeType = mime, sizeBytes = size))
+            }
+        }
+    }
 
     override fun installWindowAgentApi(api: WindowAgentApiCallbacks) {
         val obj: dynamic = js("({})")

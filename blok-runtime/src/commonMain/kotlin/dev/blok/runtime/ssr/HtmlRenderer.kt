@@ -42,6 +42,10 @@ object HtmlRenderer {
         "input", "link", "meta", "param", "source", "track", "wbr",
     )
 
+    private val BOOLEAN_HTML_ATTRS: Set<String> = setOf(
+        "novalidate", "required", "multiple", "selected", "checked", "open", "disabled", "hidden",
+    )
+
     private val SAFE_TAG_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9-]*$")
 
     /**
@@ -231,6 +235,7 @@ object HtmlRenderer {
         sb: StringBuilder,
         node: SemanticNode,
         keyAttr: String? = null,
+        parentSelectValue: String? = null,
     ) {
         when (node) {
             is DocumentRootNode -> {
@@ -308,7 +313,7 @@ object HtmlRenderer {
                 sb.append("</div>")
             }
 
-            is PrimitiveElementNode -> appendPrimitiveElement(sb, node, keyAttr)
+            is PrimitiveElementNode -> appendPrimitiveElement(sb, node, keyAttr, parentSelectValue)
 
             is SvgNode -> appendSvgNode(sb, node, keyAttr)
 
@@ -320,19 +325,27 @@ object HtmlRenderer {
         sb: StringBuilder,
         node: PrimitiveElementNode,
         keyAttr: String?,
+        parentSelectValue: String? = null,
     ) {
         val safeTag = sanitizeTagName(node.tag, defaultTag = "div")
         val lowerTag = safeTag.lowercase()
         val isVoid = lowerTag in VOID_HTML_TAGS
         val isTextarea = lowerTag == "textarea"
+        val isSelect = lowerTag == "select"
+        val isOption = lowerTag == "option"
+        val isForm = lowerTag == "form"
 
         val attrs = linkedMapOf<String, String?>()
         for ((k, v) in node.staticAttrs) {
-            attrs[k] = v
+            attrs[k] = if (v.isEmpty() && k.lowercase() in BOOLEAN_HTML_ATTRS) null else v
         }
         for ((k, sig) in node.dynamicAttrs) {
             val v = sig.value
-            if (v != null) attrs[k] = v else attrs.remove(k)
+            if (v != null) {
+                attrs[k] = if (v.isEmpty() && k.lowercase() in BOOLEAN_HTML_ATTRS) null else v
+            } else {
+                attrs.remove(k)
+            }
         }
 
         node.role?.takeIf { it.isNotBlank() }?.let { role ->
@@ -346,8 +359,17 @@ object HtmlRenderer {
             val merged = (existingClasses + node.classes).distinct().joinToString(" ")
             if (merged.isNotBlank()) attrs["class"] = merged
         }
-        if (!isTextarea) {
+        val selectCurrentValue = if (isSelect) node.inputValue?.value else null
+        if (!isTextarea && !isSelect) {
             node.inputValue?.let { attrs["value"] = it.value }
+        }
+        if (isOption && parentSelectValue != null) {
+            val optVal = attrs["value"] ?: node.text?.value
+            if (optVal == parentSelectValue) {
+                attrs["selected"] = null
+            } else {
+                attrs.remove("selected")
+            }
         }
         node.checked?.let { sig ->
             if (sig.value) attrs["checked"] = null else attrs.remove("checked")
@@ -355,7 +377,7 @@ object HtmlRenderer {
         val isButton = lowerTag == "button"
         val guardVerdict = node.guard?.value
         val isDisabled = (node.disabled?.value == true) || (guardVerdict != null && !guardVerdict.isAllowed)
-        if (isButton) {
+        if (isButton || isForm) {
             attrs.remove("disabled")
             if (isDisabled) attrs["aria-disabled"] = "true" else attrs.remove("aria-disabled")
         } else {
@@ -381,8 +403,9 @@ object HtmlRenderer {
         }
 
         val inlineFromAttr = attrs.remove("style")
-        val renderGuardHintWrap = isButton && node.showGuardHint && guardVerdict != null
-        if (renderGuardHintWrap) {
+        val renderButtonGuardHintWrap = isButton && node.showGuardHint && guardVerdict != null
+        val renderFormGuardHint = isForm && node.showGuardHint && guardVerdict != null
+        if (renderButtonGuardHintWrap) {
             sb.append("<span class=\"blok-action-wrap\" data-blok-guard-wrap=\"")
                 .append(escapeAttr(node.id.value)).append('"')
             appendKeyAttr(sb, keyAttr)
@@ -395,7 +418,7 @@ object HtmlRenderer {
         node.boundHandleId?.let { handleId ->
             sb.append(" data-blok-handle=\"").append(escapeAttr(handleId.value)).append('"')
         }
-        if (!renderGuardHintWrap) {
+        if (!renderButtonGuardHintWrap) {
             appendKeyAttr(sb, keyAttr)
         }
 
@@ -434,14 +457,28 @@ object HtmlRenderer {
                 node.text?.let { sb.append(escapeHtml(it.value)) }
             }
             for (child in node.children) {
-                appendNode(sb, child)
+                appendNode(sb, child, parentSelectValue = selectCurrentValue)
+            }
+            if (renderFormGuardHint) {
+                sb.append("<div class=\"blok-guard-hint\" data-blok-guard-for=\"")
+                    .append(escapeAttr(node.id.value)).append('"')
+                when (guardVerdict!!) {
+                    is SimulationVerdict.Blocked -> {
+                        sb.append(" data-blocked=\"true\">")
+                            .append(escapeHtml(guardVerdict.primaryReason))
+                    }
+                    is SimulationVerdict.Allowed -> {
+                        sb.append(" data-blocked=\"false\" hidden>")
+                    }
+                }
+                sb.append("</div>")
             }
             sb.append("</").append(safeTag).append('>')
         }
-        if (renderGuardHintWrap) {
+        if (renderButtonGuardHintWrap) {
             sb.append("<span class=\"blok-guard-hint\" data-blok-guard-for=\"")
                 .append(escapeAttr(node.id.value)).append('"')
-            when (guardVerdict) {
+            when (guardVerdict!!) {
                 is SimulationVerdict.Blocked -> {
                     sb.append(" data-blocked=\"true\">")
                         .append(escapeHtml(guardVerdict.primaryReason))

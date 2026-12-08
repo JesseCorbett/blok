@@ -3,15 +3,18 @@
 package dev.blok.runtime.browser
 
 import dev.blok.BlokInternal
+import dev.blok.contract.SelectedFileMeta
 import dev.blok.runtime.dom.CustomElementHandle
 import dev.blok.runtime.dom.DomElement
 import dev.blok.runtime.dom.WindowAgentApiCallbacks
 import kotlinx.browser.document
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.MessageEvent
 import org.w3c.dom.Node
 import org.w3c.dom.ParentNode
+import org.w3c.dom.events.Event
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
 import kotlin.js.js
@@ -68,6 +71,30 @@ private fun jsHidePopover(target: HTMLElement): Unit =
 
 private fun jsExtractStringOrNull(value: JsAny?): String? =
     js("typeof value === 'string' ? value : null")
+
+private fun jsInputFilesLength(input: HTMLInputElement): Int =
+    js("(input && input.files) ? input.files.length : 0")
+
+private fun jsInputFileName(input: HTMLInputElement, index: Int): String =
+    js("(input && input.files && input.files[index] && input.files[index].name) ? String(input.files[index].name) : ''")
+
+private fun jsInputFileType(input: HTMLInputElement, index: Int): String =
+    js("(input && input.files && input.files[index] && input.files[index].type) ? String(input.files[index].type) : ''")
+
+private fun jsInputFileSize(input: HTMLInputElement, index: Int): Double =
+    js("(input && input.files && input.files[index] && typeof input.files[index].size === 'number') ? input.files[index].size : 0")
+
+private fun jsDropFilesLength(event: Event): Int =
+    js("(event && event.dataTransfer && event.dataTransfer.files) ? event.dataTransfer.files.length : 0")
+
+private fun jsDropFileName(event: Event, index: Int): String =
+    js("(event && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[index] && event.dataTransfer.files[index].name) ? String(event.dataTransfer.files[index].name) : ''")
+
+private fun jsDropFileType(event: Event, index: Int): String =
+    js("(event && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[index] && event.dataTransfer.files[index].type) ? String(event.dataTransfer.files[index].type) : ''")
+
+private fun jsDropFileSize(event: Event, index: Int): Double =
+    js("(event && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[index] && typeof event.dataTransfer.files[index].size === 'number') ? event.dataTransfer.files[index].size : 0")
 
 private fun jsHasCryptoRandomUuid(): Boolean =
     js("typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'")
@@ -298,6 +325,36 @@ object WasmDomAdapter : AbstractWebDomAdapter() {
     }
 
     override fun extractMessageText(event: MessageEvent): String? = jsExtractStringOrNull(event.data)
+
+    override fun extractFilesFromInput(input: HTMLInputElement): List<SelectedFileMeta> {
+        val len = jsInputFilesLength(input)
+        return buildList(len) {
+            for (i in 0 until len) {
+                add(
+                    SelectedFileMeta(
+                        name = jsInputFileName(input, i),
+                        mimeType = jsInputFileType(input, i),
+                        sizeBytes = jsInputFileSize(input, i).toLong(),
+                    ),
+                )
+            }
+        }
+    }
+
+    override fun extractFilesFromDropEvent(event: Event): List<SelectedFileMeta> {
+        val len = jsDropFilesLength(event)
+        return buildList(len) {
+            for (i in 0 until len) {
+                add(
+                    SelectedFileMeta(
+                        name = jsDropFileName(event, i),
+                        mimeType = jsDropFileType(event, i),
+                        sizeBytes = jsDropFileSize(event, i).toLong(),
+                    ),
+                )
+            }
+        }
+    }
 
     override fun installWindowAgentApi(api: WindowAgentApiCallbacks) {
         jsInstallWindowAgentApi(

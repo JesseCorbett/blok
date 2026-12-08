@@ -233,10 +233,18 @@ class BlokSession<Store, I : Any, E : Any>(
         return when (found) {
             is PrimitiveElementNode -> {
                 @Suppress("UNCHECKED_CAST")
-                val intent = found.onClick?.invoke() as? I
+                val intent: I? = when {
+                    found.onClick != null -> found.onClick?.invoke() as? I
+                    found.onSubmit != null -> found.onSubmit?.invoke() as? I
+                    found.onCheckedChange != null -> {
+                        val current = found.checked?.let { sig -> chronicle.readNow { sig.value } } ?: false
+                        found.onCheckedChange?.invoke(!current) as? I
+                    }
+                    else -> null
+                }
                 if (intent != null) dispatchInteractive(intent)
                 else DispatchResponseDto(
-                    accepted = found.onClick != null,
+                    accepted = found.onClick != null || found.onSubmit != null || found.onCheckedChange != null,
                     revision = chronicle.currentRevision.value,
                     intentName = "PrimitiveClick($nodeId)",
                 )
@@ -307,6 +315,7 @@ class BlokSession<Store, I : Any, E : Any>(
                 rawNode.guard?.let { proofs.add(chronicle.explainSignal(it)) }
                 rawNode.text?.let { proofs.add(chronicle.explainSignal(it)) }
                 rawNode.inputValue?.let { proofs.add(chronicle.explainSignal(it)) }
+                rawNode.checked?.let { proofs.add(chronicle.explainSignal(it)) }
                 rawNode.disabled?.let { proofs.add(chronicle.explainSignal(it)) }
             }
             is SemanticIslandNode<*> -> {

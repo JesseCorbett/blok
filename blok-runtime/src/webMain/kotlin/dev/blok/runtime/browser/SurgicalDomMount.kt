@@ -7,6 +7,7 @@ import dev.blok.chronicle.BindingHandle
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.KeyedSignal
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.contract.SelectedFileMeta
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.dom.DomAdapter
 import dev.blok.runtime.dom.DomElement
@@ -138,6 +139,24 @@ interface BrowserDomAdapter : DomAdapter {
      */
     @BlokInternal
     fun extractMessageText(event: MessageEvent): String?
+
+    /**
+     * Extracts metadata-only [SelectedFileMeta] descriptors from a file `<input type="file">` element.
+     *
+     * @param input Target file input element after a `change` event.
+     * @return Ordered list of [SelectedFileMeta] descriptors for the selected files.
+     */
+    @BlokInternal
+    fun extractFilesFromInput(input: HTMLInputElement): List<SelectedFileMeta>
+
+    /**
+     * Extracts metadata-only [SelectedFileMeta] descriptors from a drag-and-drop `drop` [Event].
+     *
+     * @param event Browser `drop` event carrying `dataTransfer.files`.
+     * @return Ordered list of [SelectedFileMeta] descriptors for the dropped files.
+     */
+    @BlokInternal
+    fun extractFilesFromDropEvent(event: Event): List<SelectedFileMeta>
 }
 
 /**
@@ -1145,6 +1164,16 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                 el.appendChild(mountNode(child, scopeHandles))
             }
         }
+        if (lowerTag == "form" && node.guard != null && node.showGuardHint) {
+            val hintEl = (document.createElement("div") as HTMLElement).apply {
+                className = "blok-guard-hint"
+                setAttribute("data-blok-guard-for", node.id.value)
+                hidden = true
+            }
+            el.appendChild(hintEl)
+            bindPrimitiveElement(el, textTargetNode, hintEl, node, scopeHandles)
+            return el
+        }
         if (lowerTag == "button" && node.guard != null && node.showGuardHint) {
             val wrap = document.createElement("span") as HTMLElement
             wrap.className = "blok-action-wrap"
@@ -1187,17 +1216,28 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         } else {
             null
         }
-        val hintEl: HTMLElement? = if (lowerTag == "button" && node.guard != null && node.showGuardHint) {
-            val escapedId = node.id.value.replace("\\", "\\\\").replace("\"", "\\\"")
-            (el.parentElement?.querySelector("[data-blok-guard-for=\"$escapedId\"]") as? HTMLElement)
-                ?: (document.createElement("span") as HTMLElement).also { created ->
-                    created.className = "blok-guard-hint"
-                    created.setAttribute("data-blok-guard-for", node.id.value)
-                    created.hidden = true
-                    el.parentNode?.insertBefore(created, el.nextSibling)
-                }
-        } else {
-            null
+        val hintEl: HTMLElement? = when {
+            lowerTag == "button" && node.guard != null && node.showGuardHint -> {
+                val escapedId = node.id.value.replace("\\", "\\\\").replace("\"", "\\\"")
+                (el.parentElement?.querySelector("[data-blok-guard-for=\"$escapedId\"]") as? HTMLElement)
+                    ?: (document.createElement("span") as HTMLElement).also { created ->
+                        created.className = "blok-guard-hint"
+                        created.setAttribute("data-blok-guard-for", node.id.value)
+                        created.hidden = true
+                        el.parentNode?.insertBefore(created, el.nextSibling)
+                    }
+            }
+            lowerTag == "form" && node.guard != null && node.showGuardHint -> {
+                val escapedId = node.id.value.replace("\\", "\\\\").replace("\"", "\\\"")
+                (el.querySelector("[data-blok-guard-for=\"$escapedId\"]") as? HTMLElement)
+                    ?: (document.createElement("div") as HTMLElement).also { created ->
+                        created.className = "blok-guard-hint"
+                        created.setAttribute("data-blok-guard-for", node.id.value)
+                        created.hidden = true
+                        el.appendChild(created)
+                    }
+            }
+            else -> null
         }
         bindPrimitiveElement(el, textTargetNode, hintEl, node, scopeHandles)
         if (!isVoid) {
@@ -1218,6 +1258,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         val lowerTag = node.tag.trim().lowercase()
         val isVoid = lowerTag in VOID_HTML_TAGS
         val isButton = lowerTag == "button"
+        val isForm = lowerTag == "form"
         val isDialog = lowerTag == "dialog"
         val isDetails = lowerTag == "details"
 
@@ -1269,13 +1310,20 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             }
         }
 
+        node.indeterminate?.let { indSig ->
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.ind.${node.id.value}")) {
+                val isIndeterminate = indSig.value
+                if (el is HTMLInputElement) el.indeterminate = isIndeterminate
+            }
+        }
+
         if (node.disabled != null || node.guard != null) {
             scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.dis.${node.id.value}")) {
                 val explicitDisabled = node.disabled?.value == true
                 val verdict = node.guard?.value
                 val guardBlocked = verdict != null && !verdict.isAllowed
                 val isDisabled = explicitDisabled || guardBlocked
-                if (isButton) {
+                if (isButton || isForm) {
                     updateButtonAriaDisabled(el, isDisabled)
                 } else {
                     updateElementDisabled(el, isDisabled)
@@ -1300,12 +1348,86 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         }
 
         node.onClick?.let { onClick ->
-            addManagedListener(el, "click", scopeHandles) {
+            addManagedListener(el, "click", scopeHandles) { ev ->
+                if (node.interceptSpaNavigation) {
+                    val mouse = ev as? MouseEvent
+                    if (mouse != null && (mouse.metaKey || mouse.ctrlKey || mouse.shiftKey || mouse.altKey || mouse.button.toInt() != 0)) {
+                        return@addManagedListener
+                    }
+                    if (el.getAttribute("target") == "_blank") {
+                        return@addManagedListener
+                    }
+                    ev.preventDefault()
+                }
                 if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") == "true") {
                     announceBlockedAction(el, node.guard)
                     return@addManagedListener
                 }
                 dispatchCallbackResult(onClick())
+            }
+        }
+
+        node.onSubmit?.let { onSubmit ->
+            addManagedListener(el, "submit", scopeHandles) { ev ->
+                ev.preventDefault()
+                val verdict = node.guard?.let { g -> chronicle.readNow { g.value } }
+                val guardBlocked = verdict is SimulationVerdict.Blocked
+                val isBlocked = el.getAttribute("aria-disabled") == "true" || guardBlocked
+                if (isBlocked) {
+                    val reason = (verdict as? SimulationVerdict.Blocked)?.primaryReason
+                        ?: el.getAttribute("aria-description")?.takeIf { it.isNotBlank() }
+                        ?: "Please resolve validation errors before submitting."
+                    announce("Form submission blocked: $reason", assertive = false)
+                    (el.querySelector("[aria-invalid=\"true\"]") as? HTMLElement)?.focus()
+                    return@addManagedListener
+                }
+                dispatchCallbackResult(onSubmit())
+            }
+        }
+
+        node.onCheckedChange?.let { onCheckedChange ->
+            addManagedListener(el, "change", scopeHandles) {
+                if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") == "true") {
+                    return@addManagedListener
+                }
+                val nextChecked = (el as? HTMLInputElement)?.checked ?: false
+                dispatchCallbackResult(onCheckedChange(nextChecked))
+            }
+        }
+
+        node.onFilesSelected?.let { onFilesSelected ->
+            if (el is HTMLInputElement && el.type.equals("file", ignoreCase = true)) {
+                addManagedListener(el, "change", scopeHandles) {
+                    if (el.disabled || el.getAttribute("aria-disabled") == "true") {
+                        return@addManagedListener
+                    }
+                    val metas = dom.extractFilesFromInput(el)
+                    if (metas.isNotEmpty()) {
+                        dispatchCallbackResult(onFilesSelected(metas))
+                    }
+                }
+            } else {
+                addManagedListener(el, "dragover", scopeHandles) { ev ->
+                    if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") == "true") {
+                        return@addManagedListener
+                    }
+                    ev.preventDefault()
+                    el.setAttribute("data-drag-over", "true")
+                }
+                addManagedListener(el, "dragleave", scopeHandles) {
+                    el.removeAttribute("data-drag-over")
+                }
+                addManagedListener(el, "drop", scopeHandles) { ev ->
+                    el.removeAttribute("data-drag-over")
+                    if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") == "true") {
+                        return@addManagedListener
+                    }
+                    ev.preventDefault()
+                    val metas = dom.extractFilesFromDropEvent(ev)
+                    if (metas.isNotEmpty()) {
+                        dispatchCallbackResult(onFilesSelected(metas))
+                    }
+                }
             }
         }
 
