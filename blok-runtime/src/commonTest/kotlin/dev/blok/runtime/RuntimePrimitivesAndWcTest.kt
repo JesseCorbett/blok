@@ -27,7 +27,6 @@ import dev.blok.topology.SemanticIslandManifest
 import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SvgNode
 import dev.blok.topology.SvgShapeNode
-import dev.blok.topology.TextNode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -173,7 +172,7 @@ private fun createPrimWcDefinition(): BlokDefinition<PrimWcStore, PrimWcIntent, 
                                 tag = "summary",
                                 text = constSignal("More info"),
                             ),
-                            TextNode(NodeId("desktop.details.body"), store.title),
+                            PrimitiveElementNode(NodeId("desktop.details.body"), tag = "p", text = store.title),
                         ),
                     ),
                 )

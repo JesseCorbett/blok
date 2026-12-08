@@ -24,7 +24,6 @@ import dev.blok.topology.KeyedListNode
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.SemanticNode
-import dev.blok.topology.TextNode
 import dev.blok.topology.TopologyScope
 import kotlin.math.roundToInt
 
@@ -495,7 +494,14 @@ object BlokMarkupCompiler {
                         if (normalized.isNotEmpty() && (!normalized.isBlank() || insideInlineContainer)) {
                             val textId = NodeId("$pathPrefix.text.${autoIdCounter++}")
                             val signal = compileInterpolatedText(scope, textId, normalized, ast.line, ast.column)
-                            result.add(TextNode(id = textId, text = signal))
+                            result.add(
+                                PrimitiveElementNode(
+                                    id = textId,
+                                    tag = "span",
+                                    text = signal,
+                                    surfaceContext = scope.surfaceContext,
+                                ),
+                            )
                         }
                     }
                     is MarkupAstNode.Element -> {

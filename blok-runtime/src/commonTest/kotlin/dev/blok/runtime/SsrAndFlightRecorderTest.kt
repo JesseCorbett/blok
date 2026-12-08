@@ -18,13 +18,11 @@ import dev.blok.style.SurfaceElevation
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import dev.blok.style.Tone
-import dev.blok.topology.AutocompleteToken
-import dev.blok.topology.DialogCommand
+import dev.blok.chronicle.NodeId
 import dev.blok.topology.KeyboardModel
 import dev.blok.topology.LayoutKind
-import dev.blok.topology.SegmentedOption
+import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.SemanticIslandManifest
-import dev.blok.topology.section
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -130,137 +128,125 @@ private fun createFlightTestDefinition(): BlokDefinition<FlightTestStore, Flight
         themeModeSignal = { it.theme },
         buildTopology = { store ->
             val c = store.chronicle
-            header {
-                row("header.row") {
-                    badge("badge.mode", constSignal("SSR TEST"), constSignal(Tone.Cortex))
-                    dialogInvoker(
-                        id = "btn.open-help",
-                        label = "Open Help",
-                        targetDialogId = "dlg.help",
-                        command = DialogCommand.ShowModal,
-                    )
-                }
-            }
-
-            main(
-                headingId = "main-h1",
-                title = constSignal("Mission <Control>"),
-                subtitle = store.note,
-            ) {
-                section("sec.overview", "Overview") {
-                    splitGrid("grid.stats") {
-                        metricReadout(
-                            id = "metric.tokens",
-                            label = "Tokens",
-                            value = c.computed("ui.tokensVal") { "${store.tokens.value}" },
-                            tone = constSignal(Tone.Accent),
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("sec.overview"),
+                    tag = "section",
+                    children = buildChildNodes {
+                        addNode(PrimitiveElementNode(NodeId("txt.note"), tag = "p", text = store.note))
+                        addNode(
+                            PrimitiveElementNode(
+                                id = NodeId("field.note"),
+                                tag = "input",
+                                staticAttrs = mapOf("type" to "text", "autocomplete" to "off"),
+                                inputValue = store.note,
+                                accessibleLabel = "Mission Note",
+                                interactive = true,
+                                onInput = { FlightTestIntent.SetNote(it) },
+                            ),
                         )
-                        progressMeter(
-                            id = "prog.tokens",
-                            label = "Allocation",
-                            current = c.computed("ui.progCur") { store.tokens.value.toDouble() },
-                            max = constSignal(100.0),
-                            valueText = c.computed("ui.progTxt") { "${store.tokens.value}/100" },
+                        addNode(
+                            PrimitiveElementNode(
+                                id = NodeId("field.delta"),
+                                tag = "input",
+                                staticAttrs = mapOf("type" to "range", "min" to "0", "max" to "100", "step" to "5"),
+                                inputValue = c.computed("ui.tokStr") { store.tokens.value.toString() },
+                                accessibleLabel = "Token Level",
+                                interactive = true,
+                                onChange = { raw ->
+                                    FlightTestIntent.AddTokens((raw.toIntOrNull() ?: 0) - store.tokens.currentUntracked())
+                                },
+                            ),
                         )
-                    }
-
-                    textField(
-                        id = "field.note",
-                        label = "Mission Note",
-                        value = store.note,
-                        autocomplete = AutocompleteToken.Off,
-                        hint = "Enter mission note",
-                        onInput = { FlightTestIntent.SetNote(it) },
-                    )
-
-                    rangeField(
-                        id = "field.delta",
-                        label = "Token Level",
-                        value = store.tokens,
-                        min = 0,
-                        max = 100,
-                        step = 5,
-                        onChange = { FlightTestIntent.AddTokens(it - store.tokens.currentUntracked()) },
-                    )
-
-                    segmentedChoice(
-                        id = "choice.theme",
-                        groupLabel = "Color Theme",
-                        selected = store.theme,
-                        options = listOf(
-                            SegmentedOption(ThemeMode.Dark, "Dark"),
-                            SegmentedOption(ThemeMode.Light, "Light"),
-                        ),
-                        onSelect = { FlightTestIntent.ToggleTheme },
-                    )
-
-                    row("row.actions") {
-                        actionTrigger("btn.ready", "Mark Ready", tone = Tone.Success) {
-                            FlightTestIntent.ToggleReady
-                        }
-                        actionTrigger("btn.deploy", "Deploy Release", tone = Tone.Accent) {
-                            FlightTestIntent.Deploy
-                        }
-                        inlinePopover(
-                            invokerId = "btn.pop",
-                            popoverId = "pop.info",
-                            invokerLabel = "Info",
-                            popoverAccessibleLabel = "Diagnostic info",
-                        ) {
-                            text("txt.pop", "Diagnostic snapshot")
-                        }
-                    }
-
-                    showWhen("cond.ready", store.ready) {
-                        text("txt.ready", "System ready for deployment")
-                    }
-
-                    semanticIsland(
-                        id = "island.telemetry",
-                        manifest = SemanticIslandManifest(
-                            islandType = "sparkline",
-                            role = "region",
-                            accessibleName = constSignal("Token Sparkline"),
-                            keyboardModel = KeyboardModel.None,
-                        ),
-                        props = store.tokens,
-                        summaryText = c.computed("ui.islandSummary") { "Tokens=${store.tokens.value}" },
-                        modifier = StyleModifier.Empty.padding(SpaceToken.Md).elevation(SurfaceElevation.Surface2),
-                    )
-                }
-
-                section("sec.items", "Workstreams") {
-                    keyedEach(
-                        id = "list.items",
-                        items = store.items,
-                        keyOf = { it.key },
-                        layout = LayoutKind.AutoCardSubgrid,
-                    ) { key, itemSig ->
-                        subgridCard(
-                            id = "card.$key",
-                            title = c.computed("card.$key.title") { itemSig.value.label },
-                            body = {
-                                text("card.$key.body", c.computed("card.$key.b") { "Item $key" })
-                            },
-                            actions = {
-                                actionTrigger(
-                                    id = "card.$key.act",
-                                    label = constSignal("Ping $key"),
-                                    accessibleName = constSignal("Ping $key"),
-                                ) { FlightTestIntent.ToggleReady }
-                            },
+                        addNode(
+                            PrimitiveElementNode(
+                                id = NodeId("btn.ready"),
+                                tag = "button",
+                                staticAttrs = mapOf("type" to "button"),
+                                text = constSignal("Mark Ready"),
+                                accessibleLabel = "Mark Ready",
+                                interactive = true,
+                                guard = guardFor("btn.ready") { FlightTestIntent.ToggleReady },
+                                onClick = { FlightTestIntent.ToggleReady },
+                            ),
                         )
-                    }
-                }
-            }
-
-            footer {
-                text("footer.txt", "Blok SSR Test Footer", subtle = true)
-            }
-
-            modalDialog(id = "dlg.help", title = constSignal("Help Dialog")) {
-                text("dlg.body", "Modal body text")
-            }
+                        addNode(
+                            PrimitiveElementNode(
+                                id = NodeId("btn.deploy"),
+                                tag = "button",
+                                staticAttrs = mapOf("type" to "button"),
+                                text = constSignal("Deploy Release"),
+                                accessibleLabel = "Deploy Release",
+                                interactive = true,
+                                guard = guardFor("btn.deploy") { FlightTestIntent.Deploy },
+                                onClick = { FlightTestIntent.Deploy },
+                            ),
+                        )
+                        addNode(
+                            PrimitiveElementNode(
+                                id = NodeId("pop.info"),
+                                tag = "div",
+                                staticAttrs = mapOf("popover" to "auto"),
+                                accessibleLabel = "Diagnostic info",
+                                children = listOf(
+                                    PrimitiveElementNode(NodeId("txt.pop"), tag = "p", text = constSignal("Diagnostic snapshot")),
+                                ),
+                            ),
+                        )
+                        whenTrue("cond.ready", store.ready) {
+                            addNode(PrimitiveElementNode(NodeId("txt.ready"), tag = "p", text = constSignal("System ready for deployment")))
+                        }
+                        island(
+                            id = "island.telemetry",
+                            manifest = SemanticIslandManifest(
+                                islandType = "sparkline",
+                                role = "region",
+                                accessibleName = constSignal("Token Sparkline"),
+                                keyboardModel = KeyboardModel.None,
+                            ),
+                            props = store.tokens,
+                            summaryText = c.computed("ui.islandSummary") { "Tokens=${store.tokens.value}" },
+                            modifier = StyleModifier.Empty.padding(SpaceToken.Md).elevation(SurfaceElevation.Surface2),
+                        )
+                    },
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("sec.items"),
+                    tag = "section",
+                    children = buildChildNodes {
+                        keyedList(
+                            id = "list.items",
+                            items = store.items,
+                            keyOf = { it.key },
+                            layout = LayoutKind.AutoCardSubgrid,
+                        ) { key, itemSig ->
+                            addNode(
+                                PrimitiveElementNode(
+                                    id = NodeId("card.$key"),
+                                    tag = "article",
+                                    children = listOf(
+                                        PrimitiveElementNode(NodeId("card.$key.title"), tag = "h3", text = c.computed("card.$key.title") { itemSig.value.label }),
+                                        PrimitiveElementNode(NodeId("card.$key.body"), tag = "p", text = c.computed("card.$key.b") { "Item $key" }),
+                                    ),
+                                ),
+                            )
+                        }
+                    },
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("dlg.help"),
+                    tag = "dialog",
+                    staticAttrs = mapOf("closedby" to "any"),
+                    accessibleLabel = "Help Dialog",
+                    children = listOf(
+                        PrimitiveElementNode(NodeId("dlg.body"), tag = "p", text = constSignal("Modal body text")),
+                    ),
+                ),
+            )
         },
     )
 }
@@ -294,20 +280,17 @@ class SsrAndFlightRecorderTest {
         // Semantic landmarks, controls, and data-blok-node / data-blok-key attributes
         assertTrue(html.contains("<div id=\"blok-app\">"))
         assertTrue(html.contains("<div class=\"blok-shell\" data-blok-root=\"blok.ssr.flight.test\">"))
-        assertTrue(html.contains("<header class=\"blok-header\" data-blok-node=\"landmark.header\">"))
         assertTrue(html.contains("<main class=\"blok-main\" data-blok-node=\"landmark.main\">"))
-        assertTrue(html.contains("<h1 id=\"main-h1\" class=\"blok-h1\" tabindex=\"-1\">Mission &lt;Control&gt;</h1>"))
-        assertTrue(html.contains("<section class=\"blok-section\" data-blok-node=\"sec.overview\">"))
-        assertTrue(html.contains("<article class=\"blok-subgrid-card\" data-blok-node=\"card.alpha\""))
+        assertTrue(html.contains("<h1 id=\"blok-main-heading\" class=\"blok-h1\" tabindex=\"-1\">SSR &amp; Flight &lt;Title&gt;</h1>"))
+        assertTrue(html.contains("<section data-blok-node=\"sec.overview\""))
+        assertTrue(html.contains("<article data-blok-node=\"card.alpha\""))
         assertTrue(html.contains("data-blok-key=\"alpha\""))
         assertTrue(html.contains("data-blok-key=\"beta\""))
-        assertTrue(html.contains("<progress id=\"prog-prog.tokens\""))
-        assertTrue(html.contains("<button type=\"button\" id=\"btn.deploy\""))
-        assertTrue(html.contains("<input id=\"input-field.note\""))
-        assertTrue(html.contains("<input id=\"range-field.delta\" type=\"range\""))
-        assertTrue(html.contains("<dialog id=\"dlg.help\" class=\"blok-dialog\" data-blok-node=\"dlg.help\""))
+        assertTrue(html.contains("<button data-blok-node=\"btn.deploy\""))
+        assertTrue(html.contains("<input data-blok-node=\"field.note\""))
+        assertTrue(html.contains("<input data-blok-node=\"field.delta\""))
+        assertTrue(html.contains("<dialog data-blok-node=\"dlg.help\""))
         assertTrue(html.contains("popover=\"auto\""))
-        assertTrue(html.contains("<footer class=\"blok-footer\" data-blok-node=\"landmark.footer\">"))
         assertTrue(html.contains("id=\"blok-live-polite\""))
         assertTrue(html.contains("id=\"blok-live-assertive\""))
 

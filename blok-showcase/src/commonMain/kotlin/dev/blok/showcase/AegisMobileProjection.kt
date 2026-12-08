@@ -29,10 +29,11 @@ import dev.blok.style.Rem
 import dev.blok.style.Space
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceTone
+import dev.blok.chronicle.NodeId
 import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeMode
-import dev.blok.style.Tone
-import dev.blok.topology.DocumentBuilder
+import dev.blok.topology.PrimitiveElementNode
+import dev.blok.topology.TopologyScope
 
 /**
  * Thumb-friendly single-column mobile projection for **Aegis Mission Control**
@@ -42,39 +43,38 @@ import dev.blok.topology.DocumentBuilder
  * native `<details>` disclosures via [accordionGroup], a compact [statStrip], and a sticky
  * [bottomActionBar] bound to the exact same [AegisContract] handles as Desktop and Markup.
  */
-internal fun DocumentBuilder<AegisIntent>.buildAegisMobileProjection(
+internal fun TopologyScope.buildAegisMobileProjection(
     store: AegisStore,
     contract: AegisContract,
 ) {
     val chronicle = store.chronicle
     val comfortable = StyleModifier.Empty.density(TargetDensity.Comfortable)
 
-    header {
-        row("mobile.header.row", modifier = comfortable) {
-            statusBadge(
-                id = "mobile.badge.env",
-                label = chronicle.computed("mobile.envBadge") { "AEGIS • ${store.environment.value.name.uppercase()}" },
-                tone = BadgeTone.Info,
-            )
-            actionTrigger(
-                id = "mobile.action.toggle-theme",
-                label = chronicle.computed("mobile.themeBtn") {
+    row(id = "mobile.header.row", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between, tag = "header", modifier = comfortable) {
+        statusBadge(
+            id = "mobile.badge.env",
+            label = chronicle.computed("mobile.envBadge") { "AEGIS • ${store.environment.value.name.uppercase()}" },
+            tone = BadgeTone.Info,
+        )
+        addNode(
+            PrimitiveElementNode(
+                id = NodeId("mobile.action.toggle-theme"),
+                tag = "button",
+                classes = listOf("blok-prim-button", "blok-prim-button-secondary"),
+                staticAttrs = mapOf("type" to "button"),
+                text = chronicle.computed("mobile.themeBtn") {
                     if (store.themeMode.value == ThemeMode.Dark) "Light Mode" else "Dark Mode"
                 },
-                accessibleName = chronicle.computed("mobile.themeAcc") {
-                    if (store.themeMode.value == ThemeMode.Dark) "Switch to Light Mode" else "Switch to Dark Mode"
-                },
-                tone = constSignal(Tone.Neutral),
-                showGuardHint = false,
-            ) { AegisIntent.ToggleTheme }
-        }
+                accessibleLabel = "Toggle mobile theme mode",
+                interactive = true,
+                onClick = { AegisIntent.ToggleTheme },
+                surfaceContext = surfaceContext,
+                modifier = comfortable,
+            ),
+        )
     }
 
-    main(
-        id = "mobile.main",
-        title = constSignal("Aegis Mobile Control"),
-        subtitle = constSignal("Comfortable touch layout sharing the live MVCC Chronicle & AegisContract."),
-    ) {
+    run {
         containerBox(
             id = "mobile.container",
             containerName = "aegis-mobile",
@@ -266,14 +266,12 @@ internal fun DocumentBuilder<AegisIntent>.buildAegisMobileProjection(
         }
     }
 
-    footer {
-        row("mobile.footer.row") {
-            text(
-                id = "mobile.footer.note",
-                literal = "Mobile Projection • TargetDensity.Comfortable (44px) • Shared Chronicle",
-                subtle = true,
-                mono = true,
-            )
-        }
+    row(id = "mobile.footer.row", gap = Space.Sm, tag = "footer") {
+        text(
+            id = "mobile.footer.note",
+            content = "Mobile Projection • TargetDensity.Comfortable (44px) • Shared Chronicle",
+            tone = TextTone.Secondary,
+            emphasis = TextEmphasis.Code,
+        )
     }
 }

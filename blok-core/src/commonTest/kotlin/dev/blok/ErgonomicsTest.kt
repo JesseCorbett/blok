@@ -13,7 +13,6 @@ import dev.blok.spec.IncompleteIntentCoverageException
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import dev.blok.style.Tone
-import dev.blok.topology.section
 import kotlinx.serialization.Serializable
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -272,16 +271,17 @@ class ErgonomicsTest {
             titleSignal = { constSignal("Ergonomics Test") },
             themeModeSignal = { it.themeMode },
             buildTopology = { _ ->
-                main(title = constSignal("Ergonomics")) {
-                    section("sec.main", "Controls") {
-                        actionTrigger(
-                            id = "btn.toggle-theme",
-                            label = "Toggle Theme",
-                            accessibleName = "Toggle theme mode",
-                            tone = Tone.Accent,
-                        ) { ErgonomicIntent.ToggleTheme }
-                    }
-                }
+                addNode(
+                    dev.blok.topology.PrimitiveElementNode(
+                        id = dev.blok.chronicle.NodeId("btn.toggle-theme"),
+                        tag = "button",
+                        text = constSignal("Toggle Theme"),
+                        accessibleLabel = "Toggle theme mode",
+                        interactive = true,
+                        guard = guardFor("btn.toggle-theme") { ErgonomicIntent.ToggleTheme },
+                        onClick = { ErgonomicIntent.ToggleTheme },
+                    ),
+                )
             },
         )
 

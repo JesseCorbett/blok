@@ -9,38 +9,19 @@ import dev.blok.style.SurfaceContext
 import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeSpec
 import dev.blok.style.contrastLc
+import dev.blok.topology.ConditionalNode
+import dev.blok.topology.DocumentRootNode
+import dev.blok.topology.KeyedListNode
+import dev.blok.topology.KeyboardModel
+import dev.blok.topology.PrimitiveElementNode
+import dev.blok.topology.RawHtmlNode
+import dev.blok.topology.SemanticIslandNode
+import dev.blok.topology.SemanticNode
+import dev.blok.topology.SvgNode
+import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
-import dev.blok.topology.ActionTriggerNode
-import dev.blok.topology.BadgeNode
-import dev.blok.topology.CodeSnippetNode
-import dev.blok.topology.ConditionalNode
-import dev.blok.topology.DialogInvokerNode
-import dev.blok.topology.DocumentRootNode
-import dev.blok.topology.FooterLandmarkNode
-import dev.blok.topology.HeaderLandmarkNode
-import dev.blok.topology.KeyedListNode
-import dev.blok.topology.KeyboardModel
-import dev.blok.topology.LayoutContainerNode
-import dev.blok.topology.MainLandmarkNode
-import dev.blok.topology.MetricCardNode
-import dev.blok.topology.ModalDialogNode
-import dev.blok.topology.PopoverInvokerNode
-import dev.blok.topology.PopoverNode
-import dev.blok.topology.PrimitiveElementNode
-import dev.blok.topology.ProgressMeterNode
-import dev.blok.topology.RangeFieldNode
-import dev.blok.topology.RawHtmlNode
-import dev.blok.topology.SectionNode
-import dev.blok.topology.SegmentedChoiceNode
-import dev.blok.topology.SemanticIslandNode
-import dev.blok.topology.SemanticNode
-import dev.blok.topology.SubgridCardNode
-import dev.blok.topology.SvgNode
-import dev.blok.topology.TextFieldNode
-import dev.blok.topology.TextNode
-import kotlinx.serialization.Serializable
 
 @Serializable
 enum class AuditSeverity {
@@ -88,8 +69,8 @@ typealias AuditReport = SemanticAuditReport
 
 /**
  * Evaluates a [DocumentRootNode] at the current [Chronicle] revision and proves
- * structural accessibility, WCAG Label-in-Name, disambiguated action names,
- * heading sequence, form label contracts, target sizes, and OKLCH contrast ratios.
+ * structural accessibility, contract handle completeness, island keyboard contracts,
+ * heading sequence, target sizes, and OKLCH/APCA contrast ratios.
  */
 object SemanticAuditor {
 
@@ -99,122 +80,32 @@ object SemanticAuditor {
         targetDensity: TargetDensity = TargetDensity.Standard,
     ): EvaluatedSemanticNode {
         return chronicle.readNow {
-            val docChildren = mutableListOf<EvaluatedSemanticNode>()
-            root.header?.let { h ->
-                docChildren.add(
-                    EvaluatedSemanticNode(
-                        id = h.id.value,
-                        kind = "HeaderLandmark",
-                        role = "banner",
-                        children = h.children.flatMap { evalNode(it, targetDensity) },
-                    ),
-                )
-            }
-            docChildren.add(
-                EvaluatedSemanticNode(
-                    id = root.main.id.value,
-                    kind = "MainLandmark",
-                    role = "main",
-                    label = root.main.title.value,
-                    headingRank = 1,
-                    children = root.main.children.flatMap { evalNode(it, targetDensity) },
-                ),
-            )
-            root.footer?.let { f ->
-                docChildren.add(
-                    EvaluatedSemanticNode(
-                        id = f.id.value,
-                        kind = "FooterLandmark",
-                        role = "contentinfo",
-                        children = f.children.flatMap { evalNode(it, targetDensity) },
-                    ),
-                )
-            }
-            for (dialog in root.dialogs) {
-                val isOpen = dialog.openWhen?.value ?: false
-                docChildren.add(
-                    EvaluatedSemanticNode(
-                        id = dialog.id.value,
-                        kind = "ModalDialog",
-                        role = "dialog",
-                        label = dialog.title.value,
-                        accessibleName = dialog.title.value,
-                        valueText = if (isOpen) "open" else "closed",
-                        children = if (isOpen) dialog.children.flatMap { evalNode(it, targetDensity) } else emptyList(),
-                    ),
-                )
-            }
-            for (popover in root.popovers) {
-                docChildren.add(
-                    EvaluatedSemanticNode(
-                        id = popover.id.value,
-                        kind = "PopoverSurface",
-                        role = "region",
-                        accessibleName = popover.accessibleLabel,
-                        children = popover.children.flatMap { evalNode(it, targetDensity) },
-                    ),
-                )
-            }
             EvaluatedSemanticNode(
                 id = root.id.value,
                 kind = "Document",
                 role = "document",
                 label = root.title.value,
                 valueText = root.themeMode.value.name,
-                children = docChildren,
+                children = root.children.flatMap { evalNode(it, targetDensity) },
             )
         }
     }
 
-    private fun dev.blok.chronicle.ReadScope.evalNode(
+    private fun ReadScope.evalNode(
         node: SemanticNode,
         targetDensity: TargetDensity,
     ): List<EvaluatedSemanticNode> {
         return when (node) {
-            is DocumentRootNode -> emptyList()
-            is dev.blok.topology.HeaderLandmarkNode -> emptyList()
-            is dev.blok.topology.MainLandmarkNode -> emptyList()
-            is dev.blok.topology.FooterLandmarkNode -> emptyList()
-            is ModalDialogNode -> emptyList()
-            is PopoverNode -> emptyList()
-            is SectionNode -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "Section",
-                    role = "section",
-                    label = node.heading.value,
-                    headingRank = node.headingLevel,
-                    children = node.children.flatMap { evalNode(it, targetDensity) },
-                ),
-            )
-            is LayoutContainerNode -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "Layout:${node.kind.name}",
-                    role = if (node.kind == dev.blok.topology.LayoutKind.SearchLandmark) "search" else "group",
-                    children = node.children.flatMap { evalNode(it, targetDensity) },
-                ),
-            )
-            is SubgridCardNode -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "SubgridCard",
-                    role = "article",
-                    label = node.title.value,
-                    headingRank = node.headingLevel,
-                    tone = node.tone.value.name,
-                    children = (node.headerBadges + node.body + node.actions).flatMap { evalNode(it, targetDensity) },
-                ),
-            )
+            is DocumentRootNode -> node.children.flatMap { evalNode(it, targetDensity) }
             is KeyedListNode<*> -> {
                 @Suppress("UNCHECKED_CAST")
                 val typed = node as KeyedListNode<Any?>
                 val list = typed.items.value
-                val rendered = list.map { item ->
+                val rendered = list.flatMap { item ->
                     val key = typed.keyOf(item)
                     val built = typed.renderItem(key, dev.blok.chronicle.constSignal(item))
                     evalNode(built, targetDensity)
-                }.flatten()
+                }
                 listOf(
                     EvaluatedSemanticNode(
                         id = node.id.value,
@@ -222,140 +113,6 @@ object SemanticAuditor {
                         role = "list",
                         valueText = "${list.size} items",
                         children = rendered,
-                    ),
-                )
-            }
-            is TextNode -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "Text",
-                    role = "text",
-                    valueText = node.text.value,
-                ),
-            )
-            is BadgeNode -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "Badge",
-                    role = "status",
-                    valueText = node.text.value,
-                    tone = node.tone.value.name,
-                ),
-            )
-            is MetricCardNode -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "MetricReadout",
-                    role = "group",
-                    label = node.label,
-                    valueText = node.value.value,
-                    tone = node.tone.value.name,
-                ),
-            )
-            is ProgressMeterNode -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "ProgressMeter",
-                    role = "progressbar",
-                    label = node.label,
-                    accessibleName = node.label,
-                    valueText = node.valueText.value,
-                    tone = node.tone.value.name,
-                ),
-            )
-            is CodeSnippetNode -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "CodeSnippet",
-                    role = "region",
-                    label = node.caption,
-                    accessibleName = node.caption,
-                    valueText = node.code.value,
-                ),
-            )
-            is ActionTriggerNode<*> -> {
-                val verdict = node.guard.value
-                val lbl = node.label.value
-                val accName = node.accessibleName.value
-                listOf(
-                    EvaluatedSemanticNode(
-                        id = node.id.value,
-                        kind = "ActionTrigger",
-                        role = "button",
-                        label = lbl,
-                        accessibleName = accName,
-                        disabled = !verdict.isAllowed,
-                        guardReason = (verdict as? SimulationVerdict.Blocked)?.primaryReason,
-                        predictedImpact = (verdict as? SimulationVerdict.Allowed)?.summary,
-                        tone = node.tone.value.name,
-                        minTargetPx = targetDensity.minTargetPx,
-                    ),
-                )
-            }
-            is DialogInvokerNode -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "DialogInvoker",
-                    role = "button",
-                    label = node.label.value,
-                    accessibleName = node.accessibleName.value,
-                    tone = node.tone.value.name,
-                    minTargetPx = targetDensity.minTargetPx,
-                ),
-            )
-            is PopoverInvokerNode -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "PopoverInvoker",
-                    role = "button",
-                    label = node.label.value,
-                    accessibleName = node.accessibleName.value,
-                    tone = node.tone.value.name,
-                    minTargetPx = targetDensity.minTargetPx,
-                ),
-            )
-            is TextFieldNode<*> -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "TextField",
-                    role = if (node.isSearch) "searchbox" else "textbox",
-                    label = node.label,
-                    accessibleName = node.label,
-                    valueText = node.value.value,
-                    minTargetPx = targetDensity.minTargetPx,
-                ),
-            )
-            is RangeFieldNode<*> -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "RangeField",
-                    role = "slider",
-                    label = node.label,
-                    accessibleName = node.label,
-                    valueText = node.value.value.toString(),
-                    minTargetPx = targetDensity.minTargetPx,
-                ),
-            )
-            is SegmentedChoiceNode<*, *> -> {
-                val selected = node.selected.value
-                listOf(
-                    EvaluatedSemanticNode(
-                        id = node.id.value,
-                        kind = "SegmentedChoice",
-                        role = "group",
-                        label = node.groupLabel,
-                        accessibleName = node.groupLabel,
-                        children = node.options.map { opt ->
-                            EvaluatedSemanticNode(
-                                id = "${node.id.value}.${opt.label.lowercase().replace(" ", "-")}",
-                                kind = "ChoiceOption",
-                                role = "button",
-                                label = opt.label,
-                                accessibleName = opt.accessibleName,
-                                valueText = if (opt.value == selected) "pressed" else "unpressed",
-                                minTargetPx = targetDensity.minTargetPx,
-                            )
-                        },
                     ),
                 )
             }
@@ -379,6 +136,9 @@ object SemanticAuditor {
                 val resolvedText = node.text?.value ?: node.inputValue?.value
                 val resolvedAccName = resolvePrimitiveAccessibleName(node)
                 val inferredRole = node.role ?: inferPrimitiveRole(node)
+                val verdict = node.guard?.value
+                val isDisabled = (node.disabled?.value ?: false) || (verdict != null && !verdict.isAllowed)
+                val headingRank = parseHeadingRank(node.tag)
                 listOf(
                     EvaluatedSemanticNode(
                         id = node.id.value,
@@ -387,7 +147,11 @@ object SemanticAuditor {
                         label = resolvedText,
                         accessibleName = resolvedAccName,
                         valueText = resolvedText,
-                        disabled = node.disabled?.value ?: false,
+                        headingRank = headingRank,
+                        disabled = isDisabled,
+                        guardReason = (verdict as? SimulationVerdict.Blocked)?.primaryReason,
+                        predictedImpact = (verdict as? SimulationVerdict.Allowed)?.summary,
+                        tone = node.surfaceContext?.tone?.name,
                         minTargetPx = if (isPrimitiveInteractive(node)) targetDensity.minTargetPx else null,
                         children = node.children.flatMap { evalNode(it, targetDensity) },
                     ),
@@ -413,6 +177,16 @@ object SemanticAuditor {
         }
     }
 
+    private fun parseHeadingRank(tag: String): Int? = when (tag.lowercase()) {
+        "h1" -> 1
+        "h2" -> 2
+        "h3" -> 3
+        "h4" -> 4
+        "h5" -> 5
+        "h6" -> 6
+        else -> null
+    }
+
     private fun ReadScope.resolvePrimitiveAccessibleName(node: PrimitiveElementNode): String? {
         node.accessibleLabel?.takeIf { it.isNotBlank() }?.let { return it }
         node.staticAttrs["aria-label"]?.takeIf { it.isNotBlank() }?.let { return it }
@@ -424,13 +198,9 @@ object SemanticAuditor {
 
     private fun ReadScope.findFirstDescendantText(nodes: List<SemanticNode>): String? {
         for (child in nodes) {
-            when (child) {
-                is TextNode -> child.text.value.takeIf { it.isNotBlank() }?.let { return it }
-                is PrimitiveElementNode -> {
-                    child.text?.value?.takeIf { it.isNotBlank() }?.let { return it }
-                    findFirstDescendantText(child.children)?.let { return it }
-                }
-                else -> Unit
+            if (child is PrimitiveElementNode) {
+                child.text?.value?.takeIf { it.isNotBlank() }?.let { return it }
+                findFirstDescendantText(child.children)?.let { return it }
             }
         }
         return null
@@ -461,6 +231,10 @@ object SemanticAuditor {
         "textarea" -> "textbox"
         "img" -> "img"
         "dialog" -> "dialog"
+        "main" -> "main"
+        "header" -> "banner"
+        "footer" -> "contentinfo"
+        "nav" -> "navigation"
         else -> "generic"
     }
 
@@ -484,11 +258,11 @@ object SemanticAuditor {
             scopeId: String,
         ) {
             totalNodes++
-            if (node.kind == "MainLandmark") mainCount++
+            if (node.role == "main") mainCount++
 
-            val nodeScopeId = when (node.kind) {
-                "ModalDialog" -> "dialog:${node.id}"
-                "PopoverSurface" -> "popover:${node.id}"
+            val nodeScopeId = when {
+                node.role == "dialog" -> "dialog:${node.id}"
+                node.kind == "Primitive:popover" || node.role == "region" && node.id.startsWith("pop.") -> "popover:${node.id}"
                 else -> scopeId
             }
 
@@ -519,22 +293,9 @@ object SemanticAuditor {
                     )
                 }
                 val interactiveIslandRoles = setOf(
-                    "button",
-                    "slider",
-                    "tablist",
-                    "listbox",
-                    "grid",
-                    "application",
-                    "textbox",
-                    "searchbox",
-                    "combobox",
-                    "checkbox",
-                    "radio",
-                    "switch",
-                    "tab",
-                    "menuitem",
-                    "tree",
-                    "treegrid",
+                    "button", "slider", "tablist", "listbox", "grid", "application",
+                    "textbox", "searchbox", "combobox", "checkbox", "radio", "switch",
+                    "tab", "menuitem", "tree", "treegrid",
                 )
                 if (node.role.trim().lowercase() in interactiveIslandRoles &&
                     node.keyboardModel == KeyboardModel.None.name
@@ -547,59 +308,24 @@ object SemanticAuditor {
                         ),
                     )
                 }
-            }
-
-            val isPrimitive = node.kind.startsWith("Primitive:")
-            val isStandardInteractive = !isPrimitive && node.role in setOf("button", "textbox", "searchbox", "slider")
-            val isInteractive = isStandardInteractive ||
-                (isIsland && node.keyboardModel != null && node.keyboardModel != KeyboardModel.None.name)
-            if (isInteractive || isIsland) {
-                if (isInteractive) interactiveNodes++
                 val acc = node.accessibleName?.trim().orEmpty()
                 if (acc.isBlank()) {
                     violations.add(
                         AuditViolation(
                             ruleId = "a11y.accessible-names",
                             nodeId = node.id,
-                            message = "${if (isIsland) "SemanticIsland" else "Interactive node"} '${node.id}' (${node.role}) has a blank accessible name.",
+                            message = "SemanticIsland '${node.id}' (${node.role}) has a blank accessible name.",
                         ),
                     )
                 }
-                val visibleLabel = node.label?.trim().orEmpty()
-                if (visibleLabel.isNotEmpty() && !acc.contains(visibleLabel, ignoreCase = true)) {
-                    violations.add(
-                        AuditViolation(
-                            ruleId = "a11y.label-in-name",
-                            nodeId = node.id,
-                            message = "WCAG 2.5.3 Label in Name violation: visible label '$visibleLabel' is not contained in accessibleName '$acc'.",
-                        ),
-                    )
+                if (node.keyboardModel != null && node.keyboardModel != KeyboardModel.None.name) {
+                    interactiveNodes++
                 }
-                val measured = measuredTargets[node.id]
-                if (measured != null) {
-                    val minSide = min(measured.first, measured.second)
-                    if (minSide < 24.0) {
-                        violations.add(
-                            AuditViolation(
-                                ruleId = "visual.target-size",
-                                nodeId = node.id,
-                                message = "Measured interactive target size ${measured.first}x${measured.second}px (min=${minSide}px) is below WCAG 2.5.8 minimum 24px.",
-                            ),
-                        )
-                    }
-                } else {
-                    val targetPx = node.minTargetPx ?: theme.targetDensity.minTargetPx
-                    if (targetPx < 24) {
-                        violations.add(
-                            AuditViolation(
-                                ruleId = "visual.target-size",
-                                nodeId = node.id,
-                                message = "Interactive target size ${targetPx}px is below WCAG 2.5.8 minimum 24px.",
-                            ),
-                        )
-                    }
-                }
-                if (node.role == "button" && acc.isNotBlank()) {
+            }
+
+            if (node.role == "button" && !isIsland) {
+                val acc = node.accessibleName?.trim().orEmpty()
+                if (acc.isNotBlank()) {
                     val seenInScope = seenButtonsByScope.getOrPut(nodeScopeId) { mutableMapOf() }
                     val existing = seenInScope[acc.lowercase()]
                     if (existing != null && existing != node.id) {
@@ -616,20 +342,43 @@ object SemanticAuditor {
                 }
             }
 
-            val childInDialog = insideDialog || node.kind == "ModalDialog"
+            val measured = measuredTargets[node.id]
+            if (measured != null) {
+                val minSide = min(measured.first, measured.second)
+                if (minSide < 24.0) {
+                    violations.add(
+                        AuditViolation(
+                            ruleId = "visual.target-size",
+                            nodeId = node.id,
+                            message = "Measured interactive target size ${measured.first}x${measured.second}px (min=${minSide}px) is below WCAG 2.5.8 minimum 24px.",
+                        ),
+                    )
+                }
+            } else if (node.minTargetPx != null && node.minTargetPx < 24) {
+                violations.add(
+                    AuditViolation(
+                        ruleId = "visual.target-size",
+                        nodeId = node.id,
+                        message = "Interactive target size ${node.minTargetPx}px is below WCAG 2.5.8 minimum 24px.",
+                    ),
+                )
+            }
+
+            val childInDialog = insideDialog || node.role == "dialog"
             for (child in node.children) {
-                walk(child, currentHeading, childInDialog, nodeScopeId)
+                val childScope = if (node.kind == "KeyedList") "list-item:${child.id}" else nodeScopeId
+                walk(child, currentHeading, childInDialog, childScope)
             }
         }
 
         walk(tree, lastHeadingRank = 0, insideDialog = false, scopeId = "main")
 
-        if (mainCount != 1) {
+        if (mainCount > 1) {
             violations.add(
                 AuditViolation(
                     ruleId = "a11y.single-main",
                     nodeId = root.id.value,
-                    message = "Expected exactly 1 <main> landmark, found $mainCount.",
+                    message = "Expected at most 1 <main> landmark, found $mainCount.",
                 ),
             )
         }
@@ -666,25 +415,7 @@ object SemanticAuditor {
 
             fun auditRawNode(node: SemanticNode) {
                 when (node) {
-                    is DocumentRootNode -> {
-                        node.header?.let { auditRawNode(it) }
-                        auditRawNode(node.main)
-                        node.footer?.let { auditRawNode(it) }
-                        node.dialogs.forEach { auditRawNode(it) }
-                        node.popovers.forEach { auditRawNode(it) }
-                    }
-                    is HeaderLandmarkNode -> node.children.forEach { auditRawNode(it) }
-                    is MainLandmarkNode -> node.children.forEach { auditRawNode(it) }
-                    is FooterLandmarkNode -> node.children.forEach { auditRawNode(it) }
-                    is SectionNode -> node.children.forEach { auditRawNode(it) }
-                    is LayoutContainerNode -> node.children.forEach { auditRawNode(it) }
-                    is SubgridCardNode -> {
-                        node.headerBadges.forEach { auditRawNode(it) }
-                        node.body.forEach { auditRawNode(it) }
-                        node.actions.forEach { auditRawNode(it) }
-                    }
-                    is ModalDialogNode -> node.children.forEach { auditRawNode(it) }
-                    is PopoverNode -> node.children.forEach { auditRawNode(it) }
+                    is DocumentRootNode -> node.children.forEach { auditRawNode(it) }
                     is ConditionalNode -> {
                         if (node.condition.value) {
                             node.content.forEach { auditRawNode(it) }
@@ -744,7 +475,6 @@ object SemanticAuditor {
                         checkSurfaceContrast(node.id.value, node.surfaceContext)
                         node.children.forEach { auditRawNode(it) }
                     }
-                    else -> Unit
                 }
             }
 

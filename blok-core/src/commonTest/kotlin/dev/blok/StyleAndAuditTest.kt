@@ -11,10 +11,11 @@ import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import dev.blok.style.Tone
-import dev.blok.topology.DocumentBuilder
+import dev.blok.chronicle.NodeId
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.IntentGuardFactory
-import dev.blok.topology.section
+import dev.blok.topology.PrimitiveElementNode
+import dev.blok.topology.TopologyScope
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -111,17 +112,44 @@ class StyleAndAuditTest {
         val chronicle = Chronicle()
         val theme = ThemeSpec.synthesize()
 
-        // Duplicate button names inside an open ModalDialog must fail
+        // Duplicate button names inside an open <dialog> must fail
         val dupInDialog = buildTestDocument(chronicle) {
-            main(title = constSignal("Main")) {
-                section("sec.main", "Section") {
-                    actionTrigger("btn.main", "Save", "Save main") { "save" }
-                }
-            }
-            modalDialog("dlg.confirm", constSignal("Confirm Dialog"), openWhen = constSignal(true)) {
-                actionTrigger("btn.dlg-1", "Confirm", "Confirm") { "confirm1" }
-                actionTrigger("btn.dlg-2", "Confirm", "Confirm") { "confirm2" }
-            }
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("btn.main"),
+                    tag = "button",
+                    text = constSignal("Save"),
+                    accessibleLabel = "Save main",
+                    interactive = true,
+                    onClick = { "save" },
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("dlg.confirm"),
+                    tag = "dialog",
+                    open = constSignal(true),
+                    accessibleLabel = "Confirm Dialog",
+                    children = listOf(
+                        PrimitiveElementNode(
+                            id = NodeId("btn.dlg-1"),
+                            tag = "button",
+                            text = constSignal("Confirm"),
+                            accessibleLabel = "Confirm",
+                            interactive = true,
+                            onClick = { "confirm1" },
+                        ),
+                        PrimitiveElementNode(
+                            id = NodeId("btn.dlg-2"),
+                            tag = "button",
+                            text = constSignal("Confirm"),
+                            accessibleLabel = "Confirm",
+                            interactive = true,
+                            onClick = { "confirm2" },
+                        ),
+                    ),
+                ),
+            )
         }
         val dialogReport = SemanticAuditor.audit(dupInDialog, chronicle, theme)
         assertFalse(dialogReport.passed)
@@ -129,20 +157,48 @@ class StyleAndAuditTest {
             dialogReport.violations.any {
                 it.ruleId == "a11y.disambiguated-actions" && it.nodeId == "btn.dlg-2"
             },
-            "Expected disambiguated-actions violation inside ModalDialog, got ${dialogReport.violations}",
+            "Expected disambiguated-actions violation inside dialog, got ${dialogReport.violations}",
         )
 
-        // Duplicate button names inside a PopoverSurface must fail
+        // Duplicate button names inside a popover surface must fail
         val dupInPopover = buildTestDocument(chronicle) {
-            main(title = constSignal("Main")) {
-                section("sec.main", "Section") {
-                    actionTrigger("btn.main", "Save", "Save main") { "save" }
-                }
-            }
-            popoverSurface("pop.actions", "Quick Actions") {
-                actionTrigger("btn.pop-1", "Apply", "Apply") { "apply1" }
-                actionTrigger("btn.pop-2", "Apply", "Apply") { "apply2" }
-            }
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("btn.main"),
+                    tag = "button",
+                    text = constSignal("Save"),
+                    accessibleLabel = "Save main",
+                    interactive = true,
+                    onClick = { "save" },
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("pop.actions"),
+                    tag = "div",
+                    role = "region",
+                    staticAttrs = mapOf("popover" to "auto"),
+                    accessibleLabel = "Quick Actions",
+                    children = listOf(
+                        PrimitiveElementNode(
+                            id = NodeId("btn.pop-1"),
+                            tag = "button",
+                            text = constSignal("Apply"),
+                            accessibleLabel = "Apply",
+                            interactive = true,
+                            onClick = { "apply1" },
+                        ),
+                        PrimitiveElementNode(
+                            id = NodeId("btn.pop-2"),
+                            tag = "button",
+                            text = constSignal("Apply"),
+                            accessibleLabel = "Apply",
+                            interactive = true,
+                            onClick = { "apply2" },
+                        ),
+                    ),
+                ),
+            )
         }
         val popoverReport = SemanticAuditor.audit(dupInPopover, chronicle, theme)
         assertFalse(popoverReport.passed)
@@ -150,22 +206,58 @@ class StyleAndAuditTest {
             popoverReport.violations.any {
                 it.ruleId == "a11y.disambiguated-actions" && it.nodeId == "btn.pop-2"
             },
-            "Expected disambiguated-actions violation inside PopoverSurface, got ${popoverReport.violations}",
+            "Expected disambiguated-actions violation inside popover, got ${popoverReport.violations}",
         )
 
         // Same button name across distinct scopes (main, dialog, popover) must pass
         val distinctScopes = buildTestDocument(chronicle) {
-            main(title = constSignal("Main")) {
-                section("sec.main", "Section") {
-                    actionTrigger("btn.main-close", "Close", "Close") { "closeMain" }
-                }
-            }
-            modalDialog("dlg.1", constSignal("Dialog 1"), openWhen = constSignal(true)) {
-                actionTrigger("btn.dlg-close", "Close", "Close") { "closeDlg" }
-            }
-            popoverSurface("pop.1", "Popover 1") {
-                actionTrigger("btn.pop-close", "Close", "Close") { "closePop" }
-            }
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("btn.main-close"),
+                    tag = "button",
+                    text = constSignal("Close"),
+                    accessibleLabel = "Close",
+                    interactive = true,
+                    onClick = { "closeMain" },
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("dlg.1"),
+                    tag = "dialog",
+                    open = constSignal(true),
+                    accessibleLabel = "Dialog 1",
+                    children = listOf(
+                        PrimitiveElementNode(
+                            id = NodeId("btn.dlg-close"),
+                            tag = "button",
+                            text = constSignal("Close"),
+                            accessibleLabel = "Close",
+                            interactive = true,
+                            onClick = { "closeDlg" },
+                        ),
+                    ),
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("pop.1"),
+                    tag = "div",
+                    role = "region",
+                    staticAttrs = mapOf("popover" to "auto"),
+                    accessibleLabel = "Popover 1",
+                    children = listOf(
+                        PrimitiveElementNode(
+                            id = NodeId("btn.pop-close"),
+                            tag = "button",
+                            text = constSignal("Close"),
+                            accessibleLabel = "Close",
+                            interactive = true,
+                            onClick = { "closePop" },
+                        ),
+                    ),
+                ),
+            )
         }
         val scopedReport = SemanticAuditor.audit(distinctScopes, chronicle, theme)
         assertTrue(
@@ -178,11 +270,16 @@ class StyleAndAuditTest {
     fun semanticAuditorPropagatesTargetDensityAndDetectsSmallMeasuredTargets() {
         val chronicle = Chronicle()
         val doc = buildTestDocument(chronicle) {
-            main(title = constSignal("Main")) {
-                section("sec.main", "Controls") {
-                    actionTrigger("btn.ok", "OK", "OK", tone = Tone.Accent) { "ok" }
-                }
-            }
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("btn.ok"),
+                    tag = "button",
+                    text = constSignal("OK"),
+                    accessibleLabel = "OK",
+                    interactive = true,
+                    onClick = { "ok" },
+                ),
+            )
         }
 
         val compactTree = SemanticAuditor.evaluateTree(doc, chronicle, TargetDensity.Compact)
@@ -213,7 +310,7 @@ class StyleAndAuditTest {
 
     private fun buildTestDocument(
         chronicle: Chronicle,
-        block: DocumentBuilder<String>.() -> Unit,
+        block: TopologyScope.() -> Unit,
     ): DocumentRootNode {
         val factory = object : IntentGuardFactory<String> {
             override val chronicle: Chronicle = chronicle
@@ -222,14 +319,14 @@ class StyleAndAuditTest {
                     SimulationVerdict.Allowed(predictedDeltas = emptyList(), summary = "ok") as SimulationVerdict
                 }
         }
-        val builder = DocumentBuilder(
+        val scope = TopologyScope(
             id = "doc.test",
             title = constSignal("Test Document"),
             themeMode = constSignal(ThemeMode.Dark),
             guardFactory = factory,
         )
-        builder.block()
-        return builder.build()
+        scope.block()
+        return scope.buildDocument()
     }
 
     private fun findNode(

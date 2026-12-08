@@ -304,7 +304,7 @@ class ComponentsTest {
         assertEquals(listOf(NodeId("bar.bottom.action.1")), doc.boundHandles[c.discardAll.id])
 
         // Inspect structural primitives produced by components
-        val nodesById = flattenNodes(doc.main.children).associateBy { it.id.value }
+        val nodesById = flattenNodes(doc.children).associateBy { it.id.value }
 
         val badgeReactiveText = nodesById.getValue("badge.reactive.label") as PrimitiveElementNode
         assertEquals("Rolling", chronicle.readNow { badgeReactiveText.text!!.value })
@@ -372,7 +372,7 @@ class ComponentsTest {
         assertTrue(postClearAudit.passed, "Audit should pass after reactive updates: ${postClearAudit.violations}")
 
         // Verify zero CSS footguns across the entire tree
-        assertNoCssFootguns(doc.main.children)
+        assertNoCssFootguns(doc.children)
     }
 
     @Test
@@ -419,7 +419,7 @@ class ComponentsTest {
         val audit = SemanticAuditor.audit(doc, chronicle, theme)
         assertTrue(audit.passed, "Expected light-mode edge cases to pass audit: ${audit.violations}")
 
-        val nodesById = flattenNodes(doc.main.children).associateBy { it.id.value }
+        val nodesById = flattenNodes(doc.children).associateBy { it.id.value }
         val clampedSvg = nodesById.getValue("prog.clamped.track") as SvgNode
         val clampedRect = clampedSvg.shapes[1]
         assertEquals("100", chronicle.readNow { clampedRect.dynamicAttrs.getValue("width").value })

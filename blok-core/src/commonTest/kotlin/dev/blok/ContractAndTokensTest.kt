@@ -63,7 +63,6 @@ import dev.blok.topology.SemanticIslandManifest
 import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SvgNode
 import dev.blok.topology.SvgShapeNode
-import dev.blok.topology.TextNode
 import dev.blok.topology.TopologyScope
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
@@ -369,7 +368,7 @@ class ContractAndTokensTest {
                 id = NodeId("btn.nested-text-ok"),
                 tag = "button",
                 interactive = true,
-                children = listOf(TextNode(NodeId("btn.nested-text"), constSignal("Save"))),
+                children = listOf(PrimitiveElementNode(NodeId("btn.nested-text"), tag = "span", text = constSignal("Save"))),
             ),
         )
         badScope.addNode(
@@ -433,8 +432,8 @@ class ContractAndTokensTest {
         )
 
         val doc = scope.buildDocument()
-        val defaultIsland = doc.main.children[0] as SemanticIslandNode<*>
-        val lightIsland = doc.main.children[1] as SemanticIslandNode<*>
+        val defaultIsland = doc.children[0] as SemanticIslandNode<*>
+        val lightIsland = doc.children[1] as SemanticIslandNode<*>
         assertEquals(IslandIsolation.Shadow, defaultIsland.isolation)
         assertEquals(IslandIsolation.Light, lightIsland.isolation)
 
@@ -559,8 +558,8 @@ class ContractAndTokensTest {
                             // Multi-binding ReadoutHandle bound twice cleanly
                             val readout1 = NodeId("desktop.readout-1")
                             val readout2 = NodeId("desktop.readout-2")
-                            addNode(TextNode(readout1, constSignal("Count")))
-                            addNode(TextNode(readout2, constSignal("Count copy")))
+                            addNode(PrimitiveElementNode(readout1, tag = "span", text = constSignal("Count")))
+                            addNode(PrimitiveElementNode(readout2, tag = "span", text = constSignal("Count copy")))
                             recordBoundHandle(c.countReadout.id, readout1)
                             recordBoundHandle(c.countReadout.id, readout2)
                         }

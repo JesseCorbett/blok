@@ -1,7 +1,9 @@
 package dev.blok.topology
 
+import dev.blok.chronicle.Computed
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.Signal
+import dev.blok.chronicle.SimulationVerdict
 import dev.blok.contract.HandleId
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceContext
@@ -24,6 +26,7 @@ data class PrimitiveElementNode(
     val checked: Signal<Boolean>? = null,
     val disabled: Signal<Boolean>? = null,
     val open: Signal<Boolean>? = null,
+    val guard: Computed<SimulationVerdict>? = null,
     val onClick: (() -> Any)? = null,
     val onInput: ((String) -> Any)? = null,
     val onChange: ((String) -> Any)? = null,

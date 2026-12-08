@@ -219,7 +219,7 @@ class PrimitivesTest {
         }
 
         val doc = scope.buildDocument()
-        val outer = doc.main.children.single() as PrimitiveElementNode
+        val outer = doc.children.single() as PrimitiveElementNode
         assertEquals("section", outer.tag)
         assertEquals("surface2", outer.staticAttrs["data-blok-surface"])
         assertEquals("raised", outer.staticAttrs["data-blok-layer"])
@@ -277,7 +277,7 @@ class PrimitivesTest {
         val horizDivider = containerNode.children[0] as PrimitiveElementNode
         assertEquals("hr", horizDivider.tag)
 
-        assertNoCssFootguns(doc.main.children)
+        assertNoCssFootguns(doc.children)
     }
 
     @Test
@@ -346,29 +346,29 @@ class PrimitivesTest {
         val report = SemanticAuditor.audit(doc, chronicle, theme)
         assertTrue(report.passed, "Expected media & svg tree to pass audit: ${report.violations}")
 
-        val hLow = doc.main.children[0] as PrimitiveElementNode
-        val hHigh = doc.main.children[1] as PrimitiveElementNode
+        val hLow = doc.children[0] as PrimitiveElementNode
+        val hHigh = doc.children[1] as PrimitiveElementNode
         assertEquals("h1", hLow.tag)
         assertEquals("h6", hHigh.tag)
 
-        val codeNode = doc.main.children[3] as PrimitiveElementNode
+        val codeNode = doc.children[3] as PrimitiveElementNode
         assertEquals("pre", codeNode.tag)
         assertEquals("kotlin", codeNode.staticAttrs["data-language"])
         assertEquals("auto", codeNode.inlineStyles["overflow-inline"])
         assertEquals("code", (codeNode.children.single() as PrimitiveElementNode).tag)
 
-        val heroImg = doc.main.children[4] as PrimitiveElementNode
+        val heroImg = doc.children[4] as PrimitiveElementNode
         assertEquals("Cluster topology diagram", heroImg.staticAttrs["alt"])
         assertEquals("lazy", heroImg.staticAttrs["loading"])
         assertEquals("block", heroImg.inlineStyles["display"])
         assertEquals("100%", heroImg.inlineStyles["max-inline-size"])
 
-        val decoImg = doc.main.children[5] as PrimitiveElementNode
+        val decoImg = doc.children[5] as PrimitiveElementNode
         assertEquals("", decoImg.staticAttrs["alt"])
         assertEquals("true", decoImg.staticAttrs["aria-hidden"])
         assertNull(decoImg.staticAttrs["loading"])
 
-        val svgNode = doc.main.children[7] as SvgNode
+        val svgNode = doc.children[7] as SvgNode
         assertEquals("0 0 100 20", svgNode.viewBox)
         assertEquals("Progress gauge", svgNode.accessibleLabel)
         assertEquals(2, svgNode.shapes.size)
@@ -385,7 +385,7 @@ class PrimitivesTest {
         assertEquals("80", chronicle.readNow { rect.dynamicAttrs.getValue("width").value })
         assertEquals("80%", chronicle.readNow { group.children[6].text!!.value })
 
-        assertNoCssFootguns(doc.main.children)
+        assertNoCssFootguns(doc.children)
     }
 
     @Test
@@ -489,7 +489,7 @@ class PrimitivesTest {
         assertEquals(listOf(NodeId("list.items")), doc.boundHandles[c.itemList.id])
 
         // Verify button disabled derivation (enabled = true, pending = false -> not disabled; pending = true -> disabled)
-        val rootSurface = doc.main.children.single() as PrimitiveElementNode
+        val rootSurface = doc.children.single() as PrimitiveElementNode
         val deployBtn = rootSurface.children[0] as PrimitiveElementNode
         assertEquals(false, chronicle.readNow { deployBtn.disabled!!.value })
         assertEquals(PrimTestIntent.Deploy, deployBtn.onClick!!.invoke())
@@ -540,7 +540,7 @@ class PrimitivesTest {
         val alphaLabel = renderedAlpha.children[0] as PrimitiveElementNode
         assertEquals("ALPHA", chronicle.readNow { alphaLabel.text!!.value })
 
-        assertNoCssFootguns(doc.main.children)
+        assertNoCssFootguns(doc.children)
     }
 
     @Test
@@ -598,7 +598,7 @@ class PrimitivesTest {
         }
 
         val doc = scope.buildDocument()
-        val rootSurface = doc.main.children.single() as PrimitiveElementNode
+        val rootSurface = doc.children.single() as PrimitiveElementNode
         val deployBtn = rootSurface.children[0] as PrimitiveElementNode
         val rangeField = (rootSurface.children[1] as PrimitiveElementNode).children[1] as PrimitiveElementNode
         val compactBtn = (rootSurface.children[2] as PrimitiveElementNode).children[1] as PrimitiveElementNode

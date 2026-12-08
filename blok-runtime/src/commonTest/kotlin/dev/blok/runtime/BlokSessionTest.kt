@@ -9,11 +9,9 @@ import dev.blok.spec.JsonIntentCodec
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import dev.blok.style.Tone
+import dev.blok.chronicle.NodeId
 import dev.blok.topology.ConditionalNode
-import dev.blok.topology.SectionNode
-import dev.blok.topology.SegmentedChoiceNode
-import dev.blok.topology.SegmentedOption
-import dev.blok.topology.section
+import dev.blok.topology.PrimitiveElementNode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -79,12 +77,28 @@ class BlokSessionTest {
             titleSignal = { constSignal("Gate Test") },
             themeModeSignal = { it.theme },
             buildTopology = {
-                main(title = constSignal("Gate Control")) {
-                    section("sec.release", "Release") {
-                        actionTrigger("btn.approve", "Approve Gate", tone = Tone.Success) { GateIntent.ApproveGate }
-                        actionTrigger("btn.deploy", "Deploy Release", tone = Tone.Accent) { GateIntent.Deploy }
-                    }
-                }
+                addNode(
+                    PrimitiveElementNode(
+                        id = NodeId("btn.approve"),
+                        tag = "button",
+                        text = constSignal("Approve Gate"),
+                        accessibleLabel = "Approve Gate",
+                        interactive = true,
+                        guard = guardFor("btn.approve") { GateIntent.ApproveGate },
+                        onClick = { GateIntent.ApproveGate },
+                    ),
+                )
+                addNode(
+                    PrimitiveElementNode(
+                        id = NodeId("btn.deploy"),
+                        tag = "button",
+                        text = constSignal("Deploy Release"),
+                        accessibleLabel = "Deploy Release",
+                        interactive = true,
+                        guard = guardFor("btn.deploy") { GateIntent.Deploy },
+                        onClick = { GateIntent.Deploy },
+                    ),
+                )
             },
         )
 
@@ -145,38 +159,40 @@ class BlokSessionTest {
             titleSignal = { constSignal("Cond Test") },
             themeModeSignal = { it.theme },
             buildTopology = { store ->
-                main(title = constSignal("Cond Control")) {
-                    section("sec.main", "Main") {
-                        showWhen("cond.lazy", store.approved) {
-                            actionTrigger("btn.deploy", "Deploy", tone = Tone.Accent) { GateIntent.Deploy }
-                        }
-                        showWhen("cond.keep", store.approved, keepAlive = true) {
-                            text("txt.kept", "Kept alive")
-                        }
-                        segmentedChoice(
-                            id = "choice.theme",
-                            groupLabel = "Theme",
-                            selected = store.theme,
-                            options = listOf(
-                                SegmentedOption(ThemeMode.Dark, "Dark"),
-                                SegmentedOption(ThemeMode.Light, "Light"),
-                            ),
-                            onSelect = { GateIntent.ApproveGate },
-                        )
-                    }
-                }
+                addNode(
+                    PrimitiveElementNode(
+                        id = NodeId("sec.main"),
+                        tag = "section",
+                        children = buildChildNodes {
+                            whenTrue("cond.lazy", store.approved) {
+                                addNode(
+                                    PrimitiveElementNode(
+                                        id = NodeId("btn.deploy"),
+                                        tag = "button",
+                                        text = constSignal("Deploy"),
+                                        accessibleLabel = "Deploy",
+                                        interactive = true,
+                                        guard = guardFor("btn.deploy") { GateIntent.Deploy },
+                                        onClick = { GateIntent.Deploy },
+                                    ),
+                                )
+                            }
+                            whenTrue("cond.keep", store.approved, keepAlive = true) {
+                                addNode(PrimitiveElementNode(NodeId("txt.kept"), tag = "p", text = constSignal("Kept alive")))
+                            }
+                        },
+                    ),
+                )
             },
         )
 
         val session = BlokSession(def)
-        val section = assertIs<SectionNode>(session.root.main.children.single())
+        val section = assertIs<PrimitiveElementNode>(session.root.children.single())
         val lazyNode = assertIs<ConditionalNode>(section.children[0])
         val keepAliveNode = assertIs<ConditionalNode>(section.children[1])
-        val choiceNode = assertIs<SegmentedChoiceNode<*, *>>(section.children[2])
 
         assertFalse(lazyNode.keepAlive, "ConditionalNode should default to keepAlive = false")
         assertTrue(keepAliveNode.keepAlive, "ConditionalNode should preserve keepAlive = true when specified")
-        assertFalse(choiceNode.useViewTransition, "SegmentedChoiceNode should default to useViewTransition = false")
 
         val defaultSnap = session.snapshot()
         assertEquals("default", defaultSnap.sessionId)

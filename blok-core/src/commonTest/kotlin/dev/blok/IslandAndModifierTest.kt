@@ -13,16 +13,14 @@ import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import dev.blok.style.Tone
-import dev.blok.topology.DocumentBuilder
+import dev.blok.chronicle.NodeId
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.IntentGuardFactory
 import dev.blok.topology.KeyboardModel
-import dev.blok.topology.LayoutContainerNode
-import dev.blok.topology.SectionNode
+import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.SemanticIslandManifest
 import dev.blok.topology.SemanticIslandNode
-import dev.blok.topology.SubgridCardNode
-import dev.blok.topology.section
+import dev.blok.topology.TopologyScope
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -101,38 +99,61 @@ class IslandAndModifierTest {
         val islandMod = StyleModifier.Empty.padding(SpaceToken.Sm).container("chart-box")
 
         val doc = buildTestDocument(chronicle) {
-            main(title = constSignal("Modifiers")) {
-                section("sec.mod", "Section", modifier = sectionMod) {
-                    panel("panel.mod", modifier = panelMod) {
-                        subgridCard(
-                            id = "card.mod",
-                            title = constSignal("Card"),
-                            body = { text("card.body", "Body") },
-                            actions = { actionTrigger("btn.card", "Inspect") { "inspect" } },
-                            modifier = cardMod,
-                        )
-                        semanticIsland(
-                            id = "island.spark",
-                            manifest = SemanticIslandManifest(
-                                islandType = "sparkline",
-                                role = "img",
-                                accessibleName = constSignal("Throughput sparkline"),
-                                keyboardModel = KeyboardModel.None,
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("sec.mod"),
+                    tag = "section",
+                    modifier = sectionMod,
+                    children = buildChildNodes {
+                        addNode(
+                            PrimitiveElementNode(
+                                id = NodeId("panel.mod"),
+                                tag = "div",
+                                modifier = panelMod,
+                                children = buildChildNodes {
+                                    addNode(
+                                        PrimitiveElementNode(
+                                            id = NodeId("card.mod"),
+                                            tag = "article",
+                                            modifier = cardMod,
+                                            children = listOf(
+                                                PrimitiveElementNode(NodeId("card.body"), tag = "p", text = constSignal("Body")),
+                                                PrimitiveElementNode(
+                                                    id = NodeId("btn.card"),
+                                                    tag = "button",
+                                                    text = constSignal("Inspect"),
+                                                    accessibleLabel = "Inspect",
+                                                    interactive = true,
+                                                    onClick = { "inspect" },
+                                                ),
+                                            ),
+                                        ),
+                                    )
+                                    island(
+                                        id = "island.spark",
+                                        manifest = SemanticIslandManifest(
+                                            islandType = "sparkline",
+                                            role = "img",
+                                            accessibleName = constSignal("Throughput sparkline"),
+                                            keyboardModel = KeyboardModel.None,
+                                        ),
+                                        props = constSignal(listOf(10, 20, 30)),
+                                        summaryText = constSignal("Range 10 to 30"),
+                                        modifier = islandMod,
+                                    )
+                                },
                             ),
-                            props = constSignal(listOf(10, 20, 30)),
-                            summaryText = constSignal("Range 10 to 30"),
-                            modifier = islandMod,
                         )
-                    }
-                }
-            }
+                    },
+                ),
+            )
         }
 
-        val sec = doc.main.children.single() as SectionNode
+        val sec = doc.children.single() as PrimitiveElementNode
         assertEquals(sectionMod, sec.modifier)
-        val panel = sec.children.single() as LayoutContainerNode
+        val panel = sec.children.single() as PrimitiveElementNode
         assertEquals(panelMod, panel.modifier)
-        val card = panel.children[0] as SubgridCardNode
+        val card = panel.children[0] as PrimitiveElementNode
         assertEquals(cardMod, card.modifier)
         val island = panel.children[1] as SemanticIslandNode<*>
         assertEquals(islandMod, island.modifier)
@@ -143,39 +164,44 @@ class IslandAndModifierTest {
         val chronicle = Chronicle()
         val theme = ThemeSpec.synthesize()
         val doc = buildTestDocument(chronicle) {
-            main(title = constSignal("Islands")) {
-                section("sec.viz", "Visualizations") {
-                    semanticIsland(
-                        id = "island.chart",
-                        manifest = SemanticIslandManifest(
-                            islandType = "latency-chart",
-                            role = "img",
-                            accessibleName = constSignal("Latency p99 chart over last hour"),
-                            keyboardModel = KeyboardModel.None,
-                            minTargetPx = 36,
-                            tone = constSignal(Tone.Accent),
+            island(
+                id = "island.chart",
+                manifest = SemanticIslandManifest(
+                    islandType = "latency-chart",
+                    role = "img",
+                    accessibleName = constSignal("Latency p99 chart over last hour"),
+                    keyboardModel = KeyboardModel.None,
+                    minTargetPx = 36,
+                    tone = constSignal(Tone.Accent),
+                ),
+                props = constSignal(mapOf("p99" to 42)),
+                summaryText = constSignal("p99 latency 42ms, steady trend"),
+            )
+            island(
+                id = "island.matrix",
+                manifest = SemanticIslandManifest(
+                    islandType = "dependency-grid",
+                    role = "grid",
+                    accessibleName = constSignal("Module dependency matrix"),
+                    keyboardModel = KeyboardModel.RovingTabindex,
+                    minTargetPx = 36,
+                    tone = constSignal(Tone.Neutral),
+                ),
+                props = constSignal(4),
+                summaryText = constSignal("4x4 dependency matrix"),
+                slots = {
+                    addNode(
+                        PrimitiveElementNode(
+                            id = NodeId("btn.matrix-reset"),
+                            tag = "button",
+                            text = constSignal("Reset Matrix"),
+                            accessibleLabel = "Reset Matrix",
+                            interactive = true,
+                            onClick = { "reset" },
                         ),
-                        props = constSignal(mapOf("p99" to 42)),
-                        summaryText = constSignal("p99 latency 42ms, steady trend"),
                     )
-                    semanticIsland(
-                        id = "island.matrix",
-                        manifest = SemanticIslandManifest(
-                            islandType = "dependency-grid",
-                            role = "grid",
-                            accessibleName = constSignal("Module dependency matrix"),
-                            keyboardModel = KeyboardModel.RovingTabindex,
-                            minTargetPx = 36,
-                            tone = constSignal(Tone.Neutral),
-                        ),
-                        props = constSignal(4),
-                        summaryText = constSignal("4x4 dependency matrix"),
-                        slots = {
-                            actionTrigger("btn.matrix-reset", "Reset Matrix") { "reset" }
-                        },
-                    )
-                }
-            }
+                },
+            )
         }
 
         val report = SemanticAuditor.audit(doc, chronicle, theme)
@@ -205,21 +231,17 @@ class IslandAndModifierTest {
 
         // 1. Blank accessibleName
         val blankNameDoc = buildTestDocument(chronicle) {
-            main(title = constSignal("Islands")) {
-                section("sec.1", "Section") {
-                    semanticIsland(
-                        id = "island.no-name",
-                        manifest = SemanticIslandManifest(
-                            islandType = "chart",
-                            role = "img",
-                            accessibleName = constSignal("   "),
-                            keyboardModel = KeyboardModel.None,
-                        ),
-                        props = constSignal(1),
-                        summaryText = constSignal("1 point"),
-                    )
-                }
-            }
+            island(
+                id = "island.no-name",
+                manifest = SemanticIslandManifest(
+                    islandType = "chart",
+                    role = "img",
+                    accessibleName = constSignal("   "),
+                    keyboardModel = KeyboardModel.None,
+                ),
+                props = constSignal(1),
+                summaryText = constSignal("1 point"),
+            )
         }
         val blankNameReport = SemanticAuditor.audit(blankNameDoc, chronicle, theme)
         assertFalse(blankNameReport.passed)
@@ -232,22 +254,18 @@ class IslandAndModifierTest {
 
         // 2. Target size < 24px
         val tinyTargetDoc = buildTestDocument(chronicle) {
-            main(title = constSignal("Islands")) {
-                section("sec.2", "Section") {
-                    semanticIsland(
-                        id = "island.tiny",
-                        manifest = SemanticIslandManifest(
-                            islandType = "knob",
-                            role = "slider",
-                            accessibleName = constSignal("Gain control"),
-                            keyboardModel = KeyboardModel.ArrowNavigation,
-                            minTargetPx = 18,
-                        ),
-                        props = constSignal(50),
-                        summaryText = constSignal("50%"),
-                    )
-                }
-            }
+            island(
+                id = "island.tiny",
+                manifest = SemanticIslandManifest(
+                    islandType = "knob",
+                    role = "slider",
+                    accessibleName = constSignal("Gain control"),
+                    keyboardModel = KeyboardModel.ArrowNavigation,
+                    minTargetPx = 18,
+                ),
+                props = constSignal(50),
+                summaryText = constSignal("50%"),
+            )
         }
         val tinyTargetReport = SemanticAuditor.audit(tinyTargetDoc, chronicle, theme)
         assertFalse(tinyTargetReport.passed)
@@ -260,32 +278,28 @@ class IslandAndModifierTest {
 
         // 3. Interactive island role with KeyboardModel.None and blank role
         val badKeyboardAndRoleDoc = buildTestDocument(chronicle) {
-            main(title = constSignal("Islands")) {
-                section("sec.3", "Section") {
-                    semanticIsland(
-                        id = "island.bad-kbd",
-                        manifest = SemanticIslandManifest(
-                            islandType = "tabs",
-                            role = "tablist",
-                            accessibleName = constSignal("Workspace tabs"),
-                            keyboardModel = KeyboardModel.None,
-                        ),
-                        props = constSignal(listOf("A", "B")),
-                        summaryText = constSignal("2 tabs"),
-                    )
-                    semanticIsland(
-                        id = "island.no-role",
-                        manifest = SemanticIslandManifest(
-                            islandType = "canvas",
-                            role = "",
-                            accessibleName = constSignal("Blank role widget"),
-                            keyboardModel = KeyboardModel.InteractiveWidget,
-                        ),
-                        props = constSignal(Unit),
-                        summaryText = constSignal("Empty"),
-                    )
-                }
-            }
+            island(
+                id = "island.bad-kbd",
+                manifest = SemanticIslandManifest(
+                    islandType = "tabs",
+                    role = "tablist",
+                    accessibleName = constSignal("Workspace tabs"),
+                    keyboardModel = KeyboardModel.None,
+                ),
+                props = constSignal(listOf("A", "B")),
+                summaryText = constSignal("2 tabs"),
+            )
+            island(
+                id = "island.no-role",
+                manifest = SemanticIslandManifest(
+                    islandType = "canvas",
+                    role = "",
+                    accessibleName = constSignal("Blank role widget"),
+                    keyboardModel = KeyboardModel.InteractiveWidget,
+                ),
+                props = constSignal(Unit),
+                summaryText = constSignal("Empty"),
+            )
         }
         val badContractReport = SemanticAuditor.audit(badKeyboardAndRoleDoc, chronicle, theme)
         assertFalse(badContractReport.passed)
@@ -305,7 +319,7 @@ class IslandAndModifierTest {
 
     private fun buildTestDocument(
         chronicle: Chronicle,
-        block: DocumentBuilder<String>.() -> Unit,
+        block: TopologyScope.() -> Unit,
     ): DocumentRootNode {
         val factory = object : IntentGuardFactory<String> {
             override val chronicle: Chronicle = chronicle
@@ -314,14 +328,14 @@ class IslandAndModifierTest {
                     SimulationVerdict.Allowed(predictedDeltas = emptyList(), summary = "ok") as SimulationVerdict
                 }
         }
-        val builder = DocumentBuilder(
+        val scope = TopologyScope(
             id = "doc.test",
             title = constSignal("Test Document"),
             themeMode = constSignal(ThemeMode.Dark),
             guardFactory = factory,
         )
-        builder.block()
-        return builder.build()
+        scope.block()
+        return scope.buildDocument()
     }
 
     private fun findNode(

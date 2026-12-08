@@ -60,6 +60,7 @@ fun <I : Any> TopologyScope.button(
     label: Signal<String>,
     variant: ButtonVariant = ButtonVariant.Secondary,
     modifier: StyleModifier = StyleModifier.Empty,
+    guarded: Boolean = false,
 ): Bound<ActionHandle<I>> {
     val nodeId = NodeId(id)
     val attrs = linkedMapOf(
@@ -100,6 +101,7 @@ fun <I : Any> TopologyScope.button(
     applyStyleModifier(modifier, attrs, styles)
 
     val disabledSignal = combineActionDisabled(handle.enabled, handle.pending)
+    val simulatedGuard = if (guarded) guardFor(id) { handle.intent() } else null
 
     addNode(
         PrimitiveElementNode(
@@ -111,6 +113,7 @@ fun <I : Any> TopologyScope.button(
             inlineStyles = styles,
             text = label,
             disabled = disabledSignal,
+            guard = simulatedGuard,
             onClick = { handle.intent() },
             surfaceContext = surfaceContext,
             boundHandleId = handle.id,
@@ -131,12 +134,14 @@ fun <I : Any> TopologyScope.button(
     label: String,
     variant: ButtonVariant = ButtonVariant.Secondary,
     modifier: StyleModifier = StyleModifier.Empty,
+    guarded: Boolean = false,
 ): Bound<ActionHandle<I>> = button(
     id = id,
     handle = handle,
     label = constSignal(label),
     variant = variant,
     modifier = modifier,
+    guarded = guarded,
 )
 
 /**

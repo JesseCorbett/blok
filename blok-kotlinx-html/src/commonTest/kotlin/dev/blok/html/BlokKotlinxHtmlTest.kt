@@ -132,8 +132,8 @@ class BlokKotlinxHtmlTest {
         }
 
         val doc = scope.buildDocument()
-        assertEquals(1, doc.main.children.size)
-        val rawNode = doc.main.children.single() as RawHtmlNode
+        assertEquals(1, doc.children.size)
+        val rawNode = doc.children.single() as RawHtmlNode
         assertEquals(NodeId("deploy.panel"), rawNode.id)
         assertEquals(listOf("panel"), rawNode.classes)
         assertEquals(SpaceToken.Md, rawNode.modifier.padding)
@@ -248,7 +248,7 @@ class BlokKotlinxHtmlTest {
         val validDoc = validScope.buildDocument()
         val validReport = SemanticAuditor.audit(validDoc, chronicle, theme)
         assertTrue(validReport.passed, "Expected valid audit, got ${validReport.violations}")
-        val rawHtml = (validDoc.main.children.single() as RawHtmlNode).html
+        val rawHtml = (validDoc.children.single() as RawHtmlNode).html
         assertTrue(rawHtml.contains("aria-pressed=\"true\""))
         assertTrue(rawHtml.contains("aria-pressed=\"false\""))
 

@@ -3,7 +3,6 @@ package dev.blok.showcase
 import dev.blok.contract.ProjectionId
 import dev.blok.spec.BlokDefinition
 import dev.blok.style.ThemeSpec
-import dev.blok.topology.DocumentBuilder
 import dev.blok.topology.TopologyScope
 
 /**
@@ -52,23 +51,17 @@ object AegisMissionBlok {
         )
 }
 
-@Suppress("UNCHECKED_CAST")
 private fun TopologyScope.renderDesktopProjection(store: AegisStore) {
-    val docBuilder = this as DocumentBuilder<AegisIntent>
     val aegisContract = (contract as? AegisContract) ?: AegisContract(store)
-    docBuilder.buildAegisDesktopProjection(store, aegisContract)
+    buildAegisDesktopProjection(store, aegisContract)
 }
 
-@Suppress("UNCHECKED_CAST")
 private fun TopologyScope.renderMobileProjection(store: AegisStore) {
-    val docBuilder = this as DocumentBuilder<AegisIntent>
     val aegisContract = (contract as? AegisContract) ?: AegisContract(store)
-    docBuilder.buildAegisMobileProjection(store, aegisContract)
+    buildAegisMobileProjection(store, aegisContract)
 }
 
-@Suppress("UNCHECKED_CAST")
 private fun TopologyScope.renderMarkupProjection(store: AegisStore) {
-    val docBuilder = this as DocumentBuilder<AegisIntent>
     val aegisContract = (contract as? AegisContract) ?: AegisContract(store)
-    docBuilder.buildAegisMarkupProjection(store, aegisContract)
+    buildAegisMarkupProjection(store, aegisContract)
 }

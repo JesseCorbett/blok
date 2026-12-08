@@ -13,7 +13,6 @@ import dev.blok.contract.BlokContract
 import dev.blok.contract.ProjectionId
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
-import dev.blok.topology.DocumentBuilder
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.IntentGuardFactory
 import dev.blok.topology.TopologyScope
@@ -75,17 +74,17 @@ sealed interface ScenarioStep<Store, I : Any> {
     ) : ScenarioStep<Store, I>
 }
 
-private val NoOpTopology: DocumentBuilder<Any>.(Any?) -> Unit = {}
+private val NoOpTopology: TopologyScope.(Any?) -> Unit = {}
 
 @Suppress("UNCHECKED_CAST")
-private fun <S, I : Any> noOpTopology(): DocumentBuilder<I>.(S) -> Unit =
-    NoOpTopology as DocumentBuilder<I>.(S) -> Unit
+private fun <S> noOpTopology(): TopologyScope.(S) -> Unit =
+    NoOpTopology as TopologyScope.(S) -> Unit
 
 /**
  * The atomic vertical unit of software in Blok:
  * co-locates typed fine-grained Cell Store, exhaustive Intents, Domain Invariants,
  * pure transition reducer, OKLCH ThemeSpec, optional [BlokContract], multi-projection
- * Phantom-Typed Semantic Topologies, and proof scenarios.
+ * topologies, and proof scenarios.
  */
 class BlokDefinition<Store, I : Any, E : Any>(
     val id: String,
@@ -98,7 +97,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
     val transition: WriteScope.(Store, I) -> List<E>,
     val titleSignal: (Store) -> Signal<String>,
     val themeModeSignal: (Store) -> Signal<ThemeMode>,
-    val buildTopology: DocumentBuilder<I>.(Store) -> Unit = noOpTopology(),
+    val buildTopology: TopologyScope.(Store) -> Unit = noOpTopology(),
     val scenarios: List<BlokScenario<Store, I>> = emptyList(),
     val coalescePolicy: (I) -> CoalescePolicy? = { null },
     val contractFactory: ((Store) -> BlokContract)? = null,
@@ -109,12 +108,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
         val result = linkedMapOf<ProjectionId, TopologyScope.(Store) -> Unit>()
         val hasExplicitBuildTopology = buildTopology !== NoOpTopology
         if (projections.isEmpty() || (hasExplicitBuildTopology && defaultProjection !in projections)) {
-            result[defaultProjection] = { store ->
-                if (this is DocumentBuilder<*>) {
-                    @Suppress("UNCHECKED_CAST")
-                    (this as DocumentBuilder<I>).buildTopology(store)
-                }
-            }
+            result[defaultProjection] = buildTopology
         }
         result.putAll(projections)
         return result
@@ -154,17 +148,17 @@ class BlokDefinition<Store, I : Any, E : Any>(
             ?: throw IllegalArgumentException(
                 "Unknown projection '${projectionId.value}' for blok '$id'. Available: ${allProj.keys.map { it.value }}",
             )
-        val docBuilder = DocumentBuilder(
+        val scope = TopologyScope(
             id = id,
-            title = titleSignal(store),
-            themeMode = themeModeSignal(store),
-            guardFactory = guardFactory,
             theme = theme,
             contract = contract,
             projectionId = projectionId,
+            title = titleSignal(store),
+            themeMode = themeModeSignal(store),
+            guardFactory = guardFactory,
         )
-        docBuilder.projection(store)
-        return docBuilder.buildDocument()
+        scope.projection(store)
+        return scope.buildDocument()
     }
 
     fun instantiate(

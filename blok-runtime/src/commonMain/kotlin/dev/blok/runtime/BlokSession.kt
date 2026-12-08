@@ -12,28 +12,14 @@ import dev.blok.spec.ChaosExplorer
 import dev.blok.spec.ChaosReport
 import dev.blok.spec.EvaluatedSemanticNode
 import dev.blok.spec.SemanticAuditor
-import dev.blok.topology.ActionTriggerNode
-import dev.blok.topology.BadgeNode
 import dev.blok.topology.ConditionalNode
-import dev.blok.topology.DialogInvokerNode
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.KeyedListNode
-import dev.blok.topology.LayoutContainerNode
-import dev.blok.topology.MetricCardNode
-import dev.blok.topology.ModalDialogNode
-import dev.blok.topology.PopoverNode
 import dev.blok.topology.PrimitiveElementNode
-import dev.blok.topology.ProgressMeterNode
-import dev.blok.topology.RangeFieldNode
 import dev.blok.topology.RawHtmlNode
-import dev.blok.topology.SectionNode
-import dev.blok.topology.SegmentedChoiceNode
 import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SemanticNode
-import dev.blok.topology.SubgridCardNode
 import dev.blok.topology.SvgNode
-import dev.blok.topology.TextFieldNode
-import dev.blok.topology.TextNode
 
 /**
  * Unified headless and browser-backing session for a mounted [BlokDefinition].
@@ -143,21 +129,6 @@ class BlokSession<Store, I : Any, E : Any>(
     fun triggerNode(nodeId: String): DispatchResponseDto {
         val found = findSemanticNode(nodeId)
         return when (found) {
-            is ActionTriggerNode<*> -> {
-                @Suppress("UNCHECKED_CAST")
-                val typed = found as ActionTriggerNode<I>
-                dispatch(typed.produceIntent())
-            }
-            is DialogInvokerNode -> {
-                @Suppress("UNCHECKED_CAST")
-                val intent = found.onInvokeIntent?.invoke() as? I
-                if (intent != null) dispatch(intent)
-                else DispatchResponseDto(
-                    accepted = true,
-                    revision = chronicle.currentRevision.value,
-                    intentName = "DialogInvoker($nodeId)",
-                )
-            }
             is PrimitiveElementNode -> {
                 @Suppress("UNCHECKED_CAST")
                 val intent = found.onClick?.invoke() as? I
@@ -179,21 +150,6 @@ class BlokSession<Store, I : Any, E : Any>(
     fun inputNode(nodeId: String, rawValue: String): DispatchResponseDto {
         val found = findSemanticNode(nodeId)
         return when (found) {
-            is TextFieldNode<*> -> {
-                @Suppress("UNCHECKED_CAST")
-                val typed = found as TextFieldNode<I>
-                dispatch(typed.onInputIntent(rawValue))
-            }
-            is RangeFieldNode<*> -> {
-                @Suppress("UNCHECKED_CAST")
-                val typed = found as RangeFieldNode<I>
-                val parsed = rawValue.toIntOrNull() ?: return DispatchResponseDto(
-                    accepted = false,
-                    revision = chronicle.currentRevision.value,
-                    intentName = "InvalidRangeInput($rawValue)",
-                )
-                dispatch(typed.onChangeIntent(parsed))
-            }
             is PrimitiveElementNode -> {
                 val callback = found.onInput ?: found.onChange
                 @Suppress("UNCHECKED_CAST")
@@ -231,31 +187,14 @@ class BlokSession<Store, I : Any, E : Any>(
 
         val proofs = mutableListOf<CausalProofNode>()
         when (rawNode) {
-            is ActionTriggerNode<*> -> {
-                proofs.add(chronicle.explainSignal(rawNode.guard))
+            is PrimitiveElementNode -> {
+                rawNode.guard?.let { proofs.add(chronicle.explainSignal(it)) }
+                rawNode.text?.let { proofs.add(chronicle.explainSignal(it)) }
+                rawNode.inputValue?.let { proofs.add(chronicle.explainSignal(it)) }
+                rawNode.disabled?.let { proofs.add(chronicle.explainSignal(it)) }
             }
-            is MetricCardNode -> {
-                proofs.add(chronicle.explainSignal(rawNode.value))
-                rawNode.deltaHint?.let { proofs.add(chronicle.explainSignal(it)) }
-            }
-            is ProgressMeterNode -> {
-                proofs.add(chronicle.explainSignal(rawNode.current))
-                proofs.add(chronicle.explainSignal(rawNode.max))
-            }
-            is BadgeNode -> {
-                proofs.add(chronicle.explainSignal(rawNode.text))
-            }
-            is TextNode -> {
-                proofs.add(chronicle.explainSignal(rawNode.text))
-            }
-            is TextFieldNode<*> -> {
-                proofs.add(chronicle.explainSignal(rawNode.value))
-            }
-            is RangeFieldNode<*> -> {
-                proofs.add(chronicle.explainSignal(rawNode.value))
-            }
-            is SegmentedChoiceNode<*, *> -> {
-                proofs.add(chronicle.explainSignal(rawNode.selected))
+            is SemanticIslandNode<*> -> {
+                proofs.add(chronicle.explainSignal(rawNode.summaryText))
             }
             else -> Unit
         }
@@ -375,7 +314,7 @@ class BlokSession<Store, I : Any, E : Any>(
     fun listActionNodeIds(): List<String> {
         val tree = SemanticAuditor.evaluateTree(root, chronicle)
         return flattenNodes(tree)
-            .filter { it.kind == "ActionTrigger" || it.kind == "MetricReadout" }
+            .filter { it.role == "button" || it.role == "slider" || it.role == "textbox" }
             .map { it.id }
     }
 
@@ -383,21 +322,7 @@ class BlokSession<Store, I : Any, E : Any>(
         fun search(node: SemanticNode): SemanticNode? {
             if (node.id.value == targetId) return node
             return when (node) {
-                is DocumentRootNode -> {
-                    val candidates = buildList {
-                        node.header?.let { addAll(it.children) }
-                        addAll(node.main.children)
-                        node.footer?.let { addAll(it.children) }
-                        addAll(node.dialogs)
-                        addAll(node.popovers)
-                    }
-                    candidates.firstNotNullOfOrNull { search(it) }
-                }
-                is SectionNode -> node.children.firstNotNullOfOrNull { search(it) }
-                is LayoutContainerNode -> node.children.firstNotNullOfOrNull { search(it) }
-                is SubgridCardNode -> (node.headerBadges + node.body + node.actions).firstNotNullOfOrNull { search(it) }
-                is ModalDialogNode -> node.children.firstNotNullOfOrNull { search(it) }
-                is PopoverNode -> node.children.firstNotNullOfOrNull { search(it) }
+                is DocumentRootNode -> node.children.firstNotNullOfOrNull { search(it) }
                 is ConditionalNode -> {
                     if (chronicle.readNow { node.condition.value }) {
                         node.content.firstNotNullOfOrNull { search(it) }
@@ -418,7 +343,6 @@ class BlokSession<Store, I : Any, E : Any>(
                 is SvgNode -> node.children.firstNotNullOfOrNull { search(it) }
                 is RawHtmlNode -> node.children.firstNotNullOfOrNull { search(it) }
                 is SemanticIslandNode<*> -> node.children.firstNotNullOfOrNull { search(it) }
-                else -> null
             }
         }
         return search(root)

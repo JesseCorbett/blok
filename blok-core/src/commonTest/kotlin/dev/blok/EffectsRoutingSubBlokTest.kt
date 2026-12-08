@@ -16,21 +16,11 @@ import dev.blok.spec.JsonIntentCodec
 import dev.blok.spec.SemanticAuditor
 import dev.blok.spec.SubBlokSpec
 import dev.blok.spec.mountSubBlok
+import dev.blok.chronicle.NodeId
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
-import dev.blok.style.Tone
-import dev.blok.topology.ActionTriggerNode
-import dev.blok.topology.H2
-import dev.blok.topology.H3
-import dev.blok.topology.LayoutContainerNode
-import dev.blok.topology.RangeFieldNode
-import dev.blok.topology.SectionNode
-import dev.blok.topology.SegmentedChoiceNode
-import dev.blok.topology.SegmentedOption
+import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.SemanticNode
-import dev.blok.topology.SubgridCardNode
-import dev.blok.topology.TextFieldNode
-import dev.blok.topology.section
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceTimeBy
@@ -219,9 +209,7 @@ class EffectsRoutingSubBlokTest {
             titleSignal = { constSignal("Search") },
             themeModeSignal = { it.themeMode },
             buildTopology = {
-                main(title = constSignal("Search")) {
-                    text("txt.q", it.activeQuery)
-                }
+                addNode(PrimitiveElementNode(NodeId("txt.q"), tag = "p", text = it.activeQuery))
             },
         )
 
@@ -342,9 +330,7 @@ class EffectsRoutingSubBlokTest {
             titleSignal = { constSignal("Jobs") },
             themeModeSignal = { it.themeMode },
             buildTopology = {
-                main(title = constSignal("Jobs")) {
-                    text("txt.jobs", constSignal("Jobs"))
-                }
+                addNode(PrimitiveElementNode(NodeId("txt.jobs"), tag = "p", text = constSignal("Jobs")))
             },
         )
 
@@ -524,7 +510,7 @@ class EffectsRoutingSubBlokTest {
             titleSignal = { constSignal("Fractal Composition") },
             themeModeSignal = { it.themeMode },
             buildTopology = { parentStore ->
-                val primarySpec = SubBlokSpec<H2, ParentAppStore, ParentAppIntent, ChildCounterStore, ChildCounterIntent, Unit>(
+                val primarySpec = SubBlokSpec<ParentAppStore, ParentAppIntent, ChildCounterStore, ChildCounterIntent, Unit>(
                     namespace = "primary",
                     createChildStore = { c, ns -> ChildCounterStore(c, ns) },
                     registerInvariants = { c, child ->
@@ -535,50 +521,63 @@ class EffectsRoutingSubBlokTest {
                     },
                     liftIntent = { ci -> ParentAppIntent.ForChild("primary", ci) },
                     build = { child ->
-                        section("primary.section", "Primary Child Section") {
-                            subgridCard(
-                                id = "primary.card",
-                                title = constSignal("Primary Card"),
-                                body = {
-                                    textField(
-                                        id = "primary.note",
-                                        label = "Primary Note",
-                                        value = child.note,
-                                    ) { ChildCounterIntent.SetNote(it) }
-                                    rangeField(
-                                        id = "primary.threshold",
-                                        label = "Primary Threshold",
-                                        value = child.threshold,
-                                        min = 0,
-                                        max = 10,
-                                    ) { ChildCounterIntent.SetThreshold(it) }
-                                    segmentedChoice(
-                                        id = "primary.tabs",
-                                        groupLabel = "Primary View",
-                                        selected = child.activeTab,
-                                        options = listOf(
-                                            SegmentedOption(ChildTab.Overview, "Overview"),
-                                            SegmentedOption(ChildTab.Logs, "Logs"),
+                        addNode(
+                            PrimitiveElementNode(
+                                id = NodeId("primary.section"),
+                                tag = "section",
+                                children = buildChildNodes {
+                                    addNode(PrimitiveElementNode(NodeId("primary.h2"), tag = "h2", text = constSignal("Primary Child Section")))
+                                    addNode(
+                                        PrimitiveElementNode(
+                                            id = NodeId("primary.note"),
+                                            tag = "input",
+                                            inputValue = child.note,
+                                            accessibleLabel = "Primary Note",
+                                            interactive = true,
+                                            onInput = { ChildCounterIntent.SetNote(it) },
                                         ),
-                                    ) { ChildCounterIntent.SelectTab(it) }
-                                    keyedEach(
+                                    )
+                                    addNode(
+                                        PrimitiveElementNode(
+                                            id = NodeId("primary.threshold"),
+                                            tag = "input",
+                                            staticAttrs = mapOf("type" to "range", "min" to "0", "max" to "10"),
+                                            accessibleLabel = "Primary Threshold",
+                                            interactive = true,
+                                            onChange = { raw -> ChildCounterIntent.SetThreshold(raw.toIntOrNull() ?: 0) },
+                                        ),
+                                    )
+                                    addNode(
+                                        PrimitiveElementNode(
+                                            id = NodeId("primary.tab.logs"),
+                                            tag = "button",
+                                            text = constSignal("Logs"),
+                                            accessibleLabel = "Logs",
+                                            interactive = true,
+                                            onClick = { ChildCounterIntent.SelectTab(ChildTab.Logs) },
+                                        ),
+                                    )
+                                    keyedList(
                                         id = "primary.list",
                                         items = child.items,
                                         keyOf = { it },
                                     ) { key, itemSig ->
-                                        text("primary.item.$key", itemSig)
+                                        addNode(PrimitiveElementNode(NodeId("primary.item.$key"), tag = "span", text = itemSig))
                                     }
+                                    addNode(
+                                        PrimitiveElementNode(
+                                            id = NodeId("primary.inc"),
+                                            tag = "button",
+                                            text = constSignal("Increment Primary"),
+                                            accessibleLabel = "Increment primary counter",
+                                            interactive = true,
+                                            guard = guardFor("primary.inc") { ChildCounterIntent.Increment },
+                                            onClick = { ChildCounterIntent.Increment },
+                                        ),
+                                    )
                                 },
-                                actions = {
-                                    actionTrigger(
-                                        id = "primary.inc",
-                                        label = "Increment Primary",
-                                        accessibleName = "Increment primary counter",
-                                        tone = Tone.Accent,
-                                    ) { ChildCounterIntent.Increment }
-                                },
-                            )
-                        }
+                            ),
+                        )
                     },
                 )
 
@@ -589,36 +588,38 @@ class EffectsRoutingSubBlokTest {
                 }
                 parentStore.nestedChild = nestedChildStore
 
-                main(title = constSignal("Fractal Host")) {
-                    // Mount at H2 -> primary.section gets headingLevel = 2, primary.card gets headingLevel = 3
-                    parentStore.primaryChild = mountSubBlok(parentStore.chronicle, primarySpec)
+                addNode(PrimitiveElementNode(NodeId("host.h1"), tag = "h1", text = constSignal("Fractal Host")))
+                parentStore.primaryChild = mountSubBlok(parentStore.chronicle, primarySpec)
 
-                    // Mount at H3 inside an H2 section -> nested.card gets headingLevel = 3
-                    section("host.section", "Host Wrapper Section") {
-                        mountSubBlok(
-                            chronicle = parentStore.chronicle,
-                            namespace = "nested",
-                            childStore = nestedChildStore,
-                            liftIntent = { ci: ChildCounterIntent -> ParentAppIntent.ForChild("nested", ci) },
-                        ) { child ->
-                            subgridCard(
-                                id = "nested.card",
-                                title = constSignal("Nested Card"),
-                                body = {
-                                    text("nested.note", child.note)
-                                },
-                                actions = {
-                                    actionTrigger(
-                                        id = "nested.inc",
-                                        label = "Increment Nested",
-                                        accessibleName = "Increment nested counter",
-                                        tone = Tone.Accent,
-                                    ) { ChildCounterIntent.Increment }
-                                },
-                            )
-                        }
-                    }
-                }
+                addNode(
+                    PrimitiveElementNode(
+                        id = NodeId("host.section"),
+                        tag = "section",
+                        children = buildChildNodes {
+                            addNode(PrimitiveElementNode(NodeId("host.h2"), tag = "h2", text = constSignal("Host Wrapper Section")))
+                            mountSubBlok(
+                                chronicle = parentStore.chronicle,
+                                namespace = "nested",
+                                childStore = nestedChildStore,
+                                liftIntent = { ci: ChildCounterIntent -> ParentAppIntent.ForChild("nested", ci) },
+                            ) { child ->
+                                addNode(PrimitiveElementNode(NodeId("nested.h3"), tag = "h3", text = constSignal("Nested Card")))
+                                addNode(PrimitiveElementNode(NodeId("nested.note"), tag = "p", text = child.note))
+                                addNode(
+                                    PrimitiveElementNode(
+                                        id = NodeId("nested.inc"),
+                                        tag = "button",
+                                        text = constSignal("Increment Nested"),
+                                        accessibleLabel = "Increment nested counter",
+                                        interactive = true,
+                                        guard = guardFor("nested.inc") { ChildCounterIntent.Increment },
+                                        onClick = { ChildCounterIntent.Increment },
+                                    ),
+                                )
+                            }
+                        },
+                    ),
+                )
             },
         )
 
@@ -628,48 +629,31 @@ class EffectsRoutingSubBlokTest {
         val audit = SemanticAuditor.audit(instance.root, instance.chronicle, def.theme)
         assertTrue(audit.passed, "Semantic audit failed: ${audit.violations}")
 
-        // 2. Verify inherited heading levels: H2 section/card vs H3 nested card
-        val evaluatedTree = SemanticAuditor.evaluateTree(instance.root, instance.chronicle)
-        val primarySectionEval = findEvaluatedNode(evaluatedTree, "primary.section")
-        val primaryCardEval = findEvaluatedNode(evaluatedTree, "primary.card")
-        val hostSectionEval = findEvaluatedNode(evaluatedTree, "host.section")
-        val nestedCardEval = findEvaluatedNode(evaluatedTree, "nested.card")
-        assertNotNull(primarySectionEval)
-        assertNotNull(primaryCardEval)
-        assertNotNull(hostSectionEval)
-        assertNotNull(nestedCardEval)
-        assertEquals(2, primarySectionEval.headingRank)
-        assertEquals(3, primaryCardEval.headingRank)
-        assertEquals(2, hostSectionEval.headingRank)
-        assertEquals(3, nestedCardEval.headingRank)
-
-        // 3. Verify all child interactive SemanticNodes were lifted to ParentAppIntent
-        val primaryIncNode = findSemanticNode(instance.root.main.children, "primary.inc")
-        val primaryNoteNode = findSemanticNode(instance.root.main.children, "primary.note")
-        val primaryRangeNode = findSemanticNode(instance.root.main.children, "primary.threshold")
-        val primaryTabsNode = findSemanticNode(instance.root.main.children, "primary.tabs")
-        assertIs<ActionTriggerNode<*>>(primaryIncNode)
-        assertIs<TextFieldNode<*>>(primaryNoteNode)
-        assertIs<RangeFieldNode<*>>(primaryRangeNode)
-        assertIs<SegmentedChoiceNode<*, *>>(primaryTabsNode)
+        // 2. Verify all child interactive PrimitiveElementNodes were lifted to ParentAppIntent
+        val primaryIncNode = findSemanticNode(instance.root.children, "primary.inc")
+        val primaryNoteNode = findSemanticNode(instance.root.children, "primary.note")
+        val primaryRangeNode = findSemanticNode(instance.root.children, "primary.threshold")
+        val primaryTabNode = findSemanticNode(instance.root.children, "primary.tab.logs")
+        assertIs<PrimitiveElementNode>(primaryIncNode)
+        assertIs<PrimitiveElementNode>(primaryNoteNode)
+        assertIs<PrimitiveElementNode>(primaryRangeNode)
+        assertIs<PrimitiveElementNode>(primaryTabNode)
 
         assertEquals(
             ParentAppIntent.ForChild("primary", ChildCounterIntent.Increment),
-            primaryIncNode.produceIntent(),
+            primaryIncNode.onClick?.invoke(),
         )
         assertEquals(
             ParentAppIntent.ForChild("primary", ChildCounterIntent.SetNote("updated")),
-            primaryNoteNode.onInputIntent("updated"),
+            primaryNoteNode.onInput?.invoke("updated"),
         )
         assertEquals(
             ParentAppIntent.ForChild("primary", ChildCounterIntent.SetThreshold(8)),
-            primaryRangeNode.onChangeIntent(8),
+            primaryRangeNode.onChange?.invoke("8"),
         )
-        @Suppress("UNCHECKED_CAST")
-        val typedTabs = primaryTabsNode as SegmentedChoiceNode<ChildTab, Any>
         assertEquals(
             ParentAppIntent.ForChild("primary", ChildCounterIntent.SelectTab(ChildTab.Logs)),
-            typedTabs.onSelectIntent(ChildTab.Logs),
+            primaryTabNode.onClick?.invoke(),
         )
 
         // 4. Verify SimulatedGuard reacts to lifted child invariant (max = 2)
@@ -703,9 +687,7 @@ private fun findSemanticNode(nodes: List<SemanticNode>, targetId: String): Seman
     for (node in nodes) {
         if (node.id.value == targetId) return node
         val nested = when (node) {
-            is SectionNode -> findSemanticNode(node.children, targetId)
-            is LayoutContainerNode -> findSemanticNode(node.children, targetId)
-            is SubgridCardNode -> findSemanticNode(node.headerBadges + node.body + node.actions, targetId)
+            is PrimitiveElementNode -> findSemanticNode(node.children, targetId)
             else -> null
         }
         if (nested != null) return nested

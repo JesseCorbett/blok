@@ -1,8 +1,18 @@
 package dev.blok.showcase
 
-import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.NodeId
+import dev.blok.components.BadgeTone
+import dev.blok.components.statusBadge
 import dev.blok.markup.blokMarkup
-import dev.blok.topology.DocumentBuilder
+import dev.blok.primitives.TextEmphasis
+import dev.blok.primitives.TextTone
+import dev.blok.primitives.row
+import dev.blok.primitives.text
+import dev.blok.style.FlexAlign
+import dev.blok.style.FlexJustify
+import dev.blok.style.Space
+import dev.blok.topology.PrimitiveElementNode
+import dev.blok.topology.TopologyScope
 
 /**
  * Experimental Option D projection for **Aegis Mission Control** compiled by `:blok-markup`
@@ -12,36 +22,34 @@ import dev.blok.topology.DocumentBuilder
  * state and handles as [dev.blok.contract.ProjectionId.Desktop] and [dev.blok.contract.ProjectionId.Mobile] with zero state loss
  * across projection swaps.
  */
-internal fun DocumentBuilder<AegisIntent>.buildAegisMarkupProjection(
+internal fun TopologyScope.buildAegisMarkupProjection(
     store: AegisStore,
     contract: AegisContract,
 ) {
-    header {
-        row("markup.header.row") {
-            badge(
-                id = "markup.badge.mode",
-                text = constSignal("OPTION D • :blok-markup OPS CONSOLE"),
-                tone = constSignal(dev.blok.style.Tone.Cortex),
-            )
-            actionTrigger(
-                id = "markup.action.toggle-theme",
-                label = store.chronicle.computed("markup.themeBtn") {
+    row(id = "markup.header.row", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between, tag = "header") {
+        statusBadge(
+            id = "markup.badge.mode",
+            label = "OPTION D • :blok-markup OPS CONSOLE",
+            tone = BadgeTone.Info,
+        )
+        addNode(
+            PrimitiveElementNode(
+                id = NodeId("markup.action.toggle-theme"),
+                tag = "button",
+                classes = listOf("blok-prim-button", "blok-prim-button-secondary"),
+                staticAttrs = mapOf("type" to "button"),
+                text = store.chronicle.computed("markup.themeBtn") {
                     if (store.themeMode.value == dev.blok.style.ThemeMode.Dark) "Light Theme" else "Dark Theme"
                 },
-                accessibleName = store.chronicle.computed("markup.themeAcc") {
-                    if (store.themeMode.value == dev.blok.style.ThemeMode.Dark) "Switch to Light Theme" else "Switch to Dark Theme"
-                },
-                tone = constSignal(dev.blok.style.Tone.Neutral),
-                showGuardHint = false,
-            ) { AegisIntent.ToggleTheme }
-        }
+                accessibleLabel = "Toggle markup theme mode",
+                interactive = true,
+                onClick = { AegisIntent.ToggleTheme },
+                surfaceContext = surfaceContext,
+            ),
+        )
     }
 
-    main(
-        id = "markup.main",
-        title = constSignal("Aegis Ops Console (Markup Projection)"),
-        subtitle = constSignal("Declarative <blok-*> template compiled against AegisContract with zero VDOM and zero state loss."),
-    ) {
+    run {
         val opsTemplate = """
             <blok-column gap="md">
               <blok-surface tone="elevated" padding="md">
@@ -120,14 +128,12 @@ internal fun DocumentBuilder<AegisIntent>.buildAegisMarkupProjection(
         )
     }
 
-    footer {
-        row("markup.footer.row") {
-            text(
-                id = "markup.footer.note",
-                literal = "Option D :blok-markup Projection • Shared AegisContract & MVCC Chronicle",
-                subtle = true,
-                mono = true,
-            )
-        }
+    row(id = "markup.footer.row", gap = Space.Sm, tag = "footer") {
+        text(
+            id = "markup.footer.note",
+            content = "Option D :blok-markup Projection • Shared AegisContract & MVCC Chronicle",
+            tone = TextTone.Secondary,
+            emphasis = TextEmphasis.Code,
+        )
     }
 }

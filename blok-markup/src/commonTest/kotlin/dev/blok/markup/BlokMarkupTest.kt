@@ -17,7 +17,6 @@ import dev.blok.topology.ConditionalNode
 import dev.blok.topology.KeyedListNode
 import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.SemanticNode
-import dev.blok.topology.TextNode
 import dev.blok.topology.TopologyScope
 import kotlinx.html.article
 import kotlinx.html.code
@@ -165,7 +164,7 @@ class BlokMarkupTest {
         assertTrue(contract.workerSummary.id in doc.boundHandles)
 
         // Verify SurfaceContext propagated from <blok-surface tone="elevated">
-        val rootNode = doc.main.children.single() as PrimitiveElementNode
+        val rootNode = doc.children.single() as PrimitiveElementNode
         val surfaceNode = rootNode.children.single() as PrimitiveElementNode
         val expectedElevated = theme.contextFor(SurfaceTone.Elevated)
         assertEquals(expectedElevated, surfaceNode.surfaceContext)
@@ -180,8 +179,8 @@ class BlokMarkupTest {
         val statusParagraph = allNodes.filterIsInstance<PrimitiveElementNode>()
             .first { it.tag == "p" && it.children.any { c -> c is PrimitiveElementNode && c.tag == "strong" } }
         val strongNode = statusParagraph.children.filterIsInstance<PrimitiveElementNode>().single { it.tag == "strong" }
-        val interpolatedText = strongNode.children.filterIsInstance<TextNode>().single()
-        assertEquals("4 workers", chronicle.readNow { interpolatedText.text.value })
+        val interpolatedText = strongNode.children.filterIsInstance<PrimitiveElementNode>().single()
+        assertEquals("4 workers", chronicle.readNow { interpolatedText.text!!.value })
 
         // Verify TextField, RangeField, Action, and Choice handlers
         val titleNode = allNodes.filterIsInstance<PrimitiveElementNode>()
@@ -234,7 +233,7 @@ class BlokMarkupTest {
             store.showAdvanced.set(false)
         }
         chronicle.readNow {
-            assertEquals("8 workers", interpolatedText.text.value)
+            assertEquals("8 workers", interpolatedText.text!!.value)
             assertFalse(conditionals[0].condition.value)
         }
     }
@@ -390,8 +389,8 @@ class BlokMarkupTest {
         val strDoc = scopeFromString.buildDocument()
 
         assertEquals(strDoc.boundHandles.keys, dslDoc.boundHandles.keys)
-        val dslSurface = (dslDoc.main.children.single() as PrimitiveElementNode).children.single() as PrimitiveElementNode
-        val strSurface = (strDoc.main.children.single() as PrimitiveElementNode).children.single() as PrimitiveElementNode
+        val dslSurface = (dslDoc.children.single() as PrimitiveElementNode).children.single() as PrimitiveElementNode
+        val strSurface = (strDoc.children.single() as PrimitiveElementNode).children.single() as PrimitiveElementNode
         assertEquals(theme.contextFor(SurfaceTone.Accent), dslSurface.surfaceContext)
         assertEquals(strSurface.surfaceContext, dslSurface.surfaceContext)
 

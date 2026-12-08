@@ -13,12 +13,9 @@ import dev.blok.runtime.sync.IntentAuthority
 import dev.blok.spec.EvaluatedSemanticNode
 import dev.blok.spec.ScenarioRunner
 import dev.blok.spec.SemanticAuditor
-import dev.blok.topology.ActionTriggerNode
 import dev.blok.topology.ConditionalNode
-import dev.blok.topology.LayoutContainerNode
-import dev.blok.topology.SectionNode
+import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.SemanticNode
-import dev.blok.topology.SubgridCardNode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -187,15 +184,15 @@ class AegisMissionTest {
         val session = BlokSession(AegisMissionBlok.definition)
         val evalTree = SemanticAuditor.evaluateTree(session.root, session.chronicle, AegisMissionBlok.definition.theme.targetDensity)
 
-        val policyCardEval = findEvaluatedNode(evalTree, "policy.card")
-        assertNotNull(policyCardEval)
-        assertEquals(3, policyCardEval.headingRank, "Embedded SubBlok card inside H2 section must inherit H3")
+        val policyCardTitleEval = findEvaluatedNode(evalTree, "policy.card.title")
+        assertNotNull(policyCardTitleEval)
+        assertEquals(3, policyCardTitleEval.headingRank, "Embedded SubBlok card heading inside H2 section must be H3")
 
-        val strictBtnNode = findSemanticNode(session.root.main.children, "policy.toggle-strict-canary")
-        assertIs<ActionTriggerNode<*>>(strictBtnNode)
+        val strictBtnNode = findSemanticNode(session.root.children, "policy.toggle-strict-canary")
+        assertIs<PrimitiveElementNode>(strictBtnNode)
         assertEquals(
             AegisIntent.ClusterPolicy(ClusterPolicyIntent.ToggleStrictCanary),
-            strictBtnNode.produceIntent(),
+            strictBtnNode.onClick?.invoke(),
         )
 
         // Promote to Canary (securityAuditPassed=true, specFuzzerPassed=false).
@@ -429,9 +426,7 @@ class AegisMissionTest {
         for (node in nodes) {
             if (node.id.value == targetId) return node
             val nested = when (node) {
-                is SectionNode -> findSemanticNode(node.children, targetId)
-                is LayoutContainerNode -> findSemanticNode(node.children, targetId)
-                is SubgridCardNode -> findSemanticNode(node.headerBadges + node.body + node.actions, targetId)
+                is PrimitiveElementNode -> findSemanticNode(node.children, targetId)
                 is ConditionalNode -> findSemanticNode(node.content, targetId)
                 else -> null
             }

@@ -18,7 +18,6 @@ import dev.blok.style.Oklch
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import dev.blok.style.Tone
-import dev.blok.topology.section
 import kotlinx.serialization.Serializable
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -386,24 +385,29 @@ class BlokCoreTest {
             },
             titleSignal = { constSignal("Counter Test") },
             themeModeSignal = { it.theme },
-            buildTopology = { store ->
-                main(title = constSignal("Counter Topology")) {
-                    section("sec.controls", "Controls") {
-                        actionTrigger(
-                            id = "btn.add-six",
-                            label = if (ambiguousButtonNames) "Edit" else "Add 6",
-                            accessibleName = if (ambiguousButtonNames) "Edit" else "Add 6 to counter",
-                            tone = Tone.Accent,
-                        ) { CounterIntent.Add(6) }
-
-                        actionTrigger(
-                            id = "btn.add-two",
-                            label = if (ambiguousButtonNames) "Edit" else "Add 2",
-                            accessibleName = if (ambiguousButtonNames) "Edit" else "Add 2 to counter",
-                            tone = Tone.Success,
-                        ) { CounterIntent.Add(2) }
-                    }
-                }
+            buildTopology = { _ ->
+                addNode(
+                    dev.blok.topology.PrimitiveElementNode(
+                        id = dev.blok.chronicle.NodeId("btn.add-six"),
+                        tag = "button",
+                        text = constSignal(if (ambiguousButtonNames) "Edit" else "Add 6"),
+                        accessibleLabel = if (ambiguousButtonNames) "Edit" else "Add 6 to counter",
+                        interactive = true,
+                        guard = guardFor("btn.add-six") { CounterIntent.Add(6) },
+                        onClick = { CounterIntent.Add(6) },
+                    ),
+                )
+                addNode(
+                    dev.blok.topology.PrimitiveElementNode(
+                        id = dev.blok.chronicle.NodeId("btn.add-two"),
+                        tag = "button",
+                        text = constSignal(if (ambiguousButtonNames) "Edit" else "Add 2"),
+                        accessibleLabel = if (ambiguousButtonNames) "Edit" else "Add 2 to counter",
+                        interactive = true,
+                        guard = guardFor("btn.add-two") { CounterIntent.Add(2) },
+                        onClick = { CounterIntent.Add(2) },
+                    ),
+                )
             },
             coalescePolicy = coalescePolicy,
         )

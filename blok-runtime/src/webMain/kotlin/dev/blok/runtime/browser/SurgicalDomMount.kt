@@ -12,35 +12,19 @@ import dev.blok.style.CssSynthesizer
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceContext
 import dev.blok.style.ThemeMode
-import dev.blok.topology.ActionTriggerNode
-import dev.blok.topology.BadgeNode
-import dev.blok.topology.CodeSnippetNode
 import dev.blok.topology.ConditionalNode
-import dev.blok.topology.DialogInvokerNode
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.IslandIsolation
 import dev.blok.topology.IslandMountHandle
 import dev.blok.topology.KeyedListNode
-import dev.blok.topology.LayoutContainerNode
 import dev.blok.topology.LayoutKind
-import dev.blok.topology.MetricCardNode
-import dev.blok.topology.ModalDialogNode
-import dev.blok.topology.PopoverInvokerNode
-import dev.blok.topology.PopoverNode
 import dev.blok.topology.PrimitiveElementNode
-import dev.blok.topology.ProgressMeterNode
-import dev.blok.topology.RangeFieldNode
 import dev.blok.topology.RawHtmlBinding
 import dev.blok.topology.RawHtmlNode
-import dev.blok.topology.SectionNode
-import dev.blok.topology.SegmentedChoiceNode
 import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SemanticNode
-import dev.blok.topology.SubgridCardNode
 import dev.blok.topology.SvgNode
 import dev.blok.topology.SvgShapeNode
-import dev.blok.topology.TextFieldNode
-import dev.blok.topology.TextNode
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.Element
@@ -445,85 +429,41 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         // Skip link (WCAG 2.4.1)
         val skipLink = document.createElement("a") as HTMLElement
         skipLink.className = "blok-skip-link visually-hidden"
-        skipLink.setAttribute("href", "#${root.main.headingId}")
+        skipLink.setAttribute("href", "#blok-main-heading")
         skipLink.textContent = "Skip to main content"
         shell.appendChild(skipLink)
 
         // Sync document title & theme mode surgically
         bindDocumentSignals(shell)
 
-        // Header landmark
-        root.header?.let { h ->
-            val headerEl = document.createElement("header") as HTMLElement
-            headerEl.className = "blok-header"
-            headerEl.setAttribute("data-blok-node", h.id.value)
-            val row = document.createElement("div") as HTMLElement
-            row.className = "blok-row"
-            for (child in h.children) {
-                row.appendChild(mountNode(child, handles))
-            }
-            if (runtimeMode == RuntimeMode.Development && onToggleCortex != null) {
-                row.appendChild(createCortexToggleButton(onToggleCortex))
-            }
-            headerEl.appendChild(row)
-            shell.appendChild(headerEl)
-        }
-
         // Single mandatory <main> landmark + <h1>
         val mainEl = document.createElement("main") as HTMLElement
         mainEl.className = "blok-main"
-        mainEl.setAttribute("data-blok-node", root.main.id.value)
+        mainEl.setAttribute("data-blok-node", "landmark.main")
 
         val titleWrap = document.createElement("div") as HTMLElement
-        titleWrap.className = "blok-stack"
+        titleWrap.className = "blok-row"
         val h1 = document.createElement("h1") as HTMLElement
-        h1.id = root.main.headingId
+        h1.id = "blok-main-heading"
         h1.className = "blok-h1"
         h1.setAttribute("tabindex", "-1")
         handles += chronicle.subscribeBinding(nextBindingId("main.h1")) {
-            h1.textContent = root.main.title.value
+            h1.textContent = root.title.value
         }
         titleWrap.appendChild(h1)
-
-        root.main.subtitle?.let { sub ->
-            val p = document.createElement("p") as HTMLElement
-            p.className = "blok-subtitle"
-            handles += chronicle.subscribeBinding(nextBindingId("main.sub")) {
-                p.textContent = sub.value
-            }
-            titleWrap.appendChild(p)
+        if (runtimeMode == RuntimeMode.Development && onToggleCortex != null) {
+            titleWrap.appendChild(createCortexToggleButton(onToggleCortex))
         }
         mainEl.appendChild(titleWrap)
 
-        for (child in root.main.children) {
+        for (child in root.children) {
             mainEl.appendChild(mountNode(child, handles))
         }
         shell.appendChild(mainEl)
 
-        // Footer landmark
-        root.footer?.let { f ->
-            val footerEl = document.createElement("footer") as HTMLElement
-            footerEl.className = "blok-footer"
-            footerEl.setAttribute("data-blok-node", f.id.value)
-            for (child in f.children) {
-                footerEl.appendChild(mountNode(child, handles))
-            }
-            shell.appendChild(footerEl)
-        }
-
         hostNode.appendChild(shell)
 
-        // Mount native <dialog closedby="any"> modals outside <main>
-        for (dlg in root.dialogs) {
-            hostNode.appendChild(mountDialog(dlg, handles))
-        }
-
-        // Mount native [popover="auto"] surfaces
-        for (pop in root.popovers) {
-            hostNode.appendChild(mountPopover(pop, handles))
-        }
-
-        // Centralized live announcer regions (Modern Web Guidance Accessibility §8)
+        // Centralized live announcer regions
         politeRegion = createLiveRegion("blok-live-polite", "polite").also { hostNode.appendChild(it) }
         assertiveRegion = createLiveRegion("blok-live-assertive", "assertive").also { hostNode.appendChild(it) }
     }
@@ -559,73 +499,25 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         // Sync document title & theme mode surgically
         bindDocumentSignals(shellEl)
 
-        // Hydrate Header landmark
-        root.header?.let { h ->
-            val headerEl = nodeIndex[h.id.value]
-            val row = headerEl?.let { findChildByClass(it, "blok-row") }
-            for (child in h.children) {
-                hydrateOrMountInto(child, nodeIndex, row, handles)
-            }
-            if (runtimeMode == RuntimeMode.Development && onToggleCortex != null && row != null) {
-                if (findInHostById("blok-cortex-toggle") == null) {
-                    row.appendChild(createCortexToggleButton(onToggleCortex))
-                }
-            }
-        }
-
-        // Hydrate single mandatory <main> landmark + <h1> + subtitle
-        val mainEl = nodeIndex[root.main.id.value]
+        // Hydrate single mandatory <main> landmark + <h1>
+        val mainEl = nodeIndex["landmark.main"] ?: (findInHost("main.blok-main") as? HTMLElement)
         if (mainEl != null) {
-            val h1 = (findInHostById(root.main.headingId) as? HTMLElement)
+            val h1 = (findInHostById("blok-main-heading") as? HTMLElement)
                 ?: (mainEl.querySelector("h1.blok-h1") as? HTMLElement)
             if (h1 != null) {
                 handles += chronicle.subscribeBinding(nextBindingId("main.h1")) {
-                    h1.textContent = root.main.title.value
+                    h1.textContent = root.title.value
                 }
             }
-            root.main.subtitle?.let { sub ->
-                val titleWrap = findChildByClass(mainEl, "blok-stack")
-                val p = titleWrap?.let { findChildByClass(it, "blok-subtitle") }
-                    ?: (mainEl.querySelector("p.blok-subtitle") as? HTMLElement)
-                if (p != null) {
-                    handles += chronicle.subscribeBinding(nextBindingId("main.sub")) {
-                        p.textContent = sub.value
-                    }
+            if (runtimeMode == RuntimeMode.Development && onToggleCortex != null) {
+                if (findInHostById("blok-cortex-toggle") == null) {
+                    val headerRow = h1?.parentElement ?: mainEl
+                    headerRow.appendChild(createCortexToggleButton(onToggleCortex))
                 }
             }
         }
-        for (child in root.main.children) {
+        for (child in root.children) {
             hydrateOrMountInto(child, nodeIndex, mainEl, handles)
-        }
-
-        // Hydrate Footer landmark
-        root.footer?.let { f ->
-            val footerEl = nodeIndex[f.id.value]
-            for (child in f.children) {
-                hydrateOrMountInto(child, nodeIndex, footerEl, handles)
-            }
-        }
-
-        // Hydrate native <dialog closedby="any"> modals
-        for (dlg in root.dialogs) {
-            val existingDlg = (nodeIndex[dlg.id.value] as? HTMLDialogElement)
-                ?: (findInHostById(dlg.id.value) as? HTMLDialogElement)
-            if (existingDlg != null) {
-                hydrateDialog(dlg, existingDlg, nodeIndex, handles)
-            } else {
-                hostNode.appendChild(mountDialog(dlg, handles))
-            }
-        }
-
-        // Hydrate native [popover="auto"] surfaces
-        for (pop in root.popovers) {
-            val existingPop = nodeIndex[pop.id.value]
-                ?: (findInHostById(pop.id.value) as? HTMLElement)
-            if (existingPop != null) {
-                hydratePopover(pop, existingPop, nodeIndex, handles)
-            } else {
-                hostNode.appendChild(mountPopover(pop, handles))
-            }
         }
 
         // Resolve centralized live announcer regions by ID
@@ -738,121 +630,6 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         styleEl.textContent = CssSynthesizer.synthesize(session.definition.theme)
     }
 
-    private fun bindDialog(
-        el: HTMLDialogElement,
-        heading: HTMLElement?,
-        closeBtn: HTMLButtonElement?,
-        dlg: ModalDialogNode,
-        scopeHandles: HandleScope,
-    ) {
-        dom.wireDialogLightDismissFallback(el)
-        if (heading != null) {
-            scopeHandles += chronicle.subscribeBinding(nextBindingId("dlg.title.${dlg.id.value}")) {
-                heading.textContent = dlg.title.value
-            }
-        }
-        if (closeBtn != null) {
-            dom.wireInvokerCommandFallback(closeBtn, dlg.id.value, "close")
-        }
-        el.addEventListener("close", {
-            @Suppress("UNCHECKED_CAST")
-            val dismissIntent = dlg.onDismissIntent?.invoke() as? I
-            if (dismissIntent != null) {
-                session.dispatch(dismissIntent)
-            }
-        })
-        dlg.openWhen?.let { openSig ->
-            scopeHandles += chronicle.subscribeBinding(nextBindingId("dlg.open.${dlg.id.value}")) {
-                val shouldOpen = openSig.value
-                if (shouldOpen && !el.open) {
-                    el.showModal()
-                } else if (!shouldOpen && el.open) {
-                    el.close()
-                }
-            }
-        }
-    }
-
-    private fun mountDialog(dlg: ModalDialogNode, scopeHandles: HandleScope): HTMLElement {
-        val el = document.createElement("dialog") as HTMLDialogElement
-        el.id = dlg.id.value
-        el.className = "blok-dialog"
-        el.setAttribute("data-blok-node", dlg.id.value)
-        val titleId = "${dlg.id.value}-title"
-        el.setAttribute("aria-labelledby", titleId)
-
-        val inner = document.createElement("div") as HTMLElement
-        inner.className = "blok-stack"
-
-        val headRow = document.createElement("div") as HTMLElement
-        headRow.className = "blok-row"
-
-        val heading = document.createElement("h2") as HTMLElement
-        heading.id = titleId
-        heading.className = "blok-h2"
-        headRow.appendChild(heading)
-
-        val closeBtn = document.createElement("button") as HTMLButtonElement
-        closeBtn.type = "button"
-        closeBtn.className = "blok-btn blok-row-end"
-        closeBtn.setAttribute("data-tone", "neutral")
-        closeBtn.setAttribute("aria-label", "Close dialog")
-        closeBtn.textContent = "Close"
-        headRow.appendChild(closeBtn)
-
-        inner.appendChild(headRow)
-        for (child in dlg.children) {
-            inner.appendChild(mountNode(child, scopeHandles))
-        }
-        el.appendChild(inner)
-
-        bindDialog(el, heading, closeBtn, dlg, scopeHandles)
-        return el
-    }
-
-    private fun hydrateDialog(
-        dlg: ModalDialogNode,
-        el: HTMLDialogElement,
-        nodeIndex: Map<String, Element>,
-        scopeHandles: HandleScope,
-    ) {
-        val inner = findChildByClass(el, "blok-stack") ?: el
-        val headRow = findChildByClass(inner, "blok-row")
-        val heading = (findInHostById("${dlg.id.value}-title") as? HTMLElement)
-            ?: (headRow?.querySelector("h2.blok-h2") as? HTMLElement)
-            ?: (el.querySelector("h2.blok-h2") as? HTMLElement)
-        val closeBtn = (headRow?.querySelector("button[command='close']") as? HTMLButtonElement)
-            ?: (el.querySelector("button[command='close']") as? HTMLButtonElement)
-        bindDialog(el, heading, closeBtn, dlg, scopeHandles)
-        for (child in dlg.children) {
-            hydrateOrMountInto(child, nodeIndex, inner, scopeHandles)
-        }
-    }
-
-    private fun mountPopover(pop: PopoverNode, scopeHandles: HandleScope): HTMLElement {
-        val el = document.createElement("div") as HTMLElement
-        el.id = pop.id.value
-        el.className = "blok-popover"
-        el.setAttribute("popover", "auto")
-        el.setAttribute("aria-label", pop.accessibleLabel)
-        el.setAttribute("data-blok-node", pop.id.value)
-        for (child in pop.children) {
-            el.appendChild(mountNode(child, scopeHandles))
-        }
-        return el
-    }
-
-    private fun hydratePopover(
-        pop: PopoverNode,
-        el: Element,
-        nodeIndex: Map<String, Element>,
-        scopeHandles: HandleScope,
-    ) {
-        for (child in pop.children) {
-            hydrateOrMountInto(child, nodeIndex, el, scopeHandles)
-        }
-    }
-
     private fun hydrateOrMountInto(
         node: SemanticNode,
         nodeIndex: Map<String, Element>,
@@ -866,499 +643,54 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         }
     }
 
-    private fun bindSection(
-        hEl: HTMLElement?,
-        subEl: HTMLElement?,
-        node: SectionNode,
-        scopeHandles: HandleScope,
-    ) {
-        if (hEl != null) {
-            scopeHandles += chronicle.subscribeBinding(nextBindingId("sec.h.${node.id.value}")) {
-                hEl.textContent = node.heading.value
-            }
-        }
-        node.subtitle?.let { sub ->
-            if (subEl != null) {
-                scopeHandles += chronicle.subscribeBinding(nextBindingId("sec.sub.${node.id.value}")) {
-                    subEl.textContent = sub.value
-                }
-            }
-        }
-    }
-
-    private fun bindSubgridCard(
-        article: Element,
-        titleEl: HTMLElement?,
-        node: SubgridCardNode,
-        scopeHandles: HandleScope,
-    ) {
-        scopeHandles += chronicle.subscribeBinding(nextBindingId("card.tone.${node.id.value}")) {
-            article.setAttribute("data-tone", node.tone.value.name.lowercase())
-        }
-        if (titleEl != null) {
-            scopeHandles += chronicle.subscribeBinding(nextBindingId("card.title.${node.id.value}")) {
-                titleEl.textContent = node.title.value
-            }
-        }
-    }
-
-    private fun bindTextNode(p: Element, node: TextNode, scopeHandles: HandleScope) {
-        scopeHandles += chronicle.subscribeBinding(nextBindingId("txt.${node.id.value}")) {
-            p.textContent = node.text.value
-        }
-    }
-
-    private fun bindBadgeNode(span: Element, node: BadgeNode, scopeHandles: HandleScope) {
-        scopeHandles += chronicle.subscribeBinding(nextBindingId("badge.${node.id.value}")) {
-            span.textContent = node.text.value
-            span.setAttribute("data-tone", node.tone.value.name.lowercase())
-        }
-    }
-
-    private fun bindMetricCard(
-        card: Element,
-        valEl: HTMLElement?,
-        dEl: HTMLElement?,
-        node: MetricCardNode,
-        scopeHandles: HandleScope,
-    ) {
-        scopeHandles += chronicle.subscribeBinding(nextBindingId("metric.${node.id.value}")) {
-            if (valEl != null) valEl.textContent = node.value.value
-            card.setAttribute("data-tone", node.tone.value.name.lowercase())
-        }
-        node.deltaHint?.let { delta ->
-            if (dEl != null) {
-                scopeHandles += chronicle.subscribeBinding(nextBindingId("metric.delta.${node.id.value}")) {
-                    dEl.textContent = delta.value
-                }
-            }
-        }
-    }
-
-    private fun bindProgressMeter(
-        wrap: Element,
-        valTxt: HTMLElement?,
-        prog: HTMLProgressElement?,
-        node: ProgressMeterNode,
-        scopeHandles: HandleScope,
-    ) {
-        scopeHandles += chronicle.subscribeBinding(nextBindingId("prog.${node.id.value}")) {
-            val cur = node.current.value
-            val mx = node.max.value.coerceAtLeast(1.0)
-            if (prog != null) {
-                prog.max = mx
-                prog.value = cur.coerceIn(0.0, mx)
-            }
-            if (valTxt != null) valTxt.textContent = node.valueText.value
-            wrap.setAttribute("data-tone", node.tone.value.name.lowercase())
-        }
-    }
-
-    private fun bindCodeSnippet(code: HTMLElement?, node: CodeSnippetNode, scopeHandles: HandleScope) {
-        if (code != null) {
-            scopeHandles += chronicle.subscribeBinding(nextBindingId("code.${node.id.value}")) {
-                code.textContent = node.code.value
-            }
-        }
-    }
-
-    private fun bindDialogInvoker(
-        btn: HTMLButtonElement,
-        node: DialogInvokerNode,
-        scopeHandles: HandleScope,
-    ) {
-        dom.wireInvokerCommandFallback(btn, node.targetDialogId, node.command.htmlCommand)
-        scopeHandles += chronicle.subscribeBinding(nextBindingId("dlginv.${node.id.value}")) {
-            btn.textContent = node.label.value
-            btn.setAttribute("aria-label", node.accessibleName.value)
-            btn.setAttribute("data-tone", node.tone.value.name.lowercase())
-        }
-        node.onInvokeIntent?.let { produce ->
-            btn.addEventListener("click", {
-                @Suppress("UNCHECKED_CAST")
-                val intent = produce() as? I
-                if (intent != null) session.dispatch(intent)
-            })
-        }
-    }
-
-    private fun bindPopoverInvoker(
-        btn: HTMLButtonElement,
-        node: PopoverInvokerNode,
-        scopeHandles: HandleScope,
-    ) {
-        dom.wireInvokerCommandFallback(btn, node.targetPopoverId, node.command.htmlCommand)
-        scopeHandles += chronicle.subscribeBinding(nextBindingId("popinv.${node.id.value}")) {
-            btn.textContent = node.label.value
-            btn.setAttribute("aria-label", node.accessibleName.value)
-            btn.setAttribute("data-tone", node.tone.value.name.lowercase())
-        }
-    }
-
     private fun hydrateNode(
         node: SemanticNode,
         nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
         when (node) {
-            is SectionNode -> {
-                val sec = nodeIndex[node.id.value] ?: return
-                val header = findChildByClass(sec, "blok-section-header")
-                val tag = "h${node.headingLevel.coerceIn(2, 6)}"
-                val hEl = header?.querySelector(tag) as? HTMLElement ?: sec.querySelector(tag) as? HTMLElement
-                val sEl = node.subtitle?.let {
-                    header?.let { h -> findChildByClass(h, "blok-subtitle") }
-                        ?: (sec.querySelector("p.blok-subtitle") as? HTMLElement)
-                }
-                bindSection(hEl, sEl, node, scopeHandles)
-                for (child in node.children) {
-                    hydrateOrMountInto(child, nodeIndex, sec, scopeHandles)
-                }
+            is DocumentRootNode -> {
+                for (child in node.children) hydrateNode(child, nodeIndex, scopeHandles)
             }
-
-            is LayoutContainerNode -> {
-                val el = nodeIndex[node.id.value] ?: return
-                for (child in node.children) {
-                    hydrateOrMountInto(child, nodeIndex, el, scopeHandles)
-                }
-            }
-
-            is SubgridCardNode -> {
-                val article = nodeIndex[node.id.value] ?: return
-                val head = findChildByClass(article, "blok-row")
-                val hTag = "h${node.headingLevel.coerceIn(2, 6)}"
-                val titleEl = head?.querySelector(hTag) as? HTMLElement ?: article.querySelector(hTag) as? HTMLElement
-                bindSubgridCard(article, titleEl, node, scopeHandles)
-
-                val badgeWrap = head?.let { findChildByClass(it, "blok-row-end") }
-                for (b in node.headerBadges) {
-                    hydrateOrMountInto(b, nodeIndex, badgeWrap, scopeHandles)
-                }
-                val bodyWrap = findChildByClass(article, "blok-stack")
-                for (b in node.body) {
-                    hydrateOrMountInto(b, nodeIndex, bodyWrap, scopeHandles)
-                }
-                val actWrap = findChildByClass(article, "blok-card-actions")
-                for (a in node.actions) {
-                    hydrateOrMountInto(a, nodeIndex, actWrap, scopeHandles)
-                }
-            }
-
             is KeyedListNode<*> -> {
                 val container = nodeIndex[node.id.value] as? HTMLElement ?: return
                 hydrateKeyedList(node, container, nodeIndex, scopeHandles)
             }
-
-            is TextNode -> {
-                val p = nodeIndex[node.id.value] ?: return
-                bindTextNode(p, node, scopeHandles)
-            }
-
-            is BadgeNode -> {
-                val span = nodeIndex[node.id.value] ?: return
-                bindBadgeNode(span, node, scopeHandles)
-            }
-
-            is MetricCardNode -> {
-                val card = nodeIndex[node.id.value] ?: return
-                val valEl = findChildByClass(card, "blok-metric-value")
-                val dEl = node.deltaHint?.let { findChildByClass(card, "blok-metric-delta") }
-                bindMetricCard(card, valEl, dEl, node, scopeHandles)
-            }
-
-            is ProgressMeterNode -> {
-                val wrap = nodeIndex[node.id.value] ?: return
-                val head = findChildByClass(wrap, "blok-row")
-                val valTxt = head?.let { findChildByClass(it, "blok-subtitle") }
-                val prog = wrap.querySelector("progress") as? HTMLProgressElement
-                bindProgressMeter(wrap, valTxt, prog, node, scopeHandles)
-            }
-
-            is CodeSnippetNode -> {
-                val fig = nodeIndex[node.id.value] ?: return
-                val code = fig.querySelector("code") as? HTMLElement
-                bindCodeSnippet(code, node, scopeHandles)
-            }
-
-            is ActionTriggerNode<*> -> {
-                val btn = nodeIndex[node.id.value] as? HTMLButtonElement ?: return
-                val hintEl = ((btn.parentNode as? Element)?.querySelector(".blok-guard-hint") as? HTMLElement)
-                    ?: (findInHostById("${node.id.value}-guard-hint") as? HTMLElement)
-                bindActionTrigger(btn, hintEl, node, scopeHandles)
-            }
-
-            is DialogInvokerNode -> {
-                val btn = nodeIndex[node.id.value] as? HTMLButtonElement ?: return
-                bindDialogInvoker(btn, node, scopeHandles)
-            }
-
-            is PopoverInvokerNode -> {
-                val btn = nodeIndex[node.id.value] as? HTMLButtonElement ?: return
-                bindPopoverInvoker(btn, node, scopeHandles)
-            }
-
-            is TextFieldNode<*> -> {
-                val wrap = nodeIndex[node.id.value] ?: return
-                val input = wrap.querySelector("input") as? HTMLInputElement ?: return
-                val errId = "input-${node.id.value}-err"
-                val errEl = findChildByClass(wrap, "blok-field-error")
-                    ?: (findInHostById(errId) as? HTMLElement)
-                    ?: return
-                val describedBy = if (node.hint != null) listOf("input-${node.id.value}-hint") else emptyList()
-                bindTextField(input, errEl, describedBy, errId, node, scopeHandles)
-            }
-
-            is RangeFieldNode<*> -> {
-                val wrap = nodeIndex[node.id.value] ?: return
-                val head = findChildByClass(wrap, "blok-row")
-                val readout = head?.let { findChildByClass(it, "blok-text-mono") }
-                val input = wrap.querySelector("input") as? HTMLInputElement ?: return
-                bindRangeField(input, readout, node, scopeHandles)
-            }
-
-            is SegmentedChoiceNode<*, *> -> {
-                val group = nodeIndex[node.id.value] ?: return
-                @Suppress("UNCHECKED_CAST")
-                val typed = node as SegmentedChoiceNode<Any?, I>
-                val buttons = mutableListOf<Pair<Any?, HTMLButtonElement>>()
-                for (i in typed.options.indices) {
-                    val btn = group.children.item(i) as? HTMLButtonElement ?: continue
-                    buttons.add(typed.options[i].value to btn)
-                }
-                bindSegmentedChoice(buttons, typed, scopeHandles)
-            }
-
             is ConditionalNode -> {
                 val wrap = nodeIndex[node.id.value] as? HTMLElement ?: return
                 hydrateConditional(node, wrap, nodeIndex, scopeHandles)
             }
-
             is SemanticIslandNode<*> -> {
                 val hostEl = nodeIndex[node.id.value] as? HTMLElement ?: return
                 hydrateSemanticIsland(node, hostEl, nodeIndex, scopeHandles)
             }
-
             is PrimitiveElementNode -> {
                 val el = nodeIndex[node.id.value] ?: return
                 hydratePrimitiveElement(node, el, nodeIndex, scopeHandles)
             }
-
             is SvgNode -> {
                 val svgEl = nodeIndex[node.id.value] ?: return
                 hydrateSvgNode(node, svgEl, nodeIndex, scopeHandles)
             }
-
             is RawHtmlNode -> {
                 val wrapper = nodeIndex[node.id.value] ?: return
                 hydrateRawHtmlNode(node, wrapper, nodeIndex, scopeHandles)
             }
-
-            else -> Unit
         }
     }
 
     private fun mountNode(node: SemanticNode, scopeHandles: HandleScope): Element {
         return when (node) {
-            is SectionNode -> {
-                val sec = document.createElement("section") as HTMLElement
-                sec.className = "blok-section"
-                sec.setAttribute("data-blok-node", node.id.value)
-                applyStyleModifier(sec, node.modifier)
-
-                val header = document.createElement("div") as HTMLElement
-                header.className = "blok-section-header"
-                val tag = "h${node.headingLevel.coerceIn(2, 6)}"
-                val hEl = document.createElement(tag) as HTMLElement
-                hEl.className = "blok-$tag"
-                header.appendChild(hEl)
-                val subEl = node.subtitle?.let {
-                    (document.createElement("p") as HTMLElement).also { s ->
-                        s.className = "blok-subtitle"
-                        header.appendChild(s)
-                    }
-                }
-                bindSection(hEl, subEl, node, scopeHandles)
-                sec.appendChild(header)
-                for (child in node.children) {
-                    sec.appendChild(mountNode(child, scopeHandles))
-                }
-                sec
+            is DocumentRootNode -> (document.createElement("div") as HTMLElement).apply {
+                setAttribute("data-blok-node", node.id.value)
+                for (child in node.children) appendChild(mountNode(child, scopeHandles))
             }
-
-            is LayoutContainerNode -> {
-                val tag = if (node.kind == LayoutKind.SearchLandmark) "search" else "div"
-                val el = document.createElement(tag) as HTMLElement
-                val baseClass = when (node.kind) {
-                    LayoutKind.Stack -> "blok-stack"
-                    LayoutKind.Row -> "blok-row"
-                    LayoutKind.SplitGrid -> "blok-split-grid"
-                    LayoutKind.AutoCardSubgrid -> "blok-card-subgrid-host"
-                    LayoutKind.Panel -> "blok-panel blok-stack"
-                    LayoutKind.SearchLandmark -> "blok-panel blok-row"
-                }
-                el.className = if (node.pushToEnd) "$baseClass blok-row-end" else baseClass
-                el.setAttribute("data-blok-node", node.id.value)
-                applyStyleModifier(el, node.modifier)
-                for (child in node.children) {
-                    el.appendChild(mountNode(child, scopeHandles))
-                }
-                el
-            }
-
-            is SubgridCardNode -> {
-                val article = document.createElement("article") as HTMLElement
-                article.className = "blok-subgrid-card"
-                article.setAttribute("data-blok-node", node.id.value)
-                applyStyleModifier(article, node.modifier)
-
-                val head = document.createElement("div") as HTMLElement
-                head.className = "blok-row"
-                val hTag = "h${node.headingLevel.coerceIn(2, 6)}"
-                val titleEl = document.createElement(hTag) as HTMLElement
-                titleEl.className = "blok-$hTag"
-                head.appendChild(titleEl)
-
-                bindSubgridCard(article, titleEl, node, scopeHandles)
-
-                val badgeWrap = document.createElement("div") as HTMLElement
-                badgeWrap.className = "blok-row blok-row-end"
-                for (b in node.headerBadges) badgeWrap.appendChild(mountNode(b, scopeHandles))
-                head.appendChild(badgeWrap)
-                article.appendChild(head)
-
-                val bodyWrap = document.createElement("div") as HTMLElement
-                bodyWrap.className = "blok-stack"
-                for (b in node.body) bodyWrap.appendChild(mountNode(b, scopeHandles))
-                article.appendChild(bodyWrap)
-
-                val actWrap = document.createElement("div") as HTMLElement
-                actWrap.className = "blok-row blok-card-actions"
-                for (a in node.actions) actWrap.appendChild(mountNode(a, scopeHandles))
-                article.appendChild(actWrap)
-                article
-            }
-
             is KeyedListNode<*> -> mountKeyedList(node, scopeHandles)
-
-            is TextNode -> {
-                val p = document.createElement("p") as HTMLElement
-                p.className = buildString {
-                    if (node.subtle) append("blok-subtitle ")
-                    if (node.mono) append("blok-text-mono")
-                }.trim()
-                p.setAttribute("data-blok-node", node.id.value)
-                bindTextNode(p, node, scopeHandles)
-                p
-            }
-
-            is BadgeNode -> {
-                val span = document.createElement("span") as HTMLElement
-                span.className = "blok-badge"
-                span.setAttribute("data-blok-node", node.id.value)
-                bindBadgeNode(span, node, scopeHandles)
-                span
-            }
-
-            is MetricCardNode -> {
-                val card = document.createElement("div") as HTMLElement
-                card.className = "blok-metric"
-                card.setAttribute("data-blok-node", node.id.value)
-                val lbl = document.createElement("span") as HTMLElement
-                lbl.className = "blok-metric-label"
-                lbl.textContent = node.label
-                val valEl = document.createElement("span") as HTMLElement
-                valEl.className = "blok-metric-value"
-                card.appendChild(lbl)
-                card.appendChild(valEl)
-                val dEl = node.deltaHint?.let {
-                    (document.createElement("span") as HTMLElement).also { d ->
-                        d.className = "blok-metric-delta"
-                        card.appendChild(d)
-                    }
-                }
-                bindMetricCard(card, valEl, dEl, node, scopeHandles)
-                card
-            }
-
-            is ProgressMeterNode -> {
-                val wrap = document.createElement("div") as HTMLElement
-                wrap.className = "blok-progress-wrap"
-                wrap.setAttribute("data-blok-node", node.id.value)
-                val progId = "prog-${node.id.value}"
-                val head = document.createElement("div") as HTMLElement
-                head.className = "blok-row"
-                val lbl = document.createElement("label") as HTMLElement
-                lbl.className = "blok-label"
-                lbl.setAttribute("for", progId)
-                lbl.textContent = node.label
-                val valTxt = document.createElement("span") as HTMLElement
-                valTxt.className = "blok-subtitle blok-row-end blok-text-mono"
-                head.appendChild(lbl)
-                head.appendChild(valTxt)
-
-                val prog = document.createElement("progress") as HTMLProgressElement
-                prog.id = progId
-                prog.className = "blok-progress"
-                bindProgressMeter(wrap, valTxt, prog, node, scopeHandles)
-                wrap.appendChild(head)
-                wrap.appendChild(prog)
-                wrap
-            }
-
-            is CodeSnippetNode -> {
-                val fig = document.createElement("figure") as HTMLElement
-                fig.className = "blok-stack"
-                fig.setAttribute("data-blok-node", node.id.value)
-                val capId = "cap-${node.id.value}"
-                val cap = document.createElement("figcaption") as HTMLElement
-                cap.id = capId
-                cap.className = "blok-label"
-                cap.textContent = node.caption
-                val pre = document.createElement("pre") as HTMLElement
-                pre.className = "blok-code-block"
-                pre.setAttribute("role", "region")
-                pre.setAttribute("aria-labelledby", capId)
-                pre.setAttribute("tabindex", "0")
-                val code = document.createElement("code") as HTMLElement
-                bindCodeSnippet(code, node, scopeHandles)
-                pre.appendChild(code)
-                fig.appendChild(cap)
-                fig.appendChild(pre)
-                fig
-            }
-
-            is ActionTriggerNode<*> -> mountActionTrigger(node, scopeHandles)
-
-            is DialogInvokerNode -> {
-                val btn = document.createElement("button") as HTMLButtonElement
-                btn.type = "button"
-                btn.className = "blok-btn"
-                btn.setAttribute("data-blok-node", node.id.value)
-                bindDialogInvoker(btn, node, scopeHandles)
-                btn
-            }
-
-            is PopoverInvokerNode -> {
-                val btn = document.createElement("button") as HTMLButtonElement
-                btn.type = "button"
-                btn.className = "blok-btn"
-                btn.setAttribute("data-blok-node", node.id.value)
-                bindPopoverInvoker(btn, node, scopeHandles)
-                btn
-            }
-
-            is TextFieldNode<*> -> mountTextField(node, scopeHandles)
-            is RangeFieldNode<*> -> mountRangeField(node, scopeHandles)
-            is SegmentedChoiceNode<*, *> -> mountSegmentedChoice(node, scopeHandles)
             is ConditionalNode -> mountConditional(node, scopeHandles)
             is SemanticIslandNode<*> -> mountSemanticIsland(node, scopeHandles)
             is PrimitiveElementNode -> mountPrimitiveElement(node, scopeHandles)
             is SvgNode -> mountSvgNode(node, scopeHandles)
             is RawHtmlNode -> mountRawHtmlNode(node, scopeHandles)
-
-            else -> (document.createElement("div") as HTMLElement).apply {
-                setAttribute("data-blok-node", node.id.value)
-            }
         }
     }
 
@@ -1597,9 +929,20 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             }
         }
 
-        node.disabled?.let { disSig ->
+        if (node.disabled != null || node.guard != null) {
             scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.dis.${node.id.value}")) {
-                updateElementDisabled(el, disSig.value)
+                val explicitDisabled = node.disabled?.value == true
+                val verdict = node.guard?.value
+                val guardBlocked = verdict != null && !verdict.isAllowed
+                updateElementDisabled(el, explicitDisabled || guardBlocked)
+                if (verdict != null) {
+                    el.setAttribute("data-blok-guard-status", if (verdict.isAllowed) "allowed" else "blocked")
+                    if (verdict is SimulationVerdict.Blocked) {
+                        el.setAttribute("title", verdict.primaryReason)
+                    } else {
+                        el.removeAttribute("title")
+                    }
+                }
             }
         }
 
@@ -2135,290 +1478,6 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                 hostEl.appendChild(mountNode(child, scopeHandles))
             }
         }
-    }
-
-    private fun bindActionTrigger(
-        btn: HTMLButtonElement,
-        hintEl: HTMLElement?,
-        node: ActionTriggerNode<*>,
-        scopeHandles: HandleScope,
-    ) {
-        val hintId = "${node.id.value}-guard-hint"
-        scopeHandles += chronicle.subscribeBinding(nextBindingId("act.${node.id.value}")) {
-            val lbl = node.label.value
-            val acc = node.accessibleName.value
-            val verdict = node.guard.value
-            btn.textContent = lbl
-            btn.setAttribute("aria-label", acc)
-            btn.setAttribute("data-tone", node.tone.value.name.lowercase())
-            when (verdict) {
-                is SimulationVerdict.Allowed -> {
-                    btn.setAttribute("aria-disabled", "false")
-                    btn.setAttribute("data-blok-impact", verdict.summary)
-                    btn.removeAttribute("aria-description")
-                    if (hintEl != null) {
-                        hintEl.setAttribute("data-blocked", "false")
-                        hintEl.textContent = ""
-                        hintEl.hidden = true
-                        btn.removeAttribute("aria-describedby")
-                    }
-                }
-                is SimulationVerdict.Blocked -> {
-                    btn.setAttribute("aria-disabled", "true")
-                    btn.removeAttribute("data-blok-impact")
-                    btn.setAttribute("aria-description", verdict.primaryReason)
-                    if (hintEl != null) {
-                        hintEl.setAttribute("data-blocked", "true")
-                        hintEl.textContent = verdict.primaryReason
-                        hintEl.hidden = false
-                        btn.setAttribute("aria-describedby", hintId)
-                    }
-                }
-            }
-        }
-
-        btn.addEventListener("click", {
-            if (btn.getAttribute("aria-disabled") == "true") {
-                val reason = btn.getAttribute("aria-description") ?: "Action blocked by invariant"
-                announce(reason, assertive = false)
-                return@addEventListener
-            }
-            @Suppress("UNCHECKED_CAST")
-            val typed = node as ActionTriggerNode<I>
-            dom.runWithViewTransition(
-                enabled = node.useViewTransition,
-                focusAfterId = node.focusAfterId,
-            ) {
-                val res = session.dispatch(typed.produceIntent())
-                if (res.accepted) {
-                    announce("${res.intentName} committed at revision ${res.revision}", assertive = false)
-                } else {
-                    val msg = res.violations.firstOrNull()?.message ?: "Transaction rejected"
-                    announce(msg, assertive = true)
-                }
-            }
-        })
-    }
-
-    private fun mountActionTrigger(
-        node: ActionTriggerNode<*>,
-        scopeHandles: HandleScope,
-    ): HTMLElement {
-        val wrap = document.createElement("div") as HTMLElement
-        wrap.className = "blok-button-wrap"
-
-        val btn = document.createElement("button") as HTMLButtonElement
-        btn.type = "button"
-        btn.id = node.id.value
-        btn.className = "blok-btn"
-        btn.setAttribute("data-blok-node", node.id.value)
-
-        val hintId = "${node.id.value}-guard-hint"
-        val hintEl = if (node.showGuardHint) {
-            (document.createElement("span") as HTMLElement).apply {
-                id = hintId
-                className = "blok-guard-hint"
-            }
-        } else {
-            null
-        }
-
-        bindActionTrigger(btn, hintEl, node, scopeHandles)
-
-        wrap.appendChild(btn)
-        if (hintEl != null) wrap.appendChild(hintEl)
-        return wrap
-    }
-
-    private fun bindTextField(
-        input: HTMLInputElement,
-        errEl: HTMLElement,
-        describedBy: List<String>,
-        errId: String,
-        node: TextFieldNode<*>,
-        scopeHandles: HandleScope,
-    ) {
-        scopeHandles += chronicle.subscribeBinding(nextBindingId("tf.${node.id.value}")) {
-            val v = node.value.value
-            if (input.value != v) input.value = v
-            val err = node.error.value
-            if (err != null) {
-                errEl.textContent = err
-                errEl.hidden = false
-                input.setAttribute("aria-invalid", "true")
-                input.setAttribute("aria-describedby", (describedBy + errId).joinToString(" "))
-            } else {
-                errEl.textContent = ""
-                errEl.hidden = true
-                input.removeAttribute("aria-invalid")
-                if (describedBy.isNotEmpty()) {
-                    input.setAttribute("aria-describedby", describedBy.joinToString(" "))
-                } else {
-                    input.removeAttribute("aria-describedby")
-                }
-            }
-        }
-
-        input.addEventListener("input", {
-            @Suppress("UNCHECKED_CAST")
-            val typed = node as TextFieldNode<I>
-            session.dispatch(typed.onInputIntent(input.value))
-        })
-    }
-
-    private fun mountTextField(
-        node: TextFieldNode<*>,
-        scopeHandles: HandleScope,
-    ): HTMLElement {
-        val wrap = document.createElement("div") as HTMLElement
-        wrap.className = "blok-field"
-        wrap.setAttribute("data-blok-node", node.id.value)
-
-        val inputId = "input-${node.id.value}"
-        val lbl = document.createElement("label") as HTMLElement
-        lbl.className = "blok-label"
-        lbl.setAttribute("for", inputId)
-        lbl.textContent = node.label
-        wrap.appendChild(lbl)
-
-        val describedBy = mutableListOf<String>()
-        node.hint?.let { h ->
-            val hintId = "$inputId-hint"
-            val hintEl = document.createElement("span") as HTMLElement
-            hintEl.id = hintId
-            hintEl.className = "blok-field-hint"
-            hintEl.textContent = h
-            wrap.appendChild(hintEl)
-            describedBy.add(hintId)
-        }
-
-        val input = document.createElement("input") as HTMLInputElement
-        input.id = inputId
-        input.className = "blok-input"
-        input.type = if (node.isSearch) "search" else "text"
-        input.setAttribute("autocomplete", node.autocomplete.htmlValue)
-        if (node.required) input.required = true
-        node.placeholder?.let { input.placeholder = it }
-
-        val errId = "$inputId-err"
-        val errEl = document.createElement("span") as HTMLElement
-        errEl.id = errId
-        errEl.className = "blok-field-error"
-        errEl.hidden = true
-
-        bindTextField(input, errEl, describedBy, errId, node, scopeHandles)
-
-        wrap.appendChild(input)
-        wrap.appendChild(errEl)
-        return wrap
-    }
-
-    private fun bindRangeField(
-        input: HTMLInputElement,
-        readout: HTMLElement?,
-        node: RangeFieldNode<*>,
-        scopeHandles: HandleScope,
-    ) {
-        scopeHandles += chronicle.subscribeBinding(nextBindingId("rf.${node.id.value}")) {
-            val v = node.value.value
-            input.value = v.toString()
-            if (readout != null) readout.textContent = v.toString()
-        }
-        input.addEventListener("input", {
-            val parsed = input.value.toIntOrNull() ?: return@addEventListener
-            @Suppress("UNCHECKED_CAST")
-            val typed = node as RangeFieldNode<I>
-            session.dispatch(typed.onChangeIntent(parsed))
-        })
-    }
-
-    private fun mountRangeField(
-        node: RangeFieldNode<*>,
-        scopeHandles: HandleScope,
-    ): HTMLElement {
-        val wrap = document.createElement("div") as HTMLElement
-        wrap.className = "blok-field"
-        wrap.setAttribute("data-blok-node", node.id.value)
-
-        val inputId = "range-${node.id.value}"
-        val head = document.createElement("div") as HTMLElement
-        head.className = "blok-row"
-        val lbl = document.createElement("label") as HTMLElement
-        lbl.className = "blok-label"
-        lbl.setAttribute("for", inputId)
-        lbl.textContent = node.label
-        val readout = document.createElement("span") as HTMLElement
-        readout.className = "blok-text-mono blok-row-end"
-        head.appendChild(lbl)
-        head.appendChild(readout)
-        wrap.appendChild(head)
-
-        node.hint?.let { h ->
-            val hintEl = document.createElement("span") as HTMLElement
-            hintEl.id = "$inputId-hint"
-            hintEl.className = "blok-field-hint"
-            hintEl.textContent = h
-            wrap.appendChild(hintEl)
-        }
-
-        val input = document.createElement("input") as HTMLInputElement
-        input.id = inputId
-        input.type = "range"
-        input.min = node.min.toString()
-        input.max = node.max.toString()
-        input.step = node.step.toString()
-        if (node.hint != null) input.setAttribute("aria-describedby", "$inputId-hint")
-
-        bindRangeField(input, readout, node, scopeHandles)
-        wrap.appendChild(input)
-        return wrap
-    }
-
-    private fun bindSegmentedChoice(
-        buttons: List<Pair<Any?, HTMLButtonElement>>,
-        typed: SegmentedChoiceNode<Any?, I>,
-        scopeHandles: HandleScope,
-    ) {
-        for ((optVal, btn) in buttons) {
-            btn.addEventListener("click", {
-                dom.runWithViewTransition(enabled = typed.useViewTransition) {
-                    session.dispatch(typed.onSelectIntent(optVal))
-                }
-            })
-        }
-
-        scopeHandles += chronicle.subscribeBinding(nextBindingId("seg.${typed.id.value}")) {
-            val current = typed.selected.value
-            for ((optVal, btn) in buttons) {
-                btn.setAttribute("aria-pressed", (optVal == current).toString())
-            }
-        }
-    }
-
-    private fun mountSegmentedChoice(
-        node: SegmentedChoiceNode<*, *>,
-        scopeHandles: HandleScope,
-    ): HTMLElement {
-        @Suppress("UNCHECKED_CAST")
-        val typed = node as SegmentedChoiceNode<Any?, I>
-        val group = document.createElement("div") as HTMLElement
-        group.className = "blok-segmented"
-        group.setAttribute("role", "group")
-        group.setAttribute("aria-label", typed.groupLabel)
-        group.setAttribute("data-blok-node", typed.id.value)
-
-        val buttons = typed.options.map { opt ->
-            val btn = document.createElement("button") as HTMLButtonElement
-            btn.type = "button"
-            btn.className = "blok-segmented-btn"
-            btn.textContent = opt.label
-            btn.setAttribute("aria-label", opt.accessibleName)
-            group.appendChild(btn)
-            opt.value to btn
-        }
-
-        bindSegmentedChoice(buttons, typed, scopeHandles)
-        return group
     }
 
     private fun mountConditional(
