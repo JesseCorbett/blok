@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zero-Privilege Components — Blok Docs</title>
+  <meta name="description" content="Explore :blok-components: 100% composed from :blok-primitives with zero privileged DOM access. Complete reference for statusBadge, metricCard, progressBar, workstreamCard, commandBar, alertBanner, statStrip, dataTable, bottomActionBar, and accordionGroup.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script defer src="../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="../index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="getting-started.html" aria-current="page">Docs</a>
+          <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="examples.html">Examples</a>
+          <a class="site-nav__link" href="../blog/index.html">Blog</a>
+          <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle docs sidebar">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-sidebar" aria-label="Documentation navigation">
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Foundations</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="getting-started.html">Getting Started</a></li>
+          <li><a class="docs-sidebar__link" href="concepts.html">Core Concepts</a></li>
+          <li><a class="docs-sidebar__link" href="contracts-and-projections.html">Contracts &amp; Projections</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">UI &amp; Styling</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
+          <li><a class="docs-sidebar__link" href="components.html" aria-current="page">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Runtime &amp; Full-Stack</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="router-and-effects.html">Router, Effects &amp; Sub-Bloks</a></li>
+          <li><a class="docs-sidebar__link" href="web-components-and-islands.html">Web Components &amp; Islands</a></li>
+          <li><a class="docs-sidebar__link" href="ssr-mvcc-and-mcp.html">SSR, MVCC Sync &amp; MCP</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Verification &amp; Reference</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="testing-and-chaos.html">Auditor, Chaos &amp; Flight Recorder</a></li>
+          <li><a class="docs-sidebar__link" href="examples.html">Interactive Applets Gallery <span class="docs-sidebar__badge">Live</span></a></li>
+          <li><a class="docs-sidebar__link" href="../api/index.html">API Reference (KDoc)</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main id="main-content" class="site-main">
+      <article class="docs-prose">
+        <header class="docs-prose__header">
+          <div class="docs-prose__kicker">UI &amp; Styling · :blok-components</div>
+          <h1>Zero-Privilege Components</h1>
+          <p class="docs-prose__lead">
+            Every component in <code>:blok-components</code> is 100% composed from public
+            <code>:blok-primitives</code> building blocks—never creating raw <code>PrimitiveElementNode</code>s
+            or privileged DOM hooks. Your own composite components enjoy the exact same power and
+            compile-time guarantees.
+          </p>
+        </header>
+
+        <h2 id="zero-privilege-architecture">The Zero-Privilege Architecture</h2>
+        <p>
+          In many UI frameworks, built-in components rely on internal private APIs, undocumented CSS classes,
+          or privileged DOM refs that application authors cannot replicate. In Blok, <code>:blok-components</code>
+          declares only <code>api(project(":blok-primitives"))</code> in <code>build.gradle.kts</code>.
+        </p>
+
+        <div class="stack-diagram" aria-label="Blok UI composition stack">
+          <div class="stack-layer stack-layer--primitives">
+            <span class="stack-layer__name">:blok-components</span>
+            <span class="stack-layer__role">Zero-Privilege Compositions</span>
+            <span class="stack-layer__desc">Pure Kotlin extensions on <code>TopologyScope</code> composed solely of <code>surface</code>, <code>row</code>, <code>column</code>, <code>grid</code>, <code>scrollBox</code>, <code>svg</code>, <code>button</code>, and <code>textInput</code>.</span>
+          </div>
+          <div class="stack-layer stack-layer--escape">
+            <span class="stack-layer__name">:blok-primitives</span>
+            <span class="stack-layer__role">Token-Governed Primitives</span>
+            <span class="stack-layer__desc">Emits audited <code>PrimitiveElementNode</code>, <code>SvgNode</code>, and <code>KeyedListNode</code> trees with <code>SurfaceContext</code> and <code>Bound&lt;H&gt;</code> receipts.</span>
+          </div>
+          <div class="stack-layer stack-layer--core">
+            <span class="stack-layer__name">:blok-core</span>
+            <span class="stack-layer__role">Chronicle + Contract + Audit</span>
+            <span class="stack-layer__desc">Tracks MVCC state, validates <code>BlokContract</code> bindings, and proves OKLCH / APCA contrast and WCAG labels headlessly.</span>
+          </div>
+        </div>
+
+        <div class="callout callout--info" role="note">
+          <div class="callout__title">Authoring Custom Components</div>
+          <p>
+            Because <code>:blok-components</code> uses zero internal privileges, you can copy or adapt any
+            component pattern directly into your app as a <code>TopologyScope.myWidget(...)</code> extension
+            and keep full <code>SemanticAuditor</code> and <code>BlokContract</code> support.
+          </p>
+        </div>
+
+        <h2 id="supporting-types">Supporting Types &amp; Tones</h2>
+        <p>
+          All components in <code>dev.blok.components</code> share these immutable descriptor types and
+          semantic tone mappings:
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Definition / Properties</th>
+                <th>Used By</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>BadgeTone</code></td>
+                <td><code>Neutral</code>, <code>Info</code> (maps to <code>SurfaceTone.Accent</code>), <code>Success</code>, <code>Warning</code>, <code>Danger</code></td>
+                <td><code>statusBadge</code>, <code>metricCard</code>, <code>progressBar</code>, <code>workstreamCard</code>, <code>alertBanner</code>, <code>statStrip</code></td>
+              </tr>
+              <tr>
+                <td><code>StatItem</code></td>
+                <td><code>id: String</code>, <code>label: String</code>, <code>value: Signal&lt;String&gt;</code>, <code>detail: Signal&lt;String&gt;? = null</code>, <code>tone: BadgeTone = Neutral</code></td>
+                <td><code>statStrip</code></td>
+              </tr>
+              <tr>
+                <td><code>DataColumn&lt;T&gt;</code></td>
+                <td><code>key: String</code>, <code>header: String</code>, <code>cellText: (T) -&gt; String</code></td>
+                <td><code>dataTable</code></td>
+              </tr>
+              <tr>
+                <td><code>AccordionItem</code></td>
+                <td><code>id: String</code>, <code>title: String</code>, <code>initiallyOpen: Boolean = false</code>, <code>content: TopologyScope.() -&gt; Unit</code></td>
+                <td><code>accordionGroup</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="data-display-components">Data Display Components</h2>
+
+        <h3 id="status-badge">statusBadge</h3>
+        <p>
+          Pill-shaped status indicator composed from <code>surface(padding = Space.Xs, radius = Radii.Pill, tag = "span")</code>
+          and <code>text(emphasis = TextEmphasis.Label, tag = "span")</code>. Available with either a reactive
+          <code>Signal&lt;String&gt;</code> or static <code>String</code> label.
+        </p>
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Type &amp; Default</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier; inner text uses <code>"$id.label"</code></td></tr>
+              <tr><td><code>label</code></td><td><code>Signal&lt;String&gt;</code> or <code>String</code></td><td>Badge display text</td></tr>
+              <tr><td><code>tone</code></td><td><code>BadgeTone = BadgeTone.Neutral</code></td><td>Resolves surface, ink, and border tokens from the active <code>ThemeSpec</code></td></tr>
+              <tr><td><code>modifier</code></td><td><code>StyleModifier = StyleModifier.Empty</code></td><td>Applied to the outer badge surface</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="metric-card">metricCard</h3>
+        <p>
+          Surface-backed KPI card rendered as an <code>&lt;article&gt;</code> with <code>aria-label = label</code>,
+          displaying a header row (label + optional <code>statusBadge</code>), prominent lead value, and optional
+          secondary caption. Automatically adapts secondary text contrast for tinted surface tones.
+        </p>
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Type &amp; Default</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier</td></tr>
+              <tr><td><code>label</code></td><td><code>String</code></td><td>Non-blank metric title (enforced via <code>require</code>)</td></tr>
+              <tr><td><code>value</code></td><td><code>Signal&lt;String&gt;</code></td><td>Reactive formatted primary readout</td></tr>
+              <tr><td><code>detail</code></td><td><code>Signal&lt;String&gt;? = null</code></td><td>Optional secondary supporting text</td></tr>
+              <tr><td><code>tone</code></td><td><code>SurfaceTone = SurfaceTone.Surface1</code></td><td>Establishes the card's <code>SurfaceContext</code></td></tr>
+              <tr><td><code>badgeText</code></td><td><code>Signal&lt;String&gt;? = null</code></td><td>Optional reactive header badge</td></tr>
+              <tr><td><code>badgeTone</code></td><td><code>BadgeTone = BadgeTone.Neutral</code></td><td>Tone applied when <code>badgeText</code> is non-null</td></tr>
+              <tr><td><code>modifier</code></td><td><code>StyleModifier = StyleModifier.Empty</code></td><td>Applied to outer card surface</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="progress-bar">progressBar</h3>
+        <p>
+          Reactive progress meter built from <code>column</code>, <code>row</code>, <code>text</code>, and an
+          accessible <code>svg(viewBox = "0 0 100 8", accessibleLabel = "$label progress")</code> gauge bar
+          whose fill <code>&lt;rect&gt;</code> binds <code>width</code>, <code>aria-valuemin="0"</code>,
+          <code>aria-valuemax</code>, and <code>aria-valuenow</code> directly to reactive signals.
+        </p>
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Type &amp; Default</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier</td></tr>
+              <tr><td><code>label</code></td><td><code>String</code></td><td>Non-blank accessible label</td></tr>
+              <tr><td><code>value</code></td><td><code>Signal&lt;Int&gt;</code></td><td>Reactive progress value (clamped to <code>0..max</code>)</td></tr>
+              <tr><td><code>max</code></td><td><code>Int = 100</code></td><td>Must be <code>&gt; 0</code></td></tr>
+              <tr><td><code>suffix</code></td><td><code>String = "%"</code></td><td>Unit suffix for the monospace readout; automatically scales percentage when <code>suffix == "%"</code> and <code>max != 100</code></td></tr>
+              <tr><td><code>tone</code></td><td><code>BadgeTone = BadgeTone.Info</code></td><td>Controls the fill bar token</td></tr>
+              <tr><td><code>modifier</code></td><td><code>StyleModifier = StyleModifier.Empty</code></td><td>Applied to the outer column</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="stat-strip">statStrip</h3>
+        <p>
+          Responsive auto-fit strip of <code>StatItem</code> metric cards arranged with
+          <code>grid(columns = RepeatAutoFit(Rem(12.0)), gap = Space.Sm)</code>. Neutral items use
+          <code>SurfaceTone.Surface2</code>; semantic tones map directly to their tinted surfaces.
+        </p>
+
+        <h3 id="data-table">dataTable</h3>
+        <p>
+          Accessible, reactive keyed table composed from <code>surface</code>, <code>grid(columns = columns.map { MinMax(Rem(8.0), Fr(1.0)) })</code>,
+          and <code>keyed</code>. When <code>columns.size &gt; 3</code>, <code>dataTable</code> automatically
+          wraps the table body in <code>scrollBox(maxBlockSize = Rem(28.0), axis = ScrollAxis.Both)</code> so
+          wide tables scroll cleanly without overflow clipping.
+        </p>
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Type &amp; Default</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier</td></tr>
+              <tr><td><code>caption</code></td><td><code>String</code></td><td>Non-blank table caption (also attached as <code>aria-label</code>)</td></tr>
+              <tr><td><code>items</code></td><td><code>Signal&lt;List&lt;T&gt;&gt;</code></td><td>Reactive row list signal</td></tr>
+              <tr><td><code>columns</code></td><td><code>List&lt;DataColumn&lt;T&gt;&gt;</code></td><td>Non-empty column definitions</td></tr>
+              <tr><td><code>keyOf</code></td><td><code>(T) -&gt; String</code></td><td>Stable unique key extractor for keyed DOM reconciliation</td></tr>
+              <tr><td><code>emptyText</code></td><td><code>String = "No rows."</code></td><td>Displayed when <code>items</code> is empty</td></tr>
+              <tr><td><code>modifier</code></td><td><code>StyleModifier = StyleModifier.Empty</code></td><td>Applied to outer table surface</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="workflow-components">Workflow Components</h2>
+
+        <h3 id="workstream-card">workstreamCard</h3>
+        <p>
+          Operational card combining a heading, optional subtitle, reactive <code>statusBadge</code>,
+          <code>progressBar</code>, <code>divider</code>, and Handle-First primary + optional secondary action
+          buttons. Returns <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code> confirming <code>primaryAction</code> was bound.
+        </p>
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Type &amp; Default</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier</td></tr>
+              <tr><td><code>title</code></td><td><code>String</code></td><td>Non-blank card heading (rendered at <code>&lt;h2&gt;</code>)</td></tr>
+              <tr><td><code>subtitle</code></td><td><code>String</code></td><td>Secondary caption (omitted if blank)</td></tr>
+              <tr><td><code>statusLabel</code></td><td><code>Signal&lt;String&gt;</code></td><td>Reactive badge text</td></tr>
+              <tr><td><code>statusTone</code></td><td><code>BadgeTone = BadgeTone.Info</code></td><td>Shared tone for badge and progress bar</td></tr>
+              <tr><td><code>progress</code></td><td><code>Signal&lt;Int&gt;</code></td><td>Completion percentage (<code>0..100</code>)</td></tr>
+              <tr><td><code>primaryAction</code></td><td><code>ActionHandle&lt;I&gt;</code></td><td>Bound to <code>ButtonVariant.Primary</code></td></tr>
+              <tr><td><code>primaryLabel</code></td><td><code>String</code></td><td>Non-blank primary button label</td></tr>
+              <tr><td><code>secondaryAction</code></td><td><code>ActionHandle&lt;I&gt;? = null</code></td><td>Optional secondary action button</td></tr>
+              <tr><td><code>secondaryLabel</code></td><td><code>String? = null</code></td><td>Required non-blank when <code>secondaryAction != null</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="command-bar">commandBar</h3>
+        <p>
+          Search-and-action toolbar rendered inside a <code>&lt;search&gt;</code> landmark surface
+          (<code>SurfaceTone.Surface2</code>), binding a <code>TextFieldHandle&lt;I&gt;</code> via
+          <code>textInput(..., inputType = "search")</code> alongside optional <code>ActionHandle</code> buttons.
+          Returns <code>Bound&lt;TextFieldHandle&lt;I&gt;&gt;</code>.
+        </p>
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Type &amp; Default</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier</td></tr>
+              <tr><td><code>searchHandle</code></td><td><code>TextFieldHandle&lt;I&gt;</code></td><td>Bound search field handle</td></tr>
+              <tr><td><code>searchLabel</code></td><td><code>String = "Filter"</code></td><td>Accessible field label &amp; landmark <code>aria-label</code></td></tr>
+              <tr><td><code>searchPlaceholder</code></td><td><code>String = "Search..."</code></td><td>Placeholder hint</td></tr>
+              <tr><td><code>actions</code></td><td><code>List&lt;Pair&lt;ActionHandle&lt;I&gt;, String&gt;&gt; = emptyList()</code></td><td>First button renders as <code>Primary</code>, others as <code>Secondary</code></td></tr>
+              <tr><td><code>modifier</code></td><td><code>StyleModifier = StyleModifier.Empty</code></td><td>Applied to outer <code>&lt;search&gt;</code> surface</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="feedback-and-nav">Feedback &amp; Navigation Components</h2>
+
+        <h3 id="alert-banner">alertBanner</h3>
+        <p>
+          Semantic feedback banner displaying a non-blank <code>title</code> and reactive <code>message</code>
+          (<code>Signal&lt;String&gt;</code> or <code>String</code>) on a tone-matched surface with guaranteed
+          OKLCH ink contrast.
+        </p>
+
+        <h3 id="bottom-action-bar">bottomActionBar</h3>
+        <p>
+          Thumb-friendly sticky action bar rendered inside <code>&lt;nav aria-label="Action bar"&gt;</code>
+          on <code>SurfaceLayer.Sticky</code> with <code>TargetDensity.Comfortable</code> (minimum
+          <code>44px</code> touch targets). Accepts a non-empty <code>actions: List&lt;Pair&lt;ActionHandle&lt;I&gt;, String&gt;&gt;</code>,
+          rendering the first action as <code>ButtonVariant.Primary</code> and subsequent actions as <code>Secondary</code>.
+        </p>
+
+        <h3 id="accordion-group">accordionGroup</h3>
+        <p>
+          Vertical stack of native <code>&lt;details&gt;</code> sections composed from <code>column</code>,
+          <code>surface</code>, and <code>disclosure</code>. Accepts a non-empty list of
+          <code>AccordionItem(id, title, initiallyOpen, content)</code>.
+        </p>
+
+        <h2 id="component-recipes">Complete Kotlin Composition Recipe</h2>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">DashboardComponents.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">column(id = "ops.root", gap = Space.Md) {
+    alertBanner(
+        id = "ops.alert",
+        title = "Canary Gate Active",
+        message = store.gateSummary,
+        tone = BadgeTone.Warning,
+    )
+
+    statStrip(
+        id = "ops.stats",
+        items = listOf(
+            StatItem("env", "Environment", store.envName, tone = BadgeTone.Info),
+            StatItem("budget", "Token Budget", store.budgetText, detail = store.budgetDetail, tone = BadgeTone.Success),
+            StatItem("rev", "Chronicle", store.revText, tone = BadgeTone.Neutral),
+        ),
+    )
+
+    commandBar(
+        id = "ops.cmd",
+        searchHandle = contract.searchQuery,
+        searchLabel = "Filter Services",
+        searchPlaceholder = "Search by name or owner...",
+        actions = listOf(
+            contract.runScan to "Run Audit Scan",
+            contract.reset to "Reset",
+        ),
+    )
+
+    workstreamCard(
+        id = "ops.ws",
+        title = "Rollout Pipeline",
+        subtitle = "eu-west-1 canary cluster",
+        statusLabel = store.rolloutStatus,
+        statusTone = BadgeTone.Success,
+        progress = store.rolloutPct,
+        primaryAction = contract.promoteCanary,
+        primaryLabel = "Promote Canary",
+        secondaryAction = contract.rollback,
+        secondaryLabel = "Rollback",
+    )
+
+    dataTable(
+        id = "ops.table",
+        caption = "Active Services",
+        items = store.services,
+        keyOf = { it.id },
+        columns = listOf(
+            DataColumn("id", "Service") { it.name },
+            DataColumn("owner", "Owner") { it.owner },
+            DataColumn("region", "Region") { it.region },
+            DataColumn("status", "Status") { it.status.name },
+        ),
+    )
+
+    accordionGroup(
+        id = "ops.faq",
+        items = listOf(
+            AccordionItem("policy", "Auto-Rollback Policy", initiallyOpen = true) {
+                text(id = "ops.faq.policy.txt", content = "Transactions exceeding quota roll back atomically.")
+            },
+            AccordionItem("audit", "Semantic Audit Rules") {
+                text(id = "ops.faq.audit.txt", content = "Every projection proves 100% contract handle coverage.")
+            },
+        ),
+    )
+}</code></pre>
+        </div>
+
+        <nav class="docs-pager" aria-label="Pagination">
+          <a class="docs-pager__link" href="primitives.html">
+            <span class="docs-pager__dir">&larr; Previous</span>
+            <span class="docs-pager__title">Layout, Media &amp; Controls</span>
+          </a>
+          <a class="docs-pager__link docs-pager__link--next" href="contracts-and-projections.html">
+            <span class="docs-pager__dir">Next &rarr;</span>
+            <span class="docs-pager__title">Contracts &amp; Projections</span>
+          </a>
+        </nav>
+      </article>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <h2 class="docs-toc__title">On this page</h2>
+      <ul class="docs-toc__list"></ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="../index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="examples.html">Live Applets</a></li>
+        <li><a href="../blog/index.html">Engineering Essay</a></li>
+        <li><a href="../api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

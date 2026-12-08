@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Components &amp; Islands — Blok Docs</title>
+  <meta name="description" content="Blok's Safari-safe Web Components boundary: Light DOM inside primitives, Open Declarative Shadow DOM at export boundaries, SemanticIslands, and selective ElementInternals.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script defer src="../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="../index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="getting-started.html" aria-current="page">Docs</a>
+          <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="examples.html">Examples</a>
+          <a class="site-nav__link" href="../blog/index.html">Blog</a>
+          <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle docs sidebar">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-sidebar" aria-label="Documentation navigation">
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Foundations</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="getting-started.html">Getting Started</a></li>
+          <li><a class="docs-sidebar__link" href="concepts.html">Core Concepts</a></li>
+          <li><a class="docs-sidebar__link" href="contracts-and-projections.html">Contracts &amp; Projections</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">UI &amp; Styling</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
+          <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Runtime &amp; Full-Stack</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="router-and-effects.html">Router, Effects &amp; Sub-Bloks</a></li>
+          <li><a class="docs-sidebar__link" href="web-components-and-islands.html" aria-current="page">Web Components &amp; Islands</a></li>
+          <li><a class="docs-sidebar__link" href="ssr-mvcc-and-mcp.html">SSR, MVCC Sync &amp; MCP</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Verification &amp; Reference</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="testing-and-chaos.html">Auditor, Chaos &amp; Flight Recorder</a></li>
+          <li><a class="docs-sidebar__link" href="examples.html">Interactive Applets Gallery <span class="docs-sidebar__badge">Live</span></a></li>
+          <li><a class="docs-sidebar__link" href="../api/index.html">API Reference (KDoc)</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main id="main-content" class="site-main">
+      <article class="docs-prose">
+        <header class="docs-prose__header">
+          <div class="docs-prose__kicker">Runtime &amp; Full-Stack</div>
+          <h1>Web Components &amp; Islands</h1>
+          <p class="docs-prose__lead">
+            Blok takes a pragmatic, Safari-safe Web Components stance: keep internal UI in clean Light DOM for native forms
+            and accessibility, and place Open Declarative Shadow DOM strictly at export and 3P island boundaries.
+          </p>
+        </header>
+
+        <h2 id="boundary-philosophy">Where Shadow DOM Belongs (and Where It Does Not)</h2>
+        <p>
+          Wrapping every button, input, or card in its own Shadow Root breaks <code>&lt;label for="..."&gt;</code>,
+          fragments native form submission, duplicates stylesheets across hundreds of nodes, and creates focus-delegation
+          headaches. Conversely, embedding a Blok widget inside a third-party page or mounting a third-party canvas widget
+          inside Blok genuinely needs style and DOM encapsulation.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Layer</th>
+                <th>DOM Boundary</th>
+                <th>Why</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong><code>:blok-primitives</code>, <code>:blok-components</code>, <code>:blok-kotlinx-html</code>, <code>:blok-markup</code></strong></td>
+                <td><strong>Light DOM</strong></td>
+                <td>Emits real native <code>&lt;button&gt;</code>, <code>&lt;input&gt;</code>, <code>&lt;fieldset&gt;</code>, <code>&lt;dialog&gt;</code>, and <code>&lt;details&gt;</code> so labels, landmarks, ARIA, CSS Subgrid, and native form semantics work with zero Shadow Root friction.</td>
+              </tr>
+              <tr>
+                <td><strong>Exported <code>&lt;blok-app&gt;</code> / <code>&lt;blok-embed&gt;</code></strong></td>
+                <td><strong>Open Declarative Shadow DOM</strong></td>
+                <td><code>HtmlRenderer.renderEmbed(...)</code> emits <code>&lt;template shadowrootmode="open"&gt;</code> and <code>defineBlokElement(...)</code> mounts via <code>attachOpenShadowRoot</code> + <code>adoptedStyleSheets</code> so Blok apps embed cleanly inside any host site.</td>
+              </tr>
+              <tr>
+                <td><strong>3P <code>SemanticIsland</code>s</strong></td>
+                <td><strong>Open Shadow Root (default) or Light opt-out</strong></td>
+                <td>Custom visualizations or 3P widgets default to <code>IslandIsolation.Shadow</code> so foreign DOM/CSS cannot collide with Blok's <code>@layer</code> tokens, with explicit <code>IslandIsolation.Light</code> opt-out.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="declarative-shadow-dom">Exportable Widgets: <code>renderEmbed</code> &amp; <code>defineBlokElement</code></h2>
+        <p>
+          Any <code>BlokSession</code> can be exported as a self-contained custom element for embedding in documentation
+          pages, CMS templates, or micro-frontends.
+        </p>
+
+        <h3 id="ssr-embed">1. Server-Side Declarative Shadow DOM with <code>HtmlRenderer.renderEmbed</code></h3>
+        <p>
+          <code>HtmlRenderer.renderEmbed(session, tagName = "blok-embed", projectionId = null, includeStyles = true)</code>
+          emits an autonomous custom element containing <code>&lt;template shadowrootmode="open"&gt;</code>, scoped styles
+          processed by <code>HtmlRenderer.scopeCssForShadowRoot(...)</code>, and the full semantic Blok topology inside:
+        </p>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">EmbedServer.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">val embedHtml = HtmlRenderer.renderEmbed(
+    session = jvmTwin,
+    tagName = "blok-embed",
+    projectionId = ProjectionId.Desktop,
+    includeStyles = true,
+)</code></pre>
+        </div>
+        <p>
+          The generated markup renders immediately before JavaScript boots:
+        </p>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">Rendered Output</span>
+            <span class="code-block__lang">HTML</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-html">&lt;blok-embed data-blok-app="aegis.mission" data-blok-projection="desktop" data-blok-theme="dark"&gt;
+  &lt;template shadowrootmode="open"&gt;
+    &lt;style&gt;/* @layer blok.reset, blok.tokens, ... scoped to :host */&lt;/style&gt;
+    &lt;div class="blok-shell" data-blok-root="aegis.mission" data-blok-theme="dark"&gt;...&lt;/div&gt;
+  &lt;/template&gt;
+&lt;/blok-embed&gt;</code></pre>
+        </div>
+
+        <h3 id="client-define-element">2. Client Hydration &amp; Mounting with <code>defineBlokElement</code></h3>
+        <p>
+          In the browser, <code>defineBlokElement(...)</code> registers an autonomous custom element extending
+          <code>HTMLElement</code>, attaches or reuses the Open Shadow Root, applies the scoped stylesheet via
+          <code>adoptedStyleSheets</code> (with automatic <code>&lt;style data-blok-adopted&gt;</code> fallback), and
+          runs <code>SurgicalDomMount.hydrate()</code> with <code>manageDocumentGlobals = false</code>. When the element
+          is removed from the document, <code>disconnectedCallback</code> deterministically disposes every
+          <code>Chronicle</code> binding handle.
+        </p>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">WebComponentEntry.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">defineBlokElement(
+    tagName = "blok-embed",
+    sessionFactory = { BlokSession(QuotaBlok.definition) },
+    theme = QuotaBlok.theme,
+    useShadowDom = true,
+    formAssociated = true,
+    bindInternals = { session -&gt;
+        BlokElementInternalsConfig(
+            pendingOptimisticCount = session.store.pendingCount,
+            offline = session.store.isOffline,
+            formValueSignal = session.store.serializedAllocation,
+        )
+    },
+)</code></pre>
+        </div>
+
+        <h2 id="element-internals">Selective <code>ElementInternals</code> &amp; Browser Compatibility</h2>
+        <p>
+          <code>defineBlokElement</code> integrates two high-value Web Component standards via <code>ElementInternals</code>
+          without forcing Shadow DOM onto internal primitives:
+        </p>
+        <ul>
+          <li>
+            <strong><code>CustomStateSet</code> (<code>:state(...)</code>)</strong> &mdash; <code>defineBlokElement</code>
+            toggles <code>:state(hydrating)</code> around mount/hydration and reactively binds
+            <code>:state(optimistic-pending)</code> (when <code>pendingOptimisticCount.value &gt; 0</code>) and
+            <code>:state(offline)</code> (when <code>offline.value</code> is true), letting host pages style
+            <code>blok-embed:state(offline)</code> cleanly.
+          </li>
+          <li>
+            <strong>Form-Associated Custom Elements (<code>formAssociated = true</code>)</strong> &mdash; when enabled,
+            subscribes to <code>formValueSignal</code> and calls <code>internals.setFormValue(value)</code> automatically on
+            every committed <code>Chronicle</code> revision so the custom element participates in enclosing native
+            <code>&lt;form&gt;</code> submissions.
+          </li>
+        </ul>
+
+        <div class="callout callout--warning" role="note">
+          <div class="callout__title">Explicitly Avoided for Safari &amp; Cross-Browser Reliability</div>
+          <p>
+            Blok intentionally <strong>never uses customized built-ins</strong> (<code>customElements.define("x-btn", ..., { extends: "button" })</code>),
+            which Safari does not support, and <strong>never emits <code>:host-context(...)</code></strong>, which lacks
+            Safari support. Instead, <code>HtmlRenderer.scopeCssForShadowRoot</code> maps theme selectors to
+            <code>:host([data-blok-theme="dark"])</code> and <code>.blok-shell[data-blok-theme="dark"]</code>.
+          </p>
+        </div>
+
+        <h2 id="semantic-islands">3P <code>SemanticIsland</code>s &amp; <code>WebIslandRenderer</code></h2>
+        <p>
+          When an application embeds an imperative SVG chart, canvas visualization, code editor, or third-party widget,
+          <code>semanticIsland(...)</code> creates a contract-verified boundary governed by a <code>SemanticIslandManifest</code>.
+          Unlike raw escape hatches, every island must declare its ARIA <code>role</code>, reactive <code>accessibleName</code>,
+          <code>KeyboardModel</code> (<code>None</code>, <code>Button</code>, <code>RovingTabindex</code>,
+          <code>ArrowNavigation</code>, or <code>InteractiveWidget</code>), and <code>minTargetPx</code> so
+          <code>SemanticAuditor</code> can verify it headlessly.
+        </p>
+
+        <div class="compare-grid">
+          <div class="card">
+            <div class="card__top">
+              <span class="pill pill--accent">Default</span>
+            </div>
+            <h3 class="card__title"><code>IslandIsolation.Shadow</code></h3>
+            <p class="card__body">
+              <code>SurgicalDomMount</code> attaches an Open Shadow Root onto the island host, injects scoped island
+              theme tokens via <code>adoptedStyleSheets</code>, and mounts your <code>WebIslandRenderer</code> inside
+              <code>.blok-island-shadow-surface</code>. Foreign DOM/CSS inside the island cannot leak out.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card__top">
+              <span class="pill pill--warn">Opt-Out</span>
+            </div>
+            <h3 class="card__title"><code>IslandIsolation.Light</code></h3>
+            <p class="card__body">
+              Mounts the <code>WebIslandRenderer</code> directly onto the Light DOM island host (for widgets that rely
+              on global document fonts, third-party CSS selectors, or light-DOM popovers), while still preserving
+              SSR hydration and slotted Blok child nodes.
+            </p>
+          </div>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">AegisTopology.kt &amp; TokenAllocationChartRenderer.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">// 1. Declare the audited island in commonMain topology
+semanticIsland(
+    id = "island.token-allocation",
+    manifest = SemanticIslandManifest(
+        islandType = "token-allocation-chart",
+        role = "region",
+        accessibleName = constSignal("Cluster Token Allocation Breakdown"),
+        keyboardModel = KeyboardModel.InteractiveWidget,
+        minTargetPx = 36,
+        tone = constSignal(Tone.Accent),
+    ),
+    props = store.tokenChartProps,
+    summaryText = store.chartSummary,
+    isolation = IslandIsolation.Shadow,
+)
+
+// 2. Register WebIslandRenderer&lt;Props&gt; on IslandRegistry in jsMain / wasmJsMain
+val islands = IslandRegistry()
+    .withRenderer("token-allocation-chart", TokenAllocationChartRenderer)
+
+val mount = SurgicalDomMount(
+    session = session,
+    host = host,
+    dom = platformDomAdapter(),
+    islands = islands,
+)</code></pre>
+        </div>
+
+        <p>
+          <code>WebIslandRenderer&lt;Props&gt;</code> implements a single method returning an <code>IslandMountHandle</code>
+          with <code>patch(readScope: ReadScope)</code> and <code>dispose()</code>. Whenever any cell read by
+          <code>node.props</code> or <code>node.summaryText</code> changes, <code>SurgicalDomMount</code> invokes
+          <code>patch(readScope)</code> with O(1) precision, and disposes the island automatically when unmounted
+          or swapped to another projection.
+        </p>
+
+        <nav class="docs-pager" aria-label="Pagination">
+          <a class="docs-pager__link" href="router-and-effects.html">
+            <span class="docs-pager__dir">&larr; Previous</span>
+            <span class="docs-pager__title">Router, Effects &amp; Sub-Bloks</span>
+          </a>
+          <a class="docs-pager__link docs-pager__link--next" href="ssr-mvcc-and-mcp.html">
+            <span class="docs-pager__dir">Next &rarr;</span>
+            <span class="docs-pager__title">SSR, MVCC Sync &amp; MCP</span>
+          </a>
+        </nav>
+      </article>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <h2 class="docs-toc__title">On this page</h2>
+      <ul class="docs-toc__list"></ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="../index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="examples.html">Live Applets</a></li>
+        <li><a href="../blog/index.html">Engineering Essay</a></li>
+        <li><a href="../api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

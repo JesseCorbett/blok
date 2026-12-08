@@ -1390,13 +1390,26 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         }
     }
 
-    private fun applySurfaceContext(el: Element, surfaceContext: SurfaceContext?) {
-        if (surfaceContext == null) return
+    private fun applySurfaceContext(
+        el: Element,
+        surfaceContext: SurfaceContext?,
+        explicitSurface: Boolean,
+    ) {
+        if (surfaceContext == null || !explicitSurface) return
         val domEl = el.asDomElement()
-        el.setAttribute("data-blok-surface", surfaceContext.tone.name.lowercase())
-        dom.setStyleProperty(domEl, "--blok-surface-bg", surfaceContext.background.toCss())
-        dom.setStyleProperty(domEl, "--blok-surface-fg", surfaceContext.foreground.toCss())
-        dom.setStyleProperty(domEl, "--blok-surface-accent", surfaceContext.accent.toCss())
+        val tone = surfaceContext.tone
+        val key = tone.name.lowercase()
+        val (bgVar, fgVar, accentVar) = when (tone) {
+            dev.blok.style.SurfaceTone.Canvas -> Triple("var(--blok-canvas)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
+            dev.blok.style.SurfaceTone.Surface1 -> Triple("var(--blok-surface-1)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
+            dev.blok.style.SurfaceTone.Surface2 -> Triple("var(--blok-surface-2)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
+            dev.blok.style.SurfaceTone.Elevated -> Triple("var(--blok-elevated)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
+            else -> Triple("var(--blok-tone-$key-surface)", "var(--blok-tone-$key-ink)", "var(--blok-tone-$key-border)")
+        }
+        el.setAttribute("data-blok-surface", key)
+        dom.setStyleProperty(domEl, "--blok-surface-bg", bgVar)
+        dom.setStyleProperty(domEl, "--blok-surface-fg", fgVar)
+        dom.setStyleProperty(domEl, "--blok-surface-accent", accentVar)
     }
 
     private fun addManagedListener(
@@ -1477,7 +1490,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             }
         }
         applyStyleModifier(el, node.modifier)
-        applySurfaceContext(el, node.surfaceContext)
+        applySurfaceContext(el, node.surfaceContext, explicitSurface = node.staticAttrs.containsKey("data-blok-surface"))
         val domEl = el.asDomElement()
         for ((k, v) in node.inlineStyles) {
             dom.setStyleProperty(domEl, k, v)
@@ -1660,7 +1673,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             svgEl.setAttribute("class", node.classes.joinToString(" "))
         }
         applyStyleModifier(svgEl, node.modifier)
-        applySurfaceContext(svgEl, node.surfaceContext)
+        applySurfaceContext(svgEl, node.surfaceContext, explicitSurface = false)
         val domEl = svgEl.asDomElement()
         for ((k, v) in node.inlineStyles) {
             dom.setStyleProperty(domEl, k, v)
@@ -1768,7 +1781,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             wrapper.className = node.classes.joinToString(" ")
         }
         applyStyleModifier(wrapper, node.modifier)
-        applySurfaceContext(wrapper, node.surfaceContext)
+        applySurfaceContext(wrapper, node.surfaceContext, explicitSurface = false)
         val domEl = wrapper.asDomElement()
         for ((k, v) in node.inlineStyles) {
             dom.setStyleProperty(domEl, k, v)

@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>kotlinx.html &amp; Markup — Blok Docs</title>
+  <meta name="description" content="Narrow HTML escape hatches via :blok-kotlinx-html (rawHtml, RawHtmlBindingScope, RawHtmlContext, HTMLTag bindings) and Experimental Option D :blok-markup declarative templates and live compiler playground.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script defer src="../assets/site.js"></script>
+  <script defer src="../assets/blok-docs-applets.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="../index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="getting-started.html" aria-current="page">Docs</a>
+          <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="examples.html">Examples</a>
+          <a class="site-nav__link" href="../blog/index.html">Blog</a>
+          <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle docs sidebar">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-sidebar" aria-label="Documentation navigation">
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Foundations</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="getting-started.html">Getting Started</a></li>
+          <li><a class="docs-sidebar__link" href="concepts.html">Core Concepts</a></li>
+          <li><a class="docs-sidebar__link" href="contracts-and-projections.html">Contracts &amp; Projections</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">UI &amp; Styling</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
+          <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html" aria-current="page">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Runtime &amp; Full-Stack</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="router-and-effects.html">Router, Effects &amp; Sub-Bloks</a></li>
+          <li><a class="docs-sidebar__link" href="web-components-and-islands.html">Web Components &amp; Islands</a></li>
+          <li><a class="docs-sidebar__link" href="ssr-mvcc-and-mcp.html">SSR, MVCC Sync &amp; MCP</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Verification &amp; Reference</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="testing-and-chaos.html">Auditor, Chaos &amp; Flight Recorder</a></li>
+          <li><a class="docs-sidebar__link" href="examples.html">Interactive Applets Gallery <span class="docs-sidebar__badge">Live</span></a></li>
+          <li><a class="docs-sidebar__link" href="../api/index.html">API Reference (KDoc)</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main id="main-content" class="site-main">
+      <article class="docs-prose">
+        <header class="docs-prose__header">
+          <div class="docs-prose__kicker">UI &amp; Styling · Escape Hatches &amp; Option D</div>
+          <h1>kotlinx.html &amp; Declarative Markup</h1>
+          <p class="docs-prose__lead">
+            Reach for <code>:blok-kotlinx-html</code> when you need a narrow, slot-bound HTML escape hatch
+            with full <code>SurfaceContext</code> and <code>BlokContract</code> receipts—or opt into
+            experimental <code>:blok-markup</code> (Option D) for allowlisted HTML-like templates validated
+            directly against your contract.
+          </p>
+        </header>
+
+        <h2 id="blok-kotlinx-html">Part 1: :blok-kotlinx-html Escape Hatch</h2>
+        <p>
+          Most UI in Blok should be built with <code>:blok-primitives</code> and <code>:blok-components</code>,
+          which enforce safe CSS tokens, target sizes, and logical layout automatically. When you genuinely
+          need bespoke HTML structure (e.g. a custom <code>&lt;dl&gt;</code> grid, specialized semantic
+          markup, or fine-grained CSS utility integration), <code>:blok-kotlinx-html</code> bridges
+          <code>kotlinx.html</code> (<code>0.12.0</code>) cleanly into Blok without sacrificing reactive
+          O(1) DOM patching or contract auditing.
+        </p>
+
+        <h3 id="rawhtml-architecture">rawHtml, RawHtmlBindingScope &amp; RawHtmlContext</h3>
+        <p>
+          Calling <code>TopologyScope.rawHtml(id, classes, modifier) { ... }</code> creates a
+          <code>RawHtmlNode</code> rendered via <code>appendHTML(prettyPrint = false)</code>. Inside the block:
+        </p>
+        <ul>
+          <li>
+            <strong><code>RawHtmlBuilder</code></strong> extends <code>RawHtmlContext</code> and delegates to
+            <code>TagConsumer&lt;StringBuilder&gt;</code>, carrying the ambient <code>surfaceContext</code>
+            from the enclosing <code>TopologyScope</code> (so <code>SemanticAuditor</code> still checks
+            <code>primitive.contrast</code>).
+          </li>
+          <li>
+            <strong><code>RawHtmlBindingScope</code></strong> allocates deterministic
+            <code>data-blok-slot="slot-0"</code>, <code>slot-1</code>, &hellip; markers on bound tags,
+            collects <code>RawHtmlBinding</code> descriptors for SSR + <code>SurgicalDomMount</code>,
+            and records every bound <code>HandleId</code> on the enclosing <code>TopologyScope</code>.
+          </li>
+          <li>
+            <strong><code>RawHtmlContext</code></strong> (<code>bindingContext</code>) exposes receiver-ergonomic
+            <code>HTMLTag.bind*</code> helpers directly inside <code>rawHtml { ... }</code> or inside helper
+            functions via <code>with(bindingContext) { ... }</code>.
+          </li>
+        </ul>
+
+        <h3 id="htmltag-binding-extensions">HTMLTag Binding Extensions</h3>
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Extension on <code>HTMLTag</code></th>
+                <th>Explicit Scope Form / Return</th>
+                <th>SSR &amp; Reactive Behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>bindText(signal)</code></td>
+                <td><code>bindText(scope, signal)</code></td>
+                <td>Registers <code>TextBinding</code> and writes initial SSR text content.</td>
+              </tr>
+              <tr>
+                <td><code>bindReadout(handle)</code></td>
+                <td><code>bindReadout(scope, handle)</code> &rarr; <code>Bound&lt;ReadoutHandle&lt;T&gt;&gt;</code></td>
+                <td>Maps <code>handle.value</code> via <code>handle.formatter</code>, records handle, writes SSR text.</td>
+              </tr>
+              <tr>
+                <td><code>bindAttr(attrName, signal)</code></td>
+                <td><code>bindAttr(scope, attrName, signal)</code></td>
+                <td>Registers <code>AttrBinding</code>; writes initial SSR attribute when non-null (rejects overwriting <code>data-blok-slot</code>).</td>
+              </tr>
+              <tr>
+                <td><code>bindClass(className, active)</code></td>
+                <td><code>bindClass(scope, className, active)</code></td>
+                <td>Registers <code>ClassToggleBinding</code>; adds <code>className</code> to initial SSR <code>class</code> when <code>true</code>.</td>
+              </tr>
+              <tr>
+                <td><code>bindAction(handle)</code></td>
+                <td><code>bindAction(scope, handle)</code> &rarr; <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code></td>
+                <td>Registers <code>ActionBinding</code>, sets SSR <code>disabled</code> / <code>aria-busy="true"</code>, records handle.</td>
+              </tr>
+              <tr>
+                <td><code>bindInput(handle)</code></td>
+                <td><code>bindInput(scope, handle)</code> &rarr; <code>Bound&lt;TextFieldHandle&lt;I&gt;&gt;</code></td>
+                <td>Registers <code>InputBinding</code>, writes initial SSR <code>value</code> and <code>disabled</code>, records handle.</td>
+              </tr>
+              <tr>
+                <td><code>bindRange(handle)</code></td>
+                <td><code>bindRange(scope, handle)</code> &rarr; <code>Bound&lt;RangeFieldHandle&lt;I&gt;&gt;</code></td>
+                <td>Sets <code>type="range"</code>, <code>min</code>, <code>max</code>, <code>step</code>, initial <code>value</code>, clamps input to <code>min..max</code>.</td>
+              </tr>
+              <tr>
+                <td><code>bindChoice(handle)</code></td>
+                <td><code>bindChoice(scope, handle)</code> &rarr; <code>Bound&lt;ChoiceHandle&lt;T, I&gt;&gt;</code></td>
+                <td>Sets <code>data-blok-selected</code>, registers <code>ChoiceBinding</code> for each option, deduplicates handle recording.</td>
+              </tr>
+              <tr>
+                <td><code>bindChoiceOption(handle, option)</code></td>
+                <td><code>bindChoiceOption(scope, handle, option)</code> &rarr; <code>Bound&lt;ChoiceHandle&lt;T, I&gt;&gt;</code></td>
+                <td>Binds an individual option button with SSR <code>aria-pressed</code> &amp; <code>data-blok-choice-key</code>; records handle once per <code>RawHtmlNode</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout--warning" role="note">
+          <div class="callout__title">Order of Bindings in kotlinx.html</div>
+          <p>
+            Always call attribute and class bindings (<code>bindAttr</code>, <code>bindClass</code>,
+            <code>bindAction</code>) <strong>before</strong> calling <code>bindText</code> or
+            <code>bindReadout</code> on the same tag—emitting text content flushes the opening HTML tag
+            in <code>kotlinx.html</code>.
+          </p>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">RawHtmlEscapeHatch.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">scope.withSurface(theme.contextFor(SurfaceTone.Surface1)) {
+    rawHtml(
+        id = "deploy.panel",
+        classes = listOf("custom-panel"),
+        modifier = StyleModifier.Empty.padding(SpaceToken.Md),
+    ) {
+        div("card") {
+            span {
+                bindClass("is-active", store.active)
+                bindAttr("data-status", store.statusBadge)
+                bindText(store.serviceName) // called AFTER bindClass &amp; bindAttr
+            }
+            p {
+                val receipt: Bound&lt;ReadoutHandle&lt;Int&gt;&gt; = bindReadout(contract.summary)
+            }
+            input {
+                bindInput(contract.serviceInput)
+            }
+            for (opt in contract.envChoice.options) {
+                button {
+                    bindChoiceOption(contract.envChoice, opt)
+                    +opt.label
+                }
+            }
+            with(bindingContext) {
+                button {
+                    bindAction(contract.deploy)
+                    +"Deploy"
+                }
+            }
+        }
+    }
+}</code></pre>
+        </div>
+
+        <h2 id="blok-markup">Part 2: Experimental Option D (:blok-markup)</h2>
+
+        <div class="callout callout--experimental" role="note">
+          <div class="callout__title">Experimental Module — Option D Markup</div>
+          <p>
+            <code>:blok-markup</code> is an opt-in experimental module kept separate from
+            <code>:blok-core</code> and <code>:blok-primitives</code>. It lets teams and coding agents author
+            concise HTML-like templates using allowlisted <code>&lt;blok-*&gt;</code> directives that compile
+            directly into standard <code>:blok-core</code> <code>SemanticNode</code> trees and fail fast
+            with <code>BlokMarkupException</code> on forbidden tags, inline scripts, or invalid contract bindings.
+          </p>
+        </div>
+
+        <h3 id="pure-core-syntax">Pure Declarative Syntax (&lt;blok-*&gt; Directives)</h3>
+        <p>
+          Call <code>TopologyScope.blokMarkup(id, contract, template)</code> (or
+          <code>BlokMarkupCompiler.parse(template)</code> / <code>BlokMarkupCompiler.compile(...)</code>)
+          with zero dependency on <code>kotlinx-html</code>. Every directive and <code>{{handle.id}}</code>
+          interpolation is validated against <code>contract</code> at compile time:
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Directive / Syntax</th>
+                <th>Allowed Attributes</th>
+                <th>Contract Handle &amp; Behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>&lt;blok-surface&gt;</code></td>
+                <td><code>tone</code> (<code>canvas</code>, <code>surface</code>, <code>surface2</code>, <code>elevated</code>, <code>neutral</code>, <code>accent</code>, <code>success</code>, <code>warning</code>, <code>danger</code>, <code>cortex</code>), <code>padding</code> (<code>none</code>..<code>xxl</code>)</td>
+                <td>Updates ambient <code>SurfaceContext</code> for all descendants and attaches <code>data-blok-surface</code>.</td>
+              </tr>
+              <tr>
+                <td><code>&lt;blok-row&gt;</code> / <code>&lt;blok-column&gt;</code></td>
+                <td><code>gap</code> (<code>none</code>, <code>xs</code>, <code>sm</code>, <code>md</code>, <code>lg</code>, <code>xl</code>, <code>xxl</code>)</td>
+                <td>Emits flex row or column container with token-governed gap.</td>
+              </tr>
+              <tr>
+                <td><code>&lt;blok-grid&gt;</code></td>
+                <td><code>columns</code> (<code>"auto"</code> or positive integer), <code>gap</code></td>
+                <td>Emits responsive <code>repeat(auto-fit, minmax(min(100%, 16rem), 1fr))</code> or <code>repeat(N, minmax(0, 1fr))</code>.</td>
+              </tr>
+              <tr>
+                <td><code>&lt;blok-text&gt;</code></td>
+                <td><code>bind</code> (optional), <code>tone</code> (<code>primary</code>, <code>muted</code>, <code>accent</code>)</td>
+                <td>Binds <code>ReadoutHandle&lt;*&gt;</code> when <code>bind</code> is set, or renders literal/<code>{{handle}}</code> text.</td>
+              </tr>
+              <tr>
+                <td><code>&lt;blok-action&gt;</code></td>
+                <td><code>bind</code> (required), <code>variant</code> (<code>primary</code>, <code>secondary</code>, <code>danger</code>), <code>label</code></td>
+                <td>Binds <code>ActionHandle&lt;*&gt;</code>; requires non-blank inner text, <code>label</code>, or <code>aria-label</code>.</td>
+              </tr>
+              <tr>
+                <td><code>&lt;blok-field&gt;</code></td>
+                <td><code>bind</code> (required), <code>label</code>, <code>placeholder</code></td>
+                <td>Binds either <code>TextFieldHandle&lt;*&gt;</code> (<code>role="textbox"</code>) or <code>RangeFieldHandle&lt;*&gt;</code> (<code>role="slider"</code>, clamped).</td>
+              </tr>
+              <tr>
+                <td><code>&lt;blok-choice&gt;</code></td>
+                <td><code>bind</code> (required), <code>label</code></td>
+                <td>Binds <code>ChoiceHandle&lt;*, *&gt;</code>, generating option buttons with reactive <code>aria-pressed</code>.</td>
+              </tr>
+              <tr>
+                <td><code>&lt;blok-if&gt;</code></td>
+                <td><code>bind</code> (required)</td>
+                <td>Emits <code>ConditionalNode</code> driven by <code>ReadoutHandle&lt;Boolean&gt;</code> or <code>OverlayHandle.isOpen</code>.</td>
+              </tr>
+              <tr>
+                <td><code>&lt;blok-keyed&gt;</code></td>
+                <td><code>bind</code> (required), <code>empty</code></td>
+                <td>Emits <code>KeyedListNode</code> bound to <code>ListHandle</code>, validating inner directives against <code>itemContract(item)</code>.</td>
+              </tr>
+              <tr>
+                <td><code>{{handle.id}}</code></td>
+                <td>Inline interpolation</td>
+                <td>Binds any <code>ReadoutHandle&lt;*&gt;</code> reactively inside text or allowlisted pass-through HTML tags.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="security-allowlist">Security Allowlist &amp; Fail-Fast Rejections</h3>
+        <p>
+          Pass-through HTML is strictly limited to safe structural tags (<code>div</code>, <code>section</code>,
+          <code>header</code>, <code>article</code>, <code>p</code>, <code>span</code>, <code>h1</code>..<code>h6</code>,
+          <code>ul</code>, <code>li</code>, <code>strong</code>, <code>code</code>, <code>hr</code>,
+          <code>details</code>, <code>summary</code>) and safe attributes (<code>id</code>, <code>class</code>,
+          <code>role</code>, <code>open</code>, <code>title</code>, <code>tabindex</code>, <code>aria-*</code>,
+          <code>data-*</code>). <code>BlokMarkupCompiler</code> throws <code>BlokMarkupException(message, line, column)</code>
+          immediately for:
+        </p>
+        <ul>
+          <li>Forbidden tags such as <code>&lt;script&gt;</code> or <code>&lt;iframe&gt;</code></li>
+          <li>Inline event handler attributes (<code>onclick</code>, <code>onload</code>, any <code>on*</code>)</li>
+          <li>Inline <code>style="..."</code> or <code>srcdoc="..."</code> attributes, or <code>javascript:</code> URIs</li>
+          <li>Unknown contract handle IDs or mismatched handle types (e.g., binding a <code>TextFieldHandle</code> to <code>&lt;blok-action&gt;</code>)</li>
+        </ul>
+
+        <h3 id="markup-kotlinx-html-dsl">Optional kotlinx-html Directive DSL</h3>
+        <p>
+          <code>:blok-markup</code> declares <code>compileOnly("org.jetbrains.kotlinx:kotlinx-html:0.12.0")</code>,
+          so string-template users pay zero dependency cost. If your project already includes
+          <code>kotlinx-html</code>, you can author the exact same templates with Kotlin DSL autocomplete via
+          <code>blokMarkupHtml</code> and <code>blokMarkupString</code>:
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">MarkupDslExample.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">scope.blokMarkupHtml("ops.markup", contract) {
+    blokSurface(tone = SurfaceTone.Elevated, padding = SpaceToken.Lg) {
+        section("panel") {
+            h2 { +"Service Control" }
+            p {
+                +"Status: "
+                strong { +"{{workerSummary}}" }
+            }
+            blokRow(gap = SpaceToken.Sm) {
+                blokText(contract.workerSummary, tone = "accent")
+                blokAction(contract.deploy, label = "Deploy Now", variant = "primary")
+            }
+            blokColumn(gap = SpaceToken.Sm) {
+                blokField(contract.titleField, label = "Service Name", placeholder = "edge-gateway")
+                blokField(contract.workersField, label = "Worker Count")
+                blokChoice(contract.tierChoice, label = "Plan Tier")
+            }
+            blokIf(contract.advancedFlag) {
+                div { code { +"mode=strict" } }
+            }
+            blokKeyed(contract.services, empty = "No services") {
+                article {
+                    blokText(HandleId("itemName"))
+                    blokAction(HandleId("removeItem"), label = "Remove", variant = "danger")
+                }
+            }
+        }
+    }
+}</code></pre>
+        </div>
+
+        <h2 id="live-markup-playground">Live :blok-markup Compiler Playground</h2>
+        <p>
+          Edit the declarative markup template below in real time. Load presets, modify
+          <code>{{...}}</code> interpolations or <code>&lt;blok-*&gt;</code> directives, or click
+          <strong>Invalid (&lt;script&gt;)</strong> to inspect <code>BlokMarkupException</code> security
+          rejections and <code>SemanticAuditor</code> handle coverage live in Kotlin/JS:
+        </p>
+
+        <div class="applet-frame">
+          <div class="applet-frame__bar">
+            <div class="applet-frame__title-group">
+              <span class="applet-frame__badge">
+                <span class="applet-frame__pulse" aria-hidden="true"></span>
+                Live Kotlin/JS Blok Applet
+              </span>
+              <span class="applet-frame__title">Experimental :blok-markup Playground</span>
+            </div>
+            <span class="applet-frame__meta">Parses, security-validates &amp; audits templates against BlokContract live</span>
+          </div>
+          <div class="applet-frame__stage">
+            <div data-blok-applet="markup-playground">
+              <div class="applet-frame__fallback">
+                Booting live Kotlin/JS Blok applet (<code>markup-playground</code>)&hellip;
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <nav class="docs-pager" aria-label="Pagination">
+          <a class="docs-pager__link" href="contracts-and-projections.html">
+            <span class="docs-pager__dir">&larr; Previous</span>
+            <span class="docs-pager__title">Contracts &amp; Projections</span>
+          </a>
+          <a class="docs-pager__link docs-pager__link--next" href="router-and-effects.html">
+            <span class="docs-pager__dir">Next &rarr;</span>
+            <span class="docs-pager__title">Router, Effects &amp; Sub-Bloks</span>
+          </a>
+        </nav>
+      </article>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <h2 class="docs-toc__title">On this page</h2>
+      <ul class="docs-toc__list"></ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="../index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="examples.html">Live Applets</a></li>
+        <li><a href="../blog/index.html">Engineering Essay</a></li>
+        <li><a href="../api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

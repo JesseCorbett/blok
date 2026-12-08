@@ -1,50 +1,70 @@
-# `Blok` — An Agent-Native Experimental Kotlin Web Framework
+# `Blok` — A Browser-First Kotlin Multiplatform Web Framework
 
 > **What if a web framework threw away 30 years of human-typing ergonomics (React hooks, Virtual DOM, JSX, Tailwind class strings, 6-file MVC scatter, and CSS-selector E2E scraping) and was designed from scratch for professional software engineers working with coding agents?**
 
-`Blok` is a proof-of-concept Kotlin Multiplatform (`jvm` + `js` + `wasmJs`) full-stack web framework built without Multiplatform Compose. It treats **Kotlin's type system, MVCC transactional state, formal invariants, perceptual OKLCH + APCA color math, deterministic async effects, zero-VDOM SSR hydration, and a built-in Semantic Browser + MCP Protocol** as a single unified machine.
+`Blok` is a browser-first Kotlin Multiplatform (`jvm` + `js` + `wasmJs`) full-stack web framework built without Multiplatform Compose. It treats **Kotlin's type system, MVCC transactional state, formal invariants, Handle-First semantic primitives, perceptual OKLCH + APCA color math, deterministic async effects, zero-VDOM SSR hydration, and a built-in Semantic Browser + MCP Protocol** as a single unified machine.
 
 ---
 
-## What `Blok` Throws Out vs. What Replaces It
+## Architecture Highlights
 
-| Old-World Relic (Human-Typing Era) | Why It Hurts Engineers + Coding Agents | `Blok` Replacement |
+- **MVCC `Chronicle` + `EffectRuntime`**: Fine-grained reactive `Cell` / `Computed` / `KeyedSignal` state (`by cell`, `by serializedCell`, `by computed`), dependency-indexed `DomainInvariant`s, O(1) `fork()`/`timeTravel()`, and post-commit `launchLatest` async effects.
+- **Handle-First UI Architecture (`BlokContract` + `:blok-primitives` + `:blok-components`)**: Declare typed `ActionHandle`, `TextFieldHandle`, `RangeFieldHandle`, `ChoiceHandle`, `OverlayHandle`, `ReadoutHandle`, and `ListHandle` capabilities once in a `BlokContract`; render across multiple projections (Desktop, Mobile, Option D Markup) with compile-time `Bound<H>` receipts, safe-CSS primitives (`overflow-block: auto`, never `overflow: hidden` or raw `vw`/`vh`), and zero-privilege components (`metricCard`, `statusBadge`, `workstreamCard`, `commandBar`, `dataTable`, `bottomActionBar`, `accordionGroup`).
+- **Escape Hatches & Experimental Markup (`:blok-kotlinx-html` & `:blok-markup`)**: Drop into type-safe `kotlinx.html` via `rawHtml { ... }` with reactive `bindText`/`bindAttr`/`bindAction`/`bindInput`, or opt into experimental Option D `<blok-*>` declarative templates (`:blok-markup`) validated against your `BlokContract` by `BlokMarkupCompiler`.
+- **Pragmatic, Safari-Safe Web Components & 3P Islands**: Light DOM inside primitives and components for native forms and accessibility, paired with Open Declarative Shadow DOM (`<template shadowrootmode="open">` + `adoptedStyleSheets`) at `<blok-app>` / `<blok-embed>` export boundaries (`HtmlRenderer.renderEmbed`, `defineBlokElement` with selective `ElementInternals`) and contract-verified `SemanticIsland`s (`IslandIsolation.Shadow` / `IslandIsolation.Light`).
+- **Zero-VDOM JVM SSR + Dual-Mode MVCC Sync + Native MCP**: Pure `commonMain` `HtmlRenderer.renderDocument(...)` + in-place `SurgicalDomMount.hydrate()`, `IntentAuthority` (`Local` vs optimistic `Authoritative`) sync over `/agent/ws`, `RuntimeMode.Production` trace replay via `FlightRecorder`, and 8 native JSON-RPC 2.0 MCP tools (`McpServerCore`) over `POST /mcp` and `stdio`.
+- **Headless Proofs Without Chrome**: `SemanticAuditor` (landmarks, heading rank, WCAG Label-in-Name, target density, OKLCH/APCA contrast, contract completeness), `ChaosExplorer` (state-fingerprinted multi-timeline fuzzing + trace shrinking), and `AsyncChaosDriver` (deterministic out-of-order effect testing).
+
+---
+
+## Project Modules (8 Gradle Modules)
+
+| Module | Targets | Responsibility |
 | :--- | :--- | :--- |
-| **`useState` / `useEffect` / Hooks** | Non-serializable closure state, stale closures, infinite effect loops, zero causal traceability. | **`Chronicle` MVCC `BlokStore` + `EffectRuntime`** — `by cell`, `by serializedCell`, `by computed`, `KeyedSignal`, dependency-indexed invariants, `CoalescePolicy`, O(1) `fork()`/`timeTravel()`, and post-commit `launchLatest` async effects. |
-| **Virtual DOM Diffing & CSR-Only Blank Shells** | Re-runs component trees, discards semantic intent into `<div>` soup, and slows first paint. | **JVM SSR `HtmlRenderer` + Zero-VDOM `hydrate()`** — pure `commonMain` HTML5 SSR (`data-blok-node` / `data-blok-key`) hydrated in-place via fine-grained bindings and `Element.moveBefore()` keyed lists. |
-| **Duplicated `disabled = ...` UI Logic & Handwritten Codecs** | Business rules drift between reducers and UI buttons; blocked buttons can't explain *why*. | **`SimulatedGuard` + `AutoIntentCodec` + `AutoIntentCatalogBuilder`** — every `actionTrigger` dry-runs its real `Intent` + invariants; `SerialDescriptor` introspection auto-derives JSON codecs and verifies 100% sealed intent coverage. |
-| **Raw HTML / JSX & Untyped Tailwind Strings** | Agents hallucinate `<div>` buttons, skipped headings (`<h1>`→`<h4>`), unlabeled inputs, and unreadable contrast. | **Phantom-Typed Topology (`H1`..`H6`), `StyleModifier`, `SemanticIsland`, & OKLCH/APCA** — compile-time headings, token-only modifiers, contract-verified islands, CSS Color 4 gamut mapping, WCAG `>= 4.5:1` + APCA `Lc`, and `TargetDensity`. |
-| **Scattered Multi-File MVC + Slow Playwright Loops** | Context fragmented across 6+ files; agents must boot Chrome and burn vision tokens to verify UI or async races. | **Co-Located `BlokDefinition` + `BlokRouter` + `mountSubBlok` + `ChaosExplorer` + `AsyncChaosDriver`** — verifies scenarios, a11y/contrast proofs, 100-timeline state-space fuzzing, and out-of-order async effects on JVM/Node/Wasm in milliseconds. |
-| **Opaque Browser Black Box** | External agents must scrape brittle CSS selectors and lack production replay. | **Dual-Mode MVCC Sync, `AgentCortex`, `FlightRecorder`, & Native MCP** — `IntentAuthority` (`Local` / `Authoritative`) sync over `/agent/ws`, Bearer-authed `/agent/*`, `POST /mcp`, `./gradlew :blok-showcase:runMcpStdio`, and `RuntimeMode.Production` trace replay. |
-
----
-
-## Project Modules (Full `jvm` + `js` + `wasmJs` Parity)
-
-- **`:blok-core`** (`jvm`, `js`, `wasmJs`) — Pure Kotlin MVCC `Chronicle` reactive engine (`BlokStore`, `KeyedSignal`, `ChronicleConfig`, `CoalescePolicy`, dependency-indexed invariants), `DryRunOverlay` / `SimulatedGuard`, `AutoIntentCodec` + `AutoIntentCatalogBuilder`, perceptual `Oklch` gamut mapping + WCAG/APCA `Lc` contrast math, `StyleModifier`, `@layer` `CssSynthesizer`, Phantom-Typed Semantic Topology + `SemanticIsland`, `EffectRuntime` + `AsyncChaosDriver`, `BlokRouter`, `mountSubBlok`, `SemanticAuditor`, and `ChaosExplorer`.
-- **`:blok-runtime`** (`jvm`, `js`, `wasmJs`) — Unified `BlokSession`, `DomAdapter`, pure `commonMain` `HtmlRenderer` SSR, zero-VDOM `SurgicalDomMount` (`mount` & in-place `hydrate`, `Element.moveBefore()`, `document.startViewTransition()`, `<dialog closedby="any">`, `[popover="auto"]`, Invoker Commands, `IslandRegistry`), `MvccSyncProtocol` (`IntentAuthority`, `SyncEnvelope`), `FlightRecorder` + `RuntimeMode`, native JSON-RPC 2.0 `McpServerCore`, interactive `AgentCortexHud`, and `window.__BLOK_AGENT__` + WebSocket bridge.
-- **`:blok-showcase`** (`jvm`, `js`, `wasmJs`) — **Aegis Mission Control** (Multi-Agent Fleet & Release Gate Orchestrator) built 100% in `Blok`, hosted by a Ktor 3.6.1 CIO server serving JVM SSR HTML + JS hydration, Kotlin/WasmJS (`/wasm`), WebSocket MVCC sync, Bearer-authenticated `/agent/*`, `POST /mcp`, and `McpStdioMain`.
+| **`:blok-core`** | `jvm`, `js`, `wasmJs` | MVCC `Chronicle`, `BlokStore`, `SimulatedGuard`, `BlokContract`, `AutoIntentCodec`, `Oklch` + APCA/WCAG math, `StyleModifier`, `@layer` `CssSynthesizer`, Phantom-Typed Topology, `SemanticIsland`, `EffectRuntime` + `AsyncChaosDriver`, `BlokRouter`, `mountSubBlok`, `SemanticAuditor`, and `ChaosExplorer`. |
+| **`:blok-primitives`** | `jvm`, `js`, `wasmJs` | Handle-First, layout-safe, contrast-aware primitives (`surface`, `row`, `column`, `grid`, `subgrid`, `scrollBox`, `containerBox`, `button`, `textInput`, `rangeInput`, `choiceGroup`, `dialog`, `popover`, `disclosure`, `svg`, `heading`, `text`, `link`, `image`). |
+| **`:blok-components`** | `jvm`, `js`, `wasmJs` | Zero-privilege composite widgets built solely atop `:blok-primitives` and `BlokContract` (`statusBadge`, `metricCard`, `statStrip`, `dataTable`, `progressBar`, `workstreamCard`, `commandBar`, `alertBanner`, `bottomActionBar`, `accordionGroup`). |
+| **`:blok-kotlinx-html`** | `jvm`, `js`, `wasmJs` | Typed `kotlinx.html` escape hatch (`rawHtml`) with reactive `Chronicle` slot bindings (`bindText`, `bindAttr`, `bindAction`, `bindInput`, `bindReadout`, `bindChoice`). |
+| **`:blok-markup`** | `jvm`, `js`, `wasmJs` | *(Experimental)* Option D allowlisted `<blok-*>` declarative template compiler (`BlokMarkupCompiler`, `blokMarkup`) validated against `BlokContract` and `SemanticAuditor`. |
+| **`:blok-runtime`** | `jvm`, `js`, `wasmJs` | `BlokSession`, `DomAdapter`, `HtmlRenderer` (`renderDocument` / `renderEmbed`), `SurgicalDomMount` (`mount` & in-place `hydrate`, `Element.moveBefore()`, `IslandRegistry`), `BlokWebComponent` (`defineBlokElement`), `MvccSyncProtocol`, `FlightRecorder`, `McpServerCore`, `AgentCortexHud`, and `WindowAgentBridge`. |
+| **`:blok-showcase`** | `jvm`, `js`, `wasmJs` | **Aegis Mission Control** — full-stack multi-projection reference app hosted on Ktor CIO (JVM SSR, JS + `/wasm` bundles, `/agent/ws` MVCC sync, Bearer-authed `/agent/*`, `POST /mcp`, and `McpStdioMain`). |
+| **`:blok-docs-applets`** | `js` | Browser-compiled interactive documentation applets (`hero-quota`, `oklch-lab`, `projection-swapper`, `markup-playground`, `async-effects`) bundled into `blok-docs-applets.js`. |
 
 ---
 
 ## Quickstart
 
-### 1. Run Multi-Target Proofs & Build JS + WasmJS Bundles
+### 1. Run Multi-Target Tests & Audits
+```bash
+./gradlew check
+```
+
+To also build the production JS and WasmJS bundles for the showcase:
 ```bash
 ./gradlew check :blok-showcase:jsBrowserDistribution :blok-showcase:wasmJsBrowserDistribution
 ```
 
-### 2. Boot Aegis Mission Control, SSR, WasmJS, & the Ktor Agent/MCP Control Plane
+### 2. Boot Aegis Mission Control (SSR, JS, WasmJS, & MCP Server)
 ```bash
 # Optional: set an explicit token (otherwise a random token is printed in the banner)
 # For local-only unsecured testing, set BLOK_AGENT_AUTH=disabled
 export BLOK_AGENT_TOKEN="dev-local-token"
 ./gradlew :blok-showcase:runServer
 ```
-- Open **`http://127.0.0.1:8080`** for JVM SSR HTML + Kotlin/JS surgical hydration (or **`http://127.0.0.1:8080/wasm`** for the Kotlin/WasmJS runtime).
-- Click **`Agent Cortex`** in the header to inspect live MVCC revisions, MVCC sync status, Time-Travel, causal `"Why?"` graphs, export Flight Recorder traces, and run in-browser Chaos Proofs.
+- Open **`http://127.0.0.1:8080`** for JVM SSR HTML + Kotlin/JS surgical hydration (append `?projection=desktop|mobile|markup` to switch SSR projection), or **`http://127.0.0.1:8080/wasm`** for Kotlin/WasmJS.
+- Click **`Agent Cortex`** in the header to inspect live MVCC revisions, sync state, Time-Travel, causal `"Why?"` graphs, export `FlightRecorder` traces, and run in-browser Chaos Proofs.
 
-### 3. Drive & Inspect via HTTP Agent Control Plane or Native MCP
+### 3. Build the Static Documentation Site (with Live Applets & Dokka KDoc)
+```bash
+./gradlew buildDocsSite
+```
+This assembles `docs-site/`, the compiled `:blok-docs-applets` JS bundle, and aggregated Dokka HTML KDoc into `site/`:
+- **[`site/index.html`](site/index.html)** — Landing page with live Quota Allocator applet & framework overview
+- **[`site/blog/index.html`](site/blog/index.html)** — Engineering manifesto & architectural rationale
+- **[`site/api/index.html`](site/api/index.html)** — Aggregated Dokka HTML API reference across all library modules
+- Serve locally with `python3 -m http.server 8090 -d site` (uses strictly relative URLs so subpath hosting on GitHub Pages works identically).
+
+### 4. Drive & Inspect via HTTP Agent Control Plane or Native MCP
 ```bash
 # Inspect live browser Semantic Twin, cells, invariants, and A11y/OKLCH/APCA audit
 curl -s http://127.0.0.1:8080/agent/snapshot \
@@ -56,17 +76,6 @@ curl -s http://127.0.0.1:8080/agent/explain/action.promote-production \
   -H "Authorization: Bearer $BLOK_AGENT_TOKEN" | \
   jq '{disabled, guardReason, causalProofs}'
 
-# Speculatively fork the live browser's MVCC state in memory without touching the DOM!
-curl -s -X POST http://127.0.0.1:8080/agent/simulate \
-  -H "Authorization: Bearer $BLOK_AGENT_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"intents":[
-    {"intentName":"ToggleSafetyGate","payloadJson":"{\"type\":\"dev.blok.showcase.AegisIntent.ToggleSafetyGate\",\"gate\":\"SpecFuzzer\"}"},
-    {"intentName":"ToggleSafetyGate","payloadJson":"{\"type\":\"dev.blok.showcase.AegisIntent.ToggleSafetyGate\",\"gate\":\"CanarySlo\"}"},
-    {"intentName":"CompleteVerification","payloadJson":"{\"type\":\"dev.blok.showcase.AegisIntent.CompleteVerification\",\"taskId\":\"ws-oklch\"}"},
-    {"intentName":"CompleteVerification","payloadJson":"{\"type\":\"dev.blok.showcase.AegisIntent.CompleteVerification\",\"taskId\":\"ws-subgrid\"}"}
-  ]}' | jq '{allAccepted, baseRevision, newlyUnlocked: .semanticDiff.newlyUnlockedActions}'
-
 # Streamable HTTP MCP (JSON-RPC 2.0)
 curl -s -X POST http://127.0.0.1:8080/mcp \
   -H "Authorization: Bearer $BLOK_AGENT_TOKEN" \
@@ -76,20 +85,15 @@ curl -s -X POST http://127.0.0.1:8080/mcp \
 
 Or launch the native **`stdio` MCP server** directly for Claude Code / Cursor / CLI agents:
 ```bash
-./gradlew -q :blok-showcase:runMcpStdio
-```
-
-Or open Browser DevTools Console on `http://127.0.0.1:8080` and call:
-```js
-window.__BLOK_AGENT__.snapshot()
-window.__BLOK_AGENT__.explain("action.promote-production")
+./gradlew -q --console=plain :blok-showcase:runMcpStdio
 ```
 
 ---
 
 ## Documentation
 
-- **[Documentation Index](docs/README.md)** — Full map of starter docs and cookbooks
+- **Docs Site Sources (`docs-site/`)**: Full 11-page interactive documentation site built via `./gradlew buildDocsSite` into `site/`
+- **[Markdown Documentation Index](docs/README.md)** — Repository markdown guides and cookbooks
 - **[Getting Started](docs/getting-started.md)** — Run the showcase (JS, Wasm, MCP) & build your first `Blok`
 - **[Introduction to Concepts](docs/concepts.md)** — Deep dive into `Chronicle`, `BlokStore`, `SimulatedGuard`, Phantom Topology, OKLCH/APCA, `EffectRuntime`, SSR, Dual-Mode MVCC Sync, and MCP
 - **[Glossary](docs/glossary.md)** — A–Z reference of core Blok concepts and types

@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Getting Started — Blok Docs</title>
+  <meta name="description" content="Prerequisites, Gradle multiplatform module setup, and a step-by-step first application tutorial using Blok Chronicle, Contracts, Primitives, BlokSession, and SurgicalDomMount.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script defer src="../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="../index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="getting-started.html" aria-current="page">Docs</a>
+          <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="examples.html">Examples</a>
+          <a class="site-nav__link" href="../blog/index.html">Blog</a>
+          <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle docs sidebar">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-sidebar" aria-label="Documentation navigation">
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Foundations</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="getting-started.html" aria-current="page">Getting Started</a></li>
+          <li><a class="docs-sidebar__link" href="concepts.html">Core Concepts</a></li>
+          <li><a class="docs-sidebar__link" href="contracts-and-projections.html">Contracts &amp; Projections</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">UI &amp; Styling</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
+          <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Runtime &amp; Full-Stack</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="router-and-effects.html">Router, Effects &amp; Sub-Bloks</a></li>
+          <li><a class="docs-sidebar__link" href="web-components-and-islands.html">Web Components &amp; Islands</a></li>
+          <li><a class="docs-sidebar__link" href="ssr-mvcc-and-mcp.html">SSR, MVCC Sync &amp; MCP</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Verification &amp; Reference</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="testing-and-chaos.html">Auditor, Chaos &amp; Flight Recorder</a></li>
+          <li><a class="docs-sidebar__link" href="examples.html">Interactive Applets Gallery <span class="docs-sidebar__badge">Live</span></a></li>
+          <li><a class="docs-sidebar__link" href="../api/index.html">API Reference (KDoc)</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main id="main-content" class="site-main">
+      <article class="docs-prose">
+        <header class="docs-prose__header">
+          <div class="docs-prose__kicker">Foundations · Quickstart</div>
+          <h1>Getting Started with Blok</h1>
+          <p class="docs-prose__lead">
+            Build your first invariant-enforced Kotlin Multiplatform web application in six small steps:
+            define a <code>BlokStore</code>, publish a <code>BlokContract</code>, wire a pure reducer, project
+            with <code>:blok-primitives</code>, mount via <code>SurgicalDomMount</code>, and prove correctness
+            headlessly on the JVM.
+          </p>
+        </header>
+
+        <h2 id="prerequisites">Prerequisites &amp; Toolchain</h2>
+        <p>
+          Blok is a Kotlin Multiplatform framework targeting <strong>JVM</strong>, <strong>Kotlin/JS</strong>
+          (browser &amp; Node.js), and <strong>Kotlin/WasmJS</strong> (browser &amp; Node.js) with
+          <code>jvmToolchain(21)</code>. Ensure your local environment satisfies these versions:
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Tool / Dependency</th>
+                <th>Version</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>JDK</td>
+                <td><code>21+</code></td>
+                <td>Configured via <code>jvmToolchain(21)</code> across all KMP modules</td>
+              </tr>
+              <tr>
+                <td>Kotlin Multiplatform</td>
+                <td><code>2.5.0</code></td>
+                <td>Plus <code>kotlin("plugin.serialization")</code> <code>2.5.0</code></td>
+              </tr>
+              <tr>
+                <td>Gradle Wrapper</td>
+                <td><code>9.9.3</code></td>
+                <td>Included via <code>./gradlew</code> (no global Gradle install required)</td>
+              </tr>
+              <tr>
+                <td>Core Libraries</td>
+                <td><code>kotlinx-serialization-json:1.12.0</code>, <code>kotlinx-coroutines-core:1.11.0</code></td>
+                <td>Exposed transitively by <code>:blok-core</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="module-dependencies">Module Architecture &amp; Dependencies</h2>
+        <p>
+          Blok separates core state, safe styling primitives, composite components, optional HTML escape hatches,
+          and browser/server execution into focused multiplatform modules. Every module compiles for JVM, JS, and WasmJS.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Gradle Project</th>
+                <th>Key Dependencies</th>
+                <th>Responsibility</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>:blok-core</code></td>
+                <td><code>kotlinx-serialization-json</code>, <code>kotlinx-coroutines-core</code></td>
+                <td>
+                  <code>Chronicle</code> MVCC state engine, <code>BlokStore</code>, <code>BlokContract</code>,
+                  <code>BlokDefinition</code>, <code>TokenAlgebra</code>, <code>ThemeSpec</code>/<code>Oklch</code>,
+                  <code>BlokRouter</code>, <code>EffectRuntime</code>, <code>SemanticAuditor</code>, <code>ChaosExplorer</code>.
+                </td>
+              </tr>
+              <tr>
+                <td><code>:blok-primitives</code></td>
+                <td><code>api(project(":blok-core"))</code></td>
+                <td>
+                  Safe-CSS layout (<code>surface</code>, <code>row</code>, <code>column</code>, <code>grid</code>,
+                  <code>scrollBox</code>, <code>containerBox</code>), content/media (<code>heading</code>,
+                  <code>text</code>, <code>img</code>, <code>video</code>, <code>svg</code>), and Handle-First controls.
+                </td>
+              </tr>
+              <tr>
+                <td><code>:blok-components</code></td>
+                <td><code>api(project(":blok-primitives"))</code></td>
+                <td>
+                  Zero-privilege composite UI (<code>statusBadge</code>, <code>metricCard</code>,
+                  <code>progressBar</code>, <code>workstreamCard</code>, <code>commandBar</code>,
+                  <code>alertBanner</code>, <code>statStrip</code>, <code>dataTable</code>, <code>bottomActionBar</code>,
+                  <code>accordionGroup</code>).
+                </td>
+              </tr>
+              <tr>
+                <td><code>:blok-kotlinx-html</code></td>
+                <td><code>api(project(":blok-core"))</code>, <code>api("org.jetbrains.kotlinx:kotlinx-html:0.12.0")</code></td>
+                <td>
+                  Narrow escape hatch for custom HTML via <code>rawHtml(...)</code> with surgical
+                  <code>data-blok-slot</code> reactive bindings and full <code>BlokContract</code> receipts.
+                </td>
+              </tr>
+              <tr>
+                <td><code>:blok-markup</code> <span class="pill pill--experimental">Exp</span></td>
+                <td><code>api(project(":blok-core"))</code>, <code>compileOnly(kotlinx-html)</code></td>
+                <td>
+                  Experimental Option D declarative template compiler (<code>&lt;blok-*&gt;</code> directives
+                  + allowlisted HTML) and optional type-safe <code>blokMarkupHtml</code> DSL.
+                </td>
+              </tr>
+              <tr>
+                <td><code>:blok-runtime</code></td>
+                <td><code>api(project(":blok-core"))</code>, <code>kotlinx-browser</code> (<code>webMain</code>)</td>
+                <td>
+                  <code>BlokSession</code>, <code>SurgicalDomMount</code>, <code>BlokWebComponent</code>,
+                  <code>HtmlRenderer</code> (SSR), <code>MvccSyncProtocol</code>, <code>FlightRecorder</code>,
+                  <code>McpServerCore</code>, and <code>AgentCortexHud</code>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">build.gradle.kts (App Module)</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">kotlin {
+    jvmToolchain(21)
+    jvm()
+    js {
+        browser()
+        binaries.executable()
+    }
+    wasmJs {
+        browser()
+        binaries.executable()
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":blok-core"))
+            implementation(project(":blok-primitives"))
+            implementation(project(":blok-components"))
+            implementation(project(":blok-runtime"))
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
+    }
+}</code></pre>
+        </div>
+
+        <h2 id="step-1-store">Step 1: Define the Store &amp; State Cells</h2>
+        <p>
+          Subclass <code>BlokStore</code> in <code>commonMain</code>. Property delegates <code>by cell(...)</code>
+          and <code>by computed { ... }</code> automatically register each reactive signal on the
+          <code>Chronicle</code> using derived IDs (for example <code>"quota.cpuCores"</code>) and readable labels.
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">QuotaStore.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">package example.quota
+
+import dev.blok.chronicle.Cell
+import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.Computed
+import dev.blok.spec.BlokStore
+import dev.blok.style.ThemeMode
+
+class QuotaStore(chronicle: Chronicle) : BlokStore(chronicle, namespace = "quota") {
+    val themeMode: Cell&lt;ThemeMode&gt; by cell(ThemeMode.Dark)
+    val serviceName: Cell&lt;String&gt; by cell("edge-gateway")
+    val cpuCores: Cell&lt;Int&gt; by cell(4)
+    val maxCores: Cell&lt;Int&gt; by cell(16)
+
+    val utilizationPct: Computed&lt;Int&gt; by computed {
+        ((cpuCores.value * 100.0) / maxCores.value.coerceAtLeast(1)).toInt()
+    }
+
+    val summaryText: Computed&lt;String&gt; by computed {
+        "${serviceName.value}: ${cpuCores.value}/${maxCores.value} cores (${utilizationPct.value}%)"
+    }
+}</code></pre>
+        </div>
+
+        <h2 id="step-2-contract">Step 2: Declare the Headless BlokContract</h2>
+        <p>
+          A <code>BlokContract</code> decouples domain capabilities from visual layout. Every action, input,
+          slider, and readout is declared once as a typed handle and bound into any UI projection with
+          compile-time <code>Bound&lt;H&gt;</code> receipts.
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">QuotaContract.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">package example.quota
+
+import dev.blok.chronicle.constSignal
+import dev.blok.contract.ActionHandle
+import dev.blok.contract.BlokContract
+import dev.blok.contract.RangeFieldHandle
+import dev.blok.contract.ReadoutHandle
+import dev.blok.contract.TextFieldHandle
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+sealed interface QuotaIntent {
+    @Serializable @SerialName("SetServiceName")
+    data class SetServiceName(val name: String) : QuotaIntent
+
+    @Serializable @SerialName("SetCpuCores")
+    data class SetCpuCores(val cores: Int) : QuotaIntent
+
+    @Serializable @SerialName("ScaleUp")
+    data object ScaleUp : QuotaIntent
+
+    @Serializable @SerialName("Reset")
+    data object Reset : QuotaIntent
+}
+
+class QuotaContract(store: QuotaStore) : BlokContract() {
+    val serviceName: TextFieldHandle&lt;QuotaIntent&gt; = textField(
+        id = "quota.serviceName",
+        value = store.serviceName,
+        description = "Target service name",
+    ) { name -&gt; QuotaIntent.SetServiceName(name) }
+
+    val cpuCores: RangeFieldHandle&lt;QuotaIntent&gt; = rangeField(
+        id = "quota.cpuCores",
+        value = store.cpuCores,
+        min = 1,
+        max = 20,
+        step = 1,
+        description = "Allocated CPU cores",
+    ) { cores -&gt; QuotaIntent.SetCpuCores(cores) }
+
+    val scaleUp: ActionHandle&lt;QuotaIntent&gt; = action(
+        id = "quota.scaleUp",
+        enabled = store.chronicle.computed("quota.canScaleUp") {
+            store.cpuCores.value &lt; store.maxCores.value
+        },
+        description = "Increment CPU allocation by 2 cores",
+    ) { QuotaIntent.ScaleUp }
+
+    val reset: ActionHandle&lt;QuotaIntent&gt; = action(
+        id = "quota.reset",
+        description = "Reset CPU allocation to baseline",
+    ) { QuotaIntent.Reset }
+
+    val summary: ReadoutHandle&lt;String&gt; = readout(
+        id = "quota.summary",
+        value = store.summaryText,
+        required = true,
+        description = "Formatted CPU quota summary",
+    )
+}</code></pre>
+        </div>
+
+        <h2 id="step-3-reducer-invariants">Step 3: Wire Reducer, AutoIntentCodec &amp; DomainInvariants</h2>
+        <p>
+          Invariants run inside an atomic MVCC overlay before any commit. If a mutation violates an invariant,
+          the transaction returns <code>TransactionOutcome.Rejected</code> and zero DOM patches are emitted.
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">QuotaDefinition.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">package example.quota
+
+import dev.blok.chronicle.CoalescePolicy
+import dev.blok.chronicle.InvariantVerdict
+import dev.blok.chronicle.constSignal
+import dev.blok.contract.ProjectionId
+import dev.blok.spec.AutoIntentCatalogBuilder
+import dev.blok.spec.AutoIntentCodec
+import dev.blok.spec.BlokDefinition
+import dev.blok.style.ThemeSpec
+
+fun createQuotaDefinition(): BlokDefinition&lt;QuotaStore, QuotaIntent, Unit&gt; {
+    val codec = AutoIntentCodec(QuotaIntent.serializer())
+    val descriptors = AutoIntentCatalogBuilder&lt;QuotaStore, QuotaIntent&gt;(QuotaIntent.serializer())
+        .provide&lt;QuotaIntent.SetServiceName&gt;("Update service name") {
+            listOf(QuotaIntent.SetServiceName("billing-api"))
+        }
+        .provide&lt;QuotaIntent.SetCpuCores&gt;("Set CPU core count") { store -&gt;
+            listOf(QuotaIntent.SetCpuCores(4), QuotaIntent.SetCpuCores(store.maxCores.value))
+        }
+        .buildAndVerifyComplete()
+
+    return BlokDefinition(
+        id = "example.quota",
+        description = "Service CPU quota allocator with atomic MVCC rollback",
+        theme = ThemeSpec.synthesize(name = "Quota Precision", brandHue = 248.0),
+        intentCodec = codec,
+        createStore = { chronicle -&gt; QuotaStore(chronicle) },
+        intentDescriptors = descriptors,
+        registerInvariants = { chronicle, store -&gt;
+            chronicle.registerInvariant(
+                id = "quota.within-cap",
+                description = "Allocated CPU cores cannot exceed maxCores",
+            ) {
+                val used = store.cpuCores.value
+                val cap = store.maxCores.value
+                if (used in 1..cap) {
+                    InvariantVerdict.Pass
+                } else {
+                    InvariantVerdict.Fail("Requested $used cores exceeds limit $cap")
+                }
+            }
+        },
+        transition = { store, intent -&gt;
+            when (intent) {
+                is QuotaIntent.SetServiceName -&gt; store.serviceName.set(intent.name)
+                is QuotaIntent.SetCpuCores -&gt; store.cpuCores.set(intent.cores)
+                QuotaIntent.ScaleUp -&gt; store.cpuCores.update { it + 2 }
+                QuotaIntent.Reset -&gt; store.cpuCores.set(4)
+            }
+            emptyList()
+        },
+        coalescePolicy = { intent -&gt;
+            when (intent) {
+                is QuotaIntent.SetServiceName -&gt; CoalescePolicy("quota.name", windowMs = 400L)
+                is QuotaIntent.SetCpuCores -&gt; CoalescePolicy("quota.cores", windowMs = 250L)
+                else -&gt; null
+            }
+        },
+        titleSignal = { constSignal("Quota Allocator") },
+        themeModeSignal = { it.themeMode },
+        contractFactory = { store -&gt; QuotaContract(store) },
+        defaultProjection = ProjectionId.Desktop,
+        projections = mapOf(
+            ProjectionId.Desktop to { store -&gt; renderQuotaDesktop(store) },
+        ),
+    )
+}</code></pre>
+        </div>
+
+        <h2 id="step-4-projection">Step 4: Build a Projection with Primitives &amp; Components</h2>
+        <p>
+          Bind the contract handles using <code>:blok-primitives</code> and <code>:blok-components</code>.
+          Notice that <code>surface(...)</code> establishes an OKLCH-verified <code>SurfaceContext</code>
+          for all nested controls, and <code>SemanticAuditor</code> will verify that every required
+          contract handle has been bound.
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">QuotaProjection.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">package example.quota
+
+import dev.blok.components.BadgeTone
+import dev.blok.components.metricCard
+import dev.blok.components.progressBar
+import dev.blok.primitives.ButtonVariant
+import dev.blok.primitives.TextEmphasis
+import dev.blok.primitives.TextTone
+import dev.blok.primitives.button
+import dev.blok.primitives.column
+import dev.blok.primitives.heading
+import dev.blok.primitives.rangeInput
+import dev.blok.primitives.row
+import dev.blok.primitives.surface
+import dev.blok.primitives.text
+import dev.blok.primitives.textInput
+import dev.blok.style.FlexAlign
+import dev.blok.style.FlexJustify
+import dev.blok.style.Space
+import dev.blok.style.SurfaceTone
+import dev.blok.topology.TopologyScope
+
+fun TopologyScope.renderQuotaDesktop(store: QuotaStore) {
+    val c = contract as QuotaContract
+
+    surface(id = "quota.card", tone = SurfaceTone.Surface1, padding = Space.Lg) {
+        column(id = "quota.stack", gap = Space.Md) {
+            row(id = "quota.header", justify = FlexJustify.Between, align = FlexAlign.Center) {
+                heading(id = "quota.title", level = 2, text = "Compute Quota")
+                text(id = "quota.summary", handle = c.summary, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            }
+
+            metricCard(
+                id = "quota.metric",
+                label = "CPU Saturation",
+                value = store.chronicle.computed("quota.pctText") { "${store.utilizationPct.value}%" },
+                detail = store.summaryText,
+                tone = SurfaceTone.Surface2,
+            )
+
+            progressBar(
+                id = "quota.bar",
+                label = "Core Utilization",
+                value = store.utilizationPct,
+                max = 100,
+                tone = BadgeTone.Info,
+            )
+
+            textInput(id = "quota.name", handle = c.serviceName, label = "Service Name")
+            rangeInput(id = "quota.cores", handle = c.cpuCores, label = "Allocated Cores", valueSuffix = " cores")
+
+            row(id = "quota.actions", gap = Space.Sm) {
+                button(id = "quota.btn.scale", handle = c.scaleUp, label = "Scale +2 Cores", variant = ButtonVariant.Primary)
+                button(id = "quota.btn.reset", handle = c.reset, label = "Reset", variant = ButtonVariant.Ghost)
+            }
+        }
+    }
+}</code></pre>
+        </div>
+
+        <h2 id="step-5-mount">Step 5: Mount in the Browser with BlokSession &amp; SurgicalDomMount</h2>
+        <p>
+          In <code>jsMain</code> or <code>wasmJsMain</code>, wrap your <code>BlokDefinition</code> in a
+          <code>BlokSession</code> and hand it to <code>SurgicalDomMount</code>. Reactive Chronicle changes
+          patch only the bound DOM attributes and text nodes in O(1)—with zero Virtual DOM diffing.
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">Main.kt (jsMain / wasmJsMain)</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">package example.quota
+
+import dev.blok.runtime.BlokSession
+import dev.blok.runtime.browser.SurgicalDomMount
+import dev.blok.runtime.browser.platformDomAdapter
+import kotlinx.browser.document
+import kotlinx.browser.window
+import org.w3c.dom.HTMLElement
+
+fun main() {
+    window.addEventListener("DOMContentLoaded", {
+        val host = document.getElementById("blok-app") as? HTMLElement ?: return@addEventListener
+        val session = BlokSession(createQuotaDefinition())
+        val mount = SurgicalDomMount(
+            session = session,
+            host = host,
+            dom = platformDomAdapter(),
+        )
+        mount.mount()
+    })
+}</code></pre>
+        </div>
+
+        <div class="callout callout--tip" role="note">
+          <div class="callout__title">SSR Hydration vs. Fresh Mount</div>
+          <p>
+            When your server pre-renders HTML with <code>HtmlRenderer.renderDocument(...)</code>, call
+            <code>mount.hydrate()</code> instead of <code>mount.mount()</code>. <code>SurgicalDomMount</code>
+            attaches reactive bindings and event listeners directly onto the existing DOM without clearing
+            <code>innerHTML</code>.
+          </p>
+        </div>
+
+        <h2 id="step-6-headless-test">Step 6: Verify Headlessly on the JVM</h2>
+        <p>
+          Because <code>BlokSession</code>, <code>Chronicle</code>, and <code>SemanticAuditor</code> live
+          in pure <code>commonMain</code>, you can test domain invariants, rollback guarantees, and full
+          accessibility/contrast compliance in milliseconds on the JVM—no browser required.
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">QuotaTest.kt (commonTest)</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">package example.quota
+
+import dev.blok.runtime.BlokSession
+import dev.blok.spec.SemanticAuditor
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class QuotaTest {
+    @Test
+    fun enforcesInvariantsAndPassesSemanticAudit() {
+        val session = BlokSession(createQuotaDefinition())
+
+        // 1. Valid scale up commits cleanly
+        val ok = session.dispatch(QuotaIntent.ScaleUp)
+        assertTrue(ok.accepted)
+        assertEquals(6, session.chronicle.readNow { session.store.cpuCores.value })
+
+        // 2. Overcommit triggers atomic MVCC rollback
+        val rejected = session.dispatch(QuotaIntent.SetCpuCores(20))
+        assertFalse(rejected.accepted)
+        assertEquals("quota.within-cap", rejected.violations.single().invariantId)
+        assertEquals(6, session.chronicle.readNow { session.store.cpuCores.value })
+
+        // 3. Prove contract completeness, a11y labels, and OKLCH/APCA contrast
+        val reports = SemanticAuditor.auditAllProjections(session.instance)
+        assertTrue(reports.values.all { it.passed })
+    }
+}</code></pre>
+        </div>
+
+        <h2 id="quick-commands">Quick Repository Commands</h2>
+        <p>
+          Clone the Blok repository and run the full multiplatform test suite, the live Aegis showcase server,
+          or the static documentation site build:
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">Terminal</span>
+            <span class="code-block__lang">Bash</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-bash"># Run all JVM, Node.js (JS), and Node.js (WasmJS) tests + checks
+./gradlew check
+
+# Launch the Aegis Mission Control Ktor SSR + MCP + WebSocket server
+./gradlew :blok-showcase:runServer
+
+# Build the complete docs site, Dokka KDoc API reference, and live JS applets into site/
+./gradlew buildDocsSite</code></pre>
+        </div>
+
+        <nav class="docs-pager" aria-label="Pagination">
+          <a class="docs-pager__link" href="../index.html">
+            <span class="docs-pager__dir">&larr; Previous</span>
+            <span class="docs-pager__title">Blok Overview</span>
+          </a>
+          <a class="docs-pager__link docs-pager__link--next" href="concepts.html">
+            <span class="docs-pager__dir">Next &rarr;</span>
+            <span class="docs-pager__title">Core Concepts</span>
+          </a>
+        </nav>
+      </article>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <h2 class="docs-toc__title">On this page</h2>
+      <ul class="docs-toc__list"></ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="../index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="examples.html">Live Applets</a></li>
+        <li><a href="../blog/index.html">Engineering Essay</a></li>
+        <li><a href="../api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

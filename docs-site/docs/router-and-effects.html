@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Router, Effects &amp; Sub-Bloks — Blok Docs</title>
+  <meta name="description" content="Chronicle-native typed routing with BlokRouter, post-commit EffectRuntime with keyed launchLatest cancellation, and fractal mountSubBlok composition.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script defer src="../assets/site.js"></script>
+  <script defer src="../assets/blok-docs-applets.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="../index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="getting-started.html" aria-current="page">Docs</a>
+          <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="examples.html">Examples</a>
+          <a class="site-nav__link" href="../blog/index.html">Blog</a>
+          <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle docs sidebar">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-sidebar" aria-label="Documentation navigation">
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Foundations</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="getting-started.html">Getting Started</a></li>
+          <li><a class="docs-sidebar__link" href="concepts.html">Core Concepts</a></li>
+          <li><a class="docs-sidebar__link" href="contracts-and-projections.html">Contracts &amp; Projections</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">UI &amp; Styling</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
+          <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Runtime &amp; Full-Stack</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="router-and-effects.html" aria-current="page">Router, Effects &amp; Sub-Bloks</a></li>
+          <li><a class="docs-sidebar__link" href="web-components-and-islands.html">Web Components &amp; Islands</a></li>
+          <li><a class="docs-sidebar__link" href="ssr-mvcc-and-mcp.html">SSR, MVCC Sync &amp; MCP</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Verification &amp; Reference</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="testing-and-chaos.html">Auditor, Chaos &amp; Flight Recorder</a></li>
+          <li><a class="docs-sidebar__link" href="examples.html">Interactive Applets Gallery <span class="docs-sidebar__badge">Live</span></a></li>
+          <li><a class="docs-sidebar__link" href="../api/index.html">API Reference (KDoc)</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main id="main-content" class="site-main">
+      <article class="docs-prose">
+        <header class="docs-prose__header">
+          <div class="docs-prose__kicker">Runtime &amp; Full-Stack</div>
+          <h1>Router, Effects &amp; Sub-Bloks</h1>
+          <p class="docs-prose__lead">
+            In Blok, navigation is an MVCC transaction, side effects run strictly after commit, and nested
+            feature domains compose fractally without losing compile-time heading safety or <code>SimulatedGuard</code> proofs.
+          </p>
+        </header>
+
+        <h2 id="blok-router">Chronicle-Native Routing with <code>BlokRouter</code></h2>
+        <p>
+          Traditional web routers store the active URL outside application state, forcing imperative listeners
+          to synchronize route changes with reducers and making route guards impossible to dry-run.
+          <code>BlokRouter&lt;R&gt;</code> turns the active route into a first-class MVCC <code>Cell&lt;R&gt;</code>
+          inside <code>Chronicle</code>.
+        </p>
+        <ul>
+          <li><strong><code>routeCell: Cell&lt;R&gt;</code></strong> &mdash; stores the current typed route (default cell ID <code>"router.route"</code>) and participates in <code>Chronicle.transact</code>, <code>DomainInvariant</code> checks, <code>timeTravel()</code>, and <code>fork()</code>.</li>
+          <li><strong><code>currentPath: Computed&lt;String&gt;</code></strong> &mdash; automatically derives the canonical URL path string via your <code>RouteCodec&lt;R&gt;</code>.</li>
+          <li><strong><code>WriteScope.navigate(target: R)</code></strong> &mdash; updates <code>routeCell</code> inside the pure <code>transition</code> reducer so route transitions are atomic and dry-runnable by <code>SimulatedGuard</code>.</li>
+        </ul>
+
+        <h3 id="route-codec">1. Defining a Typed <code>RouteCodec&lt;R&gt;</code> and Store Router</h3>
+        <p>
+          Implement <code>RouteCodec&lt;R&gt;</code> in <code>commonMain</code> with <code>encodePath(route: R): String</code>
+          and <code>decodePath(path: String): R</code>, then instantiate <code>BlokRouter</code> directly on your
+          <code>BlokStore</code>:
+        </p>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">AegisModel.kt &amp; AegisStore.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">@Serializable
+enum class AegisRoute(val label: String, val path: String) {
+    Overview("Overview", "/overview"),
+    Workstreams("Workstreams", "/workstreams"),
+    Quorum("Quorum", "/quorum"),
+}
+
+object AegisRouteCodec : RouteCodec&lt;AegisRoute&gt; {
+    override fun encodePath(route: AegisRoute): String = route.path
+
+    override fun decodePath(path: String): AegisRoute {
+        return when (path.trim().lowercase().trimEnd('/')) {
+            "/workstreams" -&gt; AegisRoute.Workstreams
+            "/quorum" -&gt; AegisRoute.Quorum
+            else -&gt; AegisRoute.Overview
+        }
+    }
+}
+
+class AegisStore(chronicle: Chronicle) : BlokStore(chronicle, namespace = "aegis") {
+    val router = BlokRouter(chronicle, AegisRoute.Overview, AegisRouteCodec)
+}</code></pre>
+        </div>
+
+        <p>
+          Inside your <code>BlokDefinition.transition</code> block, use <code>with(store.router) { navigate(intent.route) }</code>.
+          If a <code>DomainInvariant</code> forbids leaving an unsaved form or locked view, the navigation transaction rolls back
+          automatically and any bound <code>actionTrigger</code> disables itself with a causal explanation.
+        </p>
+
+        <h3 id="browser-history-sync">2. Bidirectional URL &amp; History API Sync</h3>
+        <p>
+          Because <code>BlokRouter</code> lives in <code>commonMain</code> with zero <code>org.w3c.dom</code> dependencies,
+          <code>bindBrowserHistory(...)</code> accepts four platform callbacks so it works cleanly in JS, WasmJS, and headless JVM tests:
+        </p>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">Main.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">val unbindHistory = session.store.router.bindBrowserHistory(
+    readPath = { dom.currentPathname() },
+    pushPath = { path -&gt; dom.historyPushState(path) },
+    onPopState = { cb -&gt; dom.onPopState(cb) },
+    dispatchRouteIntent = { target -&gt;
+        if (session.chronicle.readNow { session.store.router.route.value } != target) {
+            session.dispatch(AegisIntent.NavigateTo(target))
+        }
+    },
+)</code></pre>
+        </div>
+        <p>
+          On startup, <code>bindBrowserHistory</code> reads the initial browser pathname and dispatches the decoded route
+          if it differs from the store's initial route. Thereafter, store transitions push new paths via <code>pushPath</code>,
+          while browser Back/Forward events trigger <code>onPopState</code> without echoing duplicate history entries.
+        </p>
+
+        <h2 id="effect-runtime">Post-Commit Async Effects with <code>EffectRuntime</code></h2>
+        <p>
+          Blok's <code>transition</code> reducer is pure and synchronous: it mutates cells in <code>WriteScope</code> and
+          returns a <code>List&lt;E&gt;</code> of declarative effect values. Crucially, <strong>effects never run during
+          <code>Chronicle.dryRun</code></strong> (used by <code>SimulatedGuard</code> and speculative simulation) and never
+          execute if a <code>DomainInvariant</code> rejects the transaction.
+        </p>
+
+        <div class="callout callout--info" role="note">
+          <div class="callout__title">Post-Commit Guarantee</div>
+          <p>
+            <code>BlokInstance.onEffectsCommitted { effects -&gt; ... }</code> fires only after
+            <code>Chronicle.transact</code> returns <code>TransactionOutcome.Committed</code>. Rejected transactions emit
+            zero effects.
+          </p>
+        </div>
+
+        <h3 id="launch-latest">Keyed <code>launchLatest</code> Cancellation &amp; Re-Entrant Dispatch</h3>
+        <p>
+          <code>EffectRuntime&lt;Store, I, E&gt;</code> interprets committed effects inside an <code>EffectHandler&lt;E, I&gt;</code>.
+          Its <code>EffectContext&lt;I&gt;</code> exposes two primitives:
+        </p>
+        <ul>
+          <li><strong><code>launchLatest(key: String, block: suspend () -&gt; Unit)</code></strong> &mdash; cancels any active coroutine previously launched under the same <code>key</code> before starting the replacement coroutine, eliminating stale race conditions for searches, scans, or auto-saves.</li>
+          <li><strong><code>dispatch(intent: I)</code></strong> &mdash; checks <code>currentCoroutineContext().ensureActive()</code> before dispatching a result intent back into <code>Chronicle</code>, so a cancelled coroutine can never commit stale data.</li>
+        </ul>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">AsyncEffectsSetup.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">val effectScope = CoroutineScope(SupervisorJob())
+
+val effectRuntime = EffectRuntime.forInstance(
+    scope = effectScope,
+    instance = session.instance,
+) { effect -&gt;
+    when (effect) {
+        is AsyncDemoEffect.RunOperation -&gt; {
+            launchLatest("async-demo-op") {
+                delay(effect.delayMs.toLong())
+                dispatch(AsyncDemoIntent.OperationCompleted(effect.runId, effect.kind.label))
+            }
+        }
+    }
+}
+
+val unsubEffects = session.instance.onEffectsCommitted { effects -&gt;
+    effectRuntime.enqueue(effects)
+}</code></pre>
+        </div>
+
+        <h3 id="live-async-applet">Live Applet: <code>EffectRuntime</code> &amp; <code>FlightRecorder</code></h3>
+        <p>
+          Click <strong>Deploy Canary</strong> and immediately click <strong>Run Security Scan</strong> below (or adjust
+          latency higher) to observe <code>launchLatest("async-demo-op")</code> cancelling the superseded job, then inspect
+          or replay the committed revision log using <strong>Time-Travel Undo</strong> and <strong>Replay Trace</strong>:
+        </p>
+
+        <div class="applet-frame" aria-label="Interactive EffectRuntime and FlightRecorder applet">
+          <div class="applet-frame__bar">
+            <div class="applet-frame__title-group">
+              <span class="applet-frame__badge">
+                <span class="applet-frame__pulse" aria-hidden="true"></span>
+                Live Kotlin/JS Blok Applet
+              </span>
+              <span class="applet-frame__title">EffectRuntime (launchLatest) &amp; FlightRecorder</span>
+            </div>
+            <span class="applet-frame__meta">Trigger overlapping ops to observe keyed coroutine cancellation</span>
+          </div>
+          <div class="applet-frame__stage">
+            <div data-blok-applet="async-effects">
+              <div class="applet-frame__fallback">
+                Booting live Kotlin/JS Blok applet (<code>async-effects</code>)&hellip;
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <h2 id="sub-bloks">Fractal Composition with <code>mountSubBlok</code></h2>
+        <p>
+          Large applications should not dump every cell, invariant, and UI node into one monolithic store.
+          Blok's <code>mountSubBlok</code> primitive lets a self-contained sub-domain (with its own <code>BlokStore</code>,
+          <code>DomainInvariant</code>s, typed child intents, and UI builder) mount cleanly inside a parent topology.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Property</th>
+                <th>How <code>mountSubBlok</code> Preserves It</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Phantom Heading Rank <code>H</code></strong></td>
+                <td><code>FlowScope&lt;H, ParentIntent&gt;.mountSubBlok</code> propagates the caller's compile-time <code>HeadingLevel</code> <code>H</code> (e.g. <code>H3</code> inside an <code>H2</code> section), guaranteeing zero skipped headings in <code>SemanticAuditor</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Scoped <code>SimulatedGuard</code></strong></td>
+                <td>Wraps the parent <code>IntentGuardFactory</code>, prefixes node IDs with <code>"$namespace."</code>, and simulates <code>liftIntent(childIntent)</code> inside <code>Chronicle.dryRun</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Intent Lifting</strong></td>
+                <td>Recursively lifts every interactive <code>SemanticNode</code> (<code>ActionTriggerNode</code>, <code>TextFieldNode</code>, <code>RangeFieldNode</code>, <code>SegmentedChoiceNode</code>, <code>PrimitiveElementNode</code>, <code>RawHtmlBinding</code>, popovers, dialogs, keyed lists) into <code>ParentIntent</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Contract Handle Receipts</strong></td>
+                <td>Propagates child <code>boundHandlesSnapshot()</code> entries back to the parent <code>FlowScope</code> so <code>BlokContract</code> completeness checks remain intact.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="sub-blok-example">Example: <code>AegisClusterPolicySubBlok</code></h3>
+        <p>
+          In <code>blok-showcase</code>, <code>ClusterPolicyStore</code> manages cluster canary and parallel-verify caps
+          under the <code>"policy"</code> namespace, while <code>AegisTopology.kt</code> mounts it inside an <code>H3</code>
+          section and lifts <code>ClusterPolicyIntent</code> into <code>AegisIntent.ClusterPolicy</code>:
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">AegisClusterPolicySubBlok.kt &amp; AegisTopology.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">// 1. Sub-Blok store &amp; heading-polymorphic topology builder
+class ClusterPolicyStore(
+    chronicle: Chronicle,
+    namespace: String = "policy",
+) : BlokStore(chronicle, namespace) {
+    val strictCanaryMode by serializedCell(false, "Strict Canary Mode")
+    val maxParallelVerify by serializedCell(2, "Max Parallel Verify Cap")
+    val autoRollbackThresholdPct by serializedCell(85, "Auto-Rollback Threshold (%)")
+}
+
+internal fun &lt;H : HeadingLevel&gt; FlowScope&lt;H, ClusterPolicyIntent&gt;.buildClusterPolicySubBlok(
+    policy: ClusterPolicyStore,
+) {
+    subgridCard(id = "policy.card", title = constSignal("Cluster Rollback &amp; Canary Policy")) {
+        // Controls emit ClusterPolicyIntent; guards dry-run lifted AegisIntent
+    }
+}
+
+// 2. Mount inside parent FlowScope&lt;H3, AegisIntent&gt;
+mountSubBlok(
+    chronicle = chronicle,
+    namespace = "policy",
+    childStore = store.clusterPolicy,
+    liftIntent = { childIntent: ClusterPolicyIntent -&gt; AegisIntent.ClusterPolicy(childIntent) },
+) { policy -&gt;
+    buildClusterPolicySubBlok(policy)
+}</code></pre>
+        </div>
+
+        <p>
+          You can also bundle store creation, invariant registration, intent lifting, and UI building into a reusable
+          <code>SubBlokSpec&lt;H, ParentStore, ParentIntent, ChildStore, ChildIntent, ChildEffect&gt;</code> and mount it
+          via <code>mountSubBlok(chronicle, spec)</code>.
+        </p>
+
+        <nav class="docs-pager" aria-label="Pagination">
+          <a class="docs-pager__link" href="kotlinx-html-and-markup.html">
+            <span class="docs-pager__dir">&larr; Previous</span>
+            <span class="docs-pager__title">kotlinx.html &amp; Markup</span>
+          </a>
+          <a class="docs-pager__link docs-pager__link--next" href="web-components-and-islands.html">
+            <span class="docs-pager__dir">Next &rarr;</span>
+            <span class="docs-pager__title">Web Components &amp; Islands</span>
+          </a>
+        </nav>
+      </article>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <h2 class="docs-toc__title">On this page</h2>
+      <ul class="docs-toc__list"></ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="../index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="examples.html">Live Applets</a></li>
+        <li><a href="../blog/index.html">Engineering Essay</a></li>
+        <li><a href="../api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

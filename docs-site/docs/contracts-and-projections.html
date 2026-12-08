@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contracts &amp; Projections — Blok Docs</title>
+  <meta name="description" content="Approach A Handle-First Architecture in Blok: BlokContract, Bound receipts, all 7 ContractHandle types, multi-layout projections, zero-state-loss live projection swapping, and SemanticAuditor.auditAllProjections.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script defer src="../assets/site.js"></script>
+  <script defer src="../assets/blok-docs-applets.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="../index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="getting-started.html" aria-current="page">Docs</a>
+          <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="examples.html">Examples</a>
+          <a class="site-nav__link" href="../blog/index.html">Blog</a>
+          <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle docs sidebar">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-sidebar" aria-label="Documentation navigation">
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Foundations</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="getting-started.html">Getting Started</a></li>
+          <li><a class="docs-sidebar__link" href="concepts.html">Core Concepts</a></li>
+          <li><a class="docs-sidebar__link" href="contracts-and-projections.html" aria-current="page">Contracts &amp; Projections</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">UI &amp; Styling</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
+          <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Runtime &amp; Full-Stack</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="router-and-effects.html">Router, Effects &amp; Sub-Bloks</a></li>
+          <li><a class="docs-sidebar__link" href="web-components-and-islands.html">Web Components &amp; Islands</a></li>
+          <li><a class="docs-sidebar__link" href="ssr-mvcc-and-mcp.html">SSR, MVCC Sync &amp; MCP</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Verification &amp; Reference</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="testing-and-chaos.html">Auditor, Chaos &amp; Flight Recorder</a></li>
+          <li><a class="docs-sidebar__link" href="examples.html">Interactive Applets Gallery <span class="docs-sidebar__badge">Live</span></a></li>
+          <li><a class="docs-sidebar__link" href="../api/index.html">API Reference (KDoc)</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main id="main-content" class="site-main">
+      <article class="docs-prose">
+        <header class="docs-prose__header">
+          <div class="docs-prose__kicker">Foundations · Approach A Architecture</div>
+          <h1>Contracts &amp; Multi-Layout Projections</h1>
+          <p class="docs-prose__lead">
+            Blok separates <em>what a feature can do</em> from <em>how it is arranged on screen</em>.
+            Declare one headless <code>BlokContract</code> of typed handles, project it across Desktop,
+            Mobile, and Markup views, swap layouts live with zero state loss, and prove completeness
+            across every projection headlessly.
+          </p>
+        </header>
+
+        <h2 id="approach-a-overview">Approach A: Headless Contract + Projections</h2>
+        <p>
+          Traditional component trees couple business capabilities directly to DOM layout. Redesigning a
+          desktop dashboard into a thumb-friendly mobile layout or an experimental declarative template risks
+          dropping a required action, duplicating an input binding, or forgetting validation wiring.
+        </p>
+        <p>
+          In Blok's <strong>Approach A</strong> architecture (defined in <code>dev.blok.contract</code>):
+        </p>
+        <ul>
+          <li>
+            <strong><code>HandleId</code></strong> is a <code>@JvmInline value class</code> wrapping a non-blank
+            identifier string. <code>BlokContract</code> maintains handles in insertion order and throws immediately
+            if a duplicate <code>HandleId</code> is registered.
+          </li>
+          <li>
+            <strong><code>ProjectionId</code></strong> is a <code>@JvmInline value class</code> identifying a named
+            UI projection, with built-in presets <code>ProjectionId.Default</code>, <code>ProjectionId.Desktop</code>,
+            <code>ProjectionId.Mobile</code>, and <code>ProjectionId.Markup</code> (plus any custom ID you construct).
+          </li>
+          <li>
+            <strong><code>Bound&lt;H : ContractHandle&gt;</code></strong> is a zero-cost <code>@JvmInline value class</code>
+            receipt returned by Handle-First primitives (<code>button</code>, <code>textInput</code>, <code>rangeInput</code>,
+            <code>choiceGroup</code>, <code>dialog</code>, <code>popover</code>, <code>text(handle)</code>, <code>keyed</code>),
+            component wrappers (<code>workstreamCard</code>, <code>commandBar</code>), and <code>:blok-kotlinx-html</code>
+            binding helpers.
+          </li>
+        </ul>
+
+        <h2 id="seven-handle-types">All 7 ContractHandle Types</h2>
+        <p>
+          <code>ContractHandle</code> is a sealed interface with 7 concrete handle types constructed via protected
+          helper methods inside a <code>BlokContract</code> subclass:
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Handle Type</th>
+                <th>Builder Method &amp; Key Params</th>
+                <th>Defaults &amp; Multi-Bind</th>
+                <th>Bound By</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>ActionHandle&lt;I&gt;</code></td>
+                <td><code>action(id, enabled = null, pending = null, required = true, description = "", intent: () -&gt; I)</code></td>
+                <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>button</code>, <code>workstreamCard</code>, <code>bottomActionBar</code>, <code>bindAction</code>, <code>&lt;blok-action&gt;</code></td>
+              </tr>
+              <tr>
+                <td><code>TextFieldHandle&lt;I&gt;</code></td>
+                <td><code>textField(id, value: Signal&lt;String&gt;, enabled = null, required = true, description = "", onInput: (String) -&gt; I)</code></td>
+                <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>textInput</code>, <code>commandBar</code>, <code>bindInput</code>, <code>&lt;blok-field&gt;</code></td>
+              </tr>
+              <tr>
+                <td><code>RangeFieldHandle&lt;I&gt;</code></td>
+                <td><code>rangeField(id, value: Signal&lt;Int&gt;, min: Int, max: Int, step: Int = 1, enabled = null, required = true, description = "", onChange: (Int) -&gt; I)</code></td>
+                <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>rangeInput</code>, <code>bindRange</code>, <code>&lt;blok-field&gt;</code></td>
+              </tr>
+              <tr>
+                <td><code>ChoiceHandle&lt;T, I&gt;</code></td>
+                <td><code>choice(id, selected: Signal&lt;T&gt;, options: List&lt;ChoiceHandleOption&lt;T&gt;&gt;, enabled = null, required = true, description = "", onSelect: (T) -&gt; I)</code></td>
+                <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>choiceGroup</code>, <code>bindChoice</code> / <code>bindChoiceOption</code>, <code>&lt;blok-choice&gt;</code></td>
+              </tr>
+              <tr>
+                <td><code>OverlayHandle&lt;I&gt;</code></td>
+                <td><code>overlay(id, isOpen: Signal&lt;Boolean&gt;, onOpen = null, modal = true, required = false, description = "", onClose: () -&gt; I)</code></td>
+                <td><code>required = false</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>dialog</code>, <code>popover</code>, <code>&lt;blok-if&gt;</code></td>
+              </tr>
+              <tr>
+                <td><code>ReadoutHandle&lt;T&gt;</code></td>
+                <td><code>readout(id, value: Signal&lt;T&gt;, required = false, description = "", formatter: (T) -&gt; String = { it.toString() })</code></td>
+                <td><code>required = false</code>, <strong><code>allowMultipleBindings = true</code></strong></td>
+                <td><code>text(handle)</code>, <code>bindReadout</code>, <code>&lt;blok-text&gt;</code>, <code>{{id}}</code></td>
+              </tr>
+              <tr>
+                <td><code>ListHandle&lt;T, ItemC&gt;</code></td>
+                <td><code>list(id, items: Signal&lt;List&lt;T&gt;&gt;, keyOf: (T) -&gt; String, required = true, description = "", itemContract: (T) -&gt; ItemC)</code></td>
+                <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>keyed</code>, <code>&lt;blok-keyed&gt;</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout--info" role="note">
+          <div class="callout__title">Why ReadoutHandle Allows Multiple Bindings</div>
+          <p>
+            Unlike interactive inputs or action triggers, a formatted readout (such as a live status summary
+            or Chronicle revision badge) often appears in multiple places—for example once in a header pill
+            and again inside a footer summary. Setting <code>allowMultipleBindings = true</code> lets projections
+            display the same <code>ReadoutHandle</code> freely without triggering <code>contract.duplicate</code>.
+          </p>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">ReleaseContract.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">class ReleaseItemContract(item: ServiceRelease) : BlokContract() {
+    val title = readout("item.title", constSignal(item.name))
+    val promote = action("item.promote", enabled = constSignal(item.ready)) {
+        ReleaseIntent.PromoteService(item.id)
+    }
+}
+
+class ReleaseContract(store: ReleaseStore) : BlokContract() {
+    val search = textField("release.search", store.query, description = "Filter services") {
+        ReleaseIntent.SetQuery(it)
+    }
+    val threshold = rangeField("release.threshold", store.thresholdPct, min = 50, max = 100, step = 5) {
+        ReleaseIntent.SetThreshold(it)
+    }
+    val envChoice = choice(
+        id = "release.env",
+        selected = store.environment,
+        options = Environment.entries.map { ChoiceHandleOption(it, it.label, it.name.lowercase()) },
+    ) { ReleaseIntent.SelectEnv(it) }
+
+    val approve = action(
+        id = "release.approve",
+        enabled = store.canApprove,
+        pending = store.isPromoting,
+        description = "Approve release promotion",
+    ) { ReleaseIntent.Approve }
+
+    val confirmDialog = overlay(
+        id = "release.confirm",
+        isOpen = store.confirmOpen,
+        onOpen = { ReleaseIntent.OpenConfirm },
+        onClose = { ReleaseIntent.CloseConfirm },
+    )
+
+    val summary = readout("release.summary", store.summaryText, required = true)
+
+    val services = list(
+        id = "release.services",
+        items = store.visibleServices,
+        keyOf = { it.id },
+    ) { item -&gt; ReleaseItemContract(item) }
+}</code></pre>
+        </div>
+
+        <h2 id="registering-projections">Registering Multiple Projections</h2>
+        <p>
+          Inside <code>BlokDefinition</code>, pass <code>contractFactory = { store -&gt; ... }</code>,
+          <code>defaultProjection</code>, and a <code>projections</code> map keyed by <code>ProjectionId</code>.
+          Each projection lambda executes with receiver <code>TopologyScope</code> (and <code>DocumentBuilder&lt;I&gt;</code>
+          when using landmark DSL), inheriting <code>contract</code> and <code>projectionId</code>.
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">MultiProjectionDefinition.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">val definition = BlokDefinition&lt;ReleaseStore, ReleaseIntent, Unit&gt;(
+    id = "release.orchestrator",
+    description = "Multi-projection release console",
+    theme = ThemeSpec.synthesize(),
+    intentCodec = AutoIntentCodec(ReleaseIntent.serializer()),
+    createStore = { ReleaseStore(it) },
+    intentDescriptors = descriptors,
+    registerInvariants = { chronicle, store -&gt; registerReleaseInvariants(chronicle, store) },
+    transition = { store, intent -&gt; applyReleaseTransition(store, intent) },
+    titleSignal = { constSignal("Release Orchestrator") },
+    themeModeSignal = { it.themeMode },
+    contractFactory = { store -&gt; ReleaseContract(store) },
+    defaultProjection = ProjectionId.Desktop,
+    projections = mapOf(
+        ProjectionId.Desktop to { store -&gt; renderDesktop(store) },
+        ProjectionId.Mobile to { store -&gt; renderMobile(store) },
+        ProjectionId.Markup to { _ -&gt; renderMarkup() },
+    ),
+)</code></pre>
+        </div>
+
+        <h2 id="live-projection-swapping">Zero-State-Loss Live Swapping</h2>
+        <p>
+          Because state lives in <code>Chronicle</code>—not inside DOM component instances—switching layouts
+          at runtime never resets form drafts, active selections, or revision history.
+        </p>
+        <ul>
+          <li>
+            <strong><code>BlokInstance.switchProjection(projectionId)</code></strong> (and
+            <strong><code>BlokSession.switchProjection(projectionId)</code></strong>) builds a fresh
+            <code>DocumentRootNode</code> for <code>projectionId</code> against the exact same live
+            <code>Chronicle</code> and <code>Store</code>, updates <code>activeProjectionId</code>, and
+            invokes <code>onProjectionChanged</code> listeners without writing a <code>RevisionEntry</code>.
+          </li>
+          <li>
+            <strong><code>SurgicalDomMount</code></strong> subscribes to <code>onProjectionChanged</code>
+            automatically and calls <code>remountProjection(newDoc)</code>, disposing old DOM binding handles
+            cleanly and mounting the new projection with every live signal value intact.
+          </li>
+          <li>
+            On the server, SSR routes can render any projection per request via <code>?projection=mobile</code>
+            without mutating the twin's active projection.
+          </li>
+        </ul>
+
+        <h2 id="auditing-projections">Auditing All Projections with SemanticAuditor</h2>
+        <p>
+          During tests or CI checks, call <code>SemanticAuditor.auditAllProjections(instance)</code> to build
+          and verify <em>every</em> registered projection in <code>instance.availableProjections</code>.
+          When a <code>BlokContract</code> is attached, <code>SemanticAuditor.audit</code> enforces two
+          contract-specific rules on top of accessibility and OKLCH/APCA checks:
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Rule ID</th>
+                <th>Trigger Condition</th>
+                <th>Severity</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>contract.unbound</code></td>
+                <td>A handle with <code>required == true</code> has zero recorded bindings in <code>root.boundHandles</code> for that projection.</td>
+                <td><code>AuditSeverity.Error</code></td>
+              </tr>
+              <tr>
+                <td><code>contract.duplicate</code></td>
+                <td>A handle with <code>allowMultipleBindings == false</code> (any control handle, list, or overlay) was bound more than once in the same projection.</td>
+                <td><code>AuditSeverity.Error</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">AuditAllProjectionsTest.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">@Test
+fun allProjectionsBindEveryRequiredContractHandleWithoutDuplicates() {
+    val instance = definition.instantiate()
+    val reports = SemanticAuditor.auditAllProjections(instance)
+
+    assertEquals(
+        setOf(ProjectionId.Desktop, ProjectionId.Mobile, ProjectionId.Markup),
+        reports.keys,
+    )
+    for ((projectionId, report) in reports) {
+        assertTrue(
+            report.passed,
+            "Projection ${projectionId.value} failed audit: ${report.violations}",
+        )
+    }
+}</code></pre>
+        </div>
+
+        <h2 id="live-projection-swapper">Live Multi-Layout Projection Swapper</h2>
+        <p>
+          Edit the task title, change priority, or increment the completion counter below—then switch live
+          between <strong>Desktop (Primitives)</strong>, <strong>Mobile (Thumb + BottomBar)</strong>, and
+          <strong>Markup (Option D)</strong>. All three projections bind the exact same <code>SwapperContract</code>
+          and share one <code>Chronicle</code> with zero state loss:
+        </p>
+
+        <div class="applet-frame">
+          <div class="applet-frame__bar">
+            <div class="applet-frame__title-group">
+              <span class="applet-frame__badge">
+                <span class="applet-frame__pulse" aria-hidden="true"></span>
+                Live Kotlin/JS Blok Applet
+              </span>
+              <span class="applet-frame__title">Multi-Layout Projection Swapper</span>
+            </div>
+            <span class="applet-frame__meta">1 Chronicle + 1 BlokContract across Desktop, Mobile &amp; Option D Markup</span>
+          </div>
+          <div class="applet-frame__stage">
+            <div data-blok-applet="projection-swapper">
+              <div class="applet-frame__fallback">
+                Booting live Kotlin/JS Blok applet (<code>projection-swapper</code>)&hellip;
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <nav class="docs-pager" aria-label="Pagination">
+          <a class="docs-pager__link" href="components.html">
+            <span class="docs-pager__dir">&larr; Previous</span>
+            <span class="docs-pager__title">Zero-Privilege Components</span>
+          </a>
+          <a class="docs-pager__link docs-pager__link--next" href="kotlinx-html-and-markup.html">
+            <span class="docs-pager__dir">Next &rarr;</span>
+            <span class="docs-pager__title">kotlinx.html &amp; Markup</span>
+          </a>
+        </nav>
+      </article>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <h2 class="docs-toc__title">On this page</h2>
+      <ul class="docs-toc__list"></ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="../index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="examples.html">Live Applets</a></li>
+        <li><a href="../blog/index.html">Engineering Essay</a></li>
+        <li><a href="../api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Layout, Media &amp; Controls — Blok Docs</title>
+  <meta name="description" content="Complete API reference for :blok-primitives and TokenAlgebra: safe CSS units, SurfaceContext, layout containers, responsive media, SVG builder, and Handle-First controls.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script defer src="../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="../index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="getting-started.html">Docs</a>
+          <a class="site-nav__link" href="primitives.html" aria-current="page">Primitives</a>
+          <a class="site-nav__link" href="examples.html">Examples</a>
+          <a class="site-nav__link" href="../blog/index.html">Blog</a>
+          <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle docs sidebar">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-sidebar" aria-label="Documentation navigation">
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Foundations</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="getting-started.html">Getting Started</a></li>
+          <li><a class="docs-sidebar__link" href="concepts.html">Core Concepts</a></li>
+          <li><a class="docs-sidebar__link" href="contracts-and-projections.html">Contracts &amp; Projections</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">UI &amp; Styling</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="primitives.html" aria-current="page">Layout, Media &amp; Controls</a></li>
+          <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Runtime &amp; Full-Stack</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="router-and-effects.html">Router, Effects &amp; Sub-Bloks</a></li>
+          <li><a class="docs-sidebar__link" href="web-components-and-islands.html">Web Components &amp; Islands</a></li>
+          <li><a class="docs-sidebar__link" href="ssr-mvcc-and-mcp.html">SSR, MVCC Sync &amp; MCP</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Verification &amp; Reference</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="testing-and-chaos.html">Auditor, Chaos &amp; Flight Recorder</a></li>
+          <li><a class="docs-sidebar__link" href="examples.html">Interactive Applets Gallery <span class="docs-sidebar__badge">Live</span></a></li>
+          <li><a class="docs-sidebar__link" href="../api/index.html">API Reference (KDoc)</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main id="main-content" class="site-main">
+      <article class="docs-prose">
+        <header class="docs-prose__header">
+          <div class="docs-prose__kicker">UI &amp; Styling · :blok-primitives</div>
+          <h1>Layout, Media &amp; Controls</h1>
+          <p class="docs-prose__lead">
+            <code>:blok-primitives</code> provides type-safe, modern CSS layout, accessible media,
+            declarative vector graphics, and Handle-First interactive controls on <code>TopologyScope</code>—governed
+            by <code>TokenAlgebra</code> so classic CSS footguns cannot even be expressed.
+          </p>
+        </header>
+
+        <h2 id="omitted-footguns">Omitted CSS Footguns by Design</h2>
+        <p>
+          Rather than wrapping raw CSS property bags, <code>TokenAlgebra</code> and <code>:blok-primitives</code>
+          deliberately omit CSS primitives that routinely cause mobile overflow, clipped focus rings, z-index
+          arms races, and inaccessible contrast:
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Omitted Footgun</th>
+                <th>Why It Fails in Practice</th>
+                <th>Blok Replacement</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Raw <code>vw</code> / <code>vh</code></td>
+                <td>Causes horizontal scrollbars with scrollbars/sidebars and breaks under mobile dynamic toolbars.</td>
+                <td><code>Dvh</code> (dynamic viewport height), <code>Cqi</code> (container query inline units), <code>Percent</code>, <code>Rem</code>. <code>Calc</code> actively rejects <code>vw</code>/<code>vh</code> via regex.</td>
+              </tr>
+              <tr>
+                <td>CSS <code>float</code></td>
+                <td>Collapses parent heights and breaks logical writing-mode flows.</td>
+                <td>Flexbox (<code>row</code>, <code>column</code>) and CSS Grid (<code>grid</code>, <code>subgrid</code>) with <code>min-inline-size: 0</code>.</td>
+              </tr>
+              <tr>
+                <td>Numeric <code>z-index</code></td>
+                <td>Leads to escalating <code>z-index: 99999</code> wars and broken stacking contexts.</td>
+                <td>Ordered <code>SurfaceLayer</code> enum (<code>Base</code>, <code>Raised</code>, <code>Sticky</code>, <code>Overlay</code>, <code>Popover</code>, <code>Modal</code>) + native top-layer <code>&lt;dialog&gt;</code> &amp; <code>popover="auto"</code>.</td>
+              </tr>
+              <tr>
+                <td><code>overflow: hidden</code></td>
+                <td>Clips focus outlines, disables <code>position: sticky</code>, and hides overflowing content silently.</td>
+                <td><code>OverflowPolicy</code> only exposes <code>Visible</code>, <code>Clip</code>, and <code>ScrollAuto</code>; <code>scrollBox</code> uses logical <code>overflow-block: auto</code> / <code>overflow-inline: auto</code> + <code>overscroll-behavior: contain</code>.</td>
+              </tr>
+              <tr>
+                <td>Raw hex colors</td>
+                <td>Arbitrary hex literals bypass dark/light mode synthesis and can produce unreadable text.</td>
+                <td><code>SurfaceTone</code>, <code>TextTone</code>, and <code>ThemeSpec</code> OKLCH palettes propagating <code>SurfaceContext</code> verified by <code>SemanticAuditor</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="token-algebra">TokenAlgebra &amp; SurfaceContext</h2>
+        <p>
+          Defined in <code>dev.blok.style</code> inside <code>:blok-core</code>, the token algebra gives you
+          open interfaces for lengths, grid tracks, and radii alongside closed semantic enums for stacking,
+          surface tones, and alignment.
+        </p>
+
+        <h3 id="length-tokens">LengthToken, TrackSize &amp; RadiusToken</h3>
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Family</th>
+                <th>Types &amp; Constants</th>
+                <th>Emitted CSS</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>LengthToken</code> (scale)</td>
+                <td><code>Space.None</code>, <code>Space.Xs</code>, <code>Space.Sm</code>, <code>Space.Md</code>, <code>Space.Lg</code>, <code>Space.Xl</code>, <code>Space.Xxl</code></td>
+                <td><code>0</code> or <code>var(--blok-space-1..6, 0.25rem..2rem)</code></td>
+              </tr>
+              <tr>
+                <td><code>LengthToken</code> (units)</td>
+                <td><code>Px(Int)</code>, <code>Rem(Double)</code>, <code>Percent(Double)</code>, <code>Ch(Double)</code>, <code>Dvh(Double)</code>, <code>Cqi(Double)</code></td>
+                <td><code>16px</code>, <code>1.5rem</code>, <code>100%</code>, <code>65ch</code>, <code>80dvh</code>, <code>50cqi</code></td>
+              </tr>
+              <tr>
+                <td><code>LengthToken</code> (math)</td>
+                <td><code>Clamp(min, preferred, max)</code>, <code>Calc(expression)</code></td>
+                <td><code>clamp(...)</code>, <code>calc(...)</code> (throws if <code>vw</code> or <code>vh</code> appears)</td>
+              </tr>
+              <tr>
+                <td><code>TrackSize</code></td>
+                <td><code>Fr(Double)</code>, <code>Fixed(LengthToken)</code>, <code>MinMax(min, max)</code>, <code>Auto</code>, <code>MinContent</code>, <code>MaxContent</code>, <code>FitContent(max)</code>, <code>RepeatAutoFit(minTrack)</code>, <code>RepeatAutoFill(minTrack)</code></td>
+                <td>e.g. <code>repeat(auto-fit, minmax(min(100%, 16rem), 1fr))</code></td>
+              </tr>
+              <tr>
+                <td><code>RadiusToken</code></td>
+                <td><code>Radii.None</code>, <code>Radii.Sm</code>, <code>Radii.Md</code>, <code>Radii.Lg</code>, <code>Radii.Pill</code></td>
+                <td><code>0</code>, <code>var(--blok-radius-sm..lg)</code>, <code>9999px</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="semantic-enums">Alignment, Overflow, Media &amp; Surface Tokens</h3>
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Values</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>OverflowPolicy</code></td>
+                <td><code>Visible</code>, <code>Clip</code>, <code>ScrollAuto</code> (used by <code>scrollBox</code> &amp; <code>codeBlock</code>)</td>
+              </tr>
+              <tr>
+                <td><code>ScrollAxis</code></td>
+                <td><code>Block</code> (<code>overflow-block: auto</code>), <code>Inline</code> (<code>overflow-inline: auto</code>), <code>Both</code> (<code>overflow: auto</code>)</td>
+              </tr>
+              <tr>
+                <td><code>FlexAlign</code></td>
+                <td><code>Start</code>, <code>Center</code>, <code>End</code>, <code>Stretch</code>, <code>Baseline</code></td>
+              </tr>
+              <tr>
+                <td><code>FlexJustify</code></td>
+                <td><code>Start</code>, <code>Center</code>, <code>End</code>, <code>Between</code>, <code>Around</code>, <code>Evenly</code></td>
+              </tr>
+              <tr>
+                <td><code>FlexDirection</code></td>
+                <td><code>Row</code>, <code>Column</code></td>
+              </tr>
+              <tr>
+                <td><code>MediaFit</code></td>
+                <td><code>Contain</code>, <code>Cover</code>, <code>ScaleDown</code></td>
+              </tr>
+              <tr>
+                <td><code>AltText</code></td>
+                <td><code>AltText.Description(text: String)</code> (non-blank required) or <code>AltText.Decorative</code> (<code>alt=""</code> + <code>aria-hidden="true"</code>)</td>
+              </tr>
+              <tr>
+                <td><code>SurfaceLayer</code></td>
+                <td><code>Base</code> (0), <code>Raised</code> (1), <code>Sticky</code> (10), <code>Overlay</code> (20), <code>Popover</code> (30), <code>Modal</code> (40)</td>
+              </tr>
+              <tr>
+                <td><code>SurfaceTone</code></td>
+                <td><code>Canvas</code>, <code>Surface1</code>, <code>Surface2</code>, <code>Elevated</code>, <code>Neutral</code>, <code>Accent</code>, <code>Success</code>, <code>Warning</code>, <code>Danger</code>, <code>Cortex</code></td>
+              </tr>
+              <tr>
+                <td><code>SurfaceContext</code></td>
+                <td><code>SurfaceContext(tone, background: Oklch, foreground: Oklch, accent: Oklch, layer: SurfaceLayer)</code>; exposes <code>contrastLc(textColor = foreground)</code></td>
+              </tr>
+              <tr>
+                <td><code>StyleModifier</code></td>
+                <td>Closed modifier with <code>.padding(SpaceToken)</code>, <code>.gap(SpaceToken)</code>, <code>.elevation(SurfaceElevation)</code>, <code>.colSpan(Int)</code>, <code>.density(TargetDensity)</code>, <code>.container(String)</code>, composed via <code>then</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="layout-primitives">Layout Primitives</h2>
+        <p>
+          Every layout primitive lives in <code>dev.blok.primitives</code> as a <code>TopologyScope</code>
+          extension. All flex and grid containers emit <code>min-inline-size: 0</code> automatically to
+          prevent subtle grid/flex blowout on long text or code blocks.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Primitive</th>
+                <th>Parameters &amp; Defaults</th>
+                <th>Behavior &amp; CSS Emitted</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>surface</code></td>
+                <td>
+                  <code>id: String</code>, <code>tone: SurfaceTone = SurfaceTone.Surface1</code>,
+                  <code>layer: SurfaceLayer = SurfaceLayer.Base</code>, <code>padding: LengthToken = Space.Md</code>,
+                  <code>radius: RadiusToken = Radii.Md</code>, <code>bordered: Boolean = true</code>,
+                  <code>tag: String = "section"</code>, <code>ariaLabel: String? = null</code>,
+                  <code>modifier: StyleModifier = StyleModifier.Empty</code>, <code>content</code>
+                </td>
+                <td>
+                  Resolves a new <code>SurfaceContext</code> from <code>theme.contextFor(tone, layer, themeMode)</code>,
+                  sets <code>data-blok-surface</code>, <code>data-blok-layer</code>, logical <code>padding-block/inline</code>,
+                  and scoped CSS variables (<code>--blok-surface-bg</code>, <code>--blok-surface-fg</code>, <code>--blok-surface-accent</code>).
+                </td>
+              </tr>
+              <tr>
+                <td><code>row</code></td>
+                <td>
+                  <code>id</code>, <code>gap: LengthToken = Space.Sm</code>, <code>align: FlexAlign = FlexAlign.Center</code>,
+                  <code>justify: FlexJustify = FlexJustify.Start</code>, <code>wrap: Boolean = true</code>,
+                  <code>padding: LengthToken? = null</code>, <code>tag: String = "div"</code>, <code>modifier</code>, <code>content</code>
+                </td>
+                <td>Horizontal flex container (<code>display: flex; flex-direction: row</code>) with wrapping enabled by default.</td>
+              </tr>
+              <tr>
+                <td><code>column</code></td>
+                <td>
+                  <code>id</code>, <code>gap: LengthToken = Space.Sm</code>, <code>align: FlexAlign = FlexAlign.Stretch</code>,
+                  <code>justify: FlexJustify = FlexJustify.Start</code>, <code>padding: LengthToken? = null</code>,
+                  <code>tag: String = "div"</code>, <code>modifier</code>, <code>content</code>
+                </td>
+                <td>Vertical flex container (<code>display: flex; flex-direction: column</code>).</td>
+              </tr>
+              <tr>
+                <td><code>grid</code></td>
+                <td>
+                  <code>id</code>, <code>columns: List&lt;TrackSize&gt;</code> (or single <code>TrackSize</code> overload),
+                  <code>gap: LengthToken = Space.Md</code>, <code>rowGap: LengthToken? = null</code>,
+                  <code>align: FlexAlign = FlexAlign.Stretch</code>, <code>padding: LengthToken? = null</code>,
+                  <code>tag: String = "div"</code>, <code>modifier</code>, <code>content</code>
+                </td>
+                <td>CSS Grid parameterized by typed <code>TrackSize</code> values (e.g. <code>RepeatAutoFit(Rem(16.0))</code> or <code>listOf(Fr(1.0), Fr(2.0))</code>).</td>
+              </tr>
+              <tr>
+                <td><code>subgrid</code></td>
+                <td>
+                  <code>id</code>, <code>spanColumns: Int? = null</code>, <code>gap: LengthToken? = null</code>,
+                  <code>tag: String = "div"</code>, <code>modifier</code>, <code>content</code>
+                </td>
+                <td>Emits <code>display: grid; grid-template-columns: subgrid</code> and optional <code>grid-column: span N</code>.</td>
+              </tr>
+              <tr>
+                <td><code>scrollBox</code></td>
+                <td>
+                  <code>id</code>, <code>maxBlockSize: LengthToken</code>, <code>axis: ScrollAxis = ScrollAxis.Block</code>,
+                  <code>padding: LengthToken? = null</code>, <code>modifier</code>, <code>content</code>
+                </td>
+                <td>Bounded scroll viewport with <code>max-block-size</code>, <code>overscroll-behavior: contain</code>, and logical <code>overflow-block/inline: auto</code>.</td>
+              </tr>
+              <tr>
+                <td><code>containerBox</code></td>
+                <td>
+                  <code>id</code>, <code>containerName: String? = null</code>, <code>maxInlineSize: LengthToken? = null</code>,
+                  <code>center: Boolean = false</code>, <code>padding: LengthToken? = null</code>,
+                  <code>tag: String = "div"</code>, <code>modifier</code>, <code>content</code>
+                </td>
+                <td>Establishes a CSS container query boundary (<code>container-type: inline-size</code>), optional <code>max-inline-size</code>, and <code>margin-inline: auto</code> centering.</td>
+              </tr>
+              <tr>
+                <td><code>divider</code></td>
+                <td><code>id</code>, <code>vertical: Boolean = false</code>, <code>modifier</code></td>
+                <td>Emits <code>&lt;hr&gt;</code> horizontally or <code>&lt;div role="separator" aria-orientation="vertical"&gt;</code> vertically using logical borders.</td>
+              </tr>
+              <tr>
+                <td><code>spacer</code></td>
+                <td><code>id</code>, <code>size: LengthToken = Space.Md</code></td>
+                <td>Emits a decorative <code>aria-hidden="true"</code>, <code>role="presentation"</code> flex/grid spacer sized by <code>size</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">LayoutRecipe.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">containerBox(id = "deck.bounds", containerName = "deck", maxInlineSize = Rem(64.0), center = true) {
+    surface(id = "deck.panel", tone = SurfaceTone.Surface1, padding = Space.Lg) {
+        column(id = "deck.stack", gap = Space.Md) {
+            row(id = "deck.toolbar", justify = FlexJustify.Between, align = FlexAlign.Center) {
+                heading(id = "deck.h2", level = 2, text = "Cluster Topology")
+                spacer(id = "deck.sp", size = Space.Sm)
+            }
+            divider(id = "deck.hr")
+            grid(id = "deck.cards", columns = RepeatAutoFit(Rem(18.0)), gap = Space.Md) {
+                surface(id = "card.a", tone = SurfaceTone.Surface2) {
+                    subgrid(id = "card.a.sub") {
+                        text(id = "card.a.txt", content = "Aligned subgrid body")
+                    }
+                }
+                scrollBox(id = "card.log", maxBlockSize = Rem(14.0), axis = ScrollAxis.Block) {
+                    text(id = "card.log.txt", content = logStreamSignal, emphasis = TextEmphasis.Code)
+                }
+            }
+        }
+    }
+}</code></pre>
+        </div>
+
+        <h2 id="content-and-media">Content, Media &amp; SVG Primitives</h2>
+        <p>
+          Typography, code blocks, images, video, and vector graphics enforce accessibility contracts at
+          construction time—invalid empty image descriptions or blank video labels fail immediately with clear
+          messages rather than leaking into production.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Primitive</th>
+                <th>Key Parameters &amp; Overloads</th>
+                <th>Safety &amp; Semantics</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>heading</code></td>
+                <td><code>id</code>, <code>level: Int = 2</code>, <code>text: Signal&lt;String&gt;</code> (or <code>String</code>), <code>tone: TextTone = TextTone.Primary</code>, <code>modifier</code></td>
+                <td>Clamps <code>level</code> to <code>1..6</code>, emits <code>&lt;h1&gt;..&lt;h6&gt;</code> with class <code>blok-hN</code>.</td>
+              </tr>
+              <tr>
+                <td><code>text</code></td>
+                <td>
+                  1) <code>content: Signal&lt;String&gt;</code> or <code>String</code><br>
+                  2) <code>handle: ReadoutHandle&lt;T&gt;</code> &rarr; returns <code>Bound&lt;ReadoutHandle&lt;T&gt;&gt;</code><br>
+                  + <code>tone: TextTone</code>, <code>emphasis: TextEmphasis</code>, <code>tag: String = "p"</code>, <code>modifier</code>
+                </td>
+                <td>Supports <code>TextEmphasis</code> presets (<code>Body</code>, <code>Lead</code>, <code>Caption</code>, <code>Label</code>, <code>Code</code>) and 7 semantic <code>TextTone</code>s.</td>
+              </tr>
+              <tr>
+                <td><code>codeBlock</code></td>
+                <td><code>id</code>, <code>code: Signal&lt;String&gt;</code> (or <code>String</code>), <code>language: String? = null</code>, <code>modifier</code></td>
+                <td>Emits <code>&lt;pre class="blok-code-block"&gt;&lt;code&gt;</code> with <code>overflow-inline: auto</code> and <code>overscroll-behavior: contain</code>.</td>
+              </tr>
+              <tr>
+                <td><code>img</code></td>
+                <td><code>id</code>, <code>src: Signal&lt;String&gt;</code> (or <code>String</code>), <code>alt: AltText</code>, <code>fit: MediaFit = Cover</code>, <code>aspectRatio: String? = null</code>, <code>radius: RadiusToken = Radii.Sm</code>, <code>lazy: Boolean = true</code>, <code>modifier</code></td>
+                <td>Enforces non-blank <code>AltText.Description</code> or explicit <code>AltText.Decorative</code> (<code>alt=""</code> + <code>aria-hidden="true"</code>). Sets <code>max-inline-size: 100%</code>.</td>
+              </tr>
+              <tr>
+                <td><code>video</code></td>
+                <td><code>id</code>, <code>src: Signal&lt;String&gt;</code>, <code>poster: String?</code>, <code>accessibleLabel: String</code>, <code>controls = true</code>, <code>muted = false</code>, <code>loop = false</code>, <code>playsInline = true</code>, <code>aspectRatio: String?</code>, <code>radius = Radii.Sm</code>, <code>modifier</code></td>
+                <td>Requires non-blank <code>accessibleLabel</code> for <code>aria-label</code>. Responsive <code>max-inline-size: 100%</code>.</td>
+              </tr>
+              <tr>
+                <td><code>svg</code></td>
+                <td><code>id</code>, <code>viewBox: String</code>, <code>accessibleLabel: String? = null</code>, <code>inlineSize: LengthToken? = null</code>, <code>blockSize: LengthToken? = null</code>, <code>modifier</code>, <code>builder: SvgBuilder.() -&gt; Unit</code></td>
+                <td>Pure <code>commonMain</code> typed SVG builder (<code>path</code>, <code>rect</code>, <code>circle</code>, <code>line</code>, <code>polyline</code>, <code>polygon</code>, <code>svgText</code>, <code>group</code>, <code>defs</code>, <code>linearGradient</code>, <code>stop</code>) with reactive <code>attr(name, Signal&lt;String?&gt;)</code> bindings.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">MediaAndSvg.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">img(
+    id = "arch.diagram",
+    src = "assets/chronicle-dag.png",
+    alt = AltText.Description("Chronicle MVCC checkpoint and delta graph"),
+    fit = MediaFit.Contain,
+    aspectRatio = "16 / 9",
+)
+
+svg(
+    id = "quota.sparkline",
+    viewBox = "0 0 120 32",
+    accessibleLabel = "Token utilization gauge",
+    inlineSize = Percent(100.0),
+    blockSize = Rem(2.0),
+) {
+    rect(x = "0", y = "8", width = "120", height = "16", rx = "8", fill = "var(--blok-surface-2)")
+    rect(x = "0", y = "8", height = "16", rx = "8", fill = "var(--blok-tone-accent-border)") {
+        attr("width", widthSignal) // Signal&lt;String?&gt; patches SVG attribute in O(1)!
+    }
+    svgText(x = "60", y = "20", text = labelSignal, textAnchor = "middle", fill = "var(--blok-ink-primary)")
+}</code></pre>
+        </div>
+
+        <h2 id="handle-first-controls">Handle-First Control Primitives</h2>
+        <p>
+          Interactive primitives never accept arbitrary lambdas disconnected from your domain model. Each
+          control binds a typed <code>ContractHandle</code> from your <code>BlokContract</code>, wires
+          accessibility semantics automatically, registers the binding on <code>TopologyScope</code>, and
+          returns a zero-cost <code>Bound&lt;H&gt;</code> receipt.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Control</th>
+                <th>Contract Handle &amp; Return Type</th>
+                <th>Parameters</th>
+                <th>Accessibility &amp; DOM Wiring</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>button</code></td>
+                <td><code>ActionHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code> (or <code>String</code>), <code>variant: ButtonVariant = Secondary</code> (<code>Primary</code>, <code>Secondary</code>, <code>Danger</code>, <code>Ghost</code>), <code>modifier</code></td>
+                <td>Sets <code>type="button"</code>, <code>aria-busy="true"</code> while <code>pending</code>, disables on <code>!enabled || pending</code>, enforces <code>var(--blok-target-min, 36px)</code>.</td>
+              </tr>
+              <tr>
+                <td><code>textInput</code></td>
+                <td><code>TextFieldHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;TextFieldHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>placeholder: String = ""</code>, <code>inputType: String = "text"</code>, <code>modifier</code></td>
+                <td>Pairs <code>&lt;label for="id"&gt;</code> with <code>&lt;input id="id"&gt;</code>; non-blank <code>label</code> enforced.</td>
+              </tr>
+              <tr>
+                <td><code>rangeInput</code></td>
+                <td><code>RangeFieldHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;RangeFieldHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>valueSuffix: String = ""</code>, <code>modifier</code></td>
+                <td>Pairs <code>&lt;label&gt;</code>, live monospace value readout, and <code>&lt;input type="range"&gt;</code> with <code>min</code>, <code>max</code>, <code>step</code>, and dynamic <code>aria-valuetext</code>.</td>
+              </tr>
+              <tr>
+                <td><code>choiceGroup</code></td>
+                <td><code>ChoiceHandle&lt;T, I&gt;</code> &rarr; <code>Bound&lt;ChoiceHandle&lt;T, I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>layout: FlexDirection = Row</code>, <code>modifier</code></td>
+                <td>Emits <code>&lt;fieldset&gt;</code> + <code>&lt;legend&gt;</code> + option <code>&lt;button&gt;</code>s with reactive <code>aria-pressed</code>.</td>
+              </tr>
+              <tr>
+                <td><code>dialog</code></td>
+                <td><code>OverlayHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>title: String</code>, <code>modifier</code>, <code>content</code></td>
+                <td>Native <code>&lt;dialog&gt;</code> in <code>SurfaceLayer.Modal</code> with <code>aria-modal</code>, <code>closedby="any"</code> when modal, and <code>onClose</code> dismissal.</td>
+              </tr>
+              <tr>
+                <td><code>popover</code></td>
+                <td><code>OverlayHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>modifier</code>, <code>content</code></td>
+                <td>Native <code>popover="auto"</code> top-layer region in <code>SurfaceLayer.Popover</code> wired to <code>handle.isOpen</code> and <code>handle.onClose</code>.</td>
+              </tr>
+              <tr>
+                <td><code>disclosure</code></td>
+                <td>Native HTML (no handle required)</td>
+                <td><code>id</code>, <code>summary: String</code>, <code>initiallyOpen: Boolean = false</code>, <code>modifier</code>, <code>content</code></td>
+                <td>Native <code>&lt;details&gt;&lt;summary&gt;</code> progressive disclosure with keyboard &amp; screen-reader support built in.</td>
+              </tr>
+              <tr>
+                <td><code>keyed</code></td>
+                <td><code>ListHandle&lt;T, ItemC&gt;</code> &rarr; <code>Bound&lt;ListHandle&lt;T, ItemC&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>emptyText: String = "No items."</code>, <code>renderItem: TopologyScope.(item: T, itemContract: ItemC) -&gt; Unit</code></td>
+                <td>Keyed list reconciliation preserving DOM identity per <code>handle.keyOf(item)</code> and passing typed per-item contracts.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">ControlsRecipe.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">column(id = "controls.demo", gap = Space.Md) {
+    textInput(id = "ctrl.query", handle = c.searchQuery, label = "Filter Services", inputType = "search")
+    rangeInput(id = "ctrl.threshold", handle = c.rollbackThreshold, label = "Rollback Limit", valueSuffix = "%")
+    choiceGroup(id = "ctrl.route", handle = c.navRoute, label = "Active View", layout = FlexDirection.Row)
+
+    row(id = "ctrl.buttons", gap = Space.Sm) {
+        button(id = "ctrl.approve", handle = c.approve, label = "Approve Release", variant = ButtonVariant.Primary)
+        button(id = "ctrl.cancel", handle = c.reset, label = "Reset", variant = ButtonVariant.Danger)
+    }
+
+    disclosure(id = "ctrl.details", summary = "Invariant Diagnostics") {
+        text(id = "ctrl.diag.text", content = store.diagnosticsSummary)
+    }
+
+    dialog(id = "ctrl.confirmModal", handle = c.confirmOverlay, title = "Confirm Canary Promotion") {
+        text(id = "ctrl.modal.body", content = "Promote verified build to canary?")
+        button(id = "ctrl.modal.go", handle = c.approve, label = "Confirm", variant = ButtonVariant.Primary)
+    }
+
+    keyed(id = "ctrl.items", handle = c.workstreams, emptyText = "All queues clear.") { item, itemContract -&gt;
+        row(id = "item.${item.id}", justify = FlexJustify.Between) {
+            text(id = "item.${item.id}.title", handle = itemContract.title)
+            button(id = "item.${item.id}.adv", handle = itemContract.advance, label = "Advance")
+        }
+    }
+}</code></pre>
+        </div>
+
+        <nav class="docs-pager" aria-label="Pagination">
+          <a class="docs-pager__link" href="concepts.html">
+            <span class="docs-pager__dir">&larr; Previous</span>
+            <span class="docs-pager__title">Core Concepts</span>
+          </a>
+          <a class="docs-pager__link docs-pager__link--next" href="components.html">
+            <span class="docs-pager__dir">Next &rarr;</span>
+            <span class="docs-pager__title">Zero-Privilege Components</span>
+          </a>
+        </nav>
+      </article>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <h2 class="docs-toc__title">On this page</h2>
+      <ul class="docs-toc__list"></ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="../index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="examples.html">Live Applets</a></li>
+        <li><a href="../blog/index.html">Engineering Essay</a></li>
+        <li><a href="../api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

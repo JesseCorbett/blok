@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Interactive Applets Gallery — Blok Docs</title>
+  <meta name="description" content="Explore all 5 live compiled Kotlin/JS Blok applets alongside copyable Kotlin cookbooks for dialogs, data tables, master-detail layouts, and <blok-embed> Web Components.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script defer src="../assets/site.js"></script>
+  <script defer src="../assets/blok-docs-applets.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="../index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="getting-started.html">Docs</a>
+          <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="examples.html" aria-current="page">Examples</a>
+          <a class="site-nav__link" href="../blog/index.html">Blog</a>
+          <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle docs sidebar">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-sidebar" aria-label="Documentation navigation">
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Foundations</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="getting-started.html">Getting Started</a></li>
+          <li><a class="docs-sidebar__link" href="concepts.html">Core Concepts</a></li>
+          <li><a class="docs-sidebar__link" href="contracts-and-projections.html">Contracts &amp; Projections</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">UI &amp; Styling</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
+          <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Runtime &amp; Full-Stack</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="router-and-effects.html">Router, Effects &amp; Sub-Bloks</a></li>
+          <li><a class="docs-sidebar__link" href="web-components-and-islands.html">Web Components &amp; Islands</a></li>
+          <li><a class="docs-sidebar__link" href="ssr-mvcc-and-mcp.html">SSR, MVCC Sync &amp; MCP</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Verification &amp; Reference</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="testing-and-chaos.html">Auditor, Chaos &amp; Flight Recorder</a></li>
+          <li><a class="docs-sidebar__link" href="examples.html" aria-current="page">Interactive Applets Gallery <span class="docs-sidebar__badge">Live</span></a></li>
+          <li><a class="docs-sidebar__link" href="../api/index.html">API Reference (KDoc)</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main id="main-content" class="site-main">
+      <article class="docs-prose">
+        <header class="docs-prose__header">
+          <div class="docs-prose__kicker">Verification &amp; Reference</div>
+          <h1>Interactive Applets Gallery</h1>
+          <p class="docs-prose__lead">
+            Every applet below is real Kotlin Multiplatform code from <code>:blok-docs-applets</code> compiled to
+            JavaScript, running <code>Chronicle</code> MVCC state, <code>Oklch</code> math, <code>BlokMarkupCompiler</code>,
+            and <code>EffectRuntime</code> directly in your browser &mdash; reacting live to the site theme toggle.
+          </p>
+        </header>
+
+        <h2 id="applet-hero-quota">1. Resource Quota Allocator (<code>hero-quota</code>)</h2>
+        <p>
+          Demonstrates <code>Chronicle</code> MVCC transactions governed by a formal <code>DomainInvariant</code>
+          (<code>GPU + CPU + Memory &lt;= 100%</code>), Handle-First <code>rangeInput</code> sliders, reactive
+          <code>svg</code> geometry attributes, <code>progressBar</code>, and <code>metricCard</code> readouts.
+          Click <strong>Test 115% Overcommit</strong> to watch an illegal transaction roll back atomically with zero partial state mutation.
+        </p>
+
+        <div class="applet-frame" aria-label="Resource Quota Allocator live applet">
+          <div class="applet-frame__bar">
+            <div class="applet-frame__title-group">
+              <span class="applet-frame__badge">
+                <span class="applet-frame__pulse" aria-hidden="true"></span>
+                Live Kotlin/JS Blok Applet
+              </span>
+              <span class="applet-frame__title">Chronicle Quota Allocator</span>
+            </div>
+            <span class="applet-frame__meta">Chronicle + DomainInvariant + rangeInput + SVG</span>
+          </div>
+          <div class="applet-frame__stage">
+            <div data-blok-applet="hero-quota">
+              <div class="applet-frame__fallback">
+                Booting live Kotlin/JS Blok applet (<code>hero-quota</code>)&hellip;
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <details>
+          <summary>View Kotlin source highlights (<code>HeroQuotaApplet.kt</code>)</summary>
+          <div class="code-block">
+            <div class="code-block__header">
+              <span class="code-block__label">HeroQuotaApplet.kt</span>
+              <span class="code-block__lang">Kotlin</span>
+              <button type="button" class="code-copy-btn">Copy</button>
+            </div>
+            <pre><code class="language-kotlin">registerInvariants = { chronicle, store -&gt;
+    chronicle.registerInvariant(
+        id = "quota.total-max-100",
+        description = "GPU + CPU + Memory allocation must remain within 0..100%",
+    ) {
+        val sum = store.gpuPct.value + store.cpuPct.value + store.memPct.value
+        if (sum &gt; 100) {
+            InvariantVerdict.Fail("Allocation $sum% exceeds 100% cap.")
+        } else {
+            InvariantVerdict.Pass
+        }
+    }
+}
+
+// Reactive SVG bars bound directly to Computed&lt;String?&gt; attributes
+svg(id = "quota.stacked.svg", viewBox = "0 0 400 28", accessibleLabel = "Stacked quota bar", blockSize = Px(28)) {
+    rect(x = "0", y = "2", height = "24", rx = "4", fill = "var(--blok-tone-accent-border)",
+        dynamicAttrs = mapOf("width" to store.gpuWidthAttr))
+    rect(y = "2", height = "24", fill = "var(--blok-tone-success-border)",
+        dynamicAttrs = mapOf("x" to store.cpuXAttr, "width" to store.cpuWidthAttr))
+}</code></pre>
+          </div>
+        </details>
+
+        <h2 id="applet-oklch-lab">2. OKLCH &amp; APCA Contrast Lab (<code>oklch-lab</code>)</h2>
+        <p>
+          Runs <code>:blok-core</code> CSS Color 4 chroma-reduction gamut mapping (<code>Oklch.toSrgb()</code>),
+          real-time <code>apcaContrast(...)</code> and WCAG 2.1 <code>contrastRatio(...)</code> scoring, one-click
+          <code>Oklch.ensureContrast(against, minRatio = 7.0)</code> auto-fixing, and a live preview swatch built with
+          <code>:blok-kotlinx-html</code> <code>rawHtml</code> + <code>bindAttr</code> / <code>bindReadout</code>.
+        </p>
+
+        <div class="applet-frame" aria-label="OKLCH and APCA Contrast Lab live applet">
+          <div class="applet-frame__bar">
+            <div class="applet-frame__title-group">
+              <span class="applet-frame__badge">
+                <span class="applet-frame__pulse" aria-hidden="true"></span>
+                Live Kotlin/JS Blok Applet
+              </span>
+              <span class="applet-frame__title">OKLCH &amp; APCA Contrast Lab</span>
+            </div>
+            <span class="applet-frame__meta">Oklch gamut math + ensureContrast + :blok-kotlinx-html</span>
+          </div>
+          <div class="applet-frame__stage">
+            <div data-blok-applet="oklch-lab">
+              <div class="applet-frame__fallback">
+                Booting live Kotlin/JS Blok applet (<code>oklch-lab</code>)&hellip;
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <details>
+          <summary>View Kotlin source highlights (<code>OklchLabApplet.kt</code>)</summary>
+          <div class="code-block">
+            <div class="code-block__header">
+              <span class="code-block__label">OklchLabApplet.kt</span>
+              <span class="code-block__lang">Kotlin</span>
+              <button type="button" class="code-copy-btn">Copy</button>
+            </div>
+            <pre><code class="language-kotlin">OklchIntent.AutoFixContrast -&gt; {
+    val surf = Oklch(store.surfaceL.value / 100.0, store.surfaceC.value / 100.0, store.surfaceH.value.toDouble())
+    val ink = Oklch(store.inkL.value / 100.0, store.inkC.value / 100.0, store.inkH.value.toDouble())
+    val fixed = ink.ensureContrast(against = surf, minRatio = 7.0)
+    store.inkL.set((fixed.l * 100.0).roundToInt().coerceIn(0, 100))
+}
+
+rawHtml("oklch.swatch.and.css") {
+    div {
+        div {
+            bindAttr("style", store.swatchInlineStyle)
+            strong { bindText(store.swatchHeadingText) }
+            p { bindText(store.swatchBodyText) }
+        }
+        pre("blok-code-block") {
+            code { bindReadout(c.cssReadout) }
+        }
+    }
+}</code></pre>
+          </div>
+        </details>
+
+        <h2 id="applet-projection-swapper">3. Multi-Projection Live Swapper (<code>projection-swapper</code>)</h2>
+        <p>
+          Demonstrates one <code>Chronicle</code> store and one <code>BlokContract</code> (<code>SwapperContract</code>)
+          rendered across three distinct projections: <strong>Desktop</strong> (<code>:blok-primitives</code> +
+          <code>statStrip</code>), <strong>Mobile</strong> (<code>containerBox</code> + <code>TargetDensity.Comfortable</code> +
+          <code>bottomActionBar</code>), and <strong>Markup (Option D)</strong> (<code>blokMarkup(...)</code>).
+          Edit the title or complete tasks, then switch projections &mdash; your MVCC revision and state stay 100% intact.
+        </p>
+
+        <div class="applet-frame" aria-label="Multi-Projection Live Swapper applet">
+          <div class="applet-frame__bar">
+            <div class="applet-frame__title-group">
+              <span class="applet-frame__badge">
+                <span class="applet-frame__pulse" aria-hidden="true"></span>
+                Live Kotlin/JS Blok Applet
+              </span>
+              <span class="applet-frame__title">Multi-Projection Live Swapper</span>
+            </div>
+            <span class="applet-frame__meta">1 Chronicle + 1 BlokContract &rarr; Desktop / Mobile / Option D</span>
+          </div>
+          <div class="applet-frame__stage">
+            <div data-blok-applet="projection-swapper">
+              <div class="applet-frame__fallback">
+                Booting live Kotlin/JS Blok applet (<code>projection-swapper</code>)&hellip;
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <details>
+          <summary>View Kotlin source highlights (<code>ProjectionSwapperApplet.kt</code>)</summary>
+          <div class="code-block">
+            <div class="code-block__header">
+              <span class="code-block__label">ProjectionSwapperApplet.kt</span>
+              <span class="code-block__lang">Kotlin</span>
+              <button type="button" class="code-copy-btn">Copy</button>
+            </div>
+            <pre><code class="language-kotlin">projections = mapOf(
+    ProjectionId.Desktop to { store -&gt;
+        val c = contract as SwapperContract
+        statStrip(id = "swap.desktop.stats", items = listOf(/* ... */))
+        textInput("swap.desktop.inp.title", c.taskTitle, label = "Task Title")
+        button("swap.desktop.btn.complete", c.completeTask, "Complete Task (+1)", variant = ButtonVariant.Primary)
+    },
+    ProjectionId.Mobile to { store -&gt;
+        val c = contract as SwapperContract
+        containerBox(id = "swap.mobile.box", maxInlineSize = Rem(28.0), center = true,
+            modifier = StyleModifier.Empty.density(TargetDensity.Comfortable)) {
+            bottomActionBar(id = "swap.mobile.bottombar", actions = listOf(c.completeTask to "Complete (+1)"))
+        }
+    },
+    ProjectionId.Markup to { _ -&gt;
+        blokMarkup(id = "swap.markup.view", contract = contract as SwapperContract, template = """
+            &lt;blok-surface tone="elevated" padding="md"&gt;
+              &lt;blok-field bind="swapper.title" label="Task Title" /&gt;
+              &lt;blok-action bind="swapper.complete" variant="primary"&gt;Complete Task (+1)&lt;/blok-action&gt;
+            &lt;/blok-surface&gt;
+        """.trimIndent())
+    },
+)</code></pre>
+          </div>
+        </details>
+
+        <h2 id="applet-markup-playground">4. Experimental Option D <code>:blok-markup</code> Playground (<code>markup-playground</code>)</h2>
+        <p>
+          An interactive split-pane compiler running <code>BlokMarkupCompiler.compile(...)</code> and
+          <code>SemanticAuditor.audit(...)</code> live on every keystroke. Try editing handles or clicking
+          <strong>Invalid &lt;script&gt; Test</strong> to watch <code>BlokMarkupException</code> reject unsafe HTML
+          tags and unbound handle names before any DOM node is created.
+        </p>
+
+        <div class="applet-frame" aria-label="Experimental Option D Markup Playground applet">
+          <div class="applet-frame__bar">
+            <div class="applet-frame__title-group">
+              <span class="applet-frame__badge">
+                <span class="applet-frame__pulse" aria-hidden="true"></span>
+                Live Kotlin/JS Blok Applet
+              </span>
+              <span class="applet-frame__title">Option D :blok-markup Live Editor</span>
+            </div>
+            <span class="applet-frame__meta">BlokMarkupCompiler + SemanticAuditor diagnostics</span>
+          </div>
+          <div class="applet-frame__stage">
+            <div data-blok-applet="markup-playground">
+              <div class="applet-frame__fallback">
+                Booting live Kotlin/JS Blok applet (<code>markup-playground</code>)&hellip;
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <details>
+          <summary>View Kotlin source highlights (<code>MarkupPlaygroundApplet.kt</code>)</summary>
+          <div class="code-block">
+            <div class="code-block__header">
+              <span class="code-block__label">MarkupPlaygroundApplet.kt</span>
+              <span class="code-block__lang">Kotlin</span>
+              <button type="button" class="code-copy-btn">Copy</button>
+            </div>
+            <pre><code class="language-kotlin">try {
+    val scope = TopologyScope(
+        id = "docs.markup-playground.preview",
+        theme = DocsAppletTheme,
+        contract = activeContract,
+        projectionId = ProjectionId.Markup,
+        title = constSignal("Compiled Template"),
+        themeMode = session.store.themeMode,
+    )
+    BlokMarkupCompiler.compile(scope, "playground.compiled", activeContract, currentTemplate)
+    val doc = scope.buildDocument()
+    val audit = SemanticAuditor.audit(doc, session.chronicle, DocsAppletTheme)
+    previewMount.remountProjection(doc)
+} catch (ex: BlokMarkupException) {
+    // Reports exact line/column and forbidden tag or unknown contract handle
+}</code></pre>
+          </div>
+        </details>
+
+        <h2 id="applet-async-effects">5. <code>EffectRuntime</code> &amp; <code>FlightRecorder</code> Inspector (<code>async-effects</code>)</h2>
+        <p>
+          Demonstrates post-commit coroutine orchestration with <code>EffectRuntime.forInstance(...)</code> and
+          keyed <code>launchLatest("async-demo-op")</code> cancellation, paired with live <code>FlightRecorder</code>
+          trace export, <strong>Time-Travel Undo</strong>, and deterministic <strong>Replay Trace</strong> via
+          <code>FlightRecorder.toScenario(...)</code>.
+        </p>
+
+        <div class="applet-frame" aria-label="EffectRuntime and FlightRecorder live applet">
+          <div class="applet-frame__bar">
+            <div class="applet-frame__title-group">
+              <span class="applet-frame__badge">
+                <span class="applet-frame__pulse" aria-hidden="true"></span>
+                Live Kotlin/JS Blok Applet
+              </span>
+              <span class="applet-frame__title">EffectRuntime (launchLatest) &amp; FlightRecorder</span>
+            </div>
+            <span class="applet-frame__meta">Post-commit coroutines + Time-Travel + Scenario replay</span>
+          </div>
+          <div class="applet-frame__stage">
+            <div data-blok-applet="async-effects">
+              <div class="applet-frame__fallback">
+                Booting live Kotlin/JS Blok applet (<code>async-effects</code>)&hellip;
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <details>
+          <summary>View Kotlin source highlights (<code>AsyncEffectsApplet.kt</code>)</summary>
+          <div class="code-block">
+            <div class="code-block__header">
+              <span class="code-block__label">AsyncEffectsApplet.kt</span>
+              <span class="code-block__lang">Kotlin</span>
+              <button type="button" class="code-copy-btn">Copy</button>
+            </div>
+            <pre><code class="language-kotlin">val effectRuntime = EffectRuntime.forInstance(
+    scope = effectScope,
+    instance = session.instance,
+) { effect -&gt;
+    when (effect) {
+        is AsyncDemoEffect.RunOperation -&gt; launchLatest("async-demo-op") {
+            delay(effect.delayMs.toLong())
+            dispatch(AsyncDemoIntent.OperationCompleted(effect.runId, effect.kind.label))
+        }
+    }
+}
+
+// Replay exported JSON trace step-by-step
+val traceJson = FlightRecorder.exportJson(session)
+val scenario = FlightRecorder.toScenario&lt;AsyncEffectsStore, AsyncDemoIntent&gt;(
+    traceJson = traceJson,
+    intentCodec = session.definition.intentCodec,
+)</code></pre>
+          </div>
+        </details>
+
+        <h2 id="widgets-and-pages">Widgets &amp; Page Patterns Cookbook</h2>
+        <p>
+          Copyable <code>commonMain</code> and browser patterns composed from <code>:blok-core</code>,
+          <code>:blok-primitives</code>, <code>:blok-components</code>, and <code>:blok-runtime</code>.
+        </p>
+
+        <h3 id="pattern-modal-dialog">Modal Confirmation Dialog (<code>OverlayHandle</code> + <code>dialog</code>)</h3>
+        <p>
+          Binds a native <code>&lt;dialog closedby="any"&gt;</code> in <code>SurfaceLayer.Modal</code> to an
+          <code>OverlayHandle</code> so Escape, backdrop light-dismiss, and contract actions all flow through typed intents:
+        </p>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">ConfirmDialogPattern.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">class ReleaseContract(store: ReleaseStore) : BlokContract() {
+    val confirmModal: OverlayHandle&lt;ReleaseIntent&gt; = overlay(
+        id = "overlay.confirm-promote",
+        isOpen = store.confirmOpen,
+        onOpen = { ReleaseIntent.SetConfirmOpen(true) },
+        onClose = { ReleaseIntent.SetConfirmOpen(false) },
+        modal = true,
+        description = "Confirm production promotion",
+    )
+    val openConfirm: ActionHandle&lt;ReleaseIntent&gt; = action("act.open-confirm") {
+        ReleaseIntent.SetConfirmOpen(true)
+    }
+    val confirmPromote: ActionHandle&lt;ReleaseIntent&gt; = action("act.confirm-promote") {
+        ReleaseIntent.PromoteProduction
+    }
+}
+
+// Inside TopologyScope:
+button("btn.open-confirm", c.openConfirm, "Promote to Production", variant = ButtonVariant.Primary)
+
+dialog(id = "dlg.confirm-promote", handle = c.confirmModal, title = "Confirm Production Rollout") {
+    column("dlg.body", gap = Space.Md) {
+        text("dlg.warn", "This will promote revision #${store.revision} to 100% traffic.", tone = TextTone.Secondary)
+        row("dlg.actions", gap = Space.Sm, justify = FlexJustify.End) {
+            button("dlg.cancel", c.closeConfirm, "Cancel", variant = ButtonVariant.Ghost)
+            button("dlg.proceed", c.confirmPromote, "Confirm Promote", variant = ButtonVariant.Danger)
+        }
+    }
+}</code></pre>
+        </div>
+
+        <h3 id="pattern-data-table">Filterable Data Table (<code>commandBar</code> + <code>dataTable</code>)</h3>
+        <p>
+          Combines a <code>&lt;search&gt;</code>-landmark <code>commandBar</code> with a keyed <code>dataTable</code>
+          that automatically wraps in a safe <code>scrollBox</code> (using <code>overflow: auto</code>, never
+          <code>overflow: hidden</code>) when there are more than 3 columns:
+        </p>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">WorkstreamTablePattern.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">column("table.section", gap = Space.Md) {
+    commandBar(
+        id = "table.search",
+        searchHandle = c.searchQuery,
+        searchLabel = "Filter deployments",
+        searchPlaceholder = "Search by service, region, or status...",
+        actions = listOf(c.refreshTable to "Refresh"),
+    )
+
+    dataTable(
+        id = "table.deployments",
+        caption = "Active Cluster Deployments",
+        items = store.filteredDeployments,
+        columns = listOf(
+            DataColumn("service", "Service") { it.serviceName },
+            DataColumn("region", "Region") { it.region },
+            DataColumn("replicas", "Replicas") { "${it.replicas}x" },
+            DataColumn("status", "Status") { it.status.name },
+        ),
+        keyOf = { it.id },
+        emptyText = "No deployments match the current filter.",
+    )
+}</code></pre>
+        </div>
+
+        <h3 id="pattern-master-detail">Master-Detail Split Page (<code>grid</code> + <code>containerBox</code> + <code>BlokRouter</code>)</h3>
+        <p>
+          Pairs <code>containerBox</code> (<code>container-type: inline-size</code>), a responsive <code>grid</code>,
+          and <code>BlokRouter</code> so selecting an item navigates via MVCC state and updates URL history cleanly:
+        </p>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">MasterDetailPattern.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">containerBox(id = "page.shell", containerName = "workspace", maxInlineSize = Rem(72.0), center = true, padding = Space.Lg) {
+    grid(
+        id = "page.split",
+        columns = listOf(MinMax(Rem(16.0), Fr(1.0)), MinMax(Rem(22.0), Fr(2.0))),
+        gap = Space.Lg,
+    ) {
+        surface("pane.master", tone = SurfaceTone.Surface1, padding = Space.Md, tag = "aside", ariaLabel = "Services list") {
+            column("pane.master.list", gap = Space.Xs) {
+                // Navigation buttons dispatch router intents: with(store.router) { navigate(ServiceRoute.Detail(id)) }
+                choiceGroup("nav.services", c.selectedServiceChoice, label = "Services", layout = FlexDirection.Column)
+            }
+        }
+        surface("pane.detail", tone = SurfaceTone.Surface2, padding = Space.Lg, tag = "section", ariaLabel = "Service details") {
+            column("pane.detail.col", gap = Space.Md) {
+                heading("detail.title", level = 2, text = store.selectedServiceTitle)
+                text("detail.path", store.router.currentPath, tone = TextTone.Secondary, emphasis = TextEmphasis.Code)
+            }
+        }
+    }
+}</code></pre>
+        </div>
+
+        <h3 id="pattern-blok-embed">Exportable <code>&lt;blok-embed&gt;</code> Web Component (<code>defineBlokElement</code> + <code>renderEmbed</code>)</h3>
+        <p>
+          Server-render an Open Declarative Shadow DOM widget via <code>HtmlRenderer.renderEmbed(...)</code> and hydrate
+          it on any host page with <code>defineBlokElement(...)</code>:
+        </p>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">BlokEmbedPattern.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">// Server (JVM): emit Open Declarative Shadow DOM widget
+val embedHtml = HtmlRenderer.renderEmbed(
+    session = BlokSession(QuotaWidgetBlok.definition),
+    tagName = "blok-embed",
+    projectionId = ProjectionId.Desktop,
+    includeStyles = true,
+)
+
+// Browser (JS / WasmJS): register autonomous custom element + ElementInternals states
+defineBlokElement(
+    tagName = "blok-embed",
+    sessionFactory = { BlokSession(QuotaWidgetBlok.definition) },
+    theme = QuotaWidgetBlok.theme,
+    useShadowDom = true,
+    formAssociated = true,
+    bindInternals = { session -&gt;
+        BlokElementInternalsConfig(
+            pendingOptimisticCount = session.store.pendingWrites,
+            offline = session.store.offlineMode,
+            formValueSignal = session.store.summaryValue,
+        )
+    },
+)</code></pre>
+        </div>
+
+        <nav class="docs-pager" aria-label="Pagination">
+          <a class="docs-pager__link" href="testing-and-chaos.html">
+            <span class="docs-pager__dir">&larr; Previous</span>
+            <span class="docs-pager__title">Auditor, Chaos &amp; Flight Recorder</span>
+          </a>
+          <a class="docs-pager__link docs-pager__link--next" href="../api/index.html">
+            <span class="docs-pager__dir">Next &rarr;</span>
+            <span class="docs-pager__title">API Reference (KDoc)</span>
+          </a>
+        </nav>
+      </article>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <h2 class="docs-toc__title">On this page</h2>
+      <ul class="docs-toc__list"></ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="../index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="examples.html">Live Applets</a></li>
+        <li><a href="../blog/index.html">Engineering Essay</a></li>
+        <li><a href="../api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

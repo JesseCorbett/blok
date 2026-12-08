@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Introducing Blok: Rethinking the Web Framework for Engineers and Coding Agents — Blok Blog</title>
+  <meta name="description" content="Why we built Blok: a browser-first Kotlin Multiplatform web framework with MVCC Chronicle state, contract-verified multi-layout projections, safe-CSS primitives, OKLCH/APCA contrast proofs, and zero Virtual DOM.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script defer src="../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="../index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="../docs/getting-started.html">Docs</a>
+          <a class="site-nav__link" href="../docs/primitives.html">Primitives</a>
+          <a class="site-nav__link" href="../docs/examples.html">Examples</a>
+          <a class="site-nav__link" href="index.html" aria-current="page">Blog</a>
+          <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle navigation menu">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-nav-panel" aria-label="Mobile navigation">
+    <a class="site-nav__link" href="../docs/getting-started.html">Docs</a>
+    <a class="site-nav__link" href="../docs/primitives.html">Primitives</a>
+    <a class="site-nav__link" href="../docs/examples.html">Examples</a>
+    <a class="site-nav__link" href="index.html" aria-current="page">Blog</a>
+    <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+  </nav>
+
+  <main id="main-content" class="site-main">
+    <div class="blog-shell">
+      <header class="blog-header">
+        <div class="blog-meta">
+          <span class="pill pill--accent">Engineering Essay</span>
+          <span>Blok Architecture Team</span>
+          <span>&middot;</span>
+          <span>12 min read</span>
+        </div>
+        <h1 class="blog-title">Introducing Blok: Rethinking the Web Framework for Engineers and Coding Agents</h1>
+        <p class="blog-subtitle">
+          Modern web frameworks were designed to minimize human keystrokes while relying on human eyes in Chrome DevTools
+          to catch every implicit failure. In an era where senior engineers pair continuously with coding agents,
+          that trade-off is backwards. Here is what happens when you build a browser-first Kotlin Multiplatform framework
+          around deterministic state, contract-verified projections, and web standards.
+        </p>
+      </header>
+
+      <article class="blog-article">
+        <h2 id="what-blok-is">What Blok Is (and Deliberately Is Not)</h2>
+        <p>
+          <strong>Blok</strong> is a browser-first <strong>Kotlin Multiplatform</strong> web framework targeting
+          <strong>JVM, JS, and WasmJS</strong>. It compiles your UI topology, reactive state graph, domain invariants,
+          router, and OKLCH design tokens from shared <code>commonMain</code> Kotlin code—rendering real HTML on the JVM
+          for server-side rendering and binding directly to real DOM nodes in the browser with O(1) surgical updates.
+        </p>
+        <p>
+          Two non-goals define Blok just as sharply as its features:
+        </p>
+        <ul>
+          <li>
+            <strong>Zero Virtual DOM:</strong> Blok never diffs trees of transient view objects on every state change.
+            Reactive <code>Cell&lt;T&gt;</code> and <code>Computed&lt;T&gt;</code> signals subscribe directly to individual
+            text nodes, attributes, classes, and keyed list regions via <code>SurgicalDomMount</code>.
+          </li>
+          <li>
+            <strong>Zero Canvas Rasterization:</strong> Blok is not a pixel-painting UI engine like Compose Multiplatform
+            for Web on Skia/Canvas. It embraces the real browser platform—native semantic landmarks, CSS Cascade Layers
+            (<code>@layer</code>), Flexbox, Grid and Subgrid, Container Queries, native <code>&lt;dialog&gt;</code>, the
+            Popover API, browser find-in-page, screen readers, password managers, and Open Declarative Shadow DOM.
+          </li>
+        </ul>
+        <p>
+          If you have shipped production applications in React, Next.js, Vue, or Svelte alongside Ktor or Spring backends,
+          Blok will feel simultaneously familiar and radical. It borrows the ergonomics of declarative UI and
+          fine-grained signals, then asks a harder question: <em>what should a web framework guarantee at compile time
+          and in headless JVM tests before a single pixel ever hits a browser?</em>
+        </p>
+
+        <h2 id="why-the-bottleneck-flipped">The Philosophy: Why the Bottleneck Flipped</h2>
+        <p>
+          For the last decade, frontend frameworks competed primarily on <strong>human keystroke terseness</strong>.
+          React, Vue, and Svelte made it effortless to drop a <code>useState</code> hook next to a <code>useEffect</code>,
+          inline a few Tailwind utility classes, wire an anonymous <code>onClick</code> closure, and iterate by staring
+          at a hot-reloading browser tab. That trade-off worked reasonably well when a single human held the entire mental
+          model in their head and acted as the visual verifier on every save.
+        </p>
+        <p>
+          When professional engineers work alongside coding agents, the economics of software engineering invert.
+          Generating boilerplate is nearly free. What dominates cycle time—and quietly corrodes production reliability—is
+          <strong>ambiguity, hidden coupling, and runtime-only contracts</strong>:
+        </p>
+        <ul>
+          <li>
+            <strong>Implicit state invariants</strong> scattered across three <code>useEffect</code> hooks and a custom
+            reducer, where a refactor silently leaves two fields temporarily contradictory.
+          </li>
+          <li>
+            <strong>Silent UI regressions</strong> where an agent refactors a mobile drawer or replaces a card layout
+            and accidentally drops a required submit button, duplicates a form binding, or leaves an icon button without
+            an accessible name.
+          </li>
+          <li>
+            <strong>CSS layout footguns</strong>—<code>100vw</code> causing horizontal scrollbar overflow,
+            <code>overflow: hidden</code> clipping sticky headers or popovers, ad-hoc <code>z-index: 9999</code> wars,
+            and hardcoded hex colors failing contrast on a dark-mode surface.
+          </li>
+          <li>
+            <strong>Browser-bound verification loops</strong> where proving a workflow requires booting Playwright,
+            waiting for Vite, clicking brittle CSS selectors, and guessing why an asynchronous transition raced.
+          </li>
+        </ul>
+
+        <blockquote class="blog-pullquote">
+          A framework built for the agentic era shouldn't optimize for fewer characters per file; it should make
+          illegal state transitions, unbound interactions, broken accessibility, and contrast failures structurally
+          impossible—or provable in 50 milliseconds on the JVM.
+        </blockquote>
+
+        <p>
+          Kotlin is uniquely suited to this problem. Sealed intent hierarchies give exhaustive transitions and automatic
+          JSON serialization. <code>@JvmInline value class</code> handles give zero-overhead compile-time receipts.
+          Receiver-scoped DSLs let surface contexts and token algebras flow lexically without magic compiler transforms.
+          And Kotlin Multiplatform means the exact same store, invariant suite, contract auditor, and HTML renderer run
+          natively on the JVM in unit tests and server endpoints, and compile cleanly to JS and WasmJS in the browser.
+        </p>
+
+        <h2 id="transactional-chronicle">1. Transactional Chronicle &amp; DomainInvariants vs. Effect Waterfalls</h2>
+        <p>
+          In most frontend codebases, business rules live as polite conventions inside event handlers. If you forget to
+          clamp a value in one button handler, or if two async responses interleave out of order, the UI dutifully
+          renders an impossible state (say, 115% total cluster quota allocated across GPU, CPU, and Memory).
+        </p>
+        <p>
+          Blok replaces ad-hoc mutable state with <strong><code>Chronicle</code></strong>—an MVCC (Multi-Version
+          Concurrency Control) transactional reactive graph. Every state mutation occurs inside an atomic
+          <code>transact</code> triggered by a typed, <code>@Serializable</code> Intent. Before any DOM binding is
+          notified, <code>Chronicle</code> evaluates every registered <code>DomainInvariant</code> against the tentative
+          write set. If any invariant returns <code>InvariantVerdict.Fail</code>, the entire transaction rolls back
+          atomically, records the rejection telemetry, and leaves every downstream signal untouched.
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">ChronicleInvariants.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">class QuotaStore(chronicle: Chronicle) : BlokStore(chronicle, "quota") {
+    val gpuPct: Cell&lt;Int&gt; by cell(40)
+    val cpuPct: Cell&lt;Int&gt; by cell(30)
+    val memPct: Cell&lt;Int&gt; by cell(20)
+    val totalPct: Computed&lt;Int&gt; by computed { gpuPct.value + cpuPct.value + memPct.value }
+}
+
+// Registered inside BlokDefinition.registerInvariants:
+chronicle.registerInvariant(
+    id = "quota.total-max-100",
+    description = "GPU + CPU + Memory allocation must remain within 0..100%",
+) {
+    val sum = store.gpuPct.value + store.cpuPct.value + store.memPct.value
+    if (sum &gt; 100) {
+        InvariantVerdict.Fail("Allocation $sum% exceeds 100% cap.")
+    } else {
+        InvariantVerdict.Pass
+    }
+}</code></pre>
+        </div>
+
+        <p>
+          Because <code>Chronicle</code> is MVCC-native, two superpowers fall out of the same kernel for free:
+        </p>
+        <ul>
+          <li>
+            <strong>Zero-allocation <code>dryRun</code> guards:</strong> Every interactive control can speculatively
+            simulate its Intent against the live <code>Chronicle</code> before the user clicks, automatically exposing
+            whether an action is <code>SimulationVerdict.Allowed</code> or <code>SimulationVerdict.Blocked</code> along
+            with the exact invariant explanation.
+          </li>
+          <li>
+            <strong>O(1) timeline forking &amp; time-travel:</strong> Snapshots can be forked in microseconds for
+            optimistic rollback, deterministic <code>FlightRecorder</code> replay, and multi-timeline state-space fuzzing.
+          </li>
+        </ul>
+
+        <h2 id="contracts-and-projections">2. Handle-First BlokContract &amp; Multi-Layout Projections</h2>
+        <p>
+          One of the hardest lessons in automated UI engineering is that <strong>headless layout testing hits a
+          ceiling</strong>. Trying to unit-test visual aesthetics without a browser is futile, while coupling every
+          business capability directly inside one monolithic component tree makes redesigns terrifying. If an engineer
+          or coding agent redesigns a dense desktop workspace into a compact mobile sheet—or experiments with a completely
+          different template syntax—how do you prove every required capability survived the rewrite?
+        </p>
+        <p>
+          Blok solves this with a strict seam: <strong><code>BlokContract</code></strong>. A contract declares the
+          complete set of typed interaction and readout handles a screen exposes—<code>ActionHandle</code>,
+          <code>TextFieldHandle</code>, <code>RangeFieldHandle</code>, <code>ChoiceHandle</code>,
+          <code>OverlayHandle</code>, <code>ReadoutHandle</code>, and <code>ListHandle</code>—completely independent of
+          layout geometry.
+        </p>
+        <p>
+          A single <code>BlokDefinition</code> can then register multiple named <strong>projections</strong>
+          (<code>ProjectionId.Desktop</code>, <code>ProjectionId.Mobile</code>, <code>ProjectionId.Markup</code>, or custom
+          IDs) all bound to the same live <code>Chronicle</code> and <code>BlokContract</code>. Switching projections at
+          runtime swaps the entire DOM topology with <strong>zero state loss and zero revision mutation</strong>.
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">ContractAndProjections.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">class QuotaContract(store: QuotaStore) : BlokContract() {
+    val gpuSlider = rangeField("quota.gpu", store.gpuPct, min = 0, max = 100, step = 5) {
+        QuotaIntent.SetGpu(it)
+    }
+    val balancedPreset = action("quota.preset.balanced") { QuotaIntent.ApplyBalanced }
+    val totalReadout = readout("quota.readout.total", store.totalDisplay)
+}
+
+// Inside BlokDefinition:
+contractFactory = { QuotaContract(it) },
+projections = mapOf(
+    ProjectionId.Desktop to { store -> renderDesktopGrid(contract as QuotaContract, store) },
+    ProjectionId.Mobile  to { store -> renderCompactSheet(contract as QuotaContract, store) },
+    ProjectionId.Markup  to { _     -> renderMarkupTemplate(contract as QuotaContract) },
+)
+
+// Prove every projection binds every required handle, with valid a11y &amp; OKLCH contrast:
+val auditByProjection = SemanticAuditor.auditAllProjections(instance)
+check(auditByProjection.values.all { it.passed })</code></pre>
+        </div>
+
+        <p>
+          Notice what <code>SemanticAuditor.auditAllProjections</code> checks on every projection without touching a
+          browser: required contract handles cannot be dropped (<code>contract.unbound</code>), single-binding handles
+          cannot be accidentally wired twice (<code>contract.duplicate</code>), interactive primitives must carry
+          accessible names (<code>primitive.a11y-label</code>), images must declare explicit <code>alt</code> semantics
+          (<code>primitive.img-alt</code>), and every surface/ink pair must pass contrast requirements. Coding agents
+          can iterate aggressively on layout and visual structure while the contract auditor acts as an airtight
+          behavioral safety net.
+        </p>
+
+        <h2 id="riding-web-standards">3. Riding Web Standards Instead of Fighting Them</h2>
+        <p>
+          CSS is extraordinarily capable today, yet most web frameworks either leave CSS completely unguarded (inviting
+          every 2012 footgun) or invent a parallel layout engine that fights browser defaults. Blok takes a third path:
+          <strong>thin, safe-CSS proxies over modern web standards</strong>.
+        </p>
+
+        <h3>Safe-CSS :blok-primitives &amp; Zero-Privilege :blok-components</h3>
+        <p>
+          <code>:blok-primitives</code> gives you direct, predictable primitives—<code>surface</code>, <code>row</code>,
+          <code>column</code>, <code>grid</code>, <code>subgrid</code>, <code>scrollBox</code>, <code>containerBox</code>,
+          <code>divider</code>, <code>spacer</code>, <code>heading</code>, <code>text</code>, <code>image</code>,
+          <code>svg</code>, <code>button</code>, <code>rangeInput</code>, <code>dialog</code>, and <code>popover</code>—all
+          emitting logical CSS properties (<code>padding-inline</code>, <code>padding-block</code>,
+          <code>min-inline-size: 0</code>) inside structured CSS <code>@layer</code> buckets.
+        </p>
+        <p>
+          Just as important is what the open <code>LengthToken</code> and <code>TrackSize</code> algebras deliberately
+          <strong>omit</strong>:
+        </p>
+        <ul>
+          <li>
+            <strong>No raw <code>vw</code> or <code>vh</code>:</strong> Use <code>Dvh</code> (dynamic viewport height),
+            <code>Cqi</code> (container query inline units), <code>Percent</code>, <code>Rem</code>, or <code>Ch</code>.
+            Even <code>Calc("...")</code> rejects raw <code>vw</code>/<code>vh</code> expressions at construction time.
+          </li>
+          <li>
+            <strong>No <code>float</code> or <code>overflow: hidden</code>:</strong> Scrollable containers use
+            <code>scrollBox</code> emitting logical <code>overflow-block: auto</code> / <code>overflow-inline: auto</code>
+            with <code>overscroll-behavior: contain</code>—never breaking <code>position: sticky</code> or silently
+            chopping popovers.
+          </li>
+          <li>
+            <strong>No raw numeric <code>z-index</code>:</strong> Stacking is modeled via semantic
+            <code>SurfaceLayer</code> tiers and native top-layer browser primitives (<code>&lt;dialog&gt;</code> and
+            <code>popover</code>).
+          </li>
+        </ul>
+        <p>
+          Above that sits <strong><code>:blok-components</code></strong> (<code>metricCard</code>, <code>alertBanner</code>,
+          <code>statusBadge</code>, <code>progressBar</code>, tables, tabs, navigation). Crucially,
+          <code>:blok-components</code> has <strong>zero internal privilege</strong>: it depends strictly on the public
+          API of <code>:blok-primitives</code>. Anything Blok's built-in component kit can build, your team's own design
+          system can build on equal footing.
+        </p>
+
+        <h3>Ambient SurfaceContext &amp; Pure-Kotlin OKLCH / APCA Algebra</h3>
+        <p>
+          Color contrast bugs usually happen when a component assumes a light background while nested inside a dark or
+          tinted surface. In Blok, every <code>surface(tone = ...)</code> establishes an ambient
+          <code>SurfaceContext</code> for its lexical subtree and synthesizes CSS custom properties from a pure-Kotlin
+          <code>ThemeSpec</code> built in <strong>OKLCH</strong>.
+        </p>
+        <p>
+          Blok's <code>Oklch</code> type implements CSS Color 4 chroma-reduction gamut mapping (<code>toSrgb()</code>),
+          algebraic lightness solving (<code>ensureContrast(against, minRatio)</code>), WCAG 2.1 luminance ratios, and
+          pure-Kotlin <strong>APCA (W3 0.0.98G-4g)</strong> perceptual lightness contrast (<code>apcaContrast</code>).
+          You can synthesize an entire Dark and Light theme pair from two seed hues—<code>ThemeSpec.synthesize(brandHue = 250.0, cortexHue = 305.0)</code>—and
+          mathematically audit every token pair in milliseconds inside a JVM unit test.
+        </p>
+
+        <h3>Pragmatic Web Components: Light DOM Inside, Open Shadow DOM at Boundaries</h3>
+        <p>
+          The Web Components community often splits into extremes: either wrap every button in a closed Shadow Root
+          (breaking CSS cascade layers, typography inheritance, and form participation) or ignore Custom Elements
+          altogether. Blok draws a pragmatic architectural boundary:
+        </p>
+        <ul>
+          <li>
+            <strong>Inside your Blok app:</strong> Render directly into <strong>Light DOM</strong> with explicit
+            <code>@layer blok.*</code> ordering so global tokens, container queries, native forms, and document landmarks
+            work effortlessly.
+          </li>
+          <li>
+            <strong>At export &amp; third-party island boundaries:</strong> Call <code>defineBlokElement</code> to
+            package any <code>BlokSession</code> as an autonomous Custom Element with <strong>Open Declarative Shadow
+            DOM</strong>, <code>adoptedStyleSheets</code>, optional <code>formAssociated</code> values, and reactive
+            <code>ElementInternals</code> custom states—so host pages can style <code>:state(hydrating)</code>,
+            <code>:state(optimistic-pending)</code>, and <code>:state(offline)</code> with standard CSS while
+            <code>disconnectedCallback</code> disposes every subscription deterministically.
+          </li>
+        </ul>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">ExportCustomElement.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">defineBlokElement(
+    tagName = "blok-quota-widget",
+    sessionFactory = { BlokSession(quotaDefinition) },
+    theme = DocsAppletTheme,
+    useShadowDom = true,
+    formAssociated = true,
+    bindInternals = { session -&gt;
+        BlokElementInternalsConfig(
+            pendingOptimisticCount = session.store.pendingOps,
+            offline = session.store.isOffline,
+            formValueSignal = session.store.totalDisplay,
+        )
+    },
+)</code></pre>
+        </div>
+
+        <h2 id="escape-hatches">4. Escape Hatches Without Compromising Contracts</h2>
+        <p>
+          Every real product eventually needs custom HTML structure—a marketing hero, an editorial table, or a designer's
+          HTML-first prototype. Frameworks that forbid raw HTML push teams into awkward hacks; frameworks that allow
+          unchecked raw HTML throw away safety the moment you step off the golden path.
+        </p>
+        <p>
+          Blok provides two explicit, contract-verified escape hatches:
+        </p>
+        <ol>
+          <li>
+            <strong><code>:blok-kotlinx-html</code>:</strong> Write idiomatic <code>kotlinx.html</code> inside
+            <code>rawHtml</code> and bind signals or contract handles onto exact elements using deterministic
+            <code>data-blok-slot</code> markers (<code>bindText</code>, <code>bindReadout</code>, <code>bindAttr</code>,
+            <code>bindClass</code>, <code>bindAction</code>, <code>bindInput</code>, <code>bindRange</code>,
+            <code>bindChoice</code>). Every bound handle is recorded on the owning <code>TopologyScope</code>, so
+            <code>SemanticAuditor</code> still verifies contract completeness across raw HTML islands.
+          </li>
+          <li>
+            <strong>Experimental Option D — <code>:blok-markup</code>:</strong> Write safe, HTML-like declarative
+            templates with <code>&lt;blok-surface&gt;</code>, <code>&lt;blok-row&gt;</code>, <code>&lt;blok-grid&gt;</code>,
+            <code>&lt;blok-action bind="..."&gt;</code>, <code>&lt;blok-field bind="..."&gt;</code>, and
+            <code>{{handle.id}}</code> interpolations—either as strings or via the optional <code>compileOnly</code>
+            <code>kotlinx.html</code> builder <code>blokMarkupHtml</code>. <code>BlokMarkupCompiler</code> strictly
+            rejects <code>&lt;script&gt;</code>, <code>&lt;iframe&gt;</code>, inline <code>style</code>, <code>on*</code>
+            handlers, and <code>javascript:</code> URIs, validates every <code>bind</code> attribute against your
+            <code>BlokContract</code> with line/column diagnostics, and compiles straight into <code>:blok-core</code>
+            <code>SemanticNode</code> trees.
+          </li>
+        </ol>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">OptionDMarkupProjection.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">blokMarkup(
+    id = "quota.markup",
+    contract = contract,
+    template = """
+        &lt;blok-surface tone="surface1" padding="md"&gt;
+          &lt;blok-column gap="md"&gt;
+            &lt;h2&gt;Cluster Allocation: {{quota.readout.total}}&lt;/h2&gt;
+            &lt;blok-field bind="quota.gpu" label="GPU Allocation" /&gt;
+            &lt;blok-row gap="sm"&gt;
+              &lt;blok-action bind="quota.preset.balanced" variant="primary"&gt;Balanced&lt;/blok-action&gt;
+              &lt;blok-action bind="quota.preset.reset" variant="secondary"&gt;Reset&lt;/blok-action&gt;
+            &lt;/blok-row&gt;
+          &lt;/blok-column&gt;
+        &lt;/blok-surface&gt;
+    """.trimIndent(),
+)</code></pre>
+        </div>
+
+        <h2 id="full-stack-parity">5. Full-Stack Parity, Chaos Fuzzing &amp; Native MCP</h2>
+        <p>
+          Because Blok's core is pure multiplatform Kotlin, your server and browser stop speaking two different languages
+          separated by brittle OpenAPI glue and duplicated validation schemas:
+        </p>
+        <ul>
+          <li>
+            <strong>JVM SSR + Surgical Hydration:</strong> <code>HtmlRenderer</code> renders the exact
+            <code>DocumentRootNode</code> and synthesized OKLCH CSS on the JVM (including Declarative Shadow DOM for
+            exported Web Components). In the browser, <code>SurgicalDomMount.hydrate()</code> attaches signal bindings
+            directly to existing DOM nodes without throwing away SSR markup.
+          </li>
+          <li>
+            <strong>Dual-Mode Full-Stack MVCC Sync:</strong> <code>MvccSyncProtocol</code> lets a client
+            <code>Chronicle</code> apply optimistic local transitions and reconcile cleanly against authoritative server
+            revisions, surfacing pending and offline status reactively.
+          </li>
+          <li>
+            <strong>Autonomous <code>ChaosExplorer</code>:</strong> Feed any <code>BlokDefinition</code> to
+            <code>ChaosExplorer.explore()</code> in a standard JUnit test. It forks dozens of independent MVCC timelines,
+            samples intents from your <code>AutoIntentCatalogBuilder</code>, proves that invariant-rejected intents
+            mutate zero state, runs <code>SemanticAuditor</code> at reachable states, and automatically shrinks any
+            counterexample into a minimal failing Intent sequence.
+          </li>
+          <li>
+            <strong><code>FlightRecorder</code> &amp; Native MCP:</strong> Every committed transaction carries causal
+            provenance. <code>FlightRecorder</code> captures deterministic replay traces, while
+            <code>McpServerCore</code> exposes live state snapshots, intent catalogs, dry-run simulation, and semantic
+            audits over the Model Context Protocol—so coding agents inspect your running application structurally instead
+            of scraping pixels.
+          </li>
+        </ul>
+
+        <h2 id="why-choose-blok">Why Choose Blok for Your Next Project</h2>
+        <p>
+          Blok is not trying to be the smallest "hello world" counter library, nor is it a wrapper around React. It is
+          an opinionated, end-to-end engineering platform for teams who want the web to feel as rigorous as their
+          backend systems:
+        </p>
+        <ul>
+          <li>
+            <strong>Full-stack Kotlin teams</strong> already running Ktor, Spring Boot, or Kotlin microservices who want
+            to share domain models, invariants, codecs, and SSR rendering with the browser—without surrendering to
+            Canvas rendering or splitting the org into separate TypeScript and Kotlin silos.
+          </li>
+          <li>
+            <strong>Engineering teams shipping high-integrity UIs</strong>—control planes, developer consoles, financial
+            workflows, collaborative editors, and operational dashboards—where invariant violations, broken keyboard
+            accessibility, or partial state updates carry real cost.
+          </li>
+          <li>
+            <strong>AI-native &amp; agent-augmented teams</strong> who want coding agents to iterate rapidly on UI
+            projections while automated JVM proofs—<code>DomainInvariant</code>, <code>BlokContract</code> binding
+            checks, <code>SemanticAuditor</code>, OKLCH/APCA contrast verification, and <code>ChaosExplorer</code>—catch
+            regressions deterministically on every build.
+          </li>
+        </ul>
+        <p>
+          The best way to feel the difference is to touch the running code. Every interactive applet on this site—from
+          the Quota Allocator on the <a href="../index.html">Home page</a> to the OKLCH Contrast Lab, Live Projection
+          Swapper, Option D Markup Playground, and Async Effects Console—is compiled from real Kotlin/JS Blok modules
+          with zero hand-written React or JavaScript glue.
+        </p>
+
+        <section class="blog-cta" aria-label="Next steps">
+          <h3 class="blog-cta__title">Ready to build with Blok?</h3>
+          <p>
+            Follow the Getting Started guide to spin up your first contract-verified Blok, experiment with all five live
+            Kotlin/JS applets, or explore the complete multiplatform KDoc.
+          </p>
+          <div class="blog-cta__actions">
+            <a class="btn btn--primary" href="../docs/getting-started.html">Read Getting Started</a>
+            <a class="btn btn--secondary" href="../docs/examples.html">Explore Live Applets</a>
+            <a class="btn btn--ghost" href="../api/index.html">Browse API KDoc</a>
+          </div>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="../index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="../docs/getting-started.html">Getting Started</a></li>
+        <li><a href="../docs/examples.html">Live Applets</a></li>
+        <li><a href="index.html">Engineering Essay</a></li>
+        <li><a href="../api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

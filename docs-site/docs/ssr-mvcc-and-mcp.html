@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSR, MVCC Sync &amp; MCP — Blok Docs</title>
+  <meta name="description" content="Pure commonMain JVM SSR via HtmlRenderer, zero-VDOM SurgicalDomMount.hydrate(), Dual-Mode MVCC Sync via MvccSyncProtocol, and native MCP via McpServerCore.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script defer src="../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="../index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="getting-started.html" aria-current="page">Docs</a>
+          <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="examples.html">Examples</a>
+          <a class="site-nav__link" href="../blog/index.html">Blog</a>
+          <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle docs sidebar">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-sidebar" aria-label="Documentation navigation">
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Foundations</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="getting-started.html">Getting Started</a></li>
+          <li><a class="docs-sidebar__link" href="concepts.html">Core Concepts</a></li>
+          <li><a class="docs-sidebar__link" href="contracts-and-projections.html">Contracts &amp; Projections</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">UI &amp; Styling</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
+          <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Runtime &amp; Full-Stack</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="router-and-effects.html">Router, Effects &amp; Sub-Bloks</a></li>
+          <li><a class="docs-sidebar__link" href="web-components-and-islands.html">Web Components &amp; Islands</a></li>
+          <li><a class="docs-sidebar__link" href="ssr-mvcc-and-mcp.html" aria-current="page">SSR, MVCC Sync &amp; MCP</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Verification &amp; Reference</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="testing-and-chaos.html">Auditor, Chaos &amp; Flight Recorder</a></li>
+          <li><a class="docs-sidebar__link" href="examples.html">Interactive Applets Gallery <span class="docs-sidebar__badge">Live</span></a></li>
+          <li><a class="docs-sidebar__link" href="../api/index.html">API Reference (KDoc)</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main id="main-content" class="site-main">
+      <article class="docs-prose">
+        <header class="docs-prose__header">
+          <div class="docs-prose__kicker">Runtime &amp; Full-Stack</div>
+          <h1>SSR, MVCC Sync &amp; MCP</h1>
+          <p class="docs-prose__lead">
+            Render full semantic HTML5 on the JVM with <code>HtmlRenderer</code>, hydrate in-place without wiping the DOM
+            via <code>SurgicalDomMount.hydrate()</code>, synchronize authoritative commits over <code>/agent/ws</code>,
+            and expose your live application natively over Model Context Protocol.
+          </p>
+        </header>
+
+        <h2 id="jvm-ssr">JVM SSR (<code>HtmlRenderer</code>) &amp; Zero-VDOM Hydration</h2>
+        <p>
+          <code>dev.blok.runtime.ssr.HtmlRenderer</code> is written in pure <code>commonMain</code> Kotlin with zero
+          JVM-only template engines. Given any <code>BlokSession</code>, it emits deterministic, escaped HTML5 stamped
+          with <code>data-blok-node</code> and <code>data-blok-key</code> attributes, inlined <code>@layer</code>
+          OKLCH CSS (<code>&lt;style id="blok-synthesized-css"&gt;</code>), and an optional
+          <code>&lt;script id="blok-snapshot" type="application/json"&gt;</code> payload.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th><code>HtmlRenderer</code> Method</th>
+                <th>Output</th>
+                <th>Primary Use Case</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>renderDocument(session, scriptSrc, includeSnapshotScript, runtimeMode)</code></td>
+                <td>Full <code>&lt;!DOCTYPE html&gt;</code> document with <code>&lt;div id="blok-app"&gt;</code> and client script tag</td>
+                <td>Ktor SSR routes (<code>/</code>, <code>/overview</code>, <code>/workstreams</code>, <code>/quorum</code>)</td>
+              </tr>
+              <tr>
+                <td><code>renderEmbed(session, tagName, projectionId, includeStyles)</code></td>
+                <td>Autonomous <code>&lt;blok-embed&gt;</code> with Open Declarative Shadow DOM (<code>&lt;template shadowrootmode="open"&gt;</code>)</td>
+                <td>Embeddable widgets &amp; micro-frontends via <code>defineBlokElement</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="projection-ssr">Multi-Projection SSR &amp; Client Hydration</h3>
+        <p>
+          Both the Ktor server (<code>Server.kt</code>) and the browser entrypoint (<code>Main.kt</code>) honor the
+          <code>?projection=desktop|mobile|markup</code> query parameter. On the server, requesting a non-default
+          projection forks the <code>jvmTwin</code> session cleanly without mutating shared state and calls
+          <code>switchProjection(requestedProjection)</code> before calling <code>HtmlRenderer.renderDocument(...)</code>.
+        </p>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">Server.kt (JVM SSR) &amp; Main.kt (Browser Hydration)</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">// 1. Ktor JVM route: render requested projection into full HTML5
+val renderSession = BlokSession(
+    definition = jvmTwin.definition,
+    instance = jvmTwin.instance.fork("ssr-${requestedProjection.value}"),
+)
+renderSession.switchProjection(requestedProjection)
+val html = HtmlRenderer.renderDocument(
+    session = renderSession,
+    scriptSrc = "/blok-showcase.js",
+    includeSnapshotScript = true,
+    runtimeMode = runtimeMode,
+)
+
+// 2. Browser entrypoint: match ?projection=... before hydrating in-place
+resolveInitialProjectionFromUrl(window.location.search)?.let { target -&gt;
+    if (target in session.availableProjections &amp;&amp; target != session.activeProjectionId) {
+        session.switchProjection(target)
+    }
+}
+val mount = SurgicalDomMount(session = session, host = host, dom = dom, islands = islands)
+mount.hydrate(onToggleCortex = { hud.toggle() }, runtimeMode = RuntimeMode.Development)</code></pre>
+        </div>
+
+        <p>
+          When <code>SurgicalDomMount.hydrate()</code> finds <code>[data-blok-root]</code> inside the host element, it
+          <strong>never clears <code>innerHTML</code></strong>. Instead, it indexes every <code>[data-blok-node]</code>
+          element in a single pass and attaches fine-grained <code>Chronicle</code> bindings and DOM event listeners
+          directly onto the server-rendered elements. If no SSR root is present (such as on the static <code>/wasm</code>
+          shell), <code>hydrate()</code> falls back seamlessly to <code>mount()</code>.
+        </p>
+
+        <h2 id="mvcc-sync">Dual-Mode Full-Stack MVCC Sync (<code>MvccSyncProtocol</code>)</h2>
+        <p>
+          Blok rejects the false choice between sluggish server-round-trip UIs and inconsistent client-only state.
+          Every intent is classified by <code>IntentAuthority</code>:
+        </p>
+
+        <div class="compare-grid">
+          <div class="card">
+            <div class="card__top">
+              <span class="pill pill--success">0ms Client-Only</span>
+            </div>
+            <h3 class="card__title"><code>IntentAuthority.Local</code></h3>
+            <p class="card__body">
+              Ephemeral UI state (theme toggles, search queries, status filters, sort orders, route navigation, modal
+              draft fields). Commits locally in the browser <code>Chronicle</code> at 0ms with zero WebSocket traffic.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card__top">
+              <span class="pill pill--accent">Optimistic + Authoritative</span>
+            </div>
+            <h3 class="card__title"><code>IntentAuthority.Authoritative</code></h3>
+            <p class="card__body">
+              Shared domain state (budget caps, safety gates, promotions, workstream lifecycle). Commits optimistically
+              at 0ms on the client, sends <code>SyncEnvelope.ClientIntent</code> over <code>/agent/ws</code>, and settles
+              via canonical <code>ServerCommit</code> or <code>ServerRollback</code>.
+            </p>
+          </div>
+        </div>
+
+        <h3 id="sync-protocol-flow">Optimistic Commit vs. Rollback Resolution</h3>
+        <p>
+          <code>WindowAgentBridge.dispatchWithSync(intent)</code> manages the full bidirectional lifecycle defined in
+          <code>MvccSyncProtocol.kt</code>:
+        </p>
+        <ol>
+          <li><strong>Local Optimistic Commit:</strong> Records <code>baseRevision</code>, dispatches the intent on the browser <code>Chronicle</code>, and enqueues a <code>PendingServerCommit(txId, baseRevision, intentName, payloadJson)</code>.</li>
+          <li><strong>Server Replay:</strong> Sends <code>SyncEnvelope.ClientIntent</code> over <code>/agent/ws</code>. Ktor's <code>jvmTwin</code> decodes and validates the intent against authoritative server invariants.</li>
+          <li><strong>Canonical Commit (<code>SyncEnvelope.ServerCommit</code>):</strong> Ktor broadcasts the accepted commit to all connected tabs. The originating tab retires its matching <code>PendingServerCommit</code>; sibling tabs replay the intent smoothly inside <code>document.startViewTransition()</code>.</li>
+          <li><strong>Conflict / Invariant Rollback (<code>SyncEnvelope.ServerRollback</code>):</strong> If the authoritative JVM twin rejects the transaction, Ktor sends <code>ServerRollback</code> and <code>WindowAgentBridge</code> rolls the originating client back to <code>pending.baseRevision</code> via <code>chronicle.timeTravel(RevisionId(pending.baseRevision))</code>.</li>
+        </ol>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">AuthorityClassifier &amp; WindowAgentBridge.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">fun aegisIntentAuthority(intent: AegisIntent): IntentAuthority = when (intent) {
+    is AegisIntent.ToggleTheme,
+    is AegisIntent.SetSearchQuery,
+    is AegisIntent.SetStatusFilter,
+    is AegisIntent.SetSortOrder,
+    is AegisIntent.NavigateTo,
+    is AegisIntent.SetCreateDialogOpen -&gt; IntentAuthority.Local
+    else -&gt; IntentAuthority.Authoritative
+}
+
+val bridge = WindowAgentBridge(
+    session = session,
+    hud = hud,
+    dom = dom,
+    authorityClassifier = ::aegisIntentAuthority,
+    runtimeMode = RuntimeMode.Development,
+)
+bridge.install()</code></pre>
+        </div>
+
+        <h2 id="runtime-mode"><code>RuntimeMode.Production</code> Lockdown</h2>
+        <p>
+          Setting <code>BLOK_RUNTIME_MODE=production</code> (or passing <code>RuntimeMode.Production</code>) disables
+          live DOM mutation RPCs (<code>dispatch</code>, <code>clickNode</code>, <code>inputNode</code>,
+          <code>timeTravel</code>) on both <code>window.__BLOK_AGENT__</code> and <code>/agent/ws</code>, and omits
+          the <code>Agent Cortex</code> drawer toggle button from the header. Read-only diagnostics and
+          <code>FlightRecorder.exportJson(session)</code> remain available so production incidents can still be
+          captured and replayed deterministically on a developer's JVM.
+        </p>
+
+        <h2 id="mcp-server">Native MCP Server (<code>McpServerCore</code>)</h2>
+        <p>
+          <code>dev.blok.runtime.mcp.McpServerCore</code> implements JSON-RPC 2.0 Model Context Protocol (`2024-11-05`)
+          in pure <code>commonMain</code> Kotlin, powering both Ktor's Bearer-authenticated <code>POST /mcp</code> endpoint
+          and the local <code>McpStdioMain</code> process (<code>./gradlew -q :blok-showcase:runMcpStdio</code>).
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>MCP Tool Name</th>
+                <th>Arguments</th>
+                <th>What It Does</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>blok_snapshot</code></td>
+                <td><code>sessionId?</code></td>
+                <td>Captures the full Semantic Twin snapshot: cells, invariants, <code>SemanticAuditor</code> report, revision history, intent catalog, and evaluated semantic tree.</td>
+              </tr>
+              <tr>
+                <td><code>blok_explain_node</code></td>
+                <td><code>nodeId</code>, <code>sessionId?</code></td>
+                <td>Traces the backward causal provenance DAG explaining why a node is enabled, blocked by <code>SimulatedGuard</code>, or displaying a derived value.</td>
+              </tr>
+              <tr>
+                <td><code>blok_simulate_intents</code></td>
+                <td><code>intents[]</code>, <code>sessionId?</code></td>
+                <td>Speculatively forks <code>Chronicle</code> in memory, replays a list of <code>{ intentName, payloadJson }</code>, and returns cell deltas + semantic UI diffs without touching the live DOM.</td>
+              </tr>
+              <tr>
+                <td><code>blok_dispatch</code></td>
+                <td><code>intentName</code>, <code>payloadJson?</code>, <code>sessionId?</code></td>
+                <td>Dispatches a typed intent transaction against the live session (or targeted browser tab).</td>
+              </tr>
+              <tr>
+                <td><code>blok_time_travel</code></td>
+                <td><code>revision</code>, <code>sessionId?</code></td>
+                <td>Time-travels the live session to any retained historical MVCC <code>RevisionId</code>.</td>
+              </tr>
+              <tr>
+                <td><code>blok_run_chaos</code></td>
+                <td><code>timelines?</code>, <code>stepsPerTimeline?</code>, <code>seed?</code>, <code>sessionId?</code></td>
+                <td>Executes a multi-timeline <code>ChaosExplorer</code> state-space invariant and accessibility proof burst.</td>
+              </tr>
+              <tr>
+                <td><code>blok_list_sessions</code></td>
+                <td><em>none</em></td>
+                <td>Lists all live browser tab sessions connected over <code>/agent/ws</code>.</td>
+              </tr>
+              <tr>
+                <td><code>blok_export_flight_recorder</code></td>
+                <td><code>sessionId?</code></td>
+                <td>Exports the session's MVCC revision log as a replayable <code>FlightTrace</code> JSON document.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="mcp-usage">Connecting via HTTP or <code>stdio</code></h3>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">HTTP &amp; .mcp.json</span>
+            <span class="code-block__lang">Bash</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-bash"># Streamable HTTP JSON-RPC 2.0 via Ktor POST /mcp
+curl -s -X POST http://127.0.0.1:8080/mcp \
+  -H "Authorization: Bearer $BLOK_AGENT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | jq '.result.tools[].name'
+
+# Or launch the stdio MCP server directly for Claude Code / Cursor
+./gradlew -q --console=plain :blok-showcase:runMcpStdio</code></pre>
+        </div>
+
+        <nav class="docs-pager" aria-label="Pagination">
+          <a class="docs-pager__link" href="web-components-and-islands.html">
+            <span class="docs-pager__dir">&larr; Previous</span>
+            <span class="docs-pager__title">Web Components &amp; Islands</span>
+          </a>
+          <a class="docs-pager__link docs-pager__link--next" href="testing-and-chaos.html">
+            <span class="docs-pager__dir">Next &rarr;</span>
+            <span class="docs-pager__title">Auditor, Chaos &amp; Flight Recorder</span>
+          </a>
+        </nav>
+      </article>
+    </main>
+
+    <aside class="docs-toc" aria-label="On this page">
+      <h2 class="docs-toc__title">On this page</h2>
+      <ul class="docs-toc__list"></ul>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="../index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="examples.html">Live Applets</a></li>
+        <li><a href="../blog/index.html">Engineering Essay</a></li>
+        <li><a href="../api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

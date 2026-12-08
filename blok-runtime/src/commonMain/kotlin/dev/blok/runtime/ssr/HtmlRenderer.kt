@@ -1003,10 +1003,19 @@ object HtmlRenderer {
     ) {
         val styleMap = linkedMapOf<String, String>()
         if (surfaceContext != null) {
-            sb.append(" data-blok-surface=\"").append(escapeAttr(surfaceContext.tone.name.lowercase())).append('"')
-            styleMap["--blok-surface-bg"] = surfaceContext.background.toCss()
-            styleMap["--blok-surface-fg"] = surfaceContext.foreground.toCss()
-            styleMap["--blok-surface-accent"] = surfaceContext.accent.toCss()
+            val tone = surfaceContext.tone
+            val key = tone.name.lowercase()
+            val (bgVar, fgVar, accentVar) = when (tone) {
+                dev.blok.style.SurfaceTone.Canvas -> Triple("var(--blok-canvas)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
+                dev.blok.style.SurfaceTone.Surface1 -> Triple("var(--blok-surface-1)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
+                dev.blok.style.SurfaceTone.Surface2 -> Triple("var(--blok-surface-2)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
+                dev.blok.style.SurfaceTone.Elevated -> Triple("var(--blok-elevated)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
+                else -> Triple("var(--blok-tone-$key-surface)", "var(--blok-tone-$key-ink)", "var(--blok-tone-$key-border)")
+            }
+            sb.append(" data-blok-surface=\"").append(escapeAttr(key)).append('"')
+            styleMap["--blok-surface-bg"] = bgVar
+            styleMap["--blok-surface-fg"] = fgVar
+            styleMap["--blok-surface-accent"] = accentVar
         }
         if (!modifier.isEmpty) {
             modifier.padding?.let { pad ->

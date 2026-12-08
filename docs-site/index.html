@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blok — A Kotlin Web Framework Built for the Agentic Era</title>
+  <meta name="description" content="Browser-first Kotlin Multiplatform web framework with MVCC Chronicle state, DomainInvariants, contract-verified multi-layout projections, safe-CSS primitives, OKLCH/APCA theming, and zero Virtual DOM.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/theme.css">
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/blok-docs-applets.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="docs/getting-started.html">Docs</a>
+          <a class="site-nav__link" href="docs/primitives.html">Primitives</a>
+          <a class="site-nav__link" href="docs/examples.html">Examples</a>
+          <a class="site-nav__link" href="blog/index.html">Blog</a>
+          <a class="site-nav__link" href="api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle navigation menu">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-nav-panel" aria-label="Mobile navigation">
+    <a class="site-nav__link" href="docs/getting-started.html">Docs</a>
+    <a class="site-nav__link" href="docs/primitives.html">Primitives</a>
+    <a class="site-nav__link" href="docs/examples.html">Examples</a>
+    <a class="site-nav__link" href="blog/index.html">Blog</a>
+    <a class="site-nav__link" href="api/index.html">API KDoc</a>
+  </nav>
+
+  <main id="main-content" class="site-main">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="site-container hero__inner">
+        <div class="hero__header">
+          <div>
+            <span class="eyebrow">Kotlin Multiplatform · JVM · JS · WasmJS</span>
+            <h1 class="hero__title">
+              A Kotlin Web Framework Built for the <span class="hero__title-accent">Agentic Era</span>.
+            </h1>
+            <p class="hero__lead">
+              <strong>Deterministic MVCC state, contract-verified projections, and zero Virtual DOM.</strong>
+              Blok pairs Kotlin's type system with real browser standards so engineers and coding agents ship
+              web applications whose invariants, accessibility, and contrast are proven headlessly before a browser ever boots.
+            </p>
+            <div class="hero__actions">
+              <a class="btn btn--primary" href="docs/getting-started.html">Get Started</a>
+              <a class="btn btn--secondary" href="blog/index.html">Read the Manifesto</a>
+              <a class="btn btn--ghost" href="docs/examples.html">Try Live Applets</a>
+            </div>
+          </div>
+
+          <div class="hero__specs" aria-label="Blok technical specifications">
+            <div class="hero-spec">
+              <span class="hero-spec__label">State Engine</span>
+              <span class="hero-spec__value">MVCC Chronicle</span>
+            </div>
+            <div class="hero-spec">
+              <span class="hero-spec__label">DOM Strategy</span>
+              <span class="hero-spec__value">Surgical O(1) Bindings</span>
+            </div>
+            <div class="hero-spec">
+              <span class="hero-spec__label">Color Algebra</span>
+              <span class="hero-spec__value">OKLCH + APCA Lc</span>
+            </div>
+            <div class="hero-spec">
+              <span class="hero-spec__label">Verification</span>
+              <span class="hero-spec__value">Chaos + Semantic Audit</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Compiled Kotlin/JS Hero Applet -->
+        <div class="applet-frame" aria-label="Interactive Chronicle Quota Allocator applet">
+          <div class="applet-frame__bar">
+            <div class="applet-frame__title-group">
+              <span class="applet-frame__badge">
+                <span class="applet-frame__pulse" aria-hidden="true"></span>
+                Live Kotlin/JS Blok Applet
+              </span>
+              <span class="applet-frame__title">Chronicle Quota Allocator</span>
+            </div>
+            <span class="applet-frame__meta">Drag sliders or trigger 115% overcommit to watch DomainInvariant rollback</span>
+          </div>
+          <div class="applet-frame__stage">
+            <div data-blok-applet="hero-quota">
+              <div class="applet-frame__fallback">
+                Booting compiled Kotlin/JS Blok session (<code>docs.hero-quota</code>)&hellip;
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Six Core Pillars -->
+    <section class="section">
+      <div class="site-container">
+        <div class="section__header">
+          <span class="eyebrow">Architecture</span>
+          <h2 class="section__title">Six pillars engineered to eliminate implicit failure modes</h2>
+          <p class="section__lead">
+            Every layer of Blok replaces runtime guesswork with inspectable, multiplatform contracts shared by
+            your JVM server, browser runtime, test suite, and coding agents.
+          </p>
+        </div>
+
+        <div class="card-grid">
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">01 / STATE</span>
+              <span class="pill pill--accent">:blok-core</span>
+            </div>
+            <h3 class="card__title">MVCC Chronicle &amp; DomainInvariants</h3>
+            <p class="card__body">
+              State lives in versioned <code>Cell&lt;T&gt;</code> and memoized <code>Computed&lt;T&gt;</code> signals.
+              Every <code>transact</code> evaluates registered <code>DomainInvariant</code> predicates atomically and
+              rolls back on failure—complete with causal provenance, O(1) timeline forking, and zero-allocation <code>dryRun</code> guards.
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/concepts.html">Explore Core Concepts &rarr;</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">02 / CONTRACTS</span>
+              <span class="pill pill--accent">Multi-Projection</span>
+            </div>
+            <h3 class="card__title">Handle-First BlokContract &amp; Live Projections</h3>
+            <p class="card__body">
+              Declare semantic capabilities once in a <code>BlokContract</code> (<code>action</code>, <code>textField</code>,
+              <code>rangeField</code>, <code>choice</code>, <code>overlay</code>, <code>readout</code>, <code>list</code>).
+              Bind Desktop, Mobile, or Markup projections to the same live <code>Chronicle</code> and swap layouts with zero state loss.
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/contracts-and-projections.html">Contracts &amp; Projections &rarr;</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">03 / UI &amp; TOKENS</span>
+              <span class="pill pill--success">OKLCH / APCA</span>
+            </div>
+            <h3 class="card__title">Safe-CSS Primitives &amp; Zero-Privilege Components</h3>
+            <p class="card__body">
+              <code>:blok-primitives</code> exposes thin web-standard proxies (<code>surface</code>, <code>row</code>,
+              <code>grid</code>, <code>subgrid</code>, <code>containerBox</code>, <code>dialog</code>, <code>popover</code>)
+              while omitting <code>vw</code>/<code>vh</code>, <code>float</code>, <code>overflow: hidden</code>, and raw numeric <code>z-index</code>.
+              <code>:blok-components</code> composes them with zero internal privilege.
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/primitives.html">Inspect Primitives &rarr;</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">04 / ESCAPE HATCHES</span>
+              <span class="pill pill--experimental">Option D</span>
+            </div>
+            <h3 class="card__title">Contract-Verified HTML &amp; Declarative Markup</h3>
+            <p class="card__body">
+              Drop down to raw HTML without losing contract safety. <code>:blok-kotlinx-html</code> adds explicit
+              <code>bindAction</code>/<code>bindReadout</code>/<code>bindRange</code> slots, while experimental
+              <code>:blok-markup</code> compiles allowlisted <code>&lt;blok-*&gt;</code> templates (and optional <code>kotlinx.html</code> DSL) directly into <code>SemanticNode</code> trees.
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/kotlinx-html-and-markup.html">HTML &amp; Markup Guide &rarr;</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">05 / WEB PLATFORM</span>
+              <span class="pill">Standards</span>
+            </div>
+            <h3 class="card__title">Pragmatic Web Components &amp; Semantic Islands</h3>
+            <p class="card__body">
+              Keep Light DOM inside your app for global cascade layers and accessibility, then cross export boundaries
+              with <code>defineBlokElement</code>: Open Declarative Shadow DOM, <code>adoptedStyleSheets</code>,
+              and reactive <code>ElementInternals</code> states (<code>:state(hydrating)</code>, <code>:state(optimistic-pending)</code>, <code>:state(offline)</code>).
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/web-components-and-islands.html">Web Components &amp; Islands &rarr;</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">06 / VERIFICATION</span>
+              <span class="pill pill--warn">Agent-Native</span>
+            </div>
+            <h3 class="card__title">Headless Audits, Chaos Fuzzing, SSR &amp; MCP</h3>
+            <p class="card__body">
+              Run <code>SemanticAuditor</code> and multi-timeline <code>ChaosExplorer</code> on the JVM at thousands
+              of intents per second. Ship JVM SSR with surgical hydration, dual-mode MVCC client-server sync,
+              <code>FlightRecorder</code> time-travel traces, and a native MCP inspection server.
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/testing-and-chaos.html">Testing &amp; Chaos &rarr;</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Compilable Kotlin Showcase -->
+    <section class="section section--tinted">
+      <div class="site-container">
+        <div class="section__header">
+          <span class="eyebrow">Real Code, Zero Magic</span>
+          <h2 class="section__title">One contract, multiple projections, proven on the JVM</h2>
+          <p class="section__lead">
+            Below is the exact pattern powering the live applet above: a typed <code>BlokContract</code>,
+            a <code>:blok-primitives</code> projection, and a headless <code>SemanticAuditor</code> proof that verifies
+            every required handle, accessible label, and OKLCH contrast ratio across every projection.
+          </p>
+        </div>
+
+        <div class="split-grid">
+          <div class="code-block">
+            <div class="code-block__header">
+              <span class="code-block__label">QuotaAllocationBlok.kt</span>
+              <span class="code-block__lang">Kotlin</span>
+              <button type="button" class="code-copy-btn">Copy</button>
+            </div>
+            <pre><code class="language-kotlin">class QuotaContract(store: QuotaStore) : BlokContract() {
+    val gpuSlider = rangeField(
+        id = "quota.gpu",
+        value = store.gpuPct,
+        min = 0, max = 100, step = 5,
+        onChange = { QuotaIntent.SetGpu(it) },
+    )
+    val applyBalanced = action(
+        id = "quota.preset.balanced",
+        intent = { QuotaIntent.ApplyBalanced },
+    )
+    val totalReadout = readout(
+        id = "quota.readout.total",
+        value = store.totalDisplay,
+    )
+}
+
+// Projection binds handles through safe-CSS :blok-primitives
+val desktopProjection: TopologyScope.(QuotaStore) -> Unit = { store ->
+    val c = contract as QuotaContract
+    surface("quota.panel", tone = SurfaceTone.Surface1, padding = Space.Md) {
+        column("quota.stack", gap = Space.Md) {
+            row("quota.head", justify = FlexJustify.Between) {
+                heading("quota.title", level = 2, text = "Cluster Quota")
+                text("quota.total", c.totalReadout, tone = TextTone.Accent)
+            }
+            rangeInput("quota.gpu.slider", c.gpuSlider, label = "GPU Allocation", valueSuffix = "%")
+            button("quota.balanced", c.applyBalanced, "Balanced", variant = ButtonVariant.Primary)
+        }
+    }
+}
+
+// Headless JVM verification across ALL projections (Desktop, Mobile, Markup)
+val instance = quotaDefinition.instantiate()
+val reports = SemanticAuditor.auditAllProjections(instance)
+check(reports.values.all { it.passed }) {
+    "Audit violations: ${reports.values.flatMap { it.violations }}"
+}</code></pre>
+          </div>
+
+          <div class="card">
+            <div class="card__top">
+              <span class="card__index">WHAT THIS PROVES</span>
+              <span class="pill pill--success">Zero Browser Needed</span>
+            </div>
+            <h3 class="card__title">Compile-time &amp; headless guarantees</h3>
+            <p class="card__body">
+              <strong>1. Contract completeness:</strong> If a mobile refactor accidentally deletes
+              <code>c.applyBalanced</code> or binds <code>c.gpuSlider</code> twice,
+              <code>SemanticAuditor.auditAllProjections</code> fails immediately with
+              <code>contract.unbound</code> or <code>contract.duplicate</code>.
+            </p>
+            <p class="card__body">
+              <strong>2. Atomic domain safety:</strong> Every dispatched intent runs inside
+              <code>Chronicle.transact</code>. If <code>gpu + cpu + mem &gt; 100</code>,
+              <code>DomainInvariant</code> rolls back all cells before any DOM binding fires.
+            </p>
+            <p class="card__body">
+              <strong>3. Ambient OKLCH &amp; APCA contrast:</strong> Entering <code>surface(tone = ...)</code>
+              shifts the ambient <code>SurfaceContext</code>; the auditor verifies both WCAG 2.1 ratio
+              and APCA perceptual <code>Lc</code> on every emitted node.
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/examples.html">Open all 5 live applets &rarr;</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-Layer UI Stack & Module Architecture -->
+    <section class="section">
+      <div class="site-container">
+        <div class="section__header">
+          <span class="eyebrow">Layered Design</span>
+          <h2 class="section__title">A clean, zero-privilege module stack</h2>
+          <p class="section__lead">
+            Blok separates state &amp; contracts from web primitives, ergonomic components, escape hatches, and runtime mounts.
+            Every higher layer builds strictly on the public API of the layer beneath it.
+          </p>
+        </div>
+
+        <div class="stack-diagram" role="list" aria-label="Blok 3-layer UI architecture">
+          <div class="stack-layer" role="listitem">
+            <div>
+              <div class="stack-layer__name">:blok-components</div>
+              <div class="stack-layer__role">Layer 3 · Zero-Privilege UI Kit</div>
+            </div>
+            <p class="stack-layer__desc">
+              Higher-level <code>metricCard</code>, <code>alertBanner</code>, <code>statusBadge</code>, <code>progressBar</code>,
+              <code>dataTable</code>, <code>tabs</code>, and workflow patterns built exclusively from public <code>:blok-primitives</code> APIs.
+            </p>
+            <a class="card__link" href="docs/components.html">Docs &rarr;</a>
+          </div>
+
+          <div class="stack-layer stack-layer--primitives" role="listitem">
+            <div>
+              <div class="stack-layer__name">:blok-primitives</div>
+              <div class="stack-layer__role">Layer 2 · Safe-CSS Web Proxies</div>
+            </div>
+            <p class="stack-layer__desc">
+              Thin, token-governed wrappers over Flexbox, Grid/Subgrid, Container Queries, native <code>&lt;dialog&gt;</code>,
+              Popover API, inline SVG, and form controls bound directly to <code>BlokContract</code> handles.
+            </p>
+            <a class="card__link" href="docs/primitives.html">Docs &rarr;</a>
+          </div>
+
+          <div class="stack-layer stack-layer--escape" role="listitem">
+            <div>
+              <div class="stack-layer__name">:blok-kotlinx-html &amp; :blok-markup</div>
+              <div class="stack-layer__role">Parallel Escape Hatches</div>
+            </div>
+            <p class="stack-layer__desc">
+              Use <code>rawHtml</code> with explicit <code>data-blok-slot</code> bindings via <code>kotlinx.html</code>,
+              or experimental Option D <code>blokMarkup</code> / <code>blokMarkupHtml</code> templates validated against your contract.
+            </p>
+            <a class="card__link" href="docs/kotlinx-html-and-markup.html">Docs &rarr;</a>
+          </div>
+
+          <div class="stack-layer stack-layer--core" role="listitem">
+            <div>
+              <div class="stack-layer__name">:blok-core &amp; :blok-runtime</div>
+              <div class="stack-layer__role">Layer 1 · Kernel &amp; Execution</div>
+            </div>
+            <p class="stack-layer__desc">
+              <code>Chronicle</code> MVCC graph, <code>BlokContract</code>, OKLCH/APCA <code>ThemeSpec</code>, <code>BlokRouter</code>,
+              <code>EffectInterpreter</code>, <code>SemanticAuditor</code>, <code>ChaosExplorer</code>, surgical DOM mount, Web Components, JVM SSR, MVCC Sync, and MCP.
+            </p>
+            <a class="card__link" href="api/index.html">API KDoc &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Module Reference Grid -->
+    <section class="section section--tinted">
+      <div class="site-container">
+        <div class="section__header">
+          <span class="eyebrow">Modules</span>
+          <h2 class="section__title">Explore the Blok workspace</h2>
+          <p class="section__lead">
+            Jump straight into each module's guide or browse generated multiplatform Dokka KDoc.
+          </p>
+        </div>
+
+        <div class="card-grid">
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">MODULE</span>
+              <span class="pill pill--accent">commonMain</span>
+            </div>
+            <h3 class="card__title">:blok-core</h3>
+            <p class="card__body">
+              <code>Chronicle</code>, <code>BlokStore</code>, <code>BlokContract</code>, <code>BlokDefinition</code>,
+              <code>ThemeSpec</code>/<code>Oklch</code>, <code>LengthToken</code>/<code>TrackSize</code> algebra,
+              <code>BlokRouter</code>, <code>EffectInterpreter</code>, <code>SemanticAuditor</code>, and <code>ChaosExplorer</code>.
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/concepts.html">Guide</a>
+              <a class="card__link" href="api/index.html">KDoc &rarr;</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">MODULE</span>
+              <span class="pill pill--success">commonMain</span>
+            </div>
+            <h3 class="card__title">:blok-primitives</h3>
+            <p class="card__body">
+              Layout (<code>surface</code>, <code>row</code>, <code>column</code>, <code>grid</code>, <code>subgrid</code>,
+              <code>scrollBox</code>, <code>containerBox</code>), content/media (<code>heading</code>, <code>text</code>,
+              <code>image</code>, <code>svg</code>), and contract-bound controls.
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/primitives.html">Guide</a>
+              <a class="card__link" href="api/index.html">KDoc &rarr;</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">MODULE</span>
+              <span class="pill pill--success">commonMain</span>
+            </div>
+            <h3 class="card__title">:blok-components</h3>
+            <p class="card__body">
+              Zero-privilege composite UI components—<code>metricCard</code>, <code>alertBanner</code>,
+              <code>statusBadge</code>, <code>progressBar</code>, navigation, data display, and workflow shells—all audit-clean by construction.
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/components.html">Guide</a>
+              <a class="card__link" href="api/index.html">KDoc &rarr;</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">MODULE</span>
+              <span class="pill">kotlinx.html</span>
+            </div>
+            <h3 class="card__title">:blok-kotlinx-html</h3>
+            <p class="card__body">
+              Explicit <code>rawHtml</code> bridge for custom HTML islands with deterministic <code>data-blok-slot</code>
+              bindings (<code>bindText</code>, <code>bindAttr</code>, <code>bindClass</code>, <code>bindAction</code>, <code>bindInput</code>, <code>bindRange</code>).
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/kotlinx-html-and-markup.html">Guide</a>
+              <a class="card__link" href="api/index.html">KDoc &rarr;</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">MODULE</span>
+              <span class="pill pill--experimental">Experimental</span>
+            </div>
+            <h3 class="card__title">:blok-markup</h3>
+            <p class="card__body">
+              Option D contract-validated declarative markup compiler (<code>BlokMarkupCompiler</code>) supporting
+              allowlisted <code>&lt;blok-*&gt;</code> directives, <code>{{handle}}</code> readouts, and optional <code>compileOnly</code> <code>kotlinx.html</code> DSL.
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/kotlinx-html-and-markup.html">Guide</a>
+              <a class="card__link" href="api/index.html">KDoc &rarr;</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__top">
+              <span class="card__index">MODULE</span>
+              <span class="pill pill--warn">JVM + Web</span>
+            </div>
+            <h3 class="card__title">:blok-runtime</h3>
+            <p class="card__body">
+              <code>BlokSession</code>, <code>SurgicalDomMount</code>, <code>defineBlokElement</code> Web Components,
+              <code>HtmlRenderer</code> JVM SSR + Declarative Shadow DOM, <code>MvccSyncProtocol</code>, <code>FlightRecorder</code>, and <code>McpServerCore</code>.
+            </p>
+            <div class="card__footer">
+              <a class="card__link" href="docs/ssr-mvcc-and-mcp.html">Guide</a>
+              <a class="card__link" href="api/index.html">KDoc &rarr;</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="docs/getting-started.html">Getting Started</a></li>
+        <li><a href="docs/examples.html">Live Applets</a></li>
+        <li><a href="blog/index.html">Engineering Essay</a></li>
+        <li><a href="api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>
