@@ -321,7 +321,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
             chronicle.importRawSnapshot(hydrateFrom.exportRawSnapshot(), hydrateFrom.currentRevision)
         }
         val guardFactory = createGuardFactory(chronicle, store)
-        val contract = contractFactory?.invoke(store)
+        val contract = contractFactory?.invoke(store)?.also { it.attachGuardFactory(guardFactory) }
         val allProj = allProjections()
         val resolvedProjection = initialProjectionId
             ?: if (defaultProjection in allProj) defaultProjection else allProj.keys.first()

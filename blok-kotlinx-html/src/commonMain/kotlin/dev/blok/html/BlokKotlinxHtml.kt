@@ -3,9 +3,11 @@
 package dev.blok.html
 
 import dev.blok.BlokInternal
+import dev.blok.chronicle.Computed
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
+import dev.blok.chronicle.SimulationVerdict
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.Bound
 import dev.blok.contract.ChoiceHandle
@@ -65,6 +67,7 @@ class RawHtmlBindingScope @BlokInternal constructor(
     private val topologyScope: TopologyScope?,
     private val hostNodeId: NodeId,
     private val readScope: ReadScope? = null,
+    private val cachedSlotGuards: MutableMap<String, Computed<SimulationVerdict>?> = mutableMapOf(),
 ) {
     private var slotCounter: Int = 0
     private val bindings: MutableList<RawHtmlBinding> = mutableListOf()
@@ -129,6 +132,22 @@ class RawHtmlBindingScope @BlokInternal constructor(
             boundHandleIds.add(handleId)
             topologyScope?.recordBoundHandle(handleId, hostNodeId)
         }
+    }
+
+    /**
+     * Derives a fallback `SimulatedGuard` for [slotKey] from the enclosing [TopologyScope] when
+     * an [ActionHandle] with `autoGuard = true` was not already wired by `BlokDefinition`.
+     */
+    internal fun <I : Any> guardForSlot(
+        slotKey: String,
+        produceIntent: () -> I,
+    ): Computed<SimulationVerdict>? {
+        if (slotKey in cachedSlotGuards) {
+            return cachedSlotGuards[slotKey]
+        }
+        val derived = topologyScope?.guardFor("${hostNodeId.value}.$slotKey", produceIntent)
+        cachedSlotGuards[slotKey] = derived
+        return derived
     }
 
     /**
@@ -309,7 +328,8 @@ fun TopologyScope.rawHtml(
     block: RawHtmlBuilder.() -> Unit,
 ) {
     val hostNodeId = NodeId(id)
-    val bindingScope = RawHtmlBindingScope(this, hostNodeId)
+    val slotGuards = mutableMapOf<String, Computed<SimulationVerdict>?>()
+    val bindingScope = RawHtmlBindingScope(this, hostNodeId, cachedSlotGuards = slotGuards)
 
     fun renderFragment(activeScope: RawHtmlBindingScope): String {
         val buffer = StringBuilder()
@@ -331,6 +351,7 @@ fun TopologyScope.rawHtml(
             topologyScope = null,
             hostNodeId = hostNodeId,
             readScope = this,
+            cachedSlotGuards = slotGuards,
         )
         renderFragment(ssrScope)
     }
@@ -464,8 +485,10 @@ fun HTMLTag.bindClass(
 
 /**
  * Attaches a `data-blok-slot` marker, registers a [RawHtmlBinding.ActionBinding] for [handle],
- * applies `disabled` for SSR when `handle.enabled` is currently `false`, records the handle
- * binding, and returns a [Bound] receipt.
+ * applies accessible `aria-disabled="true"` (keeping the control keyboard-focusable rather than
+ * native `disabled`), `aria-description` / `data-blok-impact` / `data-blok-guard-status` from
+ * [ActionHandle.guard], `aria-busy` from [ActionHandle.pending], and `data-blok-guard-hint` when
+ * [ActionHandle.showGuardHint] is enabled, records the handle binding, and returns a [Bound] receipt.
  *
  * @param I Intent type produced by [handle].
  * @param scope Active [RawHtmlBindingScope] tracking slots and handles for the enclosing [RawHtmlNode].
@@ -477,16 +500,57 @@ fun <I : Any> HTMLTag.bindAction(
     handle: ActionHandle<I>,
 ): Bound<ActionHandle<I>> {
     val slotKey = scope.slotKeyFor(this)
-    applyDisabledAttribute(handle.enabled)
-    if (handle.pending?.currentUntracked() == true) {
-        attributes["aria-busy"] = "true"
+    val effectiveGuard = handle.guard ?: if (handle.autoGuard) {
+        scope.guardForSlot(slotKey) { handle.intent() }
+    } else {
+        null
     }
+    val verdict = effectiveGuard?.let { scope.read(it) }
+    val pendingNow = handle.pending?.let { scope.read(it) } == true
+    val additionalDisabled = handle.additionalEnabled?.let { scope.read(it) } == false
+    val isDisabled = (verdict is SimulationVerdict.Blocked) || additionalDisabled || pendingNow
+    if (isDisabled) {
+        attributes["aria-disabled"] = "true"
+    } else {
+        attributes.remove("aria-disabled")
+    }
+    if (pendingNow) {
+        attributes["aria-busy"] = "true"
+    } else {
+        attributes.remove("aria-busy")
+    }
+    if (verdict != null) {
+        attributes["data-blok-guard-status"] = if (verdict.isAllowed) "allowed" else "blocked"
+        when (verdict) {
+            is SimulationVerdict.Blocked -> {
+                attributes["aria-description"] = verdict.primaryReason
+                attributes["title"] = verdict.primaryReason
+                attributes.remove("data-blok-impact")
+            }
+            is SimulationVerdict.Allowed -> {
+                attributes["data-blok-impact"] = verdict.summary
+                attributes.remove("aria-description")
+                attributes.remove("title")
+            }
+        }
+    }
+    if (handle.showGuardHint && effectiveGuard != null) {
+        attributes["data-blok-guard-hint"] = "true"
+    }
+    val combinedEnabled = combineActionEnabledSignal(
+        guard = effectiveGuard,
+        additionalEnabled = handle.additionalEnabled,
+        pending = handle.pending,
+    )
     scope.registerBinding(
         RawHtmlBinding.ActionBinding(
             slotKey = slotKey,
             handleId = handle.id,
             onTrigger = handle.intent,
-            enabled = handle.enabled,
+            enabled = combinedEnabled,
+            guard = effectiveGuard,
+            pending = handle.pending,
+            showGuardHint = handle.showGuardHint,
         ),
     )
     scope.recordHandle(handle.id)
@@ -645,8 +709,39 @@ private fun HTMLTag.applyDisabledAttribute(scope: RawHtmlBindingScope, enabled: 
     }
 }
 
-private fun HTMLTag.applyDisabledAttribute(enabled: Signal<Boolean>?) {
-    if (enabled?.currentUntracked() == false) {
-        attributes["disabled"] = "disabled"
+private fun combineActionEnabledSignal(
+    guard: Computed<SimulationVerdict>?,
+    additionalEnabled: Signal<Boolean>?,
+    pending: Signal<Boolean>?,
+): Signal<Boolean>? {
+    if (guard == null && pending == null) return additionalEnabled
+    return CombinedHtmlActionEnabledSignal(guard, additionalEnabled, pending)
+}
+
+private class CombinedHtmlActionEnabledSignal(
+    private val guard: Computed<SimulationVerdict>?,
+    private val additionalEnabled: Signal<Boolean>?,
+    private val pending: Signal<Boolean>?,
+) : Signal<Boolean> {
+    @BlokInternal
+    override val signalId: String
+        get() = "html-enabled:${guard?.signalId}:${additionalEnabled?.signalId}:${pending?.signalId}"
+
+    override val label: String
+        get() = listOfNotNull(guard?.label, additionalEnabled?.label, pending?.label).joinToString("/")
+
+    override fun currentUntracked(): Boolean {
+        val guardAllowed = guard?.currentUntracked()?.isAllowed ?: true
+        val extra = additionalEnabled?.currentUntracked() ?: true
+        val isPending = pending?.currentUntracked() ?: false
+        return guardAllowed && extra && !isPending
+    }
+
+    @BlokInternal
+    override fun readTracked(scope: ReadScope): Boolean = with(scope) {
+        val guardAllowed = guard?.value?.isAllowed ?: true
+        val extra = additionalEnabled?.value ?: true
+        val isPending = pending?.value ?: false
+        guardAllowed && extra && !isPending
     }
 }

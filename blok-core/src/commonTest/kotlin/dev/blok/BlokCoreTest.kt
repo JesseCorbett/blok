@@ -478,4 +478,49 @@ class BlokCoreTest {
         }
         return null
     }
+
+    @Test
+    fun shortCircuitInvariantRetainsPreviouslyTrackedCellsAndFiresOnGuardedBranchMutation() {
+        val chronicle = Chronicle()
+        val bypass = chronicle.cell("guard.bypass", false)
+        val limit = chronicle.cell("guard.limit", 5)
+
+        chronicle.registerInvariant(
+            id = "short.circuit.limit",
+            description = "When bypass is false, limit must remain <= 10",
+        ) {
+            if (bypass.value || limit.value <= 10) {
+                InvariantVerdict.Pass
+            } else {
+                InvariantVerdict.Fail("Limit ${limit.value} exceeds 10 while bypass is false")
+            }
+        }
+
+        // Rev 1: bypass is false -> invariant reads both bypass and limit
+        val tx1 = chronicle.transact("BumpLimitSafe") { limit.set(8) }
+        assertTrue(tx1 is TransactionOutcome.Committed)
+        val inv = chronicle.registeredInvariants.single { it.id == "short.circuit.limit" }
+        assertTrue(bypass.id in inv.trackedCells && limit.id in inv.trackedCells)
+
+        // Rev 2: enable bypass -> short-circuits after reading bypass, MUST NOT lose limit
+        val tx2 = chronicle.transact("EnableBypass") { bypass.set(true) }
+        assertTrue(tx2 is TransactionOutcome.Committed)
+        assertTrue(
+            limit.id in inv.trackedCells,
+            "Short-circuiting Pass must union trackedCells instead of clearing previously discovered dependencies",
+        )
+
+        // Rewind to Rev 1 (bypass = false, limit = 8) without re-running invariants
+        assertTrue(chronicle.timeTravel(dev.blok.chronicle.RevisionId(1L)))
+        assertEquals(false, chronicle.readNow { bypass.value })
+
+        // Mutating ONLY the guarded branch cell (limit) MUST still trigger the invariant and reject
+        val violatingTx = chronicle.transact("ViolateLimit") { limit.set(25) }
+        assertTrue(
+            violatingTx is TransactionOutcome.Rejected,
+            "Short-circuit invariant must still fire when guarded branch cell mutates after rewind",
+        )
+        assertEquals("short.circuit.limit", violatingTx.violations.single().invariantId)
+        assertEquals(8, chronicle.readNow { limit.value })
+    }
 }

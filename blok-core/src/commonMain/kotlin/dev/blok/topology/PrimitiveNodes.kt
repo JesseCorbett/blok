@@ -34,6 +34,8 @@ import dev.blok.style.SurfaceContext
  * @property open Optional reactive open state for `<dialog>`, `<details>`, or popovers.
  * @property guard Optional reactive [SimulationVerdict] from `SimulatedGuard` that automatically
  *   synchronizes enabled/blocked state and explanatory hints with domain invariants.
+ * @property showGuardHint When `true` and [guard] is attached, renderers emit an inline
+ *   `.blok-guard-hint` element displaying the blocked invariant reason alongside the button.
  * @property onClick Optional click/activation event callback.
  * @property onInput Optional input event callback receiving the current string value.
  * @property onChange Optional change/commit event callback receiving the committed string value.
@@ -66,6 +68,7 @@ data class PrimitiveElementNode(
     val disabled: Signal<Boolean>? = null,
     val open: Signal<Boolean>? = null,
     val guard: Computed<SimulationVerdict>? = null,
+    val showGuardHint: Boolean = false,
     val onClick: (() -> Any)? = null,
     val onInput: ((String) -> Any)? = null,
     val onChange: ((String) -> Any)? = null,
@@ -178,12 +181,16 @@ sealed interface RawHtmlBinding {
     ) : RawHtmlBinding
 
     /**
-     * Binds a click/activation action trigger and optional enabled signal to the target slot.
+     * Binds a click/activation action trigger, optional [guard], [enabled], and [pending] signals
+     * to the target slot.
      *
      * @property slotKey Target `data-blok-slot` identifier.
      * @property handleId Optional contract [HandleId] associated with this action.
      * @property onTrigger Callback invoked when the slot element is activated.
-     * @property enabled Optional reactive enabled signal synced to disabled/ARIA state.
+     * @property enabled Optional reactive enabled signal synced to `aria-disabled` state.
+     * @property guard Optional reactive [Computed] [SimulationVerdict] from `SimulatedGuard`.
+     * @property pending Optional reactive in-flight async signal synced to `aria-busy` and `aria-disabled`.
+     * @property showGuardHint Whether to surface an inline `.blok-guard-hint` when [guard] is blocked.
      */
     @BlokInternal
     data class ActionBinding(
@@ -191,6 +198,9 @@ sealed interface RawHtmlBinding {
         val handleId: HandleId? = null,
         val onTrigger: () -> Any,
         val enabled: Signal<Boolean>? = null,
+        val guard: Computed<SimulationVerdict>? = null,
+        val pending: Signal<Boolean>? = null,
+        val showGuardHint: Boolean = true,
     ) : RawHtmlBinding
 
     /**

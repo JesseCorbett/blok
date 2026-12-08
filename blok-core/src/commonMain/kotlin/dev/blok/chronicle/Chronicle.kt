@@ -71,6 +71,53 @@ class ConstantSignal<out T>(
 }
 
 /**
+ * Lightweight derived [Signal] projecting values from [source] through [transform] while
+ * forwarding tracked reads into any active [ReadScope] (including [Chronicle.subscribeBinding],
+ * [Chronicle.computed], [Chronicle.transact], and [Chronicle.dryRun]).
+ *
+ * Application code should derive mapped signals via [Signal.map] rather than instantiating this
+ * class directly.
+ *
+ * @param S Source signal value type.
+ * @param T Covariant transformed value type.
+ * @property source Underlying signal whose reads are forwarded and transformed.
+ * @property label Human-readable diagnostic label for this derived signal.
+ * @property transform Pure mapping function applied to values read from [source].
+ */
+@BlokInternal
+class MappedSignal<S, out T>(
+    private val source: Signal<S>,
+    override val label: String = source.label,
+    private val transform: (S) -> T,
+) : Signal<T> {
+    @BlokInternal
+    override val signalId: String
+        get() = "mapped:${source.signalId}"
+
+    override fun currentUntracked(): T = transform(source.currentUntracked())
+
+    @BlokInternal
+    override fun readTracked(scope: ReadScope): T = with(scope) { transform(source.value) }
+}
+
+/**
+ * Returns a lightweight reactive [Signal] derived by applying [transform] to each value emitted by
+ * this signal, preserving fine-grained dependency tracking across [Chronicle] bindings,
+ * [Computed] signals, MVCC overlays, and [KeyedSignal] updates.
+ *
+ * @param S Source value type.
+ * @param T Projected value type.
+ * @param label Optional human-readable diagnostic label (defaults to the receiver's [Signal.label]).
+ * @param transform Pure mapping function applied to each value of this signal.
+ * @return A derived [Signal] emitting `transform(this.value)`.
+ */
+@OptIn(BlokInternal::class)
+fun <S, T> Signal<S>.map(
+    label: String = this.label,
+    transform: (S) -> T,
+): Signal<T> = MappedSignal(this, label, transform)
+
+/**
  * Wraps an immutable [value] in a [Signal] that introduces zero reactive dependencies.
  *
  * Useful when supplying static values to [dev.blok.contract.ContractHandle] or primitive parameters
@@ -1192,12 +1239,7 @@ class Chronicle(
             )
             when (val verdict = inv.check.invoke(scope)) {
                 is InvariantVerdict.Pass -> {
-                    if (!isDryRun) {
-                        inv.trackedCells.clear()
-                        inv.trackedCells.addAll(touchedCells)
-                    } else {
-                        inv.trackedCells.addAll(touchedCells)
-                    }
+                    inv.trackedCells.addAll(touchedCells)
                 }
                 is InvariantVerdict.Fail -> {
                     inv.trackedCells.addAll(touchedCells)

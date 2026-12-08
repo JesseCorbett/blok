@@ -1,7 +1,5 @@
 package dev.blok.showcase.projections.mobile
 
-import dev.blok.BlokInternal
-import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.constSignal
 import dev.blok.components.AccordionItem
 import dev.blok.components.BadgeTone
@@ -12,8 +10,10 @@ import dev.blok.components.bottomActionBar
 import dev.blok.components.progressBar
 import dev.blok.components.statStrip
 import dev.blok.components.statusBadge
+import dev.blok.primitives.ButtonVariant
 import dev.blok.primitives.TextEmphasis
 import dev.blok.primitives.TextTone
+import dev.blok.primitives.button
 import dev.blok.primitives.choiceGroup
 import dev.blok.primitives.column
 import dev.blok.primitives.containerBox
@@ -24,7 +24,6 @@ import dev.blok.primitives.surface
 import dev.blok.primitives.text
 import dev.blok.primitives.textInput
 import dev.blok.showcase.contract.AegisContract
-import dev.blok.showcase.model.AegisIntent
 import dev.blok.showcase.model.WorkstreamStatus
 import dev.blok.showcase.state.AegisStore
 import dev.blok.style.FlexAlign
@@ -37,7 +36,6 @@ import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceTone
 import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeMode
-import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.TopologyScope
 
 /**
@@ -48,7 +46,6 @@ import dev.blok.topology.TopologyScope
  * native `<details>` disclosures via [accordionGroup], a compact [statStrip], and a sticky
  * [bottomActionBar] bound to the exact same [AegisContract] handles as Desktop and Markup.
  */
-@OptIn(BlokInternal::class)
 internal fun TopologyScope.buildAegisMobileProjection(
     store: AegisStore,
     contract: AegisContract,
@@ -62,21 +59,15 @@ internal fun TopologyScope.buildAegisMobileProjection(
             label = chronicle.computed("mobile.envBadge") { "AEGIS • ${store.environment.value.name.uppercase()}" },
             tone = BadgeTone.Info,
         )
-        addNode(
-            PrimitiveElementNode(
-                id = NodeId("mobile.action.toggle-theme"),
-                tag = "button",
-                classes = listOf("blok-prim-button", "blok-prim-button-secondary"),
-                staticAttrs = mapOf("type" to "button"),
-                text = chronicle.computed("mobile.themeBtn") {
-                    if (store.themeMode.value == ThemeMode.Dark) "Light Mode" else "Dark Mode"
-                },
-                accessibleLabel = "Toggle mobile theme mode",
-                interactive = true,
-                onClick = { AegisIntent.ToggleTheme },
-                surfaceContext = surfaceContext,
-                modifier = comfortable,
-            ),
+        button(
+            id = "mobile.action.toggle-theme",
+            handle = contract.toggleTheme,
+            label = chronicle.computed("mobile.themeBtn") {
+                if (store.themeMode.value == ThemeMode.Dark) "Light Mode" else "Dark Mode"
+            },
+            accessibleLabel = constSignal("Toggle mobile theme mode"),
+            variant = ButtonVariant.Secondary,
+            modifier = comfortable,
         )
     }
 
@@ -212,32 +203,33 @@ internal fun TopologyScope.buildAegisMobileProjection(
                                 id = "mobile.list.workstreams",
                                 handle = contract.workstreamsList,
                                 emptyText = "No workstreams match the current filter.",
-                            ) { item, _ ->
+                            ) { key, itemSig, itemContract ->
+                                val currentItem = itemSig.currentUntracked()
                                 surface(
-                                    id = "mobile.ws.${item.id}",
+                                    id = "mobile.ws.$key",
                                     tone = SurfaceTone.Surface2,
                                     padding = Space.Sm,
                                     radius = Radii.Sm,
                                     tag = "article",
-                                    ariaLabel = item.title,
+                                    ariaLabel = "Workstream $key",
                                 ) {
-                                    column(id = "mobile.ws.${item.id}.col", gap = Space.Xs) {
+                                    column(id = "mobile.ws.$key.col", gap = Space.Xs) {
                                         row(
-                                            id = "mobile.ws.${item.id}.hdr",
+                                            id = "mobile.ws.$key.hdr",
                                             justify = FlexJustify.Between,
                                             align = FlexAlign.Center,
                                         ) {
                                             text(
-                                                id = "mobile.ws.${item.id}.title",
-                                                content = item.title,
+                                                id = "mobile.ws.$key.title",
+                                                handle = itemContract.title,
                                                 tone = TextTone.Primary,
                                                 emphasis = TextEmphasis.Label,
                                                 tag = "span",
                                             )
                                             statusBadge(
-                                                id = "mobile.ws.${item.id}.badge",
-                                                label = item.status.name,
-                                                tone = when (item.status) {
+                                                id = "mobile.ws.$key.badge",
+                                                label = itemContract.status.value,
+                                                tone = when (currentItem.status) {
                                                     WorkstreamStatus.InRelease -> BadgeTone.Success
                                                     WorkstreamStatus.Verified -> BadgeTone.Info
                                                     WorkstreamStatus.Synthesizing -> BadgeTone.Warning
@@ -247,8 +239,8 @@ internal fun TopologyScope.buildAegisMobileProjection(
                                             )
                                         }
                                         text(
-                                            id = "mobile.ws.${item.id}.meta",
-                                            content = "${item.ownerAgent} • ${item.moduleName} • ${item.tokenCost / 1000}k",
+                                            id = "mobile.ws.$key.meta",
+                                            handle = itemContract.meta,
                                             tone = TextTone.Secondary,
                                             emphasis = TextEmphasis.Code,
                                             tag = "span",

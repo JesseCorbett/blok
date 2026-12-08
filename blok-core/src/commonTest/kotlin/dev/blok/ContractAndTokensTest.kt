@@ -7,8 +7,10 @@ import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
+import dev.blok.chronicle.SimulationVerdict
 import dev.blok.chronicle.TransactionOutcome
 import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.map
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.BlokContract
 import dev.blok.contract.Bound
@@ -20,6 +22,7 @@ import dev.blok.spec.AutoIntentCodec
 import dev.blok.spec.BlokDefinition
 import dev.blok.spec.BlokStore
 import dev.blok.spec.SemanticAuditor
+import dev.blok.spec.mountSubBlok
 import dev.blok.style.AltText
 import dev.blok.style.Auto
 import dev.blok.style.BlokTheme
@@ -118,7 +121,7 @@ private class MultiHandleContract(store: CounterContractStore) : BlokContract() 
         id = "items",
         items = constSignal(listOf("a", "b")),
         keyOf = { it },
-    ) { _ -> BlokContract() }
+    ) { _, _ -> BlokContract() }
 }
 
 class ContractAndTokensTest {
@@ -499,6 +502,246 @@ class ContractAndTokensTest {
         assertEquals(listOf("1:x", "2:x", "2:y"), observed)
 
         handle.dispose()
+    }
+
+    @Test
+    fun blokContractAutoDerivesSimulatedGuardsAndPropagatesToListItemsAndSubBloks() {
+        class ItemContract(key: String, item: Signal<String>) : BlokContract() {
+            val label = readout("item.label", item.map { it.uppercase() })
+            val bump = action("item.bump") { CounterContractIntent.Increment }
+        }
+
+        class SubContract : BlokContract() {
+            val subInc = action("sub.inc") { CounterContractIntent.Increment }
+        }
+
+        class GuardedContract(store: CounterContractStore) : BlokContract() {
+            val increment = action("increment", description = "Increment with autoGuard") {
+                CounterContractIntent.Increment
+            }
+            val unguarded = action("unguarded", autoGuard = false, showGuardHint = false, required = false) {
+                CounterContractIntent.Increment
+            }
+            val items = list(
+                id = "items",
+                items = constSignal(listOf("one")),
+                keyOf = { it },
+                required = false,
+            ) { key, itemSig -> ItemContract(key, itemSig) }
+        }
+
+        val def = BlokDefinition<CounterContractStore, CounterContractIntent, Unit>(
+            id = "blok.autoguard.test",
+            description = "Auto-derived SimulatedGuard in BlokContract",
+            theme = ThemeSpec.synthesize(),
+            intentCodec = AutoIntentCodec(CounterContractIntent.serializer()),
+            createStore = { CounterContractStore(it) },
+            intentDescriptors = emptyList(),
+            registerInvariants = { chronicle, store ->
+                chronicle.registerInvariant("count.cap", "Count must remain <= 1") {
+                    if (store.count.value > 1) InvariantVerdict.Fail("Count cap exceeded")
+                    else InvariantVerdict.Pass
+                }
+            },
+            transition = { store, intent ->
+                when (intent) {
+                    CounterContractIntent.Increment -> store.count.update { it + 1 }
+                    is CounterContractIntent.SetNote -> store.note.set(intent.note)
+                }
+                emptyList()
+            },
+            titleSignal = { constSignal("AutoGuard") },
+            themeModeSignal = { it.themeMode },
+            contractFactory = { GuardedContract(it) },
+            projections = mapOf(
+                ProjectionId.Default to { store ->
+                    val c = contract as GuardedContract
+                    val btnId = NodeId("btn.inc")
+                    addNode(
+                        PrimitiveElementNode(
+                            id = btnId,
+                            tag = "button",
+                            text = constSignal("Inc"),
+                            boundHandleId = c.increment.id,
+                            guard = c.increment.guard,
+                            interactive = true,
+                            onClick = { c.increment.intent() },
+                        ),
+                    )
+                    recordBoundHandle(c.increment.id, btnId)
+
+                    mountSubBlok(
+                        chronicle = store.chronicle,
+                        namespace = "child",
+                        childStore = store,
+                        childContract = SubContract(),
+                        liftIntent = { ci: CounterContractIntent -> ci },
+                    ) { _, subC ->
+                        val subBtnId = NodeId("child.btn.inc")
+                        addNode(
+                            PrimitiveElementNode(
+                                id = subBtnId,
+                                tag = "button",
+                                text = constSignal("Sub Inc"),
+                                boundHandleId = subC.subInc.id,
+                                guard = subC.subInc.guard,
+                                interactive = true,
+                                onClick = { subC.subInc.intent() },
+                            ),
+                        )
+                        recordBoundHandle(subC.subInc.id, subBtnId)
+                    }
+                },
+            ),
+        )
+
+        val instance = def.instantiate()
+        val c = instance.contract as GuardedContract
+
+        // Root ActionHandle with autoGuard=true gets auto-populated guard; autoGuard=false stays null
+        val rootGuard = c.increment.guard
+        assertTrue(rootGuard != null, "Expected BlokDefinition.instantiate to auto-bind ActionHandle.guard")
+        assertTrue(c.unguarded.guard == null, "Expected autoGuard=false to leave guard null")
+        assertTrue(instance.chronicle.readNow { rootGuard.value } is SimulationVerdict.Allowed)
+
+        // ListHandle propagates guardFactory to per-item contracts
+        val itemSignal = instance.chronicle.keyedSignal("k.one", "one")
+        val itemContract = c.items.resolveItemContract("one", itemSignal)
+        assertTrue(itemContract.bump.guard != null, "Expected ListHandle to propagate guardFactory to ItemC")
+        assertEquals("ONE", instance.chronicle.readNow { itemContract.label.value.value })
+        itemSignal.updateValue("updated")
+        assertEquals("UPDATED", instance.chronicle.readNow { itemContract.label.value.value })
+
+        // Mounted SubBlok contract inherits lifted guardFactory and passes strict bijection audit
+        val auditBefore = SemanticAuditor.audit(instance.root, instance.chronicle, def.theme)
+        assertTrue(auditBefore.passed, "Expected valid audit before increment: ${auditBefore.violations}")
+        val subScope = instance.root.mountedContractScopes.single()
+        val subContract = subScope.contract as SubContract
+        assertTrue(subContract.subInc.guard != null, "Expected mountSubBlok to attach guardFactory to child contract")
+
+        // Reaching cap blocks root, item, and SubBlok guards simultaneously!
+        assertTrue(instance.dispatch(CounterContractIntent.Increment) is TransactionOutcome.Committed)
+        val rootVerdict = instance.chronicle.readNow { rootGuard.value }
+        val itemVerdict = instance.chronicle.readNow { itemContract.bump.guard!!.value }
+        val subVerdict = instance.chronicle.readNow { subContract.subInc.guard!!.value }
+        assertTrue(rootVerdict is SimulationVerdict.Blocked && rootVerdict.primaryReason.contains("count.cap"))
+        assertTrue(itemVerdict is SimulationVerdict.Blocked && itemVerdict.primaryReason.contains("count.cap"))
+        assertTrue(subVerdict is SimulationVerdict.Blocked && subVerdict.primaryReason.contains("count.cap"))
+        itemSignal.dispose()
+    }
+
+    @Test
+    fun semanticAuditorEnforcesStrictBijectionForPrimitivesRawHtmlDetailsItemAndSubBlokContracts() {
+        val chronicle = Chronicle()
+        val store = CounterContractStore(chronicle)
+        val contract = CounterContract(store)
+        val theme = ThemeSpec.synthesize()
+
+        val scope = TopologyScope(id = "doc.strict", theme = theme, contract = contract)
+        // Valid registered bindings for required handles
+        scope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("ok.inc"),
+                tag = "button",
+                text = constSignal("Increment"),
+                boundHandleId = contract.increment.id,
+                interactive = true,
+                onClick = { contract.increment.intent() },
+            ),
+        )
+        scope.recordBoundHandle(contract.increment.id, NodeId("ok.inc"))
+        scope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("ok.note"),
+                tag = "input",
+                inputValue = contract.noteInput.value,
+                boundHandleId = contract.noteInput.id,
+                interactive = true,
+                accessibleLabel = "Note",
+                onInput = { contract.noteInput.onInput(it) },
+            ),
+        )
+        scope.recordBoundHandle(contract.noteInput.id, NodeId("ok.note"))
+
+        // Exempt pure local chrome (<details>/<summary>) must NOT fail strict bijection
+        scope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("ok.details"),
+                tag = "details",
+                children = listOf(
+                    PrimitiveElementNode(id = NodeId("ok.summary"), tag = "summary", text = constSignal("More info")),
+                ),
+            ),
+        )
+
+        // Violation 1: Interactive PrimitiveElementNode missing boundHandleId
+        scope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("rogue.btn"),
+                tag = "button",
+                text = constSignal("Smuggled Action"),
+                interactive = true,
+                onClick = { CounterContractIntent.Increment },
+            ),
+        )
+
+        // Violation 2: Interactive PrimitiveElementNode with unregistered HandleId
+        scope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("unknown.btn"),
+                tag = "button",
+                text = constSignal("Unknown Handle Action"),
+                boundHandleId = HandleId("does.not.exist"),
+                interactive = true,
+                onClick = { CounterContractIntent.Increment },
+            ),
+        )
+
+        // Violation 3: Interactive RawHtmlBindings missing or unregistered handleIds
+        scope.addNode(
+            RawHtmlNode(
+                id = NodeId("rogue.raw"),
+                html = "<button data-blok-slot=\"a\">Go</button><input data-blok-slot=\"b\" /><button data-blok-slot=\"c\">Opt</button>",
+                bindings = listOf(
+                    RawHtmlBinding.ActionBinding(slotKey = "a", handleId = null, onTrigger = { CounterContractIntent.Increment }),
+                    RawHtmlBinding.InputBinding(slotKey = "b", handleId = HandleId("fake.input"), value = store.note, onInput = { CounterContractIntent.SetNote(it) }),
+                    RawHtmlBinding.ChoiceBinding(slotKey = "c", handleId = null, selected = store.themeMode, value = ThemeMode.Dark, onSelect = { CounterContractIntent.Increment }),
+                ),
+            ),
+        )
+
+        // Violation 4: Mounted SubBlok with its own contract missing a required handle & having a rogue button
+        class StrictSubContract : BlokContract() {
+            val requiredSubAction = action("sub.required") { CounterContractIntent.Increment }
+        }
+        scope.mountSubBlok(
+            chronicle = chronicle,
+            namespace = "strictsub",
+            childStore = store,
+            childContract = StrictSubContract(),
+            liftIntent = { ci: CounterContractIntent -> ci },
+        ) { _, _ ->
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("strictsub.rogue"),
+                    tag = "button",
+                    text = constSignal("Rogue Sub Button"),
+                    interactive = true,
+                    onClick = { CounterContractIntent.Increment },
+                ),
+            )
+        }
+
+        val report = SemanticAuditor.audit(scope.buildDocument(), chronicle, theme)
+        assertFalse(report.passed)
+        assertTrue(report.violations.any { it.ruleId == "contract.unregistered-interactive" && it.nodeId == "rogue.btn" })
+        assertTrue(report.violations.any { it.ruleId == "contract.unregistered-interactive" && it.nodeId == "unknown.btn" })
+        assertTrue(report.violations.any { it.ruleId == "contract.unregistered-interactive" && it.nodeId == "rogue.raw#a" })
+        assertTrue(report.violations.any { it.ruleId == "contract.unregistered-interactive" && it.nodeId == "rogue.raw#b" })
+        assertTrue(report.violations.any { it.ruleId == "contract.unregistered-interactive" && it.nodeId == "rogue.raw#c" })
+        assertTrue(report.violations.any { it.ruleId == "contract.unregistered-interactive" && it.nodeId == "strictsub.rogue" })
+        assertTrue(report.violations.any { it.ruleId == "contract.unbound" && it.nodeId == "sub.required" })
+        assertFalse(report.violations.any { it.nodeId == "ok.details" || it.nodeId == "ok.summary" })
     }
 
     private fun buildMultiProjectionCounterDef(

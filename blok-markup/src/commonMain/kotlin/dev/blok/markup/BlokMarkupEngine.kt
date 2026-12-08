@@ -23,6 +23,7 @@ import dev.blok.style.SurfaceContext
 import dev.blok.style.SurfaceTone
 import dev.blok.style.contextFor
 import dev.blok.topology.ConditionalNode
+import dev.blok.topology.KeyedItemAuditResult
 import dev.blok.topology.KeyedListNode
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.PrimitiveElementNode
@@ -773,6 +774,18 @@ object BlokMarkupCompiler {
 
             scope.recordBoundHandle(action.id, nodeId)
             val effectiveLabel = labelText.ifBlank { ariaLabel!! }
+            val effectiveGuard = action.guard ?: if (action.autoGuard) {
+                scope.guardFor(nodeId.value) { action.intent() }
+            } else {
+                null
+            }
+            val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
+            action.pending?.let { pendingSig ->
+                dynamicAttrs["aria-busy"] = MappedMarkupSignal(pendingSig, "${action.id.value}:busy") {
+                    if (it) "true" else null
+                }
+            }
+            val disabledSignal = combineMarkupActionDisabled(action.additionalEnabled, action.pending)
 
             return PrimitiveElementNode(
                 id = nodeId,
@@ -784,8 +797,11 @@ object BlokMarkupCompiler {
                     put("data-blok-variant", variant)
                     putAll(passThroughAttrs(el, exclude = setOf("bind", "variant", "label", "class", "role", "id")))
                 },
+                dynamicAttrs = dynamicAttrs,
                 text = constSignal(effectiveLabel),
-                disabled = action.enabled?.let { invertSignal(it) },
+                disabled = disabledSignal,
+                guard = effectiveGuard,
+                showGuardHint = action.showGuardHint && effectiveGuard != null,
                 onClick = { action.intent() },
                 surfaceContext = scope.surfaceContext,
                 boundHandleId = action.id,
@@ -900,6 +916,7 @@ object BlokMarkupCompiler {
                     disabled = typedChoice.enabled?.let { invertSignal(it) },
                     onClick = { typedChoice.onSelect(opt.value) },
                     surfaceContext = scope.surfaceContext,
+                    boundHandleId = choice.id,
                     interactive = true,
                     accessibleLabel = opt.label,
                 )
@@ -980,7 +997,15 @@ object BlokMarkupCompiler {
             val currentItems = typedList.items.currentUntracked()
             if (currentItems.isNotEmpty()) {
                 val sampleItem = currentItems.first()
-                compileKeyedItem(scope, typedList, sampleItem, typedList.keyOf(sampleItem), itemAst, nodeIdStr, capturedSurface)
+                compileKeyedItem(
+                    parentScope = scope,
+                    typedList = typedList,
+                    itemSignal = constSignal(sampleItem),
+                    key = typedList.keyOf(sampleItem),
+                    itemAst = itemAst,
+                    nodeIdStr = nodeIdStr,
+                    capturedSurface = capturedSurface,
+                )
             }
 
             return KeyedListNode(
@@ -993,7 +1018,19 @@ object BlokMarkupCompiler {
                     compileKeyedItem(
                         parentScope = scope,
                         typedList = typedList,
-                        item = itemSignal.currentUntracked(),
+                        itemSignal = itemSignal,
+                        key = key,
+                        itemAst = itemAst,
+                        nodeIdStr = nodeIdStr,
+                        capturedSurface = capturedSurface,
+                    ).rootNode
+                },
+                boundHandleId = typedList.id,
+                itemContractAudit = { key, itemSignal ->
+                    compileKeyedItem(
+                        parentScope = scope,
+                        typedList = typedList,
+                        itemSignal = itemSignal,
                         key = key,
                         itemAst = itemAst,
                         nodeIdStr = nodeIdStr,
@@ -1006,13 +1043,18 @@ object BlokMarkupCompiler {
         private fun compileKeyedItem(
             parentScope: TopologyScope,
             typedList: ListHandle<Any?, BlokContract>,
-            item: Any?,
+            itemSignal: Signal<Any?>,
             key: String,
             itemAst: List<MarkupAstNode>,
             nodeIdStr: String,
             capturedSurface: SurfaceContext,
-        ): SemanticNode {
-            val itemContract = typedList.itemContract(item)
+        ): KeyedItemAuditResult {
+            val guardFactory = parentScope.activeGuardFactory()
+            val itemContract = typedList.resolveItemContract(
+                key = key,
+                item = itemSignal,
+                fallbackGuardFactory = guardFactory,
+            )
             val itemScope = TopologyScope(
                 id = "$nodeIdStr.item.$key",
                 theme = parentScope.theme,
@@ -1021,6 +1063,9 @@ object BlokMarkupCompiler {
                 title = parentScope.title,
                 themeMode = parentScope.themeMode,
                 initialSurfaceContext = capturedSurface,
+                guardFactory = guardFactory,
+                sharedBoundHandles = linkedMapOf(),
+                sharedMountedContractScopes = mutableListOf(),
             )
             val itemCompiler = TemplateCompiler(contract = itemContract, rootId = "$rootId.$key")
             val compiled = itemCompiler.compileChildren(
@@ -1029,12 +1074,18 @@ object BlokMarkupCompiler {
                 pathPrefix = "$nodeIdStr.item.$key",
                 insideInlineContainer = false,
             )
-            return compiled.singleOrNull() ?: PrimitiveElementNode(
+            val rootNode = compiled.singleOrNull() ?: PrimitiveElementNode(
                 id = NodeId("$nodeIdStr.item.$key"),
                 tag = "div",
                 classes = listOf("blok-keyed-item"),
                 surfaceContext = capturedSurface,
                 children = compiled,
+            )
+            return KeyedItemAuditResult(
+                rootNode = rootNode,
+                itemContract = itemContract,
+                boundHandles = itemScope.boundHandlesSnapshot(),
+                mountedScopes = itemScope.mountedContractScopesSnapshot(),
             )
         }
 
@@ -1233,6 +1284,31 @@ object BlokMarkupCompiler {
 
     private fun invertSignal(source: Signal<Boolean>): Signal<Boolean> =
         MappedMarkupSignal(source, "${source.label}:inverted") { !it }
+
+    private fun combineMarkupActionDisabled(
+        additionalEnabled: Signal<Boolean>?,
+        pending: Signal<Boolean>?,
+    ): Signal<Boolean>? = when {
+        additionalEnabled == null && pending == null -> null
+        additionalEnabled != null && pending == null -> invertSignal(additionalEnabled)
+        additionalEnabled == null && pending != null -> pending
+        else -> object : Signal<Boolean> {
+            @BlokInternal
+            override val signalId: String
+                get() = "markup-disabled:${additionalEnabled!!.signalId}:${pending!!.signalId}"
+
+            override val label: String
+                get() = "${additionalEnabled!!.label}/${pending!!.label}"
+
+            override fun currentUntracked(): Boolean =
+                !additionalEnabled!!.currentUntracked() || pending!!.currentUntracked()
+
+            @BlokInternal
+            override fun readTracked(scope: ReadScope): Boolean = with(scope) {
+                !additionalEnabled!!.value || pending!!.value
+            }
+        }
+    }
 
     private fun invokeRangeChange(handle: RangeFieldHandle<*>, raw: String): Any {
         val parsed = raw.trim().toIntOrNull()

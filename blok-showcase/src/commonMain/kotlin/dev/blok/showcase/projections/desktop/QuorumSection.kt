@@ -16,9 +16,8 @@ import dev.blok.primitives.text
 import dev.blok.showcase.contract.AegisContract
 import dev.blok.showcase.model.AegisIntent
 import dev.blok.showcase.model.ClusterPolicyIntent
-import dev.blok.showcase.model.ReleaseEnvironment
-import dev.blok.showcase.model.SafetyGate
 import dev.blok.showcase.state.AegisStore
+import dev.blok.showcase.subblok.ClusterPolicyContract
 import dev.blok.showcase.subblok.buildClusterPolicySubBlok
 import dev.blok.spec.mountSubBlok
 import dev.blok.style.FlexAlign
@@ -76,8 +75,9 @@ internal fun TopologyScope.buildQuorumSection(
             ) {
                 column(id = "panel.quorum.col", gap = Space.Md) {
                     row(id = "row.gates", gap = Space.Sm) {
-                        guardedButton(
+                        button(
                             id = "action.gate-security",
+                            handle = contract.toggleGateSecurity,
                             label = chronicle.computed("ui.gateSecLbl") {
                                 if (store.securityAuditPassed.value) "Security Audit: PASS" else "Security Audit: FAIL"
                             },
@@ -85,10 +85,11 @@ internal fun TopologyScope.buildQuorumSection(
                                 if (store.securityAuditPassed.value) "Toggle Security Audit: PASS gate" else "Toggle Security Audit: FAIL gate"
                             },
                             variant = ButtonVariant.Secondary,
-                        ) { AegisIntent.ToggleSafetyGate(SafetyGate.SecurityAudit) }
+                        )
 
-                        guardedButton(
+                        button(
                             id = "action.gate-fuzzer",
+                            handle = contract.toggleGateFuzzer,
                             label = chronicle.computed("ui.gateFuzzLbl") {
                                 if (store.specFuzzerPassed.value) "Spec Fuzzer: PASS" else "Spec Fuzzer: FAIL"
                             },
@@ -96,10 +97,11 @@ internal fun TopologyScope.buildQuorumSection(
                                 if (store.specFuzzerPassed.value) "Toggle Spec Fuzzer: PASS gate" else "Toggle Spec Fuzzer: FAIL gate"
                             },
                             variant = ButtonVariant.Secondary,
-                        ) { AegisIntent.ToggleSafetyGate(SafetyGate.SpecFuzzer) }
+                        )
 
-                        guardedButton(
+                        button(
                             id = "action.gate-slo",
+                            handle = contract.toggleGateSlo,
                             label = chronicle.computed("ui.gateSloLbl") {
                                 if (store.canarySloHealthy.value) "Canary SLO: PASS" else "Canary SLO: FAIL"
                             },
@@ -107,7 +109,7 @@ internal fun TopologyScope.buildQuorumSection(
                                 if (store.canarySloHealthy.value) "Toggle Canary SLO: PASS gate" else "Toggle Canary SLO: FAIL gate"
                             },
                             variant = ButtonVariant.Secondary,
-                        ) { AegisIntent.ToggleSafetyGate(SafetyGate.CanarySlo) }
+                        )
                     }
 
                     // Handle-First async scan & threshold controls
@@ -147,13 +149,13 @@ internal fun TopologyScope.buildQuorumSection(
                             variant = ButtonVariant.Secondary,
                         )
 
-                        guardedButton(
+                        button(
                             id = "action.promote-production",
-                            label = constSignal("Promote to Production"),
+                            handle = contract.promoteProduction,
+                            label = "Promote to Production",
                             accessibleLabel = constSignal("Promote to Production environment"),
                             variant = ButtonVariant.Primary,
-                            guarded = true,
-                        ) { AegisIntent.PromoteEnvironment(ReleaseEnvironment.Production) }
+                        )
 
                         button(
                             id = "action.emergency-rollback",
@@ -165,14 +167,15 @@ internal fun TopologyScope.buildQuorumSection(
                 }
             }
 
-            // Embedded Fractal Sub-Blok lifting child intents into AegisIntent.ClusterPolicy
+            // Embedded Fractal Sub-Blok with its own scoped ClusterPolicyContract
             mountSubBlok(
                 chronicle = chronicle,
                 namespace = "policy",
                 childStore = store.clusterPolicy,
+                childContract = ClusterPolicyContract(store.clusterPolicy),
                 liftIntent = { childIntent: ClusterPolicyIntent -> AegisIntent.ClusterPolicy(childIntent) },
-            ) { policy ->
-                buildClusterPolicySubBlok(policy)
+            ) { policy, policyContract ->
+                buildClusterPolicySubBlok(policy, policyContract)
             }
         }
     }

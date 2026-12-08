@@ -39,6 +39,6 @@ internal fun TopologyScope.buildAegisDesktopProjection(
         }
 
         buildDesktopFooter()
-        buildSpawnWorkstreamDialog(store)
+        buildSpawnWorkstreamDialog(store, contract)
     }
 }

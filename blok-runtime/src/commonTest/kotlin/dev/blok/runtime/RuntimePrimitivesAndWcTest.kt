@@ -224,6 +224,7 @@ private fun createPrimWcDefinition(): BlokDefinition<PrimWcStore, PrimWcIntent, 
                             RawHtmlBinding.ClassToggleBinding("count", "is-checked", store.checked),
                             RawHtmlBinding.InputBinding(
                                 slotKey = "title",
+                                handleId = c.titleInput.id,
                                 value = store.title,
                                 onInput = { PrimWcIntent.SetTitle(it) },
                             ),

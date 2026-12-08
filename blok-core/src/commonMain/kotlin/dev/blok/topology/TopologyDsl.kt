@@ -68,6 +68,8 @@ interface IntentGuardFactory<I : Any> {
  *   instantiated by a `BlokDefinition`.
  * @property sharedBoundHandles Shared mutable registry accumulating [HandleId]-to-[NodeId] bindings
  *   across parent and nested child scopes for bijective contract verification.
+ * @property sharedMountedContractScopes Shared mutable list accumulating nested
+ *   [MountedContractScope]s emitted by mounted SubBloks across child scopes.
  */
 @BlokTopologyDsl
 open class TopologyScope @BlokInternal constructor(
@@ -81,6 +83,7 @@ open class TopologyScope @BlokInternal constructor(
     @property:BlokInternal
     internal val guardFactory: IntentGuardFactory<*>? = null,
     protected val sharedBoundHandles: MutableMap<HandleId, MutableList<NodeId>> = linkedMapOf(),
+    protected val sharedMountedContractScopes: MutableList<MountedContractScope> = mutableListOf(),
 ) {
     /**
      * Currently active OKLCH [SurfaceContext] pushed by enclosing surface containers and attached
@@ -115,6 +118,36 @@ open class TopologyScope @BlokInternal constructor(
     fun recordBoundHandle(handleId: HandleId, nodeId: NodeId) {
         sharedBoundHandles.getOrPut(handleId) { mutableListOf() }.add(nodeId)
     }
+
+    /**
+     * Records a nested [MountedContractScope] (for example from a mounted SubBlok with its own
+     * [BlokContract]) so [dev.blok.spec.SemanticAuditor] verifies both the child contract's
+     * completeness and strict bijection inside its subtree.
+     *
+     * @param mountedScope Contract scope audit descriptor emitted by the mounted child.
+     */
+    @BlokInternal
+    fun recordMountedContractScope(mountedScope: MountedContractScope) {
+        sharedMountedContractScopes.add(mountedScope)
+    }
+
+    /**
+     * Returns an immutable snapshot of all nested [MountedContractScope]s registered in this scope
+     * and its child scopes.
+     *
+     * @return Immutable list of [MountedContractScope]s.
+     */
+    @BlokInternal
+    fun mountedContractScopesSnapshot(): List<MountedContractScope> =
+        sharedMountedContractScopes.toList()
+
+    /**
+     * Internal accessor exposing the enclosing [IntentGuardFactory] so cross-module primitives and
+     * compilers (such as `:blok-primitives` `keyed` and `:blok-markup` `compileKeyed`) can propagate
+     * automatic `SimulatedGuard` derivation into dynamically constructed per-item contracts.
+     */
+    @BlokInternal
+    fun activeGuardFactory(): IntentGuardFactory<*>? = guardFactory
 
     /**
      * Requests a reactive [SimulationVerdict] guard from the enclosing [IntentGuardFactory]
@@ -176,6 +209,7 @@ open class TopologyScope @BlokInternal constructor(
             initialSurfaceContext = surfaceContext,
             guardFactory = guardFactory,
             sharedBoundHandles = sharedBoundHandles,
+            sharedMountedContractScopes = sharedMountedContractScopes,
         )
         childScope.block()
         return childScope.scopeNodes.toList()
@@ -324,6 +358,7 @@ open class TopologyScope @BlokInternal constructor(
             contract = contract,
             projectionId = projectionId,
             boundHandles = boundHandlesSnapshot(),
+            mountedContractScopes = mountedContractScopesSnapshot(),
         )
     }
 

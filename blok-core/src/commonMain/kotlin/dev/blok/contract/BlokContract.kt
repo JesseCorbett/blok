@@ -1,7 +1,11 @@
 package dev.blok.contract
 
 import dev.blok.BlokInternal
+import dev.blok.chronicle.Computed
 import dev.blok.chronicle.Signal
+import dev.blok.chronicle.SimulationVerdict
+import dev.blok.chronicle.map as mapChronicleSignal
+import dev.blok.topology.IntentGuardFactory
 import kotlin.jvm.JvmInline
 
 /**
@@ -84,23 +88,60 @@ sealed interface ContractHandle {
 /**
  * Contract handle representing a discrete triggerable command (such as a button or menu item).
  *
+ * When instantiated inside a [dev.blok.spec.BlokDefinition], [BlokContract] automatically wires
+ * [guard] to a reactive MVCC [dev.blok.chronicle.Chronicle.dryRun] `SimulatedGuard` whenever
+ * [autoGuard] is `true`, keeping UI disabled states and causal explanations synchronized with
+ * domain invariants without duplicating guard predicates in UI code.
+ *
  * @param I Intent type dispatched when the action is invoked.
  * @property id Unique handle identifier within the owning [BlokContract].
  * @property intent Factory producing the intent to dispatch on activation.
- * @property enabled Optional reactive signal controlling whether the action is currently permitted
- *   (typically derived from a simulated guard via [dev.blok.chronicle.Chronicle.dryRun]).
+ * @property guard Optional reactive [Computed] [SimulationVerdict] auto-populated via
+ *   [dev.blok.chronicle.Chronicle.dryRun] when [autoGuard] is `true` and an [IntentGuardFactory]
+ *   is attached (or explicitly supplied).
+ * @property additionalEnabled Optional extra UI-level enabled gate combined with [guard] and
+ *   [pending] (for example, local selection preconditions not modeled as domain invariants).
  * @property pending Optional reactive signal indicating that an async effect triggered by this action is in flight.
+ * @property showGuardHint When `true` (default), action primitives may render an inline
+ *   `.blok-guard-hint` explanation when [guard] is [SimulationVerdict.Blocked].
+ * @property autoGuard When `true` (default), [BlokContract] automatically derives [guard] via
+ *   [dev.blok.chronicle.Chronicle.dryRun] when attached to a [dev.blok.spec.BlokDefinition].
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this action.
  */
 class ActionHandle<I : Any>(
     override val id: HandleId,
     val intent: () -> I,
-    val enabled: Signal<Boolean>? = null,
+    guard: Computed<SimulationVerdict>? = null,
+    val additionalEnabled: Signal<Boolean>? = null,
     val pending: Signal<Boolean>? = null,
+    val showGuardHint: Boolean = true,
+    val autoGuard: Boolean = true,
     override val required: Boolean = true,
     override val description: String = "",
-) : ContractHandle
+) : ContractHandle {
+    /**
+     * Reactive [SimulationVerdict] derived via MVCC dry-run simulation, or `null` if [autoGuard]
+     * is `false` or no [IntentGuardFactory] has been attached.
+     */
+    var guard: Computed<SimulationVerdict>? = guard
+        internal set
+
+    /**
+     * Lazily attaches an auto-derived [SimulatedGuard] from [factory] when [autoGuard] is `true`
+     * and [guard] has not already been supplied.
+     *
+     * @param factory Enclosing [IntentGuardFactory] bound to the live store and transition reducer.
+     * @param guardNodeId Stable guard identifier used for the backing [Computed] signal.
+     */
+    @BlokInternal
+    @Suppress("UNCHECKED_CAST")
+    fun bindGuardFactory(factory: IntentGuardFactory<*>, guardNodeId: String = id.value) {
+        if (!autoGuard || guard != null) return
+        val typedFactory = factory as? IntentGuardFactory<I> ?: return
+        guard = typedFactory.guardFor(guardNodeId, intent)
+    }
+}
 
 /**
  * Contract handle representing a single- or multi-line text input field.
@@ -234,14 +275,18 @@ class ReadoutHandle<T>(
 
 /**
  * Contract handle representing a dynamically keyed collection of items, each projecting its own
- * nested [BlokContract].
+ * reactive nested [BlokContract].
+ *
+ * Because [itemContract] receives a stable item `key` and a reactive [Signal] of `T` (backed by
+ * [dev.blok.chronicle.KeyedSignal] at runtime), in-place item mutations propagate surgically to
+ * every readout and action handle on [ItemC] without recreating DOM nodes.
  *
  * @param T Item model type.
  * @param ItemC Nested [BlokContract] subtype instantiated for each item.
  * @property id Unique handle identifier within the owning [BlokContract].
  * @property items Reactive signal producing the ordered list of items.
  * @property keyOf Function extracting a stable unique key for DOM identity preservation (`keyed` / `moveBefore`).
- * @property itemContract Factory creating the scoped [ItemC] contract for a given item.
+ * @property itemContract Factory creating the reactive scoped [ItemC] contract for a stable item key and [Signal].
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this list handle.
  */
@@ -249,10 +294,61 @@ class ListHandle<T, ItemC : BlokContract>(
     override val id: HandleId,
     val items: Signal<List<T>>,
     val keyOf: (T) -> String,
-    val itemContract: (T) -> ItemC,
+    val itemContract: (key: String, item: Signal<T>) -> ItemC,
     override val required: Boolean = true,
     override val description: String = "",
-) : ContractHandle
+) : ContractHandle {
+    @BlokInternal
+    internal var attachedGuardFactory: IntentGuardFactory<*>? = null
+        private set
+
+    @BlokInternal
+    internal var guardIdPrefix: String = ""
+        private set
+
+    /**
+     * Stores [factory] and [idPrefix] so every per-item [ItemC] contract created via
+     * [resolveItemContract] automatically inherits `SimulatedGuard` derivation.
+     *
+     * @param factory Enclosing [IntentGuardFactory] from the parent [BlokContract].
+     * @param idPrefix Optional guard ID prefix inherited from an enclosing scope or SubBlok.
+     */
+    @BlokInternal
+    fun attachGuardFactory(factory: IntentGuardFactory<*>, idPrefix: String = "") {
+        attachedGuardFactory = factory
+        guardIdPrefix = idPrefix
+    }
+
+    /**
+     * Instantiates the scoped [ItemC] contract for [key] and reactive [item] signal, propagating
+     * the attached [IntentGuardFactory] (or [fallbackGuardFactory] when provided) so per-item
+     * [ActionHandle]s receive automatic `SimulatedGuard` dry-runs.
+     *
+     * @param key Stable unique key identifying this item.
+     * @param item Reactive [Signal] emitting the latest value for this keyed item.
+     * @param fallbackGuardFactory Optional [IntentGuardFactory] from the active topology scope when
+     *   none was pre-attached on this handle.
+     * @return The initialized [ItemC] contract with guards attached when available.
+     */
+    @BlokInternal
+    fun resolveItemContract(
+        key: String,
+        item: Signal<T>,
+        fallbackGuardFactory: IntentGuardFactory<*>? = null,
+    ): ItemC {
+        val created = itemContract(key, item)
+        val factory = attachedGuardFactory ?: fallbackGuardFactory
+        if (factory != null) {
+            val prefix = if (guardIdPrefix.isNotBlank()) {
+                "$guardIdPrefix.${id.value}.$key"
+            } else {
+                "${id.value}.$key"
+            }
+            created.attachGuardFactory(factory, idPrefix = prefix)
+        }
+        return created
+    }
+}
 
 /**
  * Base class for declarative headless UI contracts. Subclasses register typed [ContractHandle]s
@@ -265,11 +361,71 @@ class ListHandle<T, ItemC : BlokContract>(
 open class BlokContract {
     private val registeredHandles: LinkedHashMap<HandleId, ContractHandle> = linkedMapOf()
 
+    @BlokInternal
+    internal var attachedGuardFactory: IntentGuardFactory<*>? = null
+        private set
+
+    @BlokInternal
+    internal var guardIdPrefix: String = ""
+        private set
+
     /**
      * Immutable insertion-ordered map of all [ContractHandle]s registered on this contract.
      */
     val handles: Map<HandleId, ContractHandle>
         get() = registeredHandles.toMap()
+
+    /**
+     * Lazily attaches an [IntentGuardFactory] to this contract, auto-populating [ActionHandle.guard]
+     * for every registered [ActionHandle] with [ActionHandle.autoGuard] enabled and propagating
+     * the factory into all registered [ListHandle]s for per-item contracts.
+     *
+     * @param factory Enclosing [IntentGuardFactory] wired to the live store and transition reducer.
+     * @param idPrefix Optional namespace prefix applied to synthesized guard signal IDs.
+     */
+    @BlokInternal
+    fun attachGuardFactory(factory: IntentGuardFactory<*>, idPrefix: String = "") {
+        attachedGuardFactory = factory
+        guardIdPrefix = idPrefix
+        for (handle in registeredHandles.values) {
+            attachGuardToHandle(handle, factory, idPrefix)
+        }
+    }
+
+    @OptIn(BlokInternal::class)
+    private fun attachGuardToHandle(
+        handle: ContractHandle,
+        factory: IntentGuardFactory<*>,
+        idPrefix: String,
+    ) {
+        when (handle) {
+            is ActionHandle<*> -> {
+                val guardNodeId = if (idPrefix.isNotBlank()) "$idPrefix.${handle.id.value}" else handle.id.value
+                handle.bindGuardFactory(factory, guardNodeId)
+            }
+            is ListHandle<*, *> -> {
+                handle.attachGuardFactory(factory, idPrefix)
+            }
+            else -> Unit
+        }
+    }
+
+    /**
+     * Derives a lightweight reactive [Signal] by applying [transform] to each value of this signal.
+     *
+     * Designed for ergonomic reactive projections inside [BlokContract] and per-item [ListHandle]
+     * contracts without creating heavyweight [Computed] nodes.
+     *
+     * @param S Source value type.
+     * @param T Projected value type.
+     * @param label Optional diagnostic label (defaults to the source signal's label).
+     * @param transform Pure mapping function applied to each value emitted by the receiver signal.
+     * @return Derived reactive [Signal] emitting `transform(this.value)`.
+     */
+    protected fun <S, T> Signal<S>.map(
+        label: String = this.label,
+        transform: (S) -> T,
+    ): Signal<T> = this.mapChronicleSignal(label, transform)
 
     /**
      * Registers a [ContractHandle] on this contract and returns it.
@@ -279,21 +435,32 @@ open class BlokContract {
      * @return The registered [handle].
      * @throws IllegalArgumentException if another handle with the same [ContractHandle.id] is already registered.
      */
+    @OptIn(BlokInternal::class)
     protected fun <H : ContractHandle> register(handle: H): H {
         require(!registeredHandles.containsKey(handle.id)) {
             "Duplicate contract handle ID '${handle.id.value}'"
         }
         registeredHandles[handle.id] = handle
+        attachedGuardFactory?.let { factory ->
+            attachGuardToHandle(handle, factory, guardIdPrefix)
+        }
         return handle
     }
 
     /**
      * Declares and registers an [ActionHandle] on this contract.
      *
+     * When [autoGuard] is `true` (default), [ActionHandle.guard] is automatically populated via
+     * MVCC dry-run simulation once this contract is instantiated by a [dev.blok.spec.BlokDefinition],
+     * [ListHandle], or `mountSubBlok`.
+     *
      * @param I Intent type dispatched when the action is triggered.
      * @param id Non-blank handle identifier.
-     * @param enabled Optional reactive enabled signal (typically backed by a simulated guard).
+     * @param guard Optional explicit [Computed] [SimulationVerdict] overriding automatic guard derivation.
+     * @param additionalEnabled Optional extra UI-level enabled gate combined with [guard] and [pending].
      * @param pending Optional reactive signal indicating in-flight async work.
+     * @param showGuardHint Whether action controls should render inline `.blok-guard-hint` reasons when blocked.
+     * @param autoGuard Whether to automatically derive a `SimulatedGuard` via `Chronicle.dryRun`.
      * @param required Whether every projection must bind this handle.
      * @param description Human-readable description of the action.
      * @param intent Factory producing the intent to dispatch on activation.
@@ -301,8 +468,11 @@ open class BlokContract {
      */
     protected fun <I : Any> action(
         id: String,
-        enabled: Signal<Boolean>? = null,
+        guard: Computed<SimulationVerdict>? = null,
+        additionalEnabled: Signal<Boolean>? = null,
         pending: Signal<Boolean>? = null,
+        showGuardHint: Boolean = true,
+        autoGuard: Boolean = true,
         required: Boolean = true,
         description: String = "",
         intent: () -> I,
@@ -310,8 +480,11 @@ open class BlokContract {
         ActionHandle(
             id = HandleId(id),
             intent = intent,
-            enabled = enabled,
+            guard = guard,
+            additionalEnabled = additionalEnabled,
             pending = pending,
+            showGuardHint = showGuardHint,
+            autoGuard = autoGuard,
             required = required,
             description = description,
         ),
@@ -490,7 +663,7 @@ open class BlokContract {
      * @param keyOf Function extracting a stable unique key for each item.
      * @param required Whether every projection must bind this handle.
      * @param description Human-readable description of the list.
-     * @param itemContract Factory constructing the nested [ItemC] contract for each item.
+     * @param itemContract Factory constructing the reactive nested [ItemC] contract for each item key and [Signal].
      * @return The registered [ListHandle].
      */
     protected fun <T, ItemC : BlokContract> list(
@@ -499,7 +672,7 @@ open class BlokContract {
         keyOf: (T) -> String,
         required: Boolean = true,
         description: String = "",
-        itemContract: (T) -> ItemC,
+        itemContract: (key: String, item: Signal<T>) -> ItemC,
     ): ListHandle<T, ItemC> = register(
         ListHandle(
             id = HandleId(id),

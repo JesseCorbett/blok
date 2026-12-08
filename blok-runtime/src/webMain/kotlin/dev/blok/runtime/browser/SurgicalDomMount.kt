@@ -983,6 +983,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             dev.blok.style.SurfaceTone.Surface1 -> Triple("var(--blok-surface-1)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
             dev.blok.style.SurfaceTone.Surface2 -> Triple("var(--blok-surface-2)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
             dev.blok.style.SurfaceTone.Elevated -> Triple("var(--blok-elevated)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
+            dev.blok.style.SurfaceTone.BrandSolid -> Triple("var(--blok-brand-solid-surface)", "var(--blok-brand-solid-ink)", "var(--blok-brand-solid-surface)")
             else -> Triple("var(--blok-tone-$key-surface)", "var(--blok-tone-$key-ink)", "var(--blok-tone-$key-border)")
         }
         el.setAttribute("data-blok-surface", key)
@@ -1044,6 +1045,64 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         }
     }
 
+    /**
+     * Updates a button or action trigger's disabled state using accessible `aria-disabled="true"`
+     * without setting native `disabled`, keeping the control keyboard-focusable so users can
+     * inspect or click to hear the blocked invariant reason via `blok-live-polite`.
+     */
+    private fun updateButtonAriaDisabled(el: Element, isDisabled: Boolean) {
+        if (el is HTMLButtonElement) {
+            el.disabled = false
+        }
+        el.removeAttribute("disabled")
+        if (isDisabled) {
+            el.setAttribute("aria-disabled", "true")
+        } else {
+            el.removeAttribute("aria-disabled")
+        }
+    }
+
+    private fun applyGuardVerdictAttributes(
+        el: Element,
+        verdict: SimulationVerdict,
+        hintEl: HTMLElement?,
+    ) {
+        el.setAttribute("data-blok-guard-status", if (verdict.isAllowed) "allowed" else "blocked")
+        when (verdict) {
+            is SimulationVerdict.Blocked -> {
+                el.setAttribute("aria-description", verdict.primaryReason)
+                el.setAttribute("title", verdict.primaryReason)
+                el.removeAttribute("data-blok-impact")
+                hintEl?.let {
+                    it.setAttribute("data-blocked", "true")
+                    it.textContent = verdict.primaryReason
+                    it.hidden = false
+                }
+            }
+            is SimulationVerdict.Allowed -> {
+                el.removeAttribute("aria-description")
+                el.removeAttribute("title")
+                el.setAttribute("data-blok-impact", verdict.summary)
+                hintEl?.let {
+                    it.setAttribute("data-blocked", "false")
+                    it.textContent = ""
+                    it.hidden = true
+                }
+            }
+        }
+    }
+
+    private fun announceBlockedAction(
+        el: Element,
+        guard: dev.blok.chronicle.Computed<SimulationVerdict>?,
+    ) {
+        val reason = el.getAttribute("aria-description")?.takeIf { it.isNotBlank() }
+            ?: (guard?.let { g -> chronicle.readNow { g.value } } as? SimulationVerdict.Blocked)?.primaryReason
+        if (!reason.isNullOrBlank()) {
+            announce("Action blocked: $reason", assertive = false)
+        }
+    }
+
     private fun mountPrimitiveElement(
         node: PrimitiveElementNode,
         scopeHandles: HandleScope,
@@ -1086,7 +1145,27 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                 el.appendChild(mountNode(child, scopeHandles))
             }
         }
-        bindPrimitiveElement(el, textTargetNode, node, scopeHandles)
+        if (lowerTag == "button" && node.guard != null && node.showGuardHint) {
+            val wrap = document.createElement("span") as HTMLElement
+            wrap.className = "blok-action-wrap"
+            wrap.setAttribute("data-blok-guard-wrap", node.id.value)
+            val wrapDom = wrap.asDomElement()
+            dom.setStyleProperty(wrapDom, "display", "inline-flex")
+            dom.setStyleProperty(wrapDom, "flex-direction", "column")
+            dom.setStyleProperty(wrapDom, "gap", "var(--blok-space-1, 0.25rem)")
+            dom.setStyleProperty(wrapDom, "align-items", "flex-start")
+            dom.setStyleProperty(wrapDom, "min-inline-size", "0")
+            val hintEl = (document.createElement("span") as HTMLElement).apply {
+                className = "blok-guard-hint"
+                setAttribute("data-blok-guard-for", node.id.value)
+                hidden = true
+            }
+            wrap.appendChild(el)
+            wrap.appendChild(hintEl)
+            bindPrimitiveElement(el, textTargetNode, hintEl, node, scopeHandles)
+            return wrap
+        }
+        bindPrimitiveElement(el, textTargetNode, null, node, scopeHandles)
         return el
     }
 
@@ -1108,7 +1187,19 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         } else {
             null
         }
-        bindPrimitiveElement(el, textTargetNode, node, scopeHandles)
+        val hintEl: HTMLElement? = if (lowerTag == "button" && node.guard != null && node.showGuardHint) {
+            val escapedId = node.id.value.replace("\\", "\\\\").replace("\"", "\\\"")
+            (el.parentElement?.querySelector("[data-blok-guard-for=\"$escapedId\"]") as? HTMLElement)
+                ?: (document.createElement("span") as HTMLElement).also { created ->
+                    created.className = "blok-guard-hint"
+                    created.setAttribute("data-blok-guard-for", node.id.value)
+                    created.hidden = true
+                    el.parentNode?.insertBefore(created, el.nextSibling)
+                }
+        } else {
+            null
+        }
+        bindPrimitiveElement(el, textTargetNode, hintEl, node, scopeHandles)
         if (!isVoid) {
             for (child in node.children) {
                 hydrateOrMountInto(child, nodeIndex, el, scopeHandles)
@@ -1119,12 +1210,14 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     private fun bindPrimitiveElement(
         el: Element,
         textTargetNode: Node?,
+        hintEl: HTMLElement?,
         node: PrimitiveElementNode,
         scopeHandles: HandleScope,
     ) {
         val domEl = el.asDomElement()
         val lowerTag = node.tag.trim().lowercase()
         val isVoid = lowerTag in VOID_HTML_TAGS
+        val isButton = lowerTag == "button"
         val isDialog = lowerTag == "dialog"
         val isDetails = lowerTag == "details"
 
@@ -1181,14 +1274,14 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                 val explicitDisabled = node.disabled?.value == true
                 val verdict = node.guard?.value
                 val guardBlocked = verdict != null && !verdict.isAllowed
-                updateElementDisabled(el, explicitDisabled || guardBlocked)
+                val isDisabled = explicitDisabled || guardBlocked
+                if (isButton) {
+                    updateButtonAriaDisabled(el, isDisabled)
+                } else {
+                    updateElementDisabled(el, isDisabled)
+                }
                 if (verdict != null) {
-                    el.setAttribute("data-blok-guard-status", if (verdict.isAllowed) "allowed" else "blocked")
-                    if (verdict is SimulationVerdict.Blocked) {
-                        el.setAttribute("title", verdict.primaryReason)
-                    } else {
-                        el.removeAttribute("title")
-                    }
+                    applyGuardVerdictAttributes(el, verdict, hintEl)
                 }
             }
         }
@@ -1209,6 +1302,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         node.onClick?.let { onClick ->
             addManagedListener(el, "click", scopeHandles) {
                 if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") == "true") {
+                    announceBlockedAction(el, node.guard)
                     return@addManagedListener
                 }
                 dispatchCallbackResult(onClick())
@@ -1436,15 +1530,43 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                         }
                     }
                     is RawHtmlBinding.ActionBinding -> {
-                        binding.enabled?.let { enSig ->
+                        val rawGuardHintEl: HTMLElement? = if (binding.showGuardHint && binding.guard != null) {
+                            val hintFor = "${node.id.value}.${binding.slotKey}"
+                            val escapedFor = hintFor.replace("\\", "\\\\").replace("\"", "\\\"")
+                            val existing = target.parentElement?.querySelector("[data-blok-guard-for=\"$escapedFor\"]") as? HTMLElement
+                            existing ?: (document.createElement("span") as HTMLElement).also { created ->
+                                created.className = "blok-guard-hint"
+                                created.setAttribute("data-blok-guard-for", hintFor)
+                                created.hidden = true
+                                target.parentNode?.insertBefore(created, target.nextSibling)
+                                scopeHandles.onDispose {
+                                    created.parentNode?.removeChild(created)
+                                }
+                            }
+                        } else {
+                            null
+                        }
+                        if (binding.guard != null || binding.enabled != null || binding.pending != null) {
                             scopeHandles += chronicle.subscribeBinding(
                                 nextBindingId("raw.act.en.${node.id.value}.$idx.${binding.slotKey}"),
                             ) {
-                                updateElementDisabled(target, !enSig.value)
+                                val verdict = binding.guard?.value
+                                val extraDisabled = binding.enabled?.value == false
+                                val isPending = binding.pending?.value == true
+                                val guardBlocked = verdict != null && !verdict.isAllowed
+                                updateButtonAriaDisabled(target, guardBlocked || extraDisabled || isPending)
+                                if (binding.pending != null) {
+                                    if (isPending) target.setAttribute("aria-busy", "true")
+                                    else target.removeAttribute("aria-busy")
+                                }
+                                if (verdict != null) {
+                                    applyGuardVerdictAttributes(target, verdict, rawGuardHintEl)
+                                }
                             }
                         }
                         addManagedListener(target, "click", scopeHandles) {
                             if (target.hasAttribute("disabled") || target.getAttribute("aria-disabled") == "true") {
+                                announceBlockedAction(target, binding.guard)
                                 return@addManagedListener
                             }
                             dispatchCallbackResult(binding.onTrigger())

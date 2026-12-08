@@ -4,8 +4,11 @@ package dev.blok.spec
 
 import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.contract.BlokContract
+import dev.blok.contract.HandleId
 import dev.blok.contract.ProjectionId
 import dev.blok.style.ApcaContrastTier
 import dev.blok.style.ContrastAuditEntry
@@ -18,7 +21,9 @@ import dev.blok.topology.ConditionalNode
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.KeyedListNode
 import dev.blok.topology.KeyboardModel
+import dev.blok.topology.MountedContractScope
 import dev.blok.topology.PrimitiveElementNode
+import dev.blok.topology.RawHtmlBinding
 import dev.blok.topology.RawHtmlNode
 import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SemanticNode
@@ -317,7 +322,8 @@ object SemanticAuditor {
      * - `visual.oklch-contrast` & `primitive.contrast` — WCAG token contrast ratios and font-size-aware
      *   APCA thresholds (`|Lc| >= 75` primary body/caption, `>= 60` secondary/UI/h3–h6, `>= 45` h1–h2, `>= 30` non-text).
      * - `primitive.a11y-label` & `primitive.img-alt` — non-blank interactive labels and valid `<img>` alt attributes.
-     * - `contract.unbound` & `contract.duplicate` — bijective binding of all [dev.blok.contract.BlokContract] handles.
+     * - `contract.unbound`, `contract.duplicate`, & `contract.unregistered-interactive` — strict
+     *   bijective binding across root, keyed item (`ItemC`), and mounted SubBlok [BlokContract]s.
      *
      * @param root The Semantic IR [DocumentRootNode] to verify.
      * @param chronicle The [Chronicle] providing reactive signal state.
@@ -484,6 +490,57 @@ object SemanticAuditor {
             }
         }
 
+        fun auditContractBindings(
+            contract: BlokContract,
+            boundHandles: Map<HandleId, List<NodeId>>,
+            scopeLabel: String,
+        ) {
+            for ((handleId, handle) in contract.handles) {
+                val bindings = boundHandles[handleId].orEmpty()
+                if (handle.required && bindings.isEmpty()) {
+                    violations.add(
+                        AuditViolation(
+                            ruleId = "contract.unbound",
+                            nodeId = handleId.value,
+                            message = "Required contract handle '${handleId.value}' is not bound in scope '$scopeLabel'.",
+                            severity = AuditSeverity.Error,
+                        ),
+                    )
+                }
+                if (!handle.allowMultipleBindings && bindings.size > 1) {
+                    violations.add(
+                        AuditViolation(
+                            ruleId = "contract.duplicate",
+                            nodeId = handleId.value,
+                            message = "Contract handle '${handleId.value}' does not allow multiple bindings, but was bound ${bindings.size} times (${bindings.joinToString { it.value }}) in scope '$scopeLabel'.",
+                            severity = AuditSeverity.Error,
+                        ),
+                    )
+                }
+            }
+        }
+
+        fun indexMountedScopes(scopes: List<MountedContractScope>): Map<NodeId, MountedContractScope> {
+            val map = linkedMapOf<NodeId, MountedContractScope>()
+            for (scope in scopes) {
+                for (rootId in scope.rootNodeIds) {
+                    map[rootId] = scope
+                }
+            }
+            return map
+        }
+
+        fun auditMountedScopesRecursive(scopes: List<MountedContractScope>, projectionName: String) {
+            for (mounted in scopes) {
+                auditContractBindings(
+                    contract = mounted.contract,
+                    boundHandles = mounted.boundHandles,
+                    scopeLabel = "$projectionName:${mounted.scopeId}",
+                )
+                auditMountedScopesRecursive(mounted.nestedScopes, projectionName)
+            }
+        }
+
         chronicle.readNow {
             fun resolveContrastTier(node: PrimitiveElementNode): ApcaContrastTier {
                 node.contrastTier?.let { return it }
@@ -535,12 +592,32 @@ object SemanticAuditor {
                 }
             }
 
-            fun auditRawNode(node: SemanticNode) {
+            fun auditRawNode(
+                node: SemanticNode,
+                activeContract: BlokContract?,
+                mountedByRootId: Map<NodeId, MountedContractScope>,
+            ) {
+                val matchedScope = mountedByRootId[node.id]
+                val effectiveContract = matchedScope?.contract ?: activeContract
+                val effectiveMounted = if (matchedScope != null) {
+                    indexMountedScopes(matchedScope.nestedScopes)
+                } else {
+                    mountedByRootId
+                }
+
                 when (node) {
-                    is DocumentRootNode -> node.children.forEach { auditRawNode(it) }
+                    is DocumentRootNode -> {
+                        val docContract = node.contract ?: effectiveContract
+                        val docMounted = if (node.mountedContractScopes.isNotEmpty()) {
+                            indexMountedScopes(node.mountedContractScopes)
+                        } else {
+                            effectiveMounted
+                        }
+                        node.children.forEach { auditRawNode(it, docContract, docMounted) }
+                    }
                     is ConditionalNode -> {
                         if (node.condition.value) {
-                            node.content.forEach { auditRawNode(it) }
+                            node.content.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
                         }
                     }
                     is KeyedListNode<*> -> {
@@ -548,12 +625,37 @@ object SemanticAuditor {
                         val typed = node as KeyedListNode<Any?>
                         for (item in typed.items.value) {
                             val key = typed.keyOf(item)
-                            auditRawNode(typed.renderItem(key, dev.blok.chronicle.constSignal(item)))
+                            val itemAudit = typed.itemContractAudit?.invoke(key, dev.blok.chronicle.constSignal(item))
+                            if (itemAudit != null) {
+                                auditContractBindings(
+                                    contract = itemAudit.itemContract,
+                                    boundHandles = itemAudit.boundHandles,
+                                    scopeLabel = "${root.projectionId.value}:${node.id.value}[$key]",
+                                )
+                                auditMountedScopesRecursive(itemAudit.mountedScopes, root.projectionId.value)
+                                auditRawNode(
+                                    node = itemAudit.rootNode,
+                                    activeContract = itemAudit.itemContract,
+                                    mountedByRootId = indexMountedScopes(itemAudit.mountedScopes),
+                                )
+                            } else {
+                                auditRawNode(
+                                    node = typed.renderItem(key, dev.blok.chronicle.constSignal(item)),
+                                    activeContract = effectiveContract,
+                                    mountedByRootId = effectiveMounted,
+                                )
+                            }
                         }
                     }
-                    is SemanticIslandNode<*> -> node.children.forEach { auditRawNode(it) }
+                    is SemanticIslandNode<*> -> {
+                        node.children.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
+                    }
                     is PrimitiveElementNode -> {
-                        if (isPrimitiveInteractive(node)) {
+                        val lowerTag = node.tag.lowercase()
+                        val isPureDisclosureChrome = lowerTag in setOf("details", "summary") &&
+                            node.onClick == null && node.onInput == null && node.onChange == null && node.onClose == null
+                        val primitiveInteractive = isPrimitiveInteractive(node)
+                        if (primitiveInteractive) {
                             interactiveNodes++
                             if (resolvePrimitiveAccessibleName(node).isNullOrBlank()) {
                                 violations.add(
@@ -561,6 +663,28 @@ object SemanticAuditor {
                                         ruleId = "primitive.a11y-label",
                                         nodeId = node.id.value,
                                         message = "Interactive primitive <${node.tag}> '${node.id.value}' must have non-blank text or accessible label.",
+                                        severity = AuditSeverity.Error,
+                                    ),
+                                )
+                            }
+                        }
+                        if (effectiveContract != null && !isPureDisclosureChrome && (primitiveInteractive || node.onClose != null)) {
+                            val boundId = node.boundHandleId
+                            if (boundId == null) {
+                                violations.add(
+                                    AuditViolation(
+                                        ruleId = "contract.unregistered-interactive",
+                                        nodeId = node.id.value,
+                                        message = "Interactive primitive <${node.tag}> '${node.id.value}' must bind a registered ContractHandle on the active BlokContract.",
+                                        severity = AuditSeverity.Error,
+                                    ),
+                                )
+                            } else if (boundId !in effectiveContract.handles) {
+                                violations.add(
+                                    AuditViolation(
+                                        ruleId = "contract.unregistered-interactive",
+                                        nodeId = node.id.value,
+                                        message = "Interactive primitive <${node.tag}> '${node.id.value}' references handle '${boundId.value}' which is not registered on the active BlokContract.",
                                         severity = AuditSeverity.Error,
                                     ),
                                 )
@@ -587,47 +711,62 @@ object SemanticAuditor {
                             }
                         }
                         checkSurfaceContrast(node.id.value, node.surfaceContext, resolveContrastTier(node))
-                        node.children.forEach { auditRawNode(it) }
+                        node.children.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
                     }
                     is SvgNode -> {
                         checkSurfaceContrast(node.id.value, node.surfaceContext, ApcaContrastTier.NonText)
-                        node.children.forEach { auditRawNode(it) }
+                        node.children.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
                     }
                     is RawHtmlNode -> {
+                        if (effectiveContract != null) {
+                            for (binding in node.bindings) {
+                                val interactiveBinding: Pair<String, HandleId?>? = when (binding) {
+                                    is RawHtmlBinding.ActionBinding -> "ActionBinding" to binding.handleId
+                                    is RawHtmlBinding.InputBinding -> "InputBinding" to binding.handleId
+                                    is RawHtmlBinding.ChoiceBinding<*> -> "ChoiceBinding" to binding.handleId
+                                    else -> null
+                                }
+                                if (interactiveBinding != null) {
+                                    val (kind, handleId) = interactiveBinding
+                                    if (handleId == null) {
+                                        violations.add(
+                                            AuditViolation(
+                                                ruleId = "contract.unregistered-interactive",
+                                                nodeId = "${node.id.value}#${binding.slotKey}",
+                                                message = "Interactive $kind on slot '${binding.slotKey}' inside RawHtmlNode '${node.id.value}' must bind a registered ContractHandle.",
+                                                severity = AuditSeverity.Error,
+                                            ),
+                                        )
+                                    } else if (handleId !in effectiveContract.handles) {
+                                        violations.add(
+                                            AuditViolation(
+                                                ruleId = "contract.unregistered-interactive",
+                                                nodeId = "${node.id.value}#${binding.slotKey}",
+                                                message = "Interactive $kind on slot '${binding.slotKey}' inside RawHtmlNode '${node.id.value}' references unregistered handle '${handleId.value}'.",
+                                                severity = AuditSeverity.Error,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         checkSurfaceContrast(node.id.value, node.surfaceContext, ApcaContrastTier.NonText)
-                        node.children.forEach { auditRawNode(it) }
+                        node.children.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
                     }
                 }
             }
 
-            auditRawNode(root)
+            auditRawNode(
+                node = root,
+                activeContract = root.contract,
+                mountedByRootId = indexMountedScopes(root.mountedContractScopes),
+            )
         }
 
         root.contract?.let { contract ->
-            for ((handleId, handle) in contract.handles) {
-                val bindings = root.boundHandles[handleId].orEmpty()
-                if (handle.required && bindings.isEmpty()) {
-                    violations.add(
-                        AuditViolation(
-                            ruleId = "contract.unbound",
-                            nodeId = handleId.value,
-                            message = "Required contract handle '${handleId.value}' is not bound in projection '${root.projectionId.value}'.",
-                            severity = AuditSeverity.Error,
-                        ),
-                    )
-                }
-                if (!handle.allowMultipleBindings && bindings.size > 1) {
-                    violations.add(
-                        AuditViolation(
-                            ruleId = "contract.duplicate",
-                            nodeId = handleId.value,
-                            message = "Contract handle '${handleId.value}' does not allow multiple bindings, but was bound ${bindings.size} times (${bindings.joinToString { it.value }}).",
-                            severity = AuditSeverity.Error,
-                        ),
-                    )
-                }
-            }
+            auditContractBindings(contract, root.boundHandles, root.projectionId.value)
         }
+        auditMountedScopesRecursive(root.mountedContractScopes, root.projectionId.value)
 
         return SemanticAuditReport(
             passed = violations.isEmpty(),

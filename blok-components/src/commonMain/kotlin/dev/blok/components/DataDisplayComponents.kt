@@ -2,6 +2,7 @@ package dev.blok.components
 
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.map
 import dev.blok.contract.HandleId
 import dev.blok.contract.ListHandle
 import dev.blok.primitives.ScrollAxis
@@ -382,7 +383,7 @@ fun <T> TopologyScope.dataTable(
         id = HandleId("$id.rows"),
         items = items,
         keyOf = keyOf,
-        itemContract = { EmptyRowContract },
+        itemContract = { _, _ -> EmptyRowContract },
         required = false,
         description = "$caption rows",
     )
@@ -418,8 +419,7 @@ fun <T> TopologyScope.dataTable(
                 id = "$id.rows",
                 handle = rowListHandle,
                 emptyText = emptyText,
-            ) { item, _ ->
-                val rowKey = keyOf(item)
+            ) { rowKey, itemSignal, _ ->
                 surface(
                     id = "$id.row.$rowKey",
                     tone = SurfaceTone.Surface1,
@@ -437,7 +437,7 @@ fun <T> TopologyScope.dataTable(
                         for (col in columns) {
                             text(
                                 id = "$id.row.$rowKey.${col.key}",
-                                content = col.cellText(item),
+                                content = itemSignal.map { col.cellText(it) },
                                 tone = TextTone.Primary,
                                 emphasis = TextEmphasis.Body,
                                 tag = "span",

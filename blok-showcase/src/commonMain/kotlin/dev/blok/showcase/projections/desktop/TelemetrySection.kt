@@ -11,6 +11,7 @@ import dev.blok.components.statStrip
 import dev.blok.html.rawHtml
 import dev.blok.primitives.ButtonVariant
 import dev.blok.primitives.TextTone
+import dev.blok.primitives.button
 import dev.blok.primitives.codeBlock
 import dev.blok.primitives.column
 import dev.blok.primitives.containerBox
@@ -21,7 +22,6 @@ import dev.blok.primitives.surface
 import dev.blok.primitives.svg
 import dev.blok.primitives.text
 import dev.blok.showcase.contract.AegisContract
-import dev.blok.showcase.model.AegisIntent
 import dev.blok.showcase.state.AegisStore
 import dev.blok.style.FlexAlign
 import dev.blok.style.Percent
@@ -259,24 +259,27 @@ internal fun TopologyScope.buildTelemetrySection(
                         content = "Token Ceiling Presets (SimulatedGuard auto-blocks ceilings below active allocation):",
                         tone = TextTone.Secondary,
                     )
-                    guardedButton(
+                    button(
                         id = "action.cap-60k",
-                        label = constSignal("Cap 60k"),
+                        handle = contract.capBudget60k,
+                        label = "Cap 60k",
                         accessibleLabel = constSignal("Set cluster token Cap 60k"),
                         variant = ButtonVariant.Secondary,
-                    ) { AegisIntent.SetTokenBudgetCap(60_000) }
-                    guardedButton(
+                    )
+                    button(
                         id = "action.cap-100k",
-                        label = constSignal("Cap 100k"),
+                        handle = contract.capBudget100k,
+                        label = "Cap 100k",
                         accessibleLabel = constSignal("Set cluster token Cap 100k"),
                         variant = ButtonVariant.Primary,
-                    ) { AegisIntent.SetTokenBudgetCap(100_000) }
-                    guardedButton(
+                    )
+                    button(
                         id = "action.cap-140k",
-                        label = constSignal("Cap 140k"),
+                        handle = contract.capBudget140k,
+                        label = "Cap 140k",
                         accessibleLabel = constSignal("Set cluster token Cap 140k"),
                         variant = ButtonVariant.Secondary,
-                    ) { AegisIntent.SetTokenBudgetCap(140_000) }
+                    )
                 }
             }
 

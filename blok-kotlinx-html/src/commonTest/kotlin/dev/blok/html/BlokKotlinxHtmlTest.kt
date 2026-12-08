@@ -4,7 +4,9 @@ package dev.blok.html
 
 import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.SimulationVerdict
 import dev.blok.chronicle.constSignal
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.BlokContract
@@ -16,7 +18,9 @@ import dev.blok.contract.ProjectionId
 import dev.blok.contract.RangeFieldHandle
 import dev.blok.contract.ReadoutHandle
 import dev.blok.contract.TextFieldHandle
+import dev.blok.spec.BlokDefinition
 import dev.blok.spec.BlokStore
+import dev.blok.spec.IntentCodec
 import dev.blok.spec.SemanticAuditor
 import dev.blok.style.Oklch
 import dev.blok.style.SpaceToken
@@ -58,7 +62,11 @@ private class HtmlTestStore(chronicle: Chronicle) : BlokStore(chronicle, "html-t
 }
 
 private class HtmlTestContract(store: HtmlTestStore) : BlokContract() {
-    val deploy = action<HtmlTestIntent>("deploy", enabled = store.canDeploy, description = "Deploy service") {
+    val deploy = action<HtmlTestIntent>(
+        id = "deploy",
+        additionalEnabled = store.canDeploy,
+        description = "Deploy service",
+    ) {
         HtmlTestIntent.Deploy
     }
     val serviceInput = textField<HtmlTestIntent>("serviceName", store.serviceName, description = "Service name") {
@@ -346,11 +354,95 @@ class BlokKotlinxHtmlTest {
         assertTrue(after.contains("value=\"edge-router\""))
         assertTrue(after.contains("value=\"8\""))
         assertTrue(after.contains("data-blok-choice-key=\"prod\"") && after.contains("aria-pressed=\"true\""))
-        assertTrue(after.contains("disabled=\"disabled\""))
+        assertTrue(after.contains("aria-disabled=\"true\""), "Expected aria-disabled=true on disabled action: $after")
+        assertFalse(after.contains("disabled=\"disabled\""), "Action button must use aria-disabled, not native disabled: $after")
 
         // Toggle active back to true and verify class re-appears
         chronicle.transact("reactivate") { store.active.set(true) }
         val reactivated = chronicle.readNow { renderer() }
         assertTrue(reactivated.contains("class=\"is-active\""), "Expected is-active restored: $reactivated")
+    }
+
+    @Test
+    fun bindActionConsumesAutoDerivedSimulatedGuardWithAriaDisabledAndImpactAttrs() {
+        val codec = object : IntentCodec<HtmlTestIntent> {
+            override fun intentName(intent: HtmlTestIntent): String = intent::class.simpleName ?: "Intent"
+            override fun encodePayload(intent: HtmlTestIntent): String = "{}"
+            override fun decode(intentName: String, payloadJson: String): HtmlTestIntent = HtmlTestIntent.Deploy
+        }
+        val def = BlokDefinition<HtmlTestStore, HtmlTestIntent, Unit>(
+            id = "blok.html.guard.test",
+            description = "bindAction SimulatedGuard verification",
+            theme = ThemeSpec.synthesize(),
+            intentCodec = codec,
+            createStore = { HtmlTestStore(it) },
+            intentDescriptors = emptyList(),
+            registerInvariants = { chronicle, store ->
+                chronicle.registerInvariant("replicas.min-5", "Need >= 5 replicas before deploy") {
+                    if (!store.active.value && store.replicas.value < 5) {
+                        InvariantVerdict.Fail("Need at least 5 replicas to deploy")
+                    } else {
+                        InvariantVerdict.Pass
+                    }
+                }
+            },
+            transition = { store, intent ->
+                when (intent) {
+                    HtmlTestIntent.Deploy -> store.active.set(false)
+                    is HtmlTestIntent.Rename -> store.serviceName.set(intent.name)
+                    is HtmlTestIntent.SetReplicas -> store.replicas.set(intent.count)
+                    is HtmlTestIntent.SetEnv -> store.env.set(intent.env)
+                }
+                emptyList()
+            },
+            titleSignal = { constSignal("HTML Guard") },
+            themeModeSignal = { constSignal(ThemeMode.Dark) },
+            contractFactory = { HtmlTestContract(it) },
+            projections = mapOf(
+                ProjectionId.Default to { _ ->
+                    val c = contract as HtmlTestContract
+                    rawHtml("guarded.panel") {
+                        button {
+                            bindAction(c.deploy)
+                            +"Deploy"
+                        }
+                        input { bindInput(c.serviceInput) }
+                        input { bindRange(c.replicasRange) }
+                        div { bindChoice(c.envChoice) }
+                    }
+                },
+            ),
+        )
+
+        val instance = def.instantiate()
+        val rawNode = instance.document.children.single() as RawHtmlNode
+        val html = rawNode.html
+        val actionBinding = rawNode.bindings.filterIsInstance<RawHtmlBinding.ActionBinding>().single()
+
+        // Blocked initially (replicas=3 < 5): uses aria-disabled="true" (NOT native disabled) + aria-description
+        assertTrue(html.contains("aria-disabled=\"true\""), "Expected aria-disabled=true in $html")
+        assertFalse(html.contains("disabled=\"disabled\""), "Must NOT emit native disabled on guarded action button: $html")
+        assertTrue(html.contains("aria-description=\"[replicas.min-5]"), "Expected aria-description reason in $html")
+        assertTrue(html.contains("data-blok-guard-status=\"blocked\""), "Expected blocked guard status in $html")
+        assertTrue(html.contains("data-blok-guard-hint=\"true\""), "Expected guard hint marker in $html")
+        assertNotNull(actionBinding.guard)
+        assertTrue(instance.chronicle.readNow { actionBinding.guard!!.value } is SimulationVerdict.Blocked)
+        assertFalse(instance.chronicle.readNow { actionBinding.enabled!!.value })
+
+        // Raising replicas to 5 unlocks the guard reactively and surfaces data-blok-impact on SSR re-render too
+        instance.dispatch(HtmlTestIntent.SetReplicas(5))
+        assertTrue(instance.chronicle.readNow { actionBinding.guard!!.value } is SimulationVerdict.Allowed)
+        assertTrue(instance.chronicle.readNow { actionBinding.enabled!!.value })
+
+        val rerenderedHtml = instance.chronicle.readNow { assertNotNull(rawNode.renderHtml)() }
+        assertFalse(rerenderedHtml.contains("aria-disabled=\"true\""), "Expected unlocked action via renderHtml: $rerenderedHtml")
+        assertTrue(rerenderedHtml.contains("data-blok-guard-status=\"allowed\""), "Expected allowed status via renderHtml: $rerenderedHtml")
+        assertTrue(rerenderedHtml.contains("data-blok-impact="), "Expected data-blok-impact via renderHtml: $rerenderedHtml")
+
+        val unlockedDoc = instance.buildDocument()
+        val unlockedHtml = (unlockedDoc.children.single() as RawHtmlNode).html
+        assertFalse(unlockedHtml.contains("aria-disabled=\"true\""), "Expected unlocked action button: $unlockedHtml")
+        assertTrue(unlockedHtml.contains("data-blok-guard-status=\"allowed\""), "Expected allowed guard status: $unlockedHtml")
+        assertTrue(unlockedHtml.contains("data-blok-impact="), "Expected data-blok-impact on allowed button: $unlockedHtml")
     }
 }

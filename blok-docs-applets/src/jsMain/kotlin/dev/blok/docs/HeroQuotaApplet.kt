@@ -164,6 +164,8 @@ class QuotaContract(store: QuotaStore) : BlokContract() {
     )
     val testOvercommit: ActionHandle<QuotaIntent> = action<QuotaIntent>(
         id = "quota.test.overcommit",
+        autoGuard = false,
+        showGuardHint = false,
         description = "Attempt invalid 115% allocation to demonstrate DomainInvariant rollback",
         intent = { QuotaIntent.TestOvercommit },
     )

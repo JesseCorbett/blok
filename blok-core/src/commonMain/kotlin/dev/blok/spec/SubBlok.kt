@@ -6,9 +6,12 @@ import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.Computed
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.contract.BlokContract
 import dev.blok.topology.ConditionalNode
 import dev.blok.topology.IntentGuardFactory
+import dev.blok.topology.KeyedItemAuditResult
 import dev.blok.topology.KeyedListNode
+import dev.blok.topology.MountedContractScope
 import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.RawHtmlBinding
 import dev.blok.topology.RawHtmlNode
@@ -31,6 +34,9 @@ import dev.blok.topology.TopologyScope
  * @property registerInvariants Optional callback registering child domain invariants on the parent [Chronicle].
  * @property liftIntent Pure embedding mapping each [ChildIntent] into a [ParentIntent].
  * @property build Topology builder rendering the sub-blok's UI inside a scoped [TopologyScope].
+ * @property contractFactory Optional factory constructing a scoped [BlokContract] for this sub-blok;
+ *   when supplied, the contract receives the lifted [IntentGuardFactory] and is audited independently
+ *   by [SemanticAuditor].
  */
 data class SubBlokSpec<ParentStore, ParentIntent : Any, ChildStore, ChildIntent : Any, ChildEffect : Any>(
     val namespace: String,
@@ -38,6 +44,7 @@ data class SubBlokSpec<ParentStore, ParentIntent : Any, ChildStore, ChildIntent 
     val registerInvariants: (Chronicle, ChildStore) -> Unit = { _, _ -> },
     val liftIntent: (ChildIntent) -> ParentIntent,
     val build: TopologyScope.(ChildStore) -> Unit,
+    val contractFactory: ((ChildStore) -> BlokContract)? = null,
 )
 
 /**
@@ -61,11 +68,13 @@ fun <ParentStore, ParentIntent : Any, ChildStore, ChildIntent : Any, ChildEffect
     ): ChildStore {
         val childStore = spec.createChildStore(chronicle, spec.namespace)
         spec.registerInvariants(chronicle, childStore)
+        val childContract = spec.contractFactory?.invoke(childStore)
         mountSubBlok(
             chronicle = chronicle,
             namespace = spec.namespace,
             childStore = childStore,
             liftIntent = spec.liftIntent,
+            childContract = childContract,
             build = spec.build,
         )
         return childStore
@@ -75,9 +84,10 @@ fun <ParentStore, ParentIntent : Any, ChildStore, ChildIntent : Any, ChildEffect
  * Fractal sub-blok composition primitive on [TopologyScope].
  *
  * Wraps the parent [IntentGuardFactory] so child simulated guards dry-run lifted parent intents
- * in [Chronicle.dryRun], forwards contract handle bindings to the enclosing scope, and lifts
- * every emitted interactive [SemanticNode] into [ParentIntent] so `SurgicalDomMount`,
- * `HtmlRenderer`, and [SemanticAuditor] operate seamlessly.
+ * in [Chronicle.dryRun], attaches the lifted guard factory to [childContract] when supplied,
+ * forwards or scopes contract handle bindings for [SemanticAuditor], and lifts every emitted
+ * interactive [SemanticNode] into [ParentIntent] so `SurgicalDomMount`, `HtmlRenderer`, and
+ * [SemanticAuditor] operate seamlessly.
  *
  * @param ParentIntent The parent blok's intent hierarchy.
  * @param ChildStore The already-instantiated sub-blok store.
@@ -86,6 +96,9 @@ fun <ParentStore, ParentIntent : Any, ChildStore, ChildIntent : Any, ChildEffect
  * @param namespace Namespace prefix applied to child scope and simulated-guard IDs.
  * @param childStore Pre-instantiated sub-blok store passed to [build].
  * @param liftIntent Pure embedding mapping each [ChildIntent] into a [ParentIntent].
+ * @param childContract Optional scoped [BlokContract] owned by this sub-blok. When non-null, its
+ *   action handles receive auto-derived lifted guards and [SemanticAuditor] verifies bijection
+ *   against [childContract] rather than the parent contract.
  * @param build Topology builder emitting the sub-blok's UI nodes.
  */
 @Suppress("UNCHECKED_CAST")
@@ -95,6 +108,7 @@ fun <ParentIntent : Any, ChildStore, ChildIntent : Any>
         namespace: String,
         childStore: ChildStore,
         liftIntent: (ChildIntent) -> ParentIntent,
+        childContract: BlokContract? = null,
         build: TopologyScope.(ChildStore) -> Unit,
     ) {
         val parentGuardFactory = this.guardFactory as? IntentGuardFactory<ParentIntent>
@@ -117,10 +131,14 @@ fun <ParentIntent : Any, ChildStore, ChildIntent : Any>
             }
         }
 
+        if (childContract != null && childGuardFactory != null) {
+            childContract.attachGuardFactory(childGuardFactory, idPrefix = namespace)
+        }
+
         val childScope = TopologyScope(
             id = if (namespace.isNotBlank()) "$id.$namespace" else "$id.subblok",
             theme = this.theme,
-            contract = this.contract,
+            contract = childContract ?: this.contract,
             projectionId = this.projectionId,
             title = this.title,
             themeMode = this.themeMode,
@@ -129,13 +147,68 @@ fun <ParentIntent : Any, ChildStore, ChildIntent : Any>
         )
         childScope.build(childStore)
 
-        for ((handleId, nodeIds) in childScope.boundHandlesSnapshot()) {
-            for (nodeId in nodeIds) {
-                this.recordBoundHandle(handleId, nodeId)
+        val liftedChildren = childScope.buildDocument().children.map { liftSemanticNode(it, liftIntent) }
+        if (childContract != null) {
+            recordMountedContractScope(
+                MountedContractScope(
+                    scopeId = childScope.id,
+                    contract = childContract,
+                    boundHandles = childScope.boundHandlesSnapshot(),
+                    rootNodeIds = liftedChildren.map { it.id }.toSet(),
+                    nestedScopes = childScope.mountedContractScopesSnapshot(),
+                ),
+            )
+        } else {
+            for ((handleId, nodeIds) in childScope.boundHandlesSnapshot()) {
+                for (nodeId in nodeIds) {
+                    this.recordBoundHandle(handleId, nodeId)
+                }
+            }
+            for (nested in childScope.mountedContractScopesSnapshot()) {
+                this.recordMountedContractScope(nested)
             }
         }
-        for (node in childScope.buildDocument().children) {
-            addNode(liftSemanticNode(node, liftIntent))
+        for (node in liftedChildren) {
+            addNode(node)
+        }
+    }
+
+/**
+ * Contract-typed fractal sub-blok composition helper passing both [childStore] and its scoped
+ * [childContract] directly into [build].
+ *
+ * Automatically wires [childContract] with the lifted [IntentGuardFactory] so all child
+ * `ActionHandle`s inherit `SimulatedGuard` dry-runs and [SemanticAuditor] verifies bijection
+ * against [childContract].
+ *
+ * @param ParentIntent The parent blok's intent hierarchy.
+ * @param ChildStore The already-instantiated sub-blok store.
+ * @param ChildContract The sub-blok's typed [BlokContract] subclass.
+ * @param ChildIntent The sub-blok's local intent hierarchy.
+ * @param chronicle The shared parent [Chronicle].
+ * @param namespace Namespace prefix applied to child scope and simulated-guard IDs.
+ * @param childStore Pre-instantiated sub-blok store passed to [build].
+ * @param childContract Scoped [ChildContract] instance owned by this sub-blok.
+ * @param liftIntent Pure embedding mapping each [ChildIntent] into a [ParentIntent].
+ * @param build Topology builder receiving both [childStore] and [childContract].
+ */
+fun <ParentIntent : Any, ChildStore, ChildContract : BlokContract, ChildIntent : Any>
+    TopologyScope.mountSubBlok(
+        chronicle: Chronicle,
+        namespace: String,
+        childStore: ChildStore,
+        childContract: ChildContract,
+        liftIntent: (ChildIntent) -> ParentIntent,
+        build: TopologyScope.(ChildStore, ChildContract) -> Unit,
+    ) {
+        mountSubBlok(
+            chronicle = chronicle,
+            namespace = namespace,
+            childStore = childStore,
+            liftIntent = liftIntent,
+            childContract = childContract,
+        ) { store ->
+            build(store, childContract)
         }
     }
 
@@ -224,6 +297,17 @@ private fun <T, ChildIntent : Any, ParentIntent : Any> liftKeyedListNode(
 ): KeyedListNode<T> = node.copy(
     renderItem = { key, itemSignal ->
         liftSemanticNode(node.renderItem(key, itemSignal), liftIntent)
+    },
+    itemContractAudit = node.itemContractAudit?.let { auditFn ->
+        { key, itemSignal ->
+            val res = auditFn(key, itemSignal)
+            KeyedItemAuditResult(
+                rootNode = liftSemanticNode(res.rootNode, liftIntent),
+                itemContract = res.itemContract,
+                boundHandles = res.boundHandles,
+                mountedScopes = res.mountedScopes,
+            )
+        }
     },
 )
 

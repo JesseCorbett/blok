@@ -23,6 +23,7 @@ import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceLayer
 import dev.blok.style.SurfaceTone
 import dev.blok.style.contextFor
+import dev.blok.topology.KeyedItemAuditResult
 import dev.blok.topology.KeyedListNode
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.PrimitiveElementNode
@@ -48,9 +49,11 @@ enum class ButtonVariant {
 
 /**
  * Handle-First native `<button>` bound to an [ActionHandle]. Wires click dispatch to
- * [ActionHandle.intent], derives disabled state from [ActionHandle.enabled] and
- * [ActionHandle.pending], enforces `min-block-size: var(--blok-target-min, 36px)`,
- * records the handle binding on [TopologyScope], and returns a [Bound] receipt.
+ * [ActionHandle.intent], derives `aria-disabled` state from [ActionHandle.guard],
+ * [ActionHandle.additionalEnabled], and [ActionHandle.pending], surfaces `aria-description` /
+ * `data-blok-impact` and optional `.blok-guard-hint` when [ActionHandle.showGuardHint] is enabled,
+ * enforces `min-block-size: var(--blok-target-min, 36px)`, records the handle binding on
+ * [TopologyScope], and returns a [Bound] receipt.
  *
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier.
@@ -58,9 +61,11 @@ enum class ButtonVariant {
  * @param label Reactive button label signal.
  * @param variant Visual button variant.
  * @param modifier Token-governed [StyleModifier] overrides.
- * @param guarded When `true`, attaches a [dev.blok.spec.SimulatedGuard] derived from the enclosing
- *   store's transition and domain invariants so disabled state stays automatically synchronized with
- *   domain rules.
+ * @param guarded When `true` (defaulting to [ActionHandle.autoGuard]), attaches [ActionHandle.guard]
+ *   (or derives a fallback `SimulatedGuard` from the enclosing [TopologyScope]) so blocked state
+ *   and causal explanations stay synchronized with domain invariants.
+ * @param accessibleLabel Optional reactive `aria-label` overriding the visible button text for
+ *   disambiguated screen-reader announcements.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
 fun <I : Any> TopologyScope.button(
@@ -69,7 +74,8 @@ fun <I : Any> TopologyScope.button(
     label: Signal<String>,
     variant: ButtonVariant = ButtonVariant.Secondary,
     modifier: StyleModifier = StyleModifier.Empty,
-    guarded: Boolean = false,
+    guarded: Boolean = handle.autoGuard,
+    accessibleLabel: Signal<String>? = null,
 ): Bound<ActionHandle<I>> {
     val nodeId = NodeId(id)
     val attrs = linkedMapOf(
@@ -77,6 +83,9 @@ fun <I : Any> TopologyScope.button(
         "data-variant" to variant.name.lowercase(),
     )
     val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    accessibleLabel?.let { accSig ->
+        dynamicAttrs["aria-label"] = accSig
+    }
     handle.pending?.let { pendingSig ->
         dynamicAttrs["aria-busy"] = pendingSig.mapSignal { if (it) "true" else null }
     }
@@ -121,8 +130,12 @@ fun <I : Any> TopologyScope.button(
     }
     applyStyleModifier(modifier, attrs, styles)
 
-    val disabledSignal = combineActionDisabled(handle.enabled, handle.pending)
-    val simulatedGuard = if (guarded) guardFor(id) { handle.intent() } else null
+    val disabledSignal = combineActionDisabled(handle.additionalEnabled, handle.pending)
+    val simulatedGuard = if (guarded) {
+        handle.guard ?: guardFor(id) { handle.intent() }
+    } else {
+        null
+    }
 
     addNode(
         PrimitiveElementNode(
@@ -135,6 +148,7 @@ fun <I : Any> TopologyScope.button(
             text = label,
             disabled = disabledSignal,
             guard = simulatedGuard,
+            showGuardHint = handle.showGuardHint && simulatedGuard != null,
             onClick = { handle.intent() },
             surfaceContext = buttonSurface,
             boundHandleId = handle.id,
@@ -156,8 +170,9 @@ fun <I : Any> TopologyScope.button(
  * @param label Static button label text.
  * @param variant Visual button variant.
  * @param modifier Token-governed [StyleModifier] overrides.
- * @param guarded When `true`, attaches a [dev.blok.spec.SimulatedGuard] derived from the enclosing
- *   store's transition and domain invariants.
+ * @param guarded When `true` (defaulting to [ActionHandle.autoGuard]), attaches [ActionHandle.guard]
+ *   (or derives a fallback `SimulatedGuard` from the enclosing [TopologyScope]).
+ * @param accessibleLabel Optional reactive `aria-label` overriding the visible button text.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
 fun <I : Any> TopologyScope.button(
@@ -166,7 +181,8 @@ fun <I : Any> TopologyScope.button(
     label: String,
     variant: ButtonVariant = ButtonVariant.Secondary,
     modifier: StyleModifier = StyleModifier.Empty,
-    guarded: Boolean = false,
+    guarded: Boolean = handle.autoGuard,
+    accessibleLabel: Signal<String>? = null,
 ): Bound<ActionHandle<I>> = button(
     id = id,
     handle = handle,
@@ -174,6 +190,7 @@ fun <I : Any> TopologyScope.button(
     variant = variant,
     modifier = modifier,
     guarded = guarded,
+    accessibleLabel = accessibleLabel,
 )
 
 /**
@@ -448,6 +465,7 @@ fun <T, I : Any> TopologyScope.choiceGroup(
             disabled = disabledSignal,
             onClick = { handle.onSelect(option.value) },
             surfaceContext = surfaceContext,
+            boundHandleId = handle.id,
             interactive = true,
             accessibleLabel = option.label,
         )
@@ -655,49 +673,83 @@ fun TopologyScope.disclosure(
 
 /**
  * Handle-First keyed list primitive wrapping [KeyedListNode] while recording [ListHandle.id]
- * on [TopologyScope] and passing `handle.itemContract(item)` into [renderItem].
+ * on [TopologyScope], creating a reactive per-item [ItemC] contract bound to the item's
+ * [Signal] (backed by `KeyedSignal` at runtime), and preserving strict per-item contract auditing.
+ *
+ * Because [renderItem] receives the stable `key`, the reactive `item: Signal<T>`, and the
+ * reactive `itemContract: ItemC`, in-place item mutations update all bound text, badges, and
+ * `SimulatedGuard` actions surgically without remounting DOM nodes.
  *
  * @param T List item model type.
  * @param ItemC Per-item [BlokContract] type exposed to [renderItem].
  * @param id Stable node identifier.
- * @param handle Contract [ListHandle] supplying `items`, `keyOf`, and `itemContract`.
+ * @param handle Contract [ListHandle] supplying `items`, `keyOf`, and reactive `itemContract`.
+ * @param layout Container [LayoutKind] CSS layout applied to the list wrapper.
  * @param emptyText Message displayed when the list is empty.
- * @param renderItem Child topology builder invoked per item with the item value and its typed contract.
+ * @param renderItem Child topology builder invoked per item with its stable key, reactive item signal, and typed contract.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
 fun <T, ItemC : BlokContract> TopologyScope.keyed(
     id: String,
     handle: ListHandle<T, ItemC>,
+    layout: LayoutKind = LayoutKind.Stack,
     emptyText: String = "No items.",
-    renderItem: TopologyScope.(item: T, itemContract: ItemC) -> Unit,
+    renderItem: TopologyScope.(key: String, item: Signal<T>, itemContract: ItemC) -> Unit,
 ): Bound<ListHandle<T, ItemC>> {
     val nodeId = NodeId(id)
+    val capturedSurface = this.surfaceContext
+    val capturedGuardFactory = this.activeGuardFactory()
+
+    fun buildItemScoped(key: String, itemSignal: Signal<T>): KeyedItemAuditResult {
+        val itemContract = handle.resolveItemContract(
+            key = key,
+            item = itemSignal,
+            fallbackGuardFactory = capturedGuardFactory,
+        )
+        val itemScope = TopologyScope(
+            id = "$id.item.$key",
+            theme = theme,
+            contract = itemContract,
+            projectionId = projectionId,
+            title = title,
+            themeMode = themeMode,
+            initialSurfaceContext = capturedSurface,
+            guardFactory = capturedGuardFactory,
+            sharedBoundHandles = linkedMapOf(),
+            sharedMountedContractScopes = mutableListOf(),
+        )
+        itemScope.renderItem(key, itemSignal, itemContract)
+        val built = itemScope.buildDocument().children
+        val rootNode = built.singleOrNull() ?: PrimitiveElementNode(
+            id = NodeId("$id.item.$key"),
+            tag = "div",
+            inlineStyles = mapOf(
+                "display" to "flex",
+                "flex-direction" to "column",
+                "gap" to Space.Xs.cssValue,
+                "min-inline-size" to "0",
+            ),
+            surfaceContext = capturedSurface,
+            children = built,
+        )
+        return KeyedItemAuditResult(
+            rootNode = rootNode,
+            itemContract = itemContract,
+            boundHandles = itemScope.boundHandlesSnapshot(),
+            mountedScopes = itemScope.mountedContractScopesSnapshot(),
+        )
+    }
+
     addNode(
         KeyedListNode(
             id = nodeId,
             items = handle.items,
             keyOf = handle.keyOf,
-            layout = LayoutKind.Stack,
+            layout = layout,
             emptyMessage = emptyText,
-            renderItem = { key, itemSignal ->
-                val item = itemSignal.currentUntracked()
-                val itemContract = handle.itemContract(item)
-                val built = buildChildNodes(surfaceContext) {
-                    renderItem(item, itemContract)
-                }
-                built.singleOrNull() ?: PrimitiveElementNode(
-                    id = NodeId("$id.item.$key"),
-                    tag = "div",
-                    inlineStyles = mapOf(
-                        "display" to "flex",
-                        "flex-direction" to "column",
-                        "gap" to Space.Xs.cssValue,
-                        "min-inline-size" to "0",
-                    ),
-                    surfaceContext = surfaceContext,
-                    children = built,
-                )
-            },
+            renderItem = { key, itemSignal -> buildItemScoped(key, itemSignal).rootNode },
+            boundHandleId = handle.id,
+            itemContractAudit = { key, itemSignal -> buildItemScoped(key, itemSignal) },
         ),
     )
     recordBoundHandle(handle.id, nodeId)

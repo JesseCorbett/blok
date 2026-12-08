@@ -5,6 +5,7 @@ package dev.blok.markup
 import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.Signal
 import dev.blok.chronicle.constSignal
 import dev.blok.contract.BlokContract
 import dev.blok.contract.ChoiceHandleOption
@@ -46,10 +47,13 @@ private sealed interface MarkupTestIntent {
 
 private data class ServiceItem(val id: String, val name: String)
 
-private class MarkupItemContract(item: ServiceItem) : BlokContract() {
-    val itemName = readout("itemName", constSignal(item.name))
-    val removeItem = action("removeItem", description = "Remove ${item.name}") {
-        MarkupTestIntent.RemoveItem(item.id)
+private class MarkupItemContract(
+    key: String,
+    item: Signal<ServiceItem>,
+) : BlokContract() {
+    val itemName = readout("itemName", item.map { it.name })
+    val removeItem = action("removeItem", description = "Remove $key") {
+        MarkupTestIntent.RemoveItem(key)
     }
 }
 
@@ -90,7 +94,7 @@ private class MarkupTestContract(store: MarkupTestStore) : BlokContract() {
         id = "services",
         items = store.items,
         keyOf = { it.id },
-    ) { item -> MarkupItemContract(item) }
+    ) { key, itemSig -> MarkupItemContract(key, itemSig) }
 }
 
 class BlokMarkupTest {
@@ -224,11 +228,18 @@ class BlokMarkupTest {
         assertEquals("No services", keyedList.emptyMessage)
         @Suppress("UNCHECKED_CAST")
         val typedKeyed = keyedList as KeyedListNode<ServiceItem>
-        val firstRenderedItem = typedKeyed.renderItem("svc-1", constSignal(ServiceItem("svc-1", "Auth"))) as PrimitiveElementNode
+        val liveItemSig = chronicle.keyedSignal("svc-1", ServiceItem("svc-1", "Auth"))
+        val firstRenderedItem = typedKeyed.renderItem("svc-1", liveItemSig) as PrimitiveElementNode
         assertEquals("article", firstRenderedItem.tag)
+        val itemNameNode = firstRenderedItem.children.filterIsInstance<PrimitiveElementNode>()
+            .first { it.boundHandleId == HandleId("itemName") }
+        assertEquals("Auth", chronicle.readNow { itemNameNode.text!!.value })
+        liveItemSig.updateValue(ServiceItem("svc-1", "Auth v2"))
+        assertEquals("Auth v2", chronicle.readNow { itemNameNode.text!!.value })
         val itemAction = firstRenderedItem.children.filterIsInstance<PrimitiveElementNode>()
             .first { it.boundHandleId == HandleId("removeItem") }
         assertEquals(MarkupTestIntent.RemoveItem("svc-1"), itemAction.onClick?.invoke())
+        liveItemSig.dispose()
 
         // Mutate Chronicle and verify live interpolation & conditional signal updates
         chronicle.transact("scale-and-hide") {

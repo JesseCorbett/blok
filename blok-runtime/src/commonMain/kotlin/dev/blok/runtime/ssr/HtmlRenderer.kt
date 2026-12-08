@@ -352,13 +352,28 @@ object HtmlRenderer {
         node.checked?.let { sig ->
             if (sig.value) attrs["checked"] = null else attrs.remove("checked")
         }
+        val isButton = lowerTag == "button"
         val guardVerdict = node.guard?.value
         val isDisabled = (node.disabled?.value == true) || (guardVerdict != null && !guardVerdict.isAllowed)
-        if (isDisabled) attrs["disabled"] = null else attrs.remove("disabled")
+        if (isButton) {
+            attrs.remove("disabled")
+            if (isDisabled) attrs["aria-disabled"] = "true" else attrs.remove("aria-disabled")
+        } else {
+            if (isDisabled) attrs["disabled"] = null else attrs.remove("disabled")
+        }
         if (guardVerdict != null) {
             attrs["data-blok-guard-status"] = if (guardVerdict.isAllowed) "allowed" else "blocked"
-            if (guardVerdict is SimulationVerdict.Blocked) {
-                attrs["title"] = guardVerdict.primaryReason
+            when (guardVerdict) {
+                is SimulationVerdict.Blocked -> {
+                    attrs["aria-description"] = guardVerdict.primaryReason
+                    attrs["title"] = guardVerdict.primaryReason
+                    attrs.remove("data-blok-impact")
+                }
+                is SimulationVerdict.Allowed -> {
+                    attrs["data-blok-impact"] = guardVerdict.summary
+                    attrs.remove("aria-description")
+                    attrs.remove("title")
+                }
             }
         }
         node.open?.let { sig ->
@@ -366,6 +381,13 @@ object HtmlRenderer {
         }
 
         val inlineFromAttr = attrs.remove("style")
+        val renderGuardHintWrap = isButton && node.showGuardHint && guardVerdict != null
+        if (renderGuardHintWrap) {
+            sb.append("<span class=\"blok-action-wrap\" data-blok-guard-wrap=\"")
+                .append(escapeAttr(node.id.value)).append('"')
+            appendKeyAttr(sb, keyAttr)
+            sb.append(" style=\"display: inline-flex; flex-direction: column; gap: var(--blok-space-1, 0.25rem); align-items: flex-start; min-inline-size: 0\">")
+        }
 
         sb.append('<').append(safeTag)
             .append(" data-blok-node=\"").append(escapeAttr(node.id.value)).append('"')
@@ -373,7 +395,9 @@ object HtmlRenderer {
         node.boundHandleId?.let { handleId ->
             sb.append(" data-blok-handle=\"").append(escapeAttr(handleId.value)).append('"')
         }
-        appendKeyAttr(sb, keyAttr)
+        if (!renderGuardHintWrap) {
+            appendKeyAttr(sb, keyAttr)
+        }
 
         for ((k, v) in attrs) {
             val safeAttrName = sanitizeAttrName(k) ?: continue
@@ -413,6 +437,20 @@ object HtmlRenderer {
                 appendNode(sb, child)
             }
             sb.append("</").append(safeTag).append('>')
+        }
+        if (renderGuardHintWrap) {
+            sb.append("<span class=\"blok-guard-hint\" data-blok-guard-for=\"")
+                .append(escapeAttr(node.id.value)).append('"')
+            when (guardVerdict) {
+                is SimulationVerdict.Blocked -> {
+                    sb.append(" data-blocked=\"true\">")
+                        .append(escapeHtml(guardVerdict.primaryReason))
+                }
+                is SimulationVerdict.Allowed -> {
+                    sb.append(" data-blocked=\"false\" hidden>")
+                }
+            }
+            sb.append("</span></span>")
         }
     }
 
@@ -524,6 +562,7 @@ object HtmlRenderer {
                 dev.blok.style.SurfaceTone.Surface1 -> Triple("var(--blok-surface-1)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
                 dev.blok.style.SurfaceTone.Surface2 -> Triple("var(--blok-surface-2)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
                 dev.blok.style.SurfaceTone.Elevated -> Triple("var(--blok-elevated)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
+                dev.blok.style.SurfaceTone.BrandSolid -> Triple("var(--blok-brand-solid-surface)", "var(--blok-brand-solid-ink)", "var(--blok-brand-solid-surface)")
                 else -> Triple("var(--blok-tone-$key-surface)", "var(--blok-tone-$key-ink)", "var(--blok-tone-$key-border)")
             }
             sb.append(" data-blok-surface=\"").append(escapeAttr(key)).append('"')

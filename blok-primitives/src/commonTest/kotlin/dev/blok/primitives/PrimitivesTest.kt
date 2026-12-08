@@ -4,8 +4,12 @@ package dev.blok.primitives
 
 import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.Signal
+import dev.blok.chronicle.SimulationVerdict
 import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.map
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.BlokContract
 import dev.blok.contract.Bound
@@ -86,9 +90,9 @@ private object PrimTestIntentCodec : IntentCodec<PrimTestIntent> {
 
 private class PrimItemContract(
     itemId: String,
-    labelText: String,
+    itemSignal: Signal<String>,
 ) : BlokContract() {
-    val label = readout("item.label.$itemId", constSignal(labelText))
+    val label = readout("item.label.$itemId", itemSignal.map { it.uppercase() })
     val toggle = action("item.toggle.$itemId") { PrimTestIntent.ToggleItem(itemId) }
 }
 
@@ -107,7 +111,7 @@ private class PrimTestStore(chronicle: Chronicle) : BlokStore(chronicle, "prim")
 private class PrimTestContract(store: PrimTestStore) : BlokContract() {
     val deploy = action<PrimTestIntent>(
         id = "deploy",
-        enabled = store.deployEnabled,
+        additionalEnabled = store.deployEnabled,
         pending = store.deployPending,
         description = "Deploy cluster",
     ) { PrimTestIntent.Deploy }
@@ -161,7 +165,7 @@ private class PrimTestContract(store: PrimTestStore) : BlokContract() {
         id = "items",
         items = store.items,
         keyOf = { it },
-    ) { item -> PrimItemContract(item, item.uppercase()) }
+    ) { key, itemSig -> PrimItemContract(key, itemSig) }
 }
 
 class PrimitivesTest {
@@ -453,10 +457,10 @@ class PrimitivesTest {
                             text("disc.body", "More settings")
                         }
                         val bKeyed: Bound<ListHandle<String, PrimItemContract>> =
-                            keyed("list.items", c.itemList, emptyText = "Empty") { item, itemContract ->
-                                row("item.row.$item") {
-                                    text("item.lbl.$item", itemContract.label)
-                                    button("item.btn.$item", itemContract.toggle, "Toggle $item")
+                            keyed("list.items", c.itemList, emptyText = "Empty") { key, _, itemContract ->
+                                row("item.row.$key") {
+                                    text("item.lbl.$key", itemContract.label)
+                                    button("item.btn.$key", itemContract.toggle, "Toggle $key")
                                 }
                             }
                         capturedReceipts.addAll(
@@ -539,14 +543,20 @@ class PrimitivesTest {
         assertEquals("", disclosureNode.staticAttrs["open"])
         assertEquals("summary", (disclosureNode.children[0] as PrimitiveElementNode).tag)
 
-        // Verify keyed list passes itemContract to renderItem
+        // Verify keyed list passes reactive Signal<T> + ItemC to renderItem and updates in place via KeyedSignal
         val keyedNode = rootSurface.children[9] as KeyedListNode<*>
         @Suppress("UNCHECKED_CAST")
         val typedKeyed = keyedNode as KeyedListNode<String>
-        val renderedAlpha = typedKeyed.renderItem("alpha", constSignal("alpha")) as PrimitiveElementNode
+        val keyedItemSignal = chronicle.keyedSignal("test.item.alpha", "alpha")
+        val renderedAlpha = typedKeyed.renderItem("alpha", keyedItemSignal) as PrimitiveElementNode
         assertEquals("item.row.alpha", renderedAlpha.id.value)
         val alphaLabel = renderedAlpha.children[0] as PrimitiveElementNode
+        val alphaBtn = renderedAlpha.children[1] as PrimitiveElementNode
         assertEquals("ALPHA", chronicle.readNow { alphaLabel.text!!.value })
+        assertNotNull(alphaBtn.guard, "Per-item button should inherit auto-derived SimulatedGuard")
+        keyedItemSignal.updateValue("alpha-v2")
+        assertEquals("ALPHA-V2", chronicle.readNow { alphaLabel.text!!.value })
+        keyedItemSignal.dispose()
 
         assertNoCssFootguns(doc.children)
     }
@@ -736,6 +746,62 @@ class PrimitivesTest {
         assertFalse("tier.div" in failedIds)
         assertTrue("tier.h3" in failedIds)
         assertTrue("tier.body" in failedIds)
+    }
+
+    @Test
+    fun semanticAuditorChecksItemContractUnboundDuplicateAndUnregisteredInteractiveInKeyedList() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.synthesize()
+        val store = PrimTestStore(chronicle)
+        val contract = PrimTestContract(store)
+
+        // 1. Missing required handle on ItemC -> contract.unbound
+        val missingItemScope = TopologyScope(id = "doc.item.missing", theme = theme, contract = contract)
+        missingItemScope.keyed("list.items", contract.itemList) { key, _, itemContract ->
+            text("item.lbl.$key", itemContract.label)
+            // Intentionally omit itemContract.toggle (required = true)
+        }
+        val missingReport = SemanticAuditor.audit(missingItemScope.buildDocument(), chronicle, theme)
+        assertTrue(
+            missingReport.violations.any { it.ruleId == "contract.unbound" && it.nodeId == "item.toggle.alpha" },
+            "Expected contract.unbound on ItemC toggle handle, got ${missingReport.violations}",
+        )
+
+        // 2. Duplicate handle on ItemC -> contract.duplicate
+        val dupItemScope = TopologyScope(id = "doc.item.dup", theme = theme, contract = contract)
+        dupItemScope.keyed("list.items", contract.itemList) { key, _, itemContract ->
+            row("item.row.$key") {
+                button("item.btn1.$key", itemContract.toggle, "Toggle 1 $key")
+                button("item.btn2.$key", itemContract.toggle, "Toggle 2 $key")
+            }
+        }
+        val dupReport = SemanticAuditor.audit(dupItemScope.buildDocument(), chronicle, theme)
+        assertTrue(
+            dupReport.violations.any { it.ruleId == "contract.duplicate" && it.nodeId == "item.toggle.alpha" },
+            "Expected contract.duplicate on ItemC toggle handle, got ${dupReport.violations}",
+        )
+
+        // 3. Unregistered interactive button inside ItemC -> contract.unregistered-interactive
+        val rogueItemScope = TopologyScope(id = "doc.item.rogue", theme = theme, contract = contract)
+        rogueItemScope.keyed("list.items", contract.itemList) { key, _, itemContract ->
+            row("item.row.$key") {
+                button("item.btn.$key", itemContract.toggle, "Toggle $key")
+                addNode(
+                    PrimitiveElementNode(
+                        id = NodeId("item.rogue.$key"),
+                        tag = "button",
+                        text = constSignal("Rogue $key"),
+                        interactive = true,
+                        onClick = { PrimTestIntent.Deploy },
+                    ),
+                )
+            }
+        }
+        val rogueReport = SemanticAuditor.audit(rogueItemScope.buildDocument(), chronicle, theme)
+        assertTrue(
+            rogueReport.violations.any { it.ruleId == "contract.unregistered-interactive" && it.nodeId == "item.rogue.alpha" },
+            "Expected contract.unregistered-interactive inside ItemC, got ${rogueReport.violations}",
+        )
     }
 
     private fun assertNoCssFootguns(nodes: List<SemanticNode>) {

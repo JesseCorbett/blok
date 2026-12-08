@@ -44,11 +44,49 @@ sealed interface SemanticNode {
 }
 
 /**
+ * Internal audit record describing a nested [BlokContract] scope mounted inside a parent
+ * document (for example via `mountSubBlok`) so [dev.blok.spec.SemanticAuditor] can enforce
+ * bijective handle accounting and `contract.unregistered-interactive` within that subtree.
+ *
+ * @property scopeId Stable identifier of the mounted child scope.
+ * @property contract The nested [BlokContract] governing the mounted subtree.
+ * @property boundHandles Map from each bound [HandleId] to the list of [NodeId]s wired to it within this scope.
+ * @property rootNodeIds Top-level [NodeId]s emitted by this mounted scope; entering any of them
+ *   activates [contract] during auditing.
+ * @property nestedScopes Recursively mounted child contract scopes inside this scope.
+ */
+@BlokInternal
+data class MountedContractScope(
+    val scopeId: String,
+    val contract: BlokContract,
+    val boundHandles: Map<HandleId, List<NodeId>>,
+    val rootNodeIds: Set<NodeId>,
+    val nestedScopes: List<MountedContractScope> = emptyList(),
+)
+
+/**
+ * Internal audit result returned when rendering a single item of a contracted [KeyedListNode],
+ * pairing the rendered item subtree with its scoped `ItemC` [BlokContract] and bound-handle table.
+ *
+ * @property rootNode Root [SemanticNode] rendered for the keyed item.
+ * @property itemContract Per-item [BlokContract] instance created for this item.
+ * @property boundHandles Bound handles recorded while building this item's subtree.
+ * @property mountedScopes Any nested [MountedContractScope]s mounted inside this item's subtree.
+ */
+@BlokInternal
+data class KeyedItemAuditResult(
+    val rootNode: SemanticNode,
+    val itemContract: BlokContract,
+    val boundHandles: Map<HandleId, List<NodeId>>,
+    val mountedScopes: List<MountedContractScope> = emptyList(),
+)
+
+/**
  * Root document node produced by a projection on [TopologyScope].
  *
  * Holds the top-level document metadata, rendered child tree, optional [BlokContract],
- * [ProjectionId], and the map of bound contract handles audited for bijective completeness by
- * [dev.blok.spec.SemanticAuditor].
+ * [ProjectionId], the map of bound contract handles, and any nested [MountedContractScope]s
+ * audited for bijective completeness by [dev.blok.spec.SemanticAuditor].
  *
  * @property id Stable root [NodeId] for this document.
  * @property title Reactive document `<title>` signal.
@@ -57,6 +95,7 @@ sealed interface SemanticNode {
  * @property contract Optional [BlokContract] governing this projection's interactive handles.
  * @property projectionId Identifier of the projection that produced this document (e.g., desktop vs. mobile).
  * @property boundHandles Map from each bound [HandleId] to the list of [NodeId]s wired to it.
+ * @property mountedContractScopes Nested [MountedContractScope]s registered by mounted SubBloks.
  */
 data class DocumentRootNode @BlokInternal constructor(
     override val id: NodeId,
@@ -66,6 +105,8 @@ data class DocumentRootNode @BlokInternal constructor(
     val contract: BlokContract? = null,
     val projectionId: ProjectionId = ProjectionId.Default,
     val boundHandles: Map<HandleId, List<NodeId>> = emptyMap(),
+    @property:BlokInternal
+    val mountedContractScopes: List<MountedContractScope> = emptyList(),
 ) : SemanticNode
 
 /**
@@ -80,6 +121,9 @@ data class DocumentRootNode @BlokInternal constructor(
  * @property emptyMessage Accessible fallback text displayed when [items] is empty.
  * @property renderItem Factory building a single child [SemanticNode] for a stable item key and
  *   its reactive per-item [Signal].
+ * @property boundHandleId Optional [HandleId] of the [dev.blok.contract.ListHandle] bound by this list.
+ * @property itemContractAudit Optional audit factory producing the scoped [KeyedItemAuditResult]
+ *   so [dev.blok.spec.SemanticAuditor] can verify per-item `ItemC` bijection.
  */
 @BlokInternal
 data class KeyedListNode<T>(
@@ -89,6 +133,8 @@ data class KeyedListNode<T>(
     val layout: LayoutKind = LayoutKind.Stack,
     val emptyMessage: String = "No matching items.",
     val renderItem: (key: String, itemSignal: Signal<T>) -> SemanticNode,
+    val boundHandleId: HandleId? = null,
+    val itemContractAudit: ((key: String, itemSignal: Signal<T>) -> KeyedItemAuditResult)? = null,
 ) : SemanticNode
 
 /**

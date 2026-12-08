@@ -425,6 +425,60 @@ class AegisMissionTest {
         assertTrue(session.explain("action.promote-production").disabled)
     }
 
+    @Test
+    fun approveReleaseUsesAutoDerivedSimulatedGuardAndWorkstreamItemsUpdateReactively() {
+        val session = BlokSession(AegisMissionBlok.definition)
+
+        // Initially Security Audit passes & ws-mvcc is InRelease -> approveRelease is Allowed
+        val initialCanary = session.explain("action.promote-canary")
+        assertTrue(initialCanary.found)
+        assertFalse(initialCanary.disabled, "Canary promotion should be auto-allowed initially")
+        assertNotNull(initialCanary.predictedImpact)
+
+        // Failing Security Audit auto-blocks approveRelease via canary.gate (zero manual enabled lambda!)
+        assertTrue(session.dispatch(AegisIntent.ToggleSafetyGate(SafetyGate.SecurityAudit)).accepted)
+        val blockedBySecurity = session.explain("action.promote-canary")
+        assertTrue(blockedBySecurity.disabled, "Canary promotion must auto-block when Security Audit fails")
+        assertTrue(blockedBySecurity.guardReason?.contains("canary.gate") == true)
+
+        // Re-passing Security Audit unlocks Canary; enabling Strict Canary while SpecFuzzer=false auto-blocks via policy.strict-canary
+        assertTrue(session.dispatch(AegisIntent.ToggleSafetyGate(SafetyGate.SecurityAudit)).accepted)
+        assertFalse(session.explain("action.promote-canary").disabled)
+        assertTrue(session.dispatch(AegisIntent.ClusterPolicy(ClusterPolicyIntent.ToggleStrictCanary)).accepted)
+        val blockedByStrict = session.explain("action.promote-canary")
+        assertTrue(blockedByStrict.disabled, "Canary promotion must auto-block under Strict Canary without SpecFuzzer")
+        assertTrue(blockedByStrict.guardReason?.contains("policy.strict-canary") == true)
+
+        // Reactive per-item contract updates in place via KeyedSignal without remounting DOM nodes
+        val contract = session.instance.contract as dev.blok.showcase.contract.AegisContract
+        val initialItem = session.chronicle.readNow { session.store.tasks.value.first { it.id == "ws-oklch" } }
+        val itemKeyed = session.chronicle.keyedSignal("test.ws-oklch", initialItem)
+        val itemContract = contract.workstreamsList.resolveItemContract("ws-oklch", itemKeyed)
+        assertEquals("Synthesizing", session.chronicle.readNow { itemContract.status.value.value })
+        assertTrue(session.chronicle.readNow { itemContract.advance.additionalEnabled!!.value })
+
+        itemKeyed.updateValue(initialItem.copy(status = dev.blok.showcase.model.WorkstreamStatus.InRelease))
+        assertEquals("InRelease", session.chronicle.readNow { itemContract.status.value.value })
+        assertTrue(session.chronicle.readNow { itemContract.meta.value.value }.startsWith("InRelease"))
+        assertFalse(session.chronicle.readNow { itemContract.advance.additionalEnabled!!.value })
+        itemKeyed.dispose()
+
+        // SSR emits aria-disabled="true" (no native disabled), aria-description, data-blok-impact, and .blok-guard-hint
+        val ssrHtml = dev.blok.runtime.ssr.HtmlRenderer.renderDocument(session, includeSnapshotScript = false)
+        val prodBtnTag = ssrHtml.substringAfter("<button data-blok-node=\"action.promote-production\"").substringBefore(">")
+        assertTrue(prodBtnTag.contains("aria-disabled=\"true\""), "Expected aria-disabled=true: $prodBtnTag")
+        assertFalse(prodBtnTag.contains(" disabled"), "Must NOT emit native disabled: $prodBtnTag")
+        assertTrue(prodBtnTag.contains("aria-description=\"[production.quorum]"), "Expected aria-description: $prodBtnTag")
+        assertTrue(
+            ssrHtml.contains("<span class=\"blok-guard-hint\" data-blok-guard-for=\"action.promote-production\" data-blocked=\"true\">"),
+            "Expected inline .blok-guard-hint for blocked Production button",
+        )
+        assertFalse(
+            ssrHtml.contains("data-blok-guard-wrap=\"action.toggle-theme\""),
+            "Unguarded toggle-theme button (autoGuard=false, showGuardHint=false) must not emit guard hint wrapper",
+        )
+    }
+
     private fun findEvaluatedNode(node: EvaluatedSemanticNode, targetId: String): EvaluatedSemanticNode? {
         if (node.id == targetId) return node
         for (child in node.children) {

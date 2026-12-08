@@ -554,4 +554,30 @@ class SsrAndFlightRecorderTest {
         val after = HtmlRenderer.renderDocument(session, includeSnapshotScript = false)
         assertTrue(after.contains("<span data-blok-slot=\"slot-0\" class=\"is-ready\">Ready</span>"))
     }
+
+    @Test
+    fun htmlRendererRendersGuardedButtonsWithAriaDisabledDescriptionImpactAndHintWithoutNativeDisabled() {
+        val def = createFlightTestDefinition()
+        val session = BlokSession(def)
+
+        val blockedHtml = HtmlRenderer.renderDocument(session, includeSnapshotScript = false)
+        val deployTag = blockedHtml.substringAfter("<button data-blok-node=\"btn.deploy\"").substringBefore(">")
+        assertTrue(deployTag.contains("aria-disabled=\"true\""), "Expected aria-disabled=true on blocked button: $deployTag")
+        assertFalse(deployTag.contains(" disabled"), "Guarded button must NOT emit native disabled: $deployTag")
+        assertTrue(deployTag.contains("data-blok-guard-status=\"blocked\""), "Expected blocked guard status: $deployTag")
+        assertTrue(deployTag.contains("aria-description=\"[ready.required]"), "Expected aria-description reason: $deployTag")
+
+        val readyTag = blockedHtml.substringAfter("<button data-blok-node=\"btn.ready\"").substringBefore(">")
+        assertFalse(readyTag.contains("aria-disabled=\"true\""), "Allowed button should not be aria-disabled: $readyTag")
+        assertTrue(readyTag.contains("data-blok-guard-status=\"allowed\""), "Expected allowed guard status: $readyTag")
+        assertTrue(readyTag.contains("data-blok-impact="), "Expected data-blok-impact on allowed button: $readyTag")
+
+        // Mark ready -> btn.deploy unlocks in SSR with data-blok-impact and no aria-disabled
+        assertTrue(session.dispatch(FlightTestIntent.ToggleReady).accepted)
+        val unlockedHtml = HtmlRenderer.renderDocument(session, includeSnapshotScript = false)
+        val unlockedDeployTag = unlockedHtml.substringAfter("<button data-blok-node=\"btn.deploy\"").substringBefore(">")
+        assertFalse(unlockedDeployTag.contains("aria-disabled=\"true\""), "Unlocked button must clear aria-disabled: $unlockedDeployTag")
+        assertTrue(unlockedDeployTag.contains("data-blok-guard-status=\"allowed\""), "Unlocked button must show allowed status: $unlockedDeployTag")
+        assertTrue(unlockedDeployTag.contains("data-blok-impact="), "Unlocked button must expose data-blok-impact: $unlockedDeployTag")
+    }
 }
