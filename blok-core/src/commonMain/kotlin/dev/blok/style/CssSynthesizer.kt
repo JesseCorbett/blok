@@ -429,6 +429,11 @@ $lightVars
     inline-size: 100%;
     min-inline-size: 0;
   }
+  input[type="range"] {
+    min-block-size: var(--blok-target-min, 36px);
+    inline-size: 100%;
+    cursor: pointer;
+  }
   .blok-segmented {
     display: inline-flex;
     flex-wrap: wrap;

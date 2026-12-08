@@ -76,14 +76,8 @@ private fun bootAegis() {
         dispatchIntent = { intent -> session.instance.dispatch(intent) },
         handler = createAegisEffectHandler(),
     )
-    var processedEffects = session.instance.emittedEffects.size
-    session.chronicle.onRevisionChanged {
-        val total = session.instance.emittedEffects.size
-        if (total > processedEffects) {
-            val newlyEmitted = session.instance.emittedEffects.subList(processedEffects, total).toList()
-            processedEffects = total
-            effectRuntime.enqueue(newlyEmitted)
-        }
+    session.instance.onEffectsCommitted { effects ->
+        effectRuntime.enqueue(effects)
     }
 
     // Register window.__BLOK_AGENT__ and open WebSocket bridge with Local/Authoritative classification.

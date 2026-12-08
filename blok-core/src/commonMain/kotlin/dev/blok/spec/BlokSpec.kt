@@ -146,6 +146,12 @@ class BlokInstance<Store, I : Any, E : Any>(
     val root: DocumentRootNode,
 ) {
     val emittedEffects: MutableList<E> = mutableListOf()
+    private val effectListeners = mutableListOf<(List<E>) -> Unit>()
+
+    fun onEffectsCommitted(listener: (List<E>) -> Unit): () -> Unit {
+        effectListeners.add(listener)
+        return { effectListeners.remove(listener) }
+    }
 
     fun dispatch(intent: I): TransactionOutcome {
         val name = definition.intentCodec.intentName(intent)
@@ -161,6 +167,7 @@ class BlokInstance<Store, I : Any, E : Any>(
         }
         if (outcome is TransactionOutcome.Committed && pendingEffects.isNotEmpty()) {
             emittedEffects.addAll(pendingEffects)
+            effectListeners.toList().forEach { it(pendingEffects) }
         }
         return outcome
     }

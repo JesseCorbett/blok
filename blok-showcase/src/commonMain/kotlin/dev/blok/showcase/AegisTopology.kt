@@ -95,7 +95,7 @@ private fun DocumentBuilder<AegisIntent>.buildHeader(store: AegisStore) {
                     SegmentedOption(AegisRoute.Workstreams, "Workstreams", "Navigate to Workstreams route"),
                     SegmentedOption(AegisRoute.Quorum, "Quorum", "Navigate to Quorum route"),
                 ),
-                useViewTransition = true,
+                useViewTransition = false,
                 onSelect = { AegisIntent.NavigateTo(it) },
             )
         }
@@ -302,6 +302,7 @@ private fun FlowScope<H2, AegisIntent>.buildQuorumSection(store: AegisStore) {
                         if (active != null) "Re-Run Async Security Scan (#$active active) pipeline" else "Run Async Security Scan pipeline"
                     },
                     tone = constSignal(Tone.Cortex),
+                    useViewTransition = false,
                 ) { AegisIntent.StartAsyncSecurityScan }
 
                 text(
