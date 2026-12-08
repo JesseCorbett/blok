@@ -77,7 +77,7 @@ open class TopologyScope @BlokInternal constructor(
     val projectionId: ProjectionId = ProjectionId.Default,
     val title: Signal<String> = constSignal(id),
     val themeMode: Signal<ThemeMode> = constSignal(ThemeMode.Dark),
-    initialSurfaceContext: SurfaceContext = theme.contextFor(SurfaceTone.Canvas),
+    initialSurfaceContext: SurfaceContext = theme.contextFor(SurfaceTone.Canvas, mode = themeMode.currentUntracked()),
     @property:BlokInternal
     internal val guardFactory: IntentGuardFactory<*>? = null,
     protected val sharedBoundHandles: MutableMap<HandleId, MutableList<NodeId>> = linkedMapOf(),

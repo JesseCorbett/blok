@@ -4,6 +4,7 @@ package dev.blok.primitives
 
 import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
+import dev.blok.style.ApcaContrastTier
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexJustify
 import dev.blok.style.LengthToken
@@ -85,7 +86,7 @@ fun TopologyScope.surface(
         "min-inline-size" to "0",
     )
     if (bordered) {
-        styles["border"] = "1px solid ${surfaceBorderToken(tone)}"
+        styles["border"] = "var(--blok-border-width, 1px) solid ${surfaceBorderToken(tone)}"
     }
     applyStyleModifier(modifier, attrs, styles)
 
@@ -99,6 +100,7 @@ fun TopologyScope.surface(
             accessibleLabel = trimmedLabel,
             modifier = modifier,
             children = buildChildNodes(childSurface, content),
+            contrastTier = ApcaContrastTier.NonText,
         ),
     )
 }
@@ -491,6 +493,7 @@ fun TopologyScope.divider(
             inlineStyles = styles,
             surfaceContext = surfaceContext,
             modifier = modifier,
+            contrastTier = ApcaContrastTier.NonText,
         ),
     )
 }
@@ -518,6 +521,7 @@ fun TopologyScope.spacer(
                 "min-block-size" to css,
             ),
             surfaceContext = surfaceContext,
+            contrastTier = ApcaContrastTier.NonText,
         ),
     )
 }
@@ -580,8 +584,14 @@ private fun surfaceCssTokens(tone: SurfaceTone): Triple<String, String, String> 
     SurfaceTone.Surface1 -> Triple("var(--blok-surface-1)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
     SurfaceTone.Surface2 -> Triple("var(--blok-surface-2)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
     SurfaceTone.Elevated -> Triple("var(--blok-elevated)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
+    SurfaceTone.BrandSolid -> Triple(
+        "var(--blok-brand-solid-surface)",
+        "var(--blok-brand-solid-ink)",
+        "var(--blok-focus-ring)",
+    )
     SurfaceTone.Neutral,
     SurfaceTone.Accent,
+    SurfaceTone.Info,
     SurfaceTone.Success,
     SurfaceTone.Warning,
     SurfaceTone.Danger,
@@ -600,8 +610,10 @@ private fun surfaceBorderToken(tone: SurfaceTone): String = when (tone) {
     SurfaceTone.Surface1,
     SurfaceTone.Surface2,
     SurfaceTone.Elevated -> "var(--blok-border-subtle)"
+    SurfaceTone.BrandSolid -> "var(--blok-brand-solid-surface)"
     SurfaceTone.Neutral,
     SurfaceTone.Accent,
+    SurfaceTone.Info,
     SurfaceTone.Success,
     SurfaceTone.Warning,
     SurfaceTone.Danger,

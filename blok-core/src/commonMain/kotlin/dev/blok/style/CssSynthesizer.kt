@@ -1,30 +1,49 @@
 package dev.blok.style
 
 import dev.blok.BlokInternal
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * Internal stylesheet compiler that transforms a verified [ThemeSpec] and semantic layout
  * primitives into a structured `@layer` stylesheet (`blok.reset`, `blok.tokens`, `blok.layout`,
  * `blok.primitives`, `blok.surfaces`, `blok.overlays`, `blok.cortex`).
  *
- * Emits CSS logical properties, container queries, CSS subgrid, dynamic viewport units,
- * safe alignment, accessible `:focus-visible` indicators, native dialog/popover styling, and
- * `prefers-reduced-motion` support. Used internally by `:blok-runtime` SSR and Web Component
- * renderers.
+ * Emits CSS logical properties, container queries, CSS subgrid, dynamic viewport units (with zero
+ * raw `vw`/`vh`), safe alignment, perceptual OKLCH hover/active tokens, accessible `:focus-visible`
+ * indicators, native dialog/popover styling, `prefers-contrast: more` high-contrast borders, and
+ * `prefers-reduced-motion: reduce` motion zeroing. Used internally by `:blok-runtime` SSR and
+ * Web Component renderers.
  */
 @BlokInternal
 object CssSynthesizer {
     /**
      * Synthesizes the complete `@layer`-scoped CSS stylesheet for both dark and light modes of
-     * [theme].
+     * [theme], emitting custom properties for all 7 design-system dimensions (colors, typography,
+     * shape, spacing, elevation/borders, motion, and interaction deltas).
      *
-     * @param theme Verified [ThemeSpec] whose OKLCH palettes and target density drive the emitted
-     *   `--blok-*` custom properties.
+     * @param theme Verified [ThemeSpec] whose OKLCH palettes and design-system specs drive the
+     *   emitted `--blok-*` custom properties.
      * @return Complete CSS text suitable for `<style>` injection or adopted stylesheets.
      */
     fun synthesize(theme: ThemeSpec): String {
-        val darkVars = emitTokenBlock(theme.dark)
-        val lightVars = emitTokenBlock(theme.light)
+        val darkVars = emitTokenBlock(theme.dark, theme.colors, theme.surfaceStyle)
+        val lightVars = emitTokenBlock(theme.light, theme.colors, theme.surfaceStyle)
+        val sharedVars = emitSharedDesignTokens(theme)
+        val highContrastDarkBorder = theme.dark.borderSubtle.ensureContrast(theme.dark.surface1, 3.0).toCss()
+        val highContrastLightBorder = theme.light.borderSubtle.ensureContrast(theme.light.surface1, 3.0).toCss()
+        val disableViewTransitionsBlock = if (!theme.motion.enableViewTransitions) {
+            """
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }"""
+        } else {
+            ""
+        }
+
         return """
 @layer blok.reset, blok.tokens, blok.layout, blok.primitives, blok.surfaces, blok.overlays, blok.cortex;
 
@@ -35,8 +54,9 @@ object CssSynthesizer {
   html {
     color-scheme: dark light;
     scrollbar-gutter: stable;
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    line-height: 1.5;
+    font-family: var(--blok-font-sans);
+    font-size: ${formatRem(theme.typography.baseSizeRem)};
+    line-height: var(--blok-leading-normal);
     -webkit-text-size-adjust: 100%;
   }
   body {
@@ -58,8 +78,8 @@ object CssSynthesizer {
     color: inherit;
   }
   :where(a:any-link, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 3px solid var(--blok-focus-ring);
-    outline-offset: 3px;
+    outline: var(--blok-focus-width) solid var(--blok-focus-ring);
+    outline-offset: var(--blok-focus-offset);
   }
   .visually-hidden:where(:not(:focus-within, :active)) {
     position: absolute !important;
@@ -77,11 +97,11 @@ object CssSynthesizer {
     inset-block-start: 0.75rem;
     inset-inline-start: 0.75rem;
     z-index: 100;
-    padding-inline: 1rem;
-    padding-block: 0.625rem;
-    border-radius: 0.5rem;
-    background: var(--blok-tone-accent-surface);
-    color: var(--blok-tone-accent-ink);
+    padding-inline: var(--blok-space-4);
+    padding-block: var(--blok-space-2);
+    border-radius: var(--blok-radius-control);
+    background: var(--blok-brand-solid-surface);
+    color: var(--blok-brand-solid-ink);
     border: 2px solid var(--blok-focus-ring);
     text-decoration: none;
     font-weight: 600;
@@ -98,21 +118,38 @@ object CssSynthesizer {
   :root[data-blok-theme="dark"] {
     color-scheme: dark;
 $darkVars
-    --blok-target-min: ${theme.targetDensity.minTargetPx}px;
-    --blok-space-1: 0.25rem;
-    --blok-space-2: 0.5rem;
-    --blok-space-3: 0.75rem;
-    --blok-space-4: 1rem;
-    --blok-space-5: 1.5rem;
-    --blok-space-6: 2rem;
-    --blok-radius-sm: 0.375rem;
-    --blok-radius-md: 0.625rem;
-    --blok-radius-lg: 0.875rem;
-    --blok-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+$sharedVars
   }
   :root[data-blok-theme="light"] {
     color-scheme: light;
 $lightVars
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root,
+    :root[data-blok-theme="dark"],
+    :root[data-blok-theme="light"] {
+      --blok-duration-fast: 0ms;
+      --blok-duration-normal: 0ms;
+      --blok-duration-emphasized: 0ms;
+    }
+  }
+  @media (prefers-contrast: more) {
+    :root,
+    :root[data-blok-theme="dark"] {
+      --blok-border-subtle: $highContrastDarkBorder;
+      --blok-border-width: 2px;
+    }
+    :root[data-blok-theme="light"] {
+      --blok-border-subtle: $highContrastLightBorder;
+      --blok-border-width: 2px;
+    }
+  }
+  @media (pointer: coarse) {
+    :root,
+    :root[data-blok-theme="dark"],
+    :root[data-blok-theme="light"] {
+      --blok-target-min: 44px;
+    }
   }
 }
 
@@ -136,15 +173,23 @@ $lightVars
     gap: var(--blok-space-2);
     min-block-size: var(--blok-target-min, 36px);
     min-inline-size: var(--blok-target-min, 36px);
-    padding-inline: var(--blok-space-3);
+    padding-inline: var(--blok-control-pad-inline, var(--blok-space-3));
     padding-block: var(--blok-space-2);
-    border-radius: var(--blok-radius-md);
-    border: 1px solid var(--blok-border-strong);
-    background-color: var(--blok-surface-bg, var(--blok-surface-1));
-    color: var(--blok-surface-fg, var(--blok-ink-primary));
+    border-radius: var(--blok-radius-control, var(--blok-radius-md));
+    border: var(--blok-border-width, 1px) solid var(--blok-btn-border, var(--blok-border-strong));
+    background-color: var(--blok-btn-bg, var(--blok-surface-bg, var(--blok-surface-1)));
+    color: var(--blok-btn-fg, var(--blok-surface-fg, var(--blok-ink-primary)));
     font: inherit;
     font-weight: 600;
     cursor: pointer;
+    transition: background-color var(--blok-duration-fast) var(--blok-ease-standard),
+                border-color var(--blok-duration-fast) var(--blok-ease-standard);
+  }
+  .blok-prim-button:hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--blok-btn-bg-hover, var(--blok-hover-surface));
+  }
+  .blok-prim-button:active:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--blok-btn-bg-active, var(--blok-active-surface));
   }
   .blok-prim-button:disabled,
   .blok-prim-button[aria-disabled="true"] {
@@ -153,10 +198,10 @@ $lightVars
   }
   .blok-prim-input {
     min-block-size: var(--blok-target-min, 36px);
-    padding-inline: var(--blok-space-3);
+    padding-inline: var(--blok-control-pad-inline, var(--blok-space-3));
     padding-block: var(--blok-space-2);
-    border-radius: var(--blok-radius-md);
-    border: 1px solid var(--blok-border-strong);
+    border-radius: var(--blok-radius-control, var(--blok-radius-md));
+    border: var(--blok-border-width, 1px) solid var(--blok-border-strong);
     background-color: var(--blok-surface-2);
     color: var(--blok-ink-primary);
     font: inherit;
@@ -177,22 +222,24 @@ $lightVars
     overscroll-behavior: contain;
     background-color: var(--blok-surface-bg, var(--blok-elevated));
     color: var(--blok-surface-fg, var(--blok-ink-primary));
-    border: 1px solid var(--blok-border-strong);
-    border-radius: var(--blok-radius-lg);
+    border: var(--blok-border-width, 1px) solid var(--blok-border-strong);
+    border-radius: var(--blok-radius-surface, var(--blok-radius-lg));
     padding: var(--blok-space-5);
+    box-shadow: var(--blok-shadow-lg);
   }
   .blok-prim-dialog::backdrop {
     background: oklch(0% 0 0 / 0.58);
-    backdrop-filter: blur(4px);
+    backdrop-filter: blur(var(--blok-backdrop-blur));
   }
   :where(.blok-prim-button, .blok-prim-input, [data-blok-prim] :is(a:any-link, button, input, select, textarea, summary, [tabindex])):focus-visible {
-    outline: 3px solid var(--blok-focus-ring);
-    outline-offset: 3px;
+    outline: var(--blok-focus-width) solid var(--blok-focus-ring);
+    outline-offset: var(--blok-focus-offset);
   }
 }
 
 @layer blok.layout {
   .blok-shell {
+    container-type: inline-size;
     display: grid;
     grid-template-rows: auto 1fr auto;
     min-block-size: 100dvh;
@@ -203,14 +250,15 @@ $lightVars
     inset-block-start: 0;
     z-index: 20;
     background: var(--blok-surface-1);
-    border-block-end: 1px solid var(--blok-border-subtle);
-    padding-inline: clamp(1rem, 3vw, 2rem);
+    border-block-end: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
+    padding-inline: clamp(1rem, 3%, 2rem);
     padding-block: 0.875rem;
+    box-shadow: var(--blok-shadow-sm);
   }
   .blok-main {
-    inline-size: min(100%, 88rem);
+    inline-size: min(100%, var(--blok-page-max-inline));
     margin-inline: auto;
-    padding-inline: clamp(1rem, 3vw, 2rem);
+    padding-inline: clamp(1rem, 3%, 2rem);
     padding-block: 1.5rem 3rem;
     display: flex;
     flex-direction: column;
@@ -219,11 +267,11 @@ $lightVars
   }
   .blok-footer {
     background: var(--blok-surface-1);
-    border-block-start: 1px solid var(--blok-border-subtle);
-    padding-inline: clamp(1rem, 3vw, 2rem);
+    border-block-start: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
+    padding-inline: clamp(1rem, 3%, 2rem);
     padding-block: 1rem;
     color: var(--blok-ink-secondary);
-    font-size: 0.875rem;
+    font-size: var(--blok-text-sm);
   }
   .blok-stack {
     display: flex;
@@ -265,9 +313,10 @@ $lightVars
     grid-template-rows: auto 1fr auto;
     gap: var(--blok-gap, var(--blok-space-3));
     background: var(--blok-elev-bg, var(--blok-surface-1));
-    border: 1px solid var(--blok-border-subtle);
-    border-radius: var(--blok-radius-lg);
+    border: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
+    border-radius: var(--blok-radius-surface, var(--blok-radius-lg));
     padding: var(--blok-pad, var(--blok-space-4));
+    box-shadow: var(--blok-shadow-sm);
     min-inline-size: 0;
   }
   @supports (grid-template-rows: subgrid) {
@@ -304,7 +353,7 @@ $lightVars
     align-items: baseline;
     justify-content: space-between;
     gap: var(--blok-space-2);
-    border-block-end: 1px solid var(--blok-border-subtle);
+    border-block-end: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
     padding-block-end: var(--blok-space-2);
   }
   .blok-island {
@@ -313,8 +362,9 @@ $lightVars
     gap: var(--blok-gap, var(--blok-space-3));
     padding: var(--blok-pad, var(--blok-space-3));
     background: var(--blok-elev-bg, var(--blok-surface-1));
-    border: 1px solid var(--blok-border-subtle);
+    border: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
     border-radius: var(--blok-radius-md);
+    box-shadow: var(--blok-shadow-sm);
     min-inline-size: 0;
   }
   [data-blok-pad] {
@@ -358,64 +408,72 @@ $lightVars
 
 @layer blok.surfaces {
   .blok-h1 {
-    font-size: clamp(1.5rem, 2.5vw, 2.1rem);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
+    font-family: var(--blok-font-display);
+    font-size: var(--blok-text-3xl);
+    font-weight: var(--blok-heading-weight);
+    letter-spacing: var(--blok-heading-tracking);
+    line-height: var(--blok-leading-tight);
   }
   .blok-h2 {
-    font-size: clamp(1.15rem, 1.8vw, 1.4rem);
-    font-weight: 650;
-    letter-spacing: -0.015em;
+    font-family: var(--blok-font-display);
+    font-size: var(--blok-text-2xl);
+    font-weight: var(--blok-heading-weight);
+    letter-spacing: var(--blok-heading-tracking);
+    line-height: var(--blok-leading-tight);
   }
   .blok-h3 {
-    font-size: 1.05rem;
+    font-family: var(--blok-font-display);
+    font-size: var(--blok-text-xl);
     font-weight: 650;
+    line-height: var(--blok-leading-tight);
   }
   .blok-h4, .blok-h5, .blok-h6 {
-    font-size: 0.95rem;
+    font-family: var(--blok-font-display);
+    font-size: var(--blok-text-lg);
     font-weight: 600;
   }
   .blok-subtitle {
     color: var(--blok-ink-secondary);
-    font-size: 0.92rem;
+    font-size: var(--blok-text-sm);
   }
   .blok-text-mono {
     font-family: var(--blok-font-mono);
-    font-size: 0.85rem;
+    font-size: var(--blok-text-sm);
   }
   .blok-panel {
     background: var(--blok-elev-bg, var(--blok-surface-1));
-    border: 1px solid var(--blok-border-subtle);
-    border-radius: var(--blok-radius-lg);
+    border: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
+    border-radius: var(--blok-radius-surface, var(--blok-radius-lg));
     padding: var(--blok-pad, var(--blok-space-4));
+    box-shadow: var(--blok-shadow-sm);
     min-inline-size: 0;
   }
   .blok-metric {
     background: var(--blok-surface-1);
-    border: 1px solid var(--blok-border-subtle);
-    border-radius: var(--blok-radius-lg);
+    border: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
+    border-radius: var(--blok-radius-surface, var(--blok-radius-lg));
     padding: var(--blok-space-4);
+    box-shadow: var(--blok-shadow-sm);
     display: flex;
     flex-direction: column;
     gap: var(--blok-space-2);
     min-inline-size: 0;
   }
   .blok-metric-label {
-    font-size: 0.8rem;
+    font-size: var(--blok-text-xs);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--blok-ink-secondary);
   }
   .blok-metric-value {
-    font-size: 1.65rem;
+    font-size: var(--blok-text-2xl);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--blok-tone-ink, var(--blok-ink-primary));
   }
   .blok-metric-delta {
-    font-size: 0.82rem;
+    font-size: var(--blok-text-xs);
     color: var(--blok-ink-secondary);
   }
   .blok-badge {
@@ -425,9 +483,9 @@ $lightVars
     padding-inline: 0.6rem;
     padding-block: 0.2rem;
     border-radius: 999px;
-    font-size: 0.78rem;
+    font-size: var(--blok-text-xs);
     font-weight: 600;
-    border: 1px solid var(--blok-tone-border);
+    border: var(--blok-border-width, 1px) solid var(--blok-tone-border);
     background: var(--blok-tone-surface);
     color: var(--blok-tone-ink);
     white-space: nowrap;
@@ -435,7 +493,7 @@ $lightVars
   .blok-button-wrap {
     display: inline-flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--blok-space-1);
     min-inline-size: 0;
   }
   .blok-btn {
@@ -445,19 +503,23 @@ $lightVars
     gap: 0.45rem;
     min-block-size: var(--blok-target-min, 36px);
     min-inline-size: var(--blok-target-min, 36px);
-    padding-inline: 0.9rem;
+    padding-inline: var(--blok-control-pad-inline, 0.9rem);
     padding-block: 0.45rem;
-    border-radius: var(--blok-radius-md);
-    border: 1px solid var(--blok-tone-border);
+    border-radius: var(--blok-radius-control, var(--blok-radius-md));
+    border: var(--blok-border-width, 1px) solid var(--blok-tone-border);
     background: var(--blok-tone-surface);
     color: var(--blok-tone-ink);
-    font-size: 0.875rem;
+    font-size: var(--blok-text-sm);
     font-weight: 600;
     cursor: pointer;
-    transition: filter 120ms ease, transform 120ms ease;
+    transition: background-color var(--blok-duration-fast) var(--blok-ease-standard),
+                border-color var(--blok-duration-fast) var(--blok-ease-standard);
   }
   .blok-btn:hover:not([aria-disabled="true"]) {
-    filter: brightness(1.08);
+    background: var(--blok-tone-surface-hover, var(--blok-hover-surface));
+  }
+  .blok-btn:active:not([aria-disabled="true"]) {
+    background: var(--blok-tone-surface-active, var(--blok-active-surface));
   }
   .blok-btn[aria-disabled="true"] {
     cursor: not-allowed;
@@ -465,14 +527,14 @@ $lightVars
     border-style: dashed;
   }
   .blok-guard-hint {
-    font-size: 0.76rem;
+    font-size: var(--blok-text-xs);
     color: var(--blok-ink-secondary);
     max-inline-size: 32ch;
   }
   .blok-guard-hint[data-blocked="true"] {
     color: var(--blok-tone-danger-ink);
     background: var(--blok-tone-danger-surface);
-    border: 1px solid var(--blok-tone-danger-border);
+    border: var(--blok-border-width, 1px) solid var(--blok-tone-danger-border);
     padding-inline: 0.5rem;
     padding-block: 0.2rem;
     border-radius: var(--blok-radius-sm);
@@ -495,25 +557,25 @@ $lightVars
     min-inline-size: 0;
   }
   .blok-label {
-    font-size: 0.85rem;
+    font-size: var(--blok-text-sm);
     font-weight: 600;
     color: var(--blok-ink-primary);
   }
   .blok-field-hint {
-    font-size: 0.78rem;
+    font-size: var(--blok-text-xs);
     color: var(--blok-ink-secondary);
   }
   .blok-field-error {
-    font-size: 0.8rem;
+    font-size: var(--blok-text-xs);
     font-weight: 600;
     color: var(--blok-tone-danger-ink);
   }
   .blok-input {
-    min-block-size: 2.35rem;
-    padding-inline: 0.75rem;
+    min-block-size: var(--blok-target-min, 36px);
+    padding-inline: var(--blok-control-pad-inline, 0.75rem);
     padding-block: 0.45rem;
-    border-radius: var(--blok-radius-md);
-    border: 1px solid var(--blok-border-strong);
+    border-radius: var(--blok-radius-control, var(--blok-radius-md));
+    border: var(--blok-border-width, 1px) solid var(--blok-border-strong);
     background: var(--blok-surface-2);
     color: var(--blok-ink-primary);
     inline-size: 100%;
@@ -529,22 +591,29 @@ $lightVars
     flex-wrap: wrap;
     gap: 0.25rem;
     padding: 0.25rem;
-    border-radius: var(--blok-radius-md);
+    border-radius: var(--blok-radius-control, var(--blok-radius-md));
     background: var(--blok-surface-2);
-    border: 1px solid var(--blok-border-subtle);
+    border: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
   }
   .blok-segmented-btn {
-    min-block-size: 2rem;
-    min-inline-size: 2rem;
-    padding-inline: 0.75rem;
+    min-block-size: var(--blok-target-min, 36px);
+    min-inline-size: var(--blok-target-min, 36px);
+    padding-inline: var(--blok-control-pad-inline, 0.75rem);
     padding-block: 0.3rem;
-    border: 1px solid transparent;
-    border-radius: var(--blok-radius-sm);
+    border: var(--blok-border-width, 1px) solid transparent;
+    border-radius: var(--blok-radius-control, var(--blok-radius-sm));
     background: transparent;
     color: var(--blok-ink-secondary);
-    font-size: 0.84rem;
+    font-size: var(--blok-text-sm);
     font-weight: 600;
     cursor: pointer;
+    transition: background-color var(--blok-duration-fast) var(--blok-ease-standard);
+  }
+  .blok-segmented-btn:hover:not([aria-pressed="true"]):not(:disabled) {
+    background: var(--blok-surface-2-hover);
+  }
+  .blok-segmented-btn:active:not([aria-pressed="true"]):not(:disabled) {
+    background: var(--blok-surface-2-active);
   }
   .blok-segmented-btn[aria-pressed="true"] {
     background: var(--blok-tone-accent-surface);
@@ -553,78 +622,105 @@ $lightVars
   }
   .blok-code-block {
     margin: 0;
-    padding: 0.75rem;
+    padding: var(--blok-space-3);
     border-radius: var(--blok-radius-md);
     background: var(--blok-canvas);
-    border: 1px solid var(--blok-border-subtle);
+    border: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
     font-family: var(--blok-font-mono);
-    font-size: 0.78rem;
+    font-size: var(--blok-text-xs);
     overflow-x: auto;
     overscroll-behavior: contain;
   }
   [data-tone="neutral"] {
     --blok-tone-surface: var(--blok-tone-neutral-surface);
+    --blok-tone-surface-hover: var(--blok-tone-neutral-surface-hover);
+    --blok-tone-surface-active: var(--blok-tone-neutral-surface-active);
     --blok-tone-ink: var(--blok-tone-neutral-ink);
     --blok-tone-border: var(--blok-tone-neutral-border);
   }
   [data-tone="accent"] {
     --blok-tone-surface: var(--blok-tone-accent-surface);
+    --blok-tone-surface-hover: var(--blok-tone-accent-surface-hover);
+    --blok-tone-surface-active: var(--blok-tone-accent-surface-active);
     --blok-tone-ink: var(--blok-tone-accent-ink);
     --blok-tone-border: var(--blok-tone-accent-border);
   }
+  [data-tone="info"] {
+    --blok-tone-surface: var(--blok-tone-info-surface);
+    --blok-tone-surface-hover: var(--blok-tone-info-surface-hover);
+    --blok-tone-surface-active: var(--blok-tone-info-surface-active);
+    --blok-tone-ink: var(--blok-tone-info-ink);
+    --blok-tone-border: var(--blok-tone-info-border);
+  }
+  [data-tone="brand-solid"],
+  [data-tone="brandsolid"] {
+    --blok-tone-surface: var(--blok-brand-solid-surface);
+    --blok-tone-surface-hover: var(--blok-brand-solid-surface-hover);
+    --blok-tone-surface-active: var(--blok-brand-solid-surface-active);
+    --blok-tone-ink: var(--blok-brand-solid-ink);
+    --blok-tone-border: var(--blok-brand-solid-surface);
+  }
   [data-tone="success"] {
     --blok-tone-surface: var(--blok-tone-success-surface);
+    --blok-tone-surface-hover: var(--blok-tone-success-surface-hover);
+    --blok-tone-surface-active: var(--blok-tone-success-surface-active);
     --blok-tone-ink: var(--blok-tone-success-ink);
     --blok-tone-border: var(--blok-tone-success-border);
   }
   [data-tone="warning"] {
     --blok-tone-surface: var(--blok-tone-warning-surface);
+    --blok-tone-surface-hover: var(--blok-tone-warning-surface-hover);
+    --blok-tone-surface-active: var(--blok-tone-warning-surface-active);
     --blok-tone-ink: var(--blok-tone-warning-ink);
     --blok-tone-border: var(--blok-tone-warning-border);
   }
   [data-tone="danger"] {
     --blok-tone-surface: var(--blok-tone-danger-surface);
+    --blok-tone-surface-hover: var(--blok-tone-danger-surface-hover);
+    --blok-tone-surface-active: var(--blok-tone-danger-surface-active);
     --blok-tone-ink: var(--blok-tone-danger-ink);
     --blok-tone-border: var(--blok-tone-danger-border);
   }
   [data-tone="cortex"] {
     --blok-tone-surface: var(--blok-tone-cortex-surface);
+    --blok-tone-surface-hover: var(--blok-tone-cortex-surface-hover);
+    --blok-tone-surface-active: var(--blok-tone-cortex-surface-active);
     --blok-tone-ink: var(--blok-tone-cortex-ink);
     --blok-tone-border: var(--blok-tone-cortex-border);
   }
   @media (pointer: coarse) {
-    .blok-btn, .blok-segmented-btn {
-      min-block-size: 2.75rem;
-      min-inline-size: 2.75rem;
+    .blok-btn, .blok-prim-button, .blok-segmented-btn {
+      min-block-size: 44px;
+      min-inline-size: 44px;
     }
   }
 }
 
 @layer blok.overlays {
   dialog.blok-dialog {
-    inline-size: min(92vw, 38rem);
+    inline-size: min(calc(100% - 2rem), 38rem);
     max-block-size: 88dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--blok-elevated);
     color: var(--blok-ink-primary);
-    border: 1px solid var(--blok-border-strong);
-    border-radius: var(--blok-radius-lg);
+    border: var(--blok-border-width, 1px) solid var(--blok-border-strong);
+    border-radius: var(--blok-radius-surface, var(--blok-radius-lg));
     padding: var(--blok-space-5);
-    box-shadow: 0 24px 60px oklch(0% 0 0 / 0.45);
+    box-shadow: var(--blok-shadow-lg);
   }
   dialog.blok-dialog::backdrop {
     background: oklch(0% 0 0 / 0.58);
-    backdrop-filter: blur(4px);
+    backdrop-filter: blur(var(--blok-backdrop-blur));
   }
   .blok-popover {
-    max-inline-size: min(90vw, 24rem);
+    max-inline-size: min(calc(100% - 2rem), 24rem);
     padding: var(--blok-space-4);
     border-radius: var(--blok-radius-md);
-    border: 1px solid var(--blok-border-strong);
+    border: var(--blok-border-width, 1px) solid var(--blok-border-strong);
     background: var(--blok-elevated);
     color: var(--blok-ink-primary);
-    box-shadow: 0 16px 40px oklch(0% 0 0 / 0.35);
+    box-shadow: var(--blok-shadow-md);
   }
   .blok-popover:is(:popover-open, .\:popover-open) {
     display: flex;
@@ -635,14 +731,16 @@ $lightVars
     [popover]:not(.\:popover-open) {
       display: none;
     }
-  }
+  }$disableViewTransitionsBlock
   @media (prefers-reduced-motion: reduce) {
     ::view-transition-group(*),
     ::view-transition-old(*),
     ::view-transition-new(*) {
       animation: none !important;
     }
-    .blok-btn {
+    .blok-btn,
+    .blok-prim-button,
+    .blok-segmented-btn {
       transition: none;
     }
   }
@@ -653,20 +751,20 @@ $lightVars
     position: fixed;
     inset-block: 0;
     inset-inline-end: 0;
-    inline-size: min(96vw, 31rem);
+    inline-size: min(calc(100% - 1rem), 31rem);
     z-index: 50;
     background: var(--blok-elevated);
     border-inline-start: 2px solid var(--blok-tone-cortex-border);
     display: flex;
     flex-direction: column;
-    box-shadow: -12px 0 40px oklch(0% 0 0 / 0.4);
+    box-shadow: var(--blok-shadow-lg);
   }
   .blok-cortex-drawer[hidden] {
     display: none;
   }
   .blok-cortex-header {
     padding: var(--blok-space-4);
-    border-block-end: 1px solid var(--blok-border-subtle);
+    border-block-end: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
     display: flex;
     align-items: safe center;
     justify-content: space-between;
@@ -685,7 +783,7 @@ $lightVars
   }
   .blok-cortex-card {
     background: var(--blok-surface-1);
-    border: 1px solid var(--blok-border-subtle);
+    border: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
     border-radius: var(--blok-radius-md);
     padding: var(--blok-space-3);
     display: flex;
@@ -700,7 +798,7 @@ $lightVars
     padding: var(--blok-space-2);
     border-radius: var(--blok-radius-sm);
     background: var(--blok-surface-2);
-    border: 1px solid var(--blok-border-subtle);
+    border: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
   }
   .blok-rev-row[data-active="true"] {
     border-color: var(--blok-tone-cortex-border);
@@ -711,23 +809,198 @@ $lightVars
         """.trimIndent()
     }
 
-    private fun emitTokenBlock(p: ThemePalette): String {
+    private fun emitTokenBlock(
+        p: ThemePalette,
+        colors: ColorProfile,
+        surfaceStyle: SurfaceStyle,
+    ): String {
         val sb = StringBuilder()
         sb.appendLine("    --blok-canvas: ${p.canvas.toCss()};")
         sb.appendLine("    --blok-surface-1: ${p.surface1.toCss()};")
+        sb.appendLine("    --blok-surface-1-hover: ${p.surface1Hover.toCss()};")
+        sb.appendLine("    --blok-surface-1-active: ${p.surface1Active.toCss()};")
         sb.appendLine("    --blok-surface-2: ${p.surface2.toCss()};")
+        sb.appendLine("    --blok-surface-2-hover: ${p.surface2Hover.toCss()};")
+        sb.appendLine("    --blok-surface-2-active: ${p.surface2Active.toCss()};")
         sb.appendLine("    --blok-elevated: ${p.elevated.toCss()};")
         sb.appendLine("    --blok-border-subtle: ${p.borderSubtle.toCss()};")
         sb.appendLine("    --blok-border-strong: ${p.borderStrong.toCss()};")
         sb.appendLine("    --blok-ink-primary: ${p.inkPrimary.toCss()};")
         sb.appendLine("    --blok-ink-secondary: ${p.inkSecondary.toCss()};")
+        sb.appendLine("    --blok-ink-muted: ${p.inkMuted.toCss()};")
         sb.appendLine("    --blok-focus-ring: ${p.focusRing.toCss()};")
+        sb.appendLine("    --blok-brand-solid-surface: ${p.brandSolidSurface.toCss()};")
+        sb.appendLine("    --blok-brand-solid-surface-hover: ${p.brandSolidSurfaceHover.toCss()};")
+        sb.appendLine("    --blok-brand-solid-surface-active: ${p.brandSolidSurfaceActive.toCss()};")
+        sb.appendLine("    --blok-brand-solid-ink: ${p.brandSolidInk.toCss()};")
+        sb.appendLine("    --blok-ink-on-brand: var(--blok-brand-solid-ink);")
+        sb.appendLine("    --blok-hover-surface: var(--blok-surface-1-hover);")
+        sb.appendLine("    --blok-active-surface: var(--blok-surface-1-active);")
+        sb.appendLine("    --blok-tone-brandsolid-surface: var(--blok-brand-solid-surface);")
+        sb.appendLine("    --blok-tone-brandsolid-surface-hover: var(--blok-brand-solid-surface-hover);")
+        sb.appendLine("    --blok-tone-brandsolid-surface-active: var(--blok-brand-solid-surface-active);")
+        sb.appendLine("    --blok-tone-brandsolid-ink: var(--blok-brand-solid-ink);")
+        sb.appendLine("    --blok-tone-brandsolid-border: var(--blok-brand-solid-surface);")
+
         for ((tone, pair) in p.tones) {
             val key = tone.name.lowercase()
             sb.appendLine("    --blok-tone-$key-surface: ${pair.surface.toCss()};")
+            sb.appendLine("    --blok-tone-$key-surface-hover: ${pair.surfaceHover.toCss()};")
+            sb.appendLine("    --blok-tone-$key-surface-active: ${pair.surfaceActive.toCss()};")
             sb.appendLine("    --blok-tone-$key-ink: ${pair.ink.toCss()};")
             sb.appendLine("    --blok-tone-$key-border: ${pair.border.toCss()};")
         }
+
+        val (shadowSm, shadowMd, shadowLg, blur) = synthesizeShadows(p.mode, colors, surfaceStyle)
+        sb.appendLine("    --blok-shadow-sm: $shadowSm;")
+        sb.appendLine("    --blok-shadow-md: $shadowMd;")
+        sb.appendLine("    --blok-shadow-lg: $shadowLg;")
+        sb.appendLine("    --blok-backdrop-blur: $blur;")
         return sb.toString().trimEnd()
+    }
+
+    private fun emitSharedDesignTokens(theme: ThemeSpec): String {
+        val sb = StringBuilder()
+        val targetMinPx = max(24, theme.targetDensity.minTargetPx)
+        val unit = theme.spacing.baseUnitRem * theme.spacing.densityScale
+        val typo = theme.typography
+        val shape = theme.shape
+        val motion = theme.motion
+        val interaction = theme.interaction
+
+        val r = typo.scale.ratio
+        val base = typo.baseSizeRem
+        val textXs = formatRem(max(0.75, base / r))
+        val textSm = formatRem(max(0.8125, base / r.pow(0.5)))
+        val textMd = formatRem(base)
+        val textLg = fluidScale(base * r.pow(0.5), base * r, 0.35)
+        val textXl = fluidScale(base * r, base * r.pow(1.5), 0.65)
+        val text2xl = fluidScale(base * r.pow(1.25), base * r.pow(2.0), 1.0)
+        val text3xl = fluidScale(base * r.pow(1.75), base * r.pow(3.0), 1.5)
+
+        val focusOffsetPx = if (shape.pillControls) {
+            max(interaction.focusRingOffsetPx, 4)
+        } else {
+            interaction.focusRingOffsetPx
+        }
+        val controlPadInline = if (shape.pillControls) {
+            "calc(var(--blok-space-4) + 0.25rem)"
+        } else {
+            "var(--blok-space-3)"
+        }
+
+        // Hit target & spacing tokens (Dimension 4)
+        sb.appendLine("    --blok-target-min: ${targetMinPx}px;")
+        sb.appendLine("    --blok-space-1: ${formatRem(unit * 1.0)};")
+        sb.appendLine("    --blok-space-2: ${formatRem(unit * 2.0)};")
+        sb.appendLine("    --blok-space-3: ${formatRem(unit * 3.0)};")
+        sb.appendLine("    --blok-space-4: ${formatRem(unit * 4.0)};")
+        sb.appendLine("    --blok-space-5: ${formatRem(unit * 6.0)};")
+        sb.appendLine("    --blok-space-6: ${formatRem(unit * 8.0)};")
+        sb.appendLine("    --blok-space-7: ${formatRem(unit * 12.0)};")
+        sb.appendLine("    --blok-space-8: ${formatRem(unit * 16.0)};")
+        sb.appendLine("    --blok-page-max-inline: ${theme.spacing.pageMaxInline.cssValue};")
+        sb.appendLine("    --blok-prose-max-inline: ${theme.spacing.proseMaxInline.cssValue};")
+        sb.appendLine("    --blok-sidebar-inline: ${theme.spacing.sidebarInline.cssValue};")
+
+        // Typography tokens (Dimension 2)
+        sb.appendLine("    --blok-font-sans: ${typo.fontSans};")
+        sb.appendLine("    --blok-font-display: ${typo.fontDisplay};")
+        sb.appendLine("    --blok-font-mono: ${typo.fontMono};")
+        sb.appendLine("    --blok-heading-weight: ${typo.headingWeight};")
+        sb.appendLine("    --blok-heading-tracking: ${typo.headingTracking};")
+        sb.appendLine("    --blok-measure: ${typo.lineMeasureCh}ch;")
+        sb.appendLine("    --blok-leading-tight: 1.2;")
+        sb.appendLine("    --blok-leading-normal: 1.5;")
+        sb.appendLine("    --blok-leading-relaxed: 1.65;")
+        sb.appendLine("    --blok-text-xs: $textXs;")
+        sb.appendLine("    --blok-text-sm: $textSm;")
+        sb.appendLine("    --blok-text-md: $textMd;")
+        sb.appendLine("    --blok-text-lg: $textLg;")
+        sb.appendLine("    --blok-text-xl: $textXl;")
+        sb.appendLine("    --blok-text-2xl: $text2xl;")
+        sb.appendLine("    --blok-text-3xl: $text3xl;")
+
+        // Shape & radius tokens (Dimension 3)
+        sb.appendLine("    --blok-radius-xs: ${formatRadius(shape.radiusXsRem)};")
+        sb.appendLine("    --blok-radius-sm: ${formatRadius(shape.radiusSmRem)};")
+        sb.appendLine("    --blok-radius-md: ${formatRadius(shape.radiusMdRem)};")
+        sb.appendLine("    --blok-radius-lg: ${formatRadius(shape.radiusLgRem)};")
+        sb.appendLine("    --blok-radius-xl: ${formatRadius(shape.radiusXlRem)};")
+        sb.appendLine("    --blok-radius-control: ${if (shape.pillControls) "9999px" else "var(--blok-radius-md)"};")
+        sb.appendLine("    --blok-radius-surface: var(--blok-radius-lg);")
+        sb.appendLine("    --blok-control-pad-inline: $controlPadInline;")
+
+        // Border width (Dimension 5)
+        sb.appendLine("    --blok-border-width: ${theme.borderWidthPx}px;")
+
+        // Motion tokens (Dimension 6)
+        sb.appendLine("    --blok-duration-fast: ${motion.fastMs}ms;")
+        sb.appendLine("    --blok-duration-normal: ${motion.normalMs}ms;")
+        sb.appendLine("    --blok-duration-emphasized: ${motion.emphasizedMs}ms;")
+        sb.appendLine("    --blok-ease-standard: ${motion.easingStandard};")
+
+        // Interaction tokens (Dimension 7)
+        sb.appendLine("    --blok-focus-width: ${interaction.focusRingWidthPx}px;")
+        sb.appendLine("    --blok-focus-offset: ${focusOffsetPx}px;")
+
+        return sb.toString().trimEnd()
+    }
+
+    private data class ShadowSet(
+        val sm: String,
+        val md: String,
+        val lg: String,
+        val blur: String,
+    )
+
+    private fun synthesizeShadows(
+        mode: ThemeMode,
+        colors: ColorProfile,
+        surfaceStyle: SurfaceStyle,
+    ): ShadowSet {
+        val isDark = mode == ThemeMode.Dark
+        val tintC = (0.024 * colors.neutralChromaScale).coerceIn(0.0, 0.03)
+        val shadowBaseL = if (isDark) 0.06 else 0.22
+        fun tint(alpha: Double): String = Oklch(shadowBaseL, tintC, colors.neutralHue, alpha).toCss()
+
+        return when (surfaceStyle) {
+            SurfaceStyle.FlatBordered,
+            SurfaceStyle.HighContrastBordered,
+            -> ShadowSet(
+                sm = "none",
+                md = "none",
+                lg = "none",
+                blur = "2px",
+            )
+            SurfaceStyle.SubtleShadow -> ShadowSet(
+                sm = "0 1px 2px ${tint(if (isDark) 0.35 else 0.08)}",
+                md = "0 6px 18px ${tint(if (isDark) 0.42 else 0.12)}",
+                lg = "0 18px 44px ${tint(if (isDark) 0.50 else 0.16)}",
+                blur = "4px",
+            )
+            SurfaceStyle.LayeredElevated -> ShadowSet(
+                sm = "0 2px 6px ${tint(if (isDark) 0.44 else 0.11)}",
+                md = "0 12px 28px ${tint(if (isDark) 0.52 else 0.16)}",
+                lg = "0 24px 60px ${tint(if (isDark) 0.60 else 0.22)}",
+                blur = "6px",
+            )
+        }
+    }
+
+    private fun fluidScale(minRem: Double, maxRem: Double, cqiSlope: Double): String {
+        val lo = formatRem(minRem)
+        val hi = formatRem(max(minRem, maxRem))
+        return "clamp($lo, calc($lo + ${formatNumber(cqiSlope)}cqi), $hi)"
+    }
+
+    private fun formatRadius(rem: Double): String = if (rem <= 0.0) "0" else formatRem(rem)
+
+    private fun formatRem(value: Double): String = "${formatNumber(value)}rem"
+
+    private fun formatNumber(value: Double): String {
+        val rounded = (value * 1000.0).roundToInt() / 1000.0
+        val asLong = rounded.toLong()
+        return if (rounded == asLong.toDouble()) asLong.toString() else rounded.toString()
     }
 }

@@ -5,19 +5,36 @@ package dev.blok
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.chronicle.constSignal
+import dev.blok.spec.AuditSeverity
 import dev.blok.spec.SemanticAuditor
+import dev.blok.style.ApcaContrastTier
+import dev.blok.style.Ch
+import dev.blok.style.ColorProfile
 import dev.blok.style.CssSynthesizer
+import dev.blok.style.InteractionSpec
+import dev.blok.style.MotionSpec
 import dev.blok.style.Oklch
+import dev.blok.style.Radii
+import dev.blok.style.Rem
+import dev.blok.style.ShapeProfile
+import dev.blok.style.SpacingSpec
 import dev.blok.style.Srgb
+import dev.blok.style.SurfaceContext
+import dev.blok.style.SurfaceStyle
+import dev.blok.style.SurfaceTone
 import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import dev.blok.style.Tone
+import dev.blok.style.TypeScale
+import dev.blok.style.TypographySpec
+import dev.blok.style.contextFor
 import dev.blok.chronicle.NodeId
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.IntentGuardFactory
 import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.TopologyScope
+import kotlinx.serialization.json.Json
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -26,7 +43,9 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class StyleAndAuditTest {
@@ -308,6 +327,415 @@ class StyleAndAuditTest {
             failReport.violations.any { it.ruleId == "visual.target-size" && it.nodeId == "btn.ok" },
             "Expected visual.target-size violation for <24px target, got ${failReport.violations}",
         )
+    }
+
+    @Test
+    fun ensureApcaContrastSolvesBothPolaritiesAndPreservesPassingColors() {
+        val darkBg = Oklch(0.18, 0.02, 250.0)
+        val dimText = Oklch(0.35, 0.08, 250.0)
+        val solvedLight = dimText.ensureApcaContrast(darkBg, minAbsLc = 75.0)
+        assertTrue(
+            solvedLight.apcaContrast(darkBg) <= -75.0,
+            "Expected light-on-dark APCA Lc <= -75, got ${solvedLight.apcaContrast(darkBg)}",
+        )
+        assertEquals(250.0, solvedLight.h)
+
+        val lightBg = Oklch(0.96, 0.01, 75.0)
+        val washedText = Oklch(0.75, 0.06, 28.0)
+        val solvedDark = washedText.ensureApcaContrast(lightBg, minAbsLc = 75.0)
+        assertTrue(
+            solvedDark.apcaContrast(lightBg) >= 75.0,
+            "Expected dark-on-light APCA Lc >= 75, got ${solvedDark.apcaContrast(lightBg)}",
+        )
+        assertEquals(28.0, solvedDark.h)
+
+        // Already-passing pair returns the original color untouched
+        val crispInk = Oklch(0.98, 0.005, 250.0)
+        assertEquals(crispInk, crispInk.ensureApcaContrast(darkBg, minAbsLc = 60.0))
+
+        // Mid-tone solid button background chooses higher-contrast APCA polarity
+        val midBrand = Oklch(0.48, 0.17, 162.0)
+        val midInk = Oklch(0.50, 0.05, 162.0).ensureApcaContrast(midBrand, minAbsLc = 60.0)
+        assertTrue(
+            abs(midInk.apcaContrast(midBrand)) >= 60.0,
+            "Expected |Lc| >= 60 on mid-tone brand surface, got ${midInk.apcaContrast(midBrand)}",
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            dimText.ensureApcaContrast(darkBg, minAbsLc = -5.0)
+        }
+    }
+
+    @Test
+    fun allSevenThemeDimensionsValidationAndJsonRoundTrip() {
+        val custom = ThemeSpec.synthesize(
+            name = "Acme Cloud",
+            colors = ColorProfile(
+                brandHue = 162.0,
+                neutralHue = 220.0,
+                neutralChromaScale = 0.25,
+                surfaceContrastStep = 0.05,
+                infoHue = 235.0,
+                successHue = 148.0,
+                warningHue = 78.0,
+                dangerHue = 24.0,
+                cortexHue = 302.0,
+            ),
+            typography = TypographySpec(
+                fontSans = "'Inter', system-ui, sans-serif",
+                fontDisplay = "'Plus Jakarta Sans', system-ui, sans-serif",
+                fontMono = "'JetBrains Mono', monospace",
+                baseSizeRem = 1.0,
+                scale = TypeScale.MajorThird,
+                headingWeight = 700,
+                headingTracking = "-0.025em",
+                lineMeasureCh = 66,
+            ),
+            shape = ShapeProfile.Soft,
+            spacing = SpacingSpec(
+                baseUnitRem = 0.25,
+                densityScale = 0.85,
+                pageMaxInline = Rem(80.0),
+                proseMaxInline = Ch(64.0),
+                sidebarInline = Rem(15.0),
+            ),
+            surfaceStyle = SurfaceStyle.LayeredElevated,
+            borderWidthPx = 2,
+            motion = MotionSpec(
+                fastMs = 90,
+                normalMs = 170,
+                emphasizedMs = 260,
+                easingStandard = "cubic-bezier(0.2, 0, 0, 1)",
+                enableViewTransitions = false,
+            ),
+            interaction = InteractionSpec(
+                hoverLightnessDelta = 0.04,
+                activeLightnessDelta = 0.075,
+                focusRingWidthPx = 4,
+                focusRingOffsetPx = 3,
+            ),
+            targetDensity = TargetDensity.Compact,
+        )
+
+        val checks = custom.auditAllTokenContrasts()
+        assertTrue(checks.all { it.passed }, "Custom theme failed contrast checks: ${checks.filterNot { it.passed }}")
+
+        // Distinct Tone.Info vs Tone.Accent
+        assertNotEquals(
+            custom.dark.tones.getValue(Tone.Accent).surface.h,
+            custom.dark.tones.getValue(Tone.Info).surface.h,
+        )
+        assertEquals(SurfaceTone.Info, custom.contextFor(SurfaceTone.Info).tone)
+        assertEquals(SurfaceTone.BrandSolid, custom.contextFor(SurfaceTone.BrandSolid).tone)
+
+        // Radii helper tokens
+        assertTrue(Radii.Xs.cssValue.contains("--blok-radius-xs"))
+        assertTrue(Radii.Xl.cssValue.contains("--blok-radius-xl"))
+        assertTrue(Radii.Control.cssValue.contains("--blok-radius-control"))
+        assertTrue(Radii.Surface.cssValue.contains("--blok-radius-surface"))
+
+        // JSON serialization round-trip preserves all 7 dimensions
+        val json = Json { encodeDefaults = true }
+        val encoded = json.encodeToString(ThemeSpec.serializer(), custom)
+        val decoded = json.decodeFromString(ThemeSpec.serializer(), encoded)
+        assertEquals(custom, decoded)
+
+        // Validation guards
+        assertFailsWith<IllegalArgumentException> { TypographySpec(baseSizeRem = 0.75) }
+        assertFailsWith<IllegalArgumentException> { ColorProfile(neutralChromaScale = 1.5) }
+        assertFailsWith<IllegalArgumentException> { ColorProfile(neutralChromaScale = -0.1) }
+        assertFailsWith<IllegalArgumentException> { SpacingSpec(densityScale = 0.5) }
+        assertFailsWith<IllegalArgumentException> { MotionSpec(fastMs = -10) }
+        assertFailsWith<IllegalArgumentException> { InteractionSpec(hoverLightnessDelta = 0.5) }
+        assertFailsWith<IllegalArgumentException> {
+            ThemeSpec.synthesize(borderWidthPx = 3)
+        }
+    }
+
+    @Test
+    fun allFourPresetsAndHueSweepPassFullWcagApcaAndHoverActiveAudits() {
+        val presets = listOf(
+            ThemeSpec.precision(),
+            ThemeSpec.editorial(),
+            ThemeSpec.saasClean(),
+            ThemeSpec.touchKiosk(),
+        )
+        for (preset in presets) {
+            val entries = preset.auditAllTokenContrasts()
+            val failures = entries.filterNot { it.passed }
+            assertTrue(
+                failures.isEmpty(),
+                "Preset '${preset.name}' failed contrast audit: $failures",
+            )
+            // Verify Dark hover/active shift L upward and Light hover/active shift L downward
+            assertTrue(preset.dark.surface1Hover.l > preset.dark.surface1.l)
+            assertTrue(preset.dark.surface1Active.l > preset.dark.surface1Hover.l)
+            assertTrue(preset.light.surface1Hover.l < preset.light.surface1.l)
+            assertTrue(preset.light.surface1Active.l < preset.light.surface1Hover.l)
+
+            for (tone in Tone.entries) {
+                val darkPair = preset.dark.tones.getValue(tone)
+                val lightPair = preset.light.tones.getValue(tone)
+                assertTrue(darkPair.surfaceHover.l > darkPair.surface.l)
+                assertTrue(darkPair.surfaceActive.l > darkPair.surfaceHover.l)
+                assertTrue(lightPair.surfaceHover.l < lightPair.surface.l)
+                assertTrue(lightPair.surfaceActive.l < lightPair.surfaceHover.l)
+            }
+        }
+
+        // Preset-specific properties
+        val saas = ThemeSpec.saasClean()
+        assertEquals(0.0, saas.dark.canvas.c, "saasClean should have pure achromatic neutrals")
+        assertEquals(0.0, saas.light.surface1.c, "saasClean should have pure achromatic neutrals")
+        assertEquals(SurfaceStyle.SubtleShadow, saas.surfaceStyle)
+
+        val kiosk = ThemeSpec.touchKiosk()
+        assertEquals(TargetDensity.Comfortable, kiosk.targetDensity)
+        assertEquals(ShapeProfile.PillControls, kiosk.shape)
+        assertEquals(SurfaceStyle.HighContrastBordered, kiosk.surfaceStyle)
+        assertEquals(2, kiosk.borderWidthPx)
+        assertTrue(kiosk.dark.borderSubtle.contrastRatio(kiosk.dark.surface1) >= 3.0)
+        assertTrue(kiosk.light.borderSubtle.contrastRatio(kiosk.light.surface1) >= 3.0)
+
+        val precision = ThemeSpec.precision()
+        assertEquals(SurfaceStyle.FlatBordered, precision.surfaceStyle)
+        assertTrue(precision.dark.borderSubtle.contrastRatio(precision.dark.surface1) >= 3.0)
+        assertTrue(precision.light.borderSubtle.contrastRatio(precision.light.surface1) >= 3.0)
+
+        val editorial = ThemeSpec.editorial()
+        assertEquals(ShapeProfile.Crisp, editorial.shape)
+        assertTrue(editorial.typography.fontDisplay.contains("serif"))
+
+        // Sweep brand hues across the full 360° OKLCH wheel
+        for (hue in listOf(0.0, 45.0, 85.0, 145.0, 195.0, 250.0, 310.0, 350.0)) {
+            val swept = ThemeSpec.synthesize(
+                name = "Sweep-$hue",
+                colors = ColorProfile(brandHue = hue, neutralHue = hue, neutralChromaScale = 0.5),
+                surfaceStyle = SurfaceStyle.FlatBordered,
+            )
+            val failed = swept.auditAllTokenContrasts().filterNot { it.passed }
+            assertTrue(failed.isEmpty(), "Hue $hue failed contrast audit: $failed")
+        }
+    }
+
+    @Test
+    fun cssSynthesizerEmitsAllSevenDimensionsZeroRawVwAndPerceptualHoverTokens() {
+        val rawViewportUnitRegex = Regex("(?<![a-zA-Z])(vw|vh)(?![a-zA-Z])", RegexOption.IGNORE_CASE)
+        val themes = listOf(
+            ThemeSpec.precision(),
+            ThemeSpec.editorial(),
+            ThemeSpec.saasClean(),
+            ThemeSpec.touchKiosk(),
+            ThemeSpec.synthesize(
+                name = "Tight Spacing",
+                spacing = SpacingSpec(densityScale = 0.75),
+                motion = MotionSpec(enableViewTransitions = false),
+                surfaceStyle = SurfaceStyle.LayeredElevated,
+                targetDensity = TargetDensity.Compact,
+            ),
+        )
+
+        for (theme in themes) {
+            val css = CssSynthesizer.synthesize(theme)
+            assertFalse(
+                rawViewportUnitRegex.containsMatchIn(css),
+                "Theme '${theme.name}' CSS must contain zero raw vw/vh units",
+            )
+            assertFalse(
+                css.contains("brightness("),
+                "Theme '${theme.name}' CSS must not use filter: brightness(...) hover hack",
+            )
+            // Dimension 1: colors, Tone.Info, brandSolid, hover/active, inkMuted
+            assertTrue(css.contains("--blok-tone-info-surface:"))
+            assertTrue(css.contains("--blok-tone-info-surface-hover:"))
+            assertTrue(css.contains("--blok-tone-info-surface-active:"))
+            assertTrue(css.contains("--blok-brand-solid-surface:"))
+            assertTrue(css.contains("--blok-brand-solid-surface-hover:"))
+            assertTrue(css.contains("--blok-brand-solid-surface-active:"))
+            assertTrue(css.contains("--blok-brand-solid-ink:"))
+            assertTrue(css.contains("--blok-ink-muted:"))
+            assertTrue(css.contains("--blok-surface-1-hover:"))
+            assertTrue(css.contains("--blok-surface-1-active:"))
+            assertTrue(css.contains("--blok-surface-2-hover:"))
+            assertTrue(css.contains("--blok-surface-2-active:"))
+            assertTrue(css.contains("[data-tone=\"info\"]"))
+            // Dimension 2: fluid typography with cqi
+            assertTrue(css.contains("--blok-font-sans:"))
+            assertTrue(css.contains("--blok-font-display:"))
+            assertTrue(css.contains("--blok-font-mono:"))
+            assertTrue(css.contains("--blok-text-xs:"))
+            assertTrue(css.contains("--blok-text-3xl:"))
+            assertTrue(css.contains("cqi"))
+            // Dimension 3: shape
+            assertTrue(css.contains("--blok-radius-xs:"))
+            assertTrue(css.contains("--blok-radius-xl:"))
+            assertTrue(css.contains("--blok-radius-control:"))
+            assertTrue(css.contains("--blok-radius-surface:"))
+            // Dimension 4: spacing & layout widths
+            assertTrue(css.contains("--blok-space-1:"))
+            assertTrue(css.contains("--blok-space-8:"))
+            assertTrue(css.contains("--blok-page-max-inline:"))
+            assertTrue(css.contains("--blok-prose-max-inline:"))
+            assertTrue(css.contains("--blok-sidebar-inline:"))
+            // Dimension 5: elevation & borders
+            assertTrue(css.contains("--blok-border-width:"))
+            assertTrue(css.contains("--blok-shadow-sm:"))
+            assertTrue(css.contains("--blok-shadow-lg:"))
+            // Dimension 6: motion & reduced-motion zeroing
+            assertTrue(css.contains("--blok-duration-fast:"))
+            assertTrue(css.contains("--blok-duration-normal:"))
+            assertTrue(css.contains("--blok-duration-emphasized:"))
+            assertTrue(css.contains("--blok-ease-standard:"))
+            assertTrue(css.contains("--blok-duration-fast: 0ms;"))
+            assertTrue(css.contains("--blok-duration-normal: 0ms;"))
+            assertTrue(css.contains("--blok-duration-emphasized: 0ms;"))
+            // Dimension 7: interaction & media queries
+            assertTrue(css.contains("--blok-focus-width:"))
+            assertTrue(css.contains("--blok-focus-offset:"))
+            assertTrue(css.contains("@media (prefers-contrast: more)"))
+            assertTrue(css.contains("@media (pointer: coarse)"))
+            assertTrue(css.contains("--blok-target-min: 44px;"))
+        }
+
+        // PillControls adapts radius-control, control inline padding, and focus offset
+        val kioskCss = CssSynthesizer.synthesize(ThemeSpec.touchKiosk())
+        assertTrue(kioskCss.contains("--blok-radius-control: 9999px;"))
+        assertTrue(kioskCss.contains("--blok-control-pad-inline: calc(var(--blok-space-4) + 0.25rem);"))
+        assertTrue(kioskCss.contains("--blok-focus-offset: 4px;"))
+        assertTrue(kioskCss.contains("--blok-border-width: 2px;"))
+        assertTrue(kioskCss.contains("--blok-shadow-sm: none;"))
+
+        // SubtleShadow emits OKLCH-tinted shadows
+        val saasCss = CssSynthesizer.synthesize(ThemeSpec.saasClean())
+        assertTrue(saasCss.contains("--blok-shadow-md: 0 6px 18px oklch("))
+
+        // Tight densityScale still preserves WCAG 2.5.8 target floor >= 24px
+        val tightCss = CssSynthesizer.synthesize(themes.last())
+        assertTrue(tightCss.contains("--blok-target-min: 28px;"))
+    }
+
+    @Test
+    fun semanticAuditorEnforcesFontSizeAwareApcaContrastTiers() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.precision()
+        val bg = Oklch(0.18, 0.0, 0.0)
+
+        fun surfaceWithTargetLc(targetLc: Double): SurfaceContext {
+            // Find an exact foreground L whose |Lc| against bg is within [targetLc, targetLc + 2]
+            var lo = bg.l
+            var hi = 1.0
+            repeat(40) {
+                val mid = (lo + hi) / 2.0
+                if (abs(Oklch(mid, 0.0, 0.0).apcaContrast(bg)) >= targetLc) {
+                    hi = mid
+                } else {
+                    lo = mid
+                }
+            }
+            val fg = Oklch(hi, 0.0, 0.0)
+            return SurfaceContext(
+                tone = SurfaceTone.Surface1,
+                background = bg,
+                foreground = fg,
+                accent = Oklch(0.7, 0.1, 250.0),
+            )
+        }
+
+        val lc65 = surfaceWithTargetLc(65.0) // Passes UiControlOrHeading (>=60), fails BodyText (>=75)
+        val lc50 = surfaceWithTargetLc(50.0) // Passes LargeHeading (>=45), fails UiControlOrHeading (>=60)
+        val lc35 = surfaceWithTargetLc(35.0) // Passes NonText (>=30), fails LargeHeading (>=45)
+        val lc20 = surfaceWithTargetLc(20.0) // Fails even NonText (>=30)
+
+        val doc = buildTestDocument(chronicle) {
+            // |Lc| ~ 65: body text fails (>=75), button/h3 passes (>=60)
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("txt.body-65"),
+                    tag = "p",
+                    text = constSignal("Body copy"),
+                    surfaceContext = lc65,
+                    contrastTier = ApcaContrastTier.BodyText,
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("btn.ui-65"),
+                    tag = "button",
+                    text = constSignal("Action 65"),
+                    interactive = true,
+                    surfaceContext = lc65,
+                    contrastTier = ApcaContrastTier.UiControlOrHeading,
+                ),
+            )
+
+            // |Lc| ~ 50: h1 passes (>=45), h3 fails (>=60)
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("h1.50"),
+                    tag = "h1",
+                    text = constSignal("Hero Heading"),
+                    surfaceContext = lc50,
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("h2.ok"),
+                    tag = "h2",
+                    text = constSignal("Sub Heading"),
+                    surfaceContext = lc50,
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("h3.50"),
+                    tag = "h3",
+                    text = constSignal("Small Heading"),
+                    surfaceContext = lc50,
+                ),
+            )
+
+            // |Lc| ~ 35: non-text divider passes (>=30), h2 fails (>=45)
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("div.nontext-35"),
+                    tag = "hr",
+                    surfaceContext = lc35,
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("h2.35"),
+                    tag = "h2",
+                    text = constSignal("Dim H2"),
+                    surfaceContext = lc35,
+                ),
+            )
+
+            // |Lc| ~ 20: non-text divider fails (>=30)
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("div.nontext-20"),
+                    tag = "hr",
+                    surfaceContext = lc20,
+                ),
+            )
+        }
+
+        val report = SemanticAuditor.audit(doc, chronicle, theme)
+        assertFalse(report.passed)
+
+        val contrastViolations = report.violations.filter { it.ruleId == "primitive.contrast" }
+        assertTrue(contrastViolations.all { it.severity == AuditSeverity.Error })
+
+        val failedIds = contrastViolations.map { it.nodeId }.toSet()
+        assertTrue("txt.body-65" in failedIds, "BodyText at |Lc| ~65 must fail (<75): $failedIds")
+        assertFalse("btn.ui-65" in failedIds, "UiControlOrHeading at |Lc| ~65 must pass (>=60): $failedIds")
+        assertFalse("h1.50" in failedIds, "h1 LargeHeading at |Lc| ~50 must pass (>=45): $failedIds")
+        assertFalse("h2.ok" in failedIds, "h2 LargeHeading at |Lc| ~50 must pass (>=45): $failedIds")
+        assertTrue("h3.50" in failedIds, "h3 UiControlOrHeading at |Lc| ~50 must fail (<60): $failedIds")
+        assertFalse("div.nontext-35" in failedIds, "NonText divider at |Lc| ~35 must pass (>=30): $failedIds")
+        assertTrue("h2.35" in failedIds, "h2 LargeHeading at |Lc| ~35 must fail (<45): $failedIds")
+        assertTrue("div.nontext-20" in failedIds, "NonText divider at |Lc| ~20 must fail (<30): $failedIds")
     }
 
     private fun buildTestDocument(

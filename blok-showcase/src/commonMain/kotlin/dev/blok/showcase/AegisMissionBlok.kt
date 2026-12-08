@@ -52,7 +52,7 @@ object AegisMissionBlok {
     val definition: BlokDefinition<AegisStore, AegisIntent, AegisEffect> = BlokDefinition(
         id = "blok.aegis.mission-control",
         description = "Aegis Agent Fleet & Release Gate Orchestrator built 100% in Blok (Handle-First Contract, Multi-Projection Chronicle, Primitives, Components, SubBlok, BlokRouter, EffectRuntime, SemanticIsland, SimulatedGuard).",
-        theme = ThemeSpec.synthesize(name = "Aegis OKLCH Precision", brandHue = 248.0, cortexHue = 305.0),
+        theme = ThemeSpec.precision(name = "Aegis OKLCH Precision", brandHue = 248.0, cortexHue = 305.0),
         intentCodec = intentCodec,
         createStore = { AegisStore(it) },
         intentDescriptors = aegisIntentDescriptors,

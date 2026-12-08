@@ -23,17 +23,20 @@ import dev.blok.spec.BlokStore
 import dev.blok.spec.IntentCodec
 import dev.blok.spec.SemanticAuditor
 import dev.blok.style.AltText
+import dev.blok.style.ApcaContrastTier
 import dev.blok.style.Ch
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexDirection
 import dev.blok.style.FlexJustify
 import dev.blok.style.Fr
 import dev.blok.style.MediaFit
+import dev.blok.style.Oklch
 import dev.blok.style.Px
 import dev.blok.style.Radii
 import dev.blok.style.Rem
 import dev.blok.style.RepeatAutoFit
 import dev.blok.style.Space
+import dev.blok.style.SurfaceContext
 import dev.blok.style.SurfaceLayer
 import dev.blok.style.SurfaceTone
 import dev.blok.style.ThemeMode
@@ -651,6 +654,88 @@ class PrimitivesTest {
         h2.dispose()
         h3.dispose()
         h4.dispose()
+    }
+
+    @Test
+    fun primaryButtonBrandSolidInfoSurfaceAndTypographyApcaTiersWorkCleanly() {
+        val chronicle = Chronicle()
+        val store = PrimTestStore(chronicle)
+        val contract = PrimTestContract(store)
+        val theme = ThemeSpec.saasClean()
+        val scope = TopologyScope(id = "doc.brand-and-apca", theme = theme, contract = contract)
+
+        scope.surface(id = "surf.info", tone = SurfaceTone.Info) {
+            heading(id = "h.hero", level = 1, text = "Hero Title")
+            heading(id = "h.sub", level = 3, text = "Subsection")
+            text(id = "t.body", content = "Primary body text", tone = TextTone.Primary, emphasis = TextEmphasis.Body)
+            text(id = "t.label", content = "Tag label", tone = TextTone.Primary, emphasis = TextEmphasis.Label)
+            text(id = "t.secondary", content = "Supporting caption", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            button(id = "btn.primary", handle = contract.deploy, label = "Deploy Now", variant = ButtonVariant.Primary)
+        }
+        scope.surface(id = "surf.solid", tone = SurfaceTone.BrandSolid) {
+            text(id = "t.on-solid", content = "Brand Callout", tone = TextTone.Primary, emphasis = TextEmphasis.Body)
+        }
+
+        val doc = scope.buildDocument()
+        val infoSurf = doc.children[0] as PrimitiveElementNode
+        assertEquals("info", infoSurf.staticAttrs["data-blok-surface"])
+        assertEquals("var(--blok-tone-info-surface)", infoSurf.inlineStyles["background"])
+        assertEquals("var(--blok-tone-info-ink)", infoSurf.inlineStyles["color"])
+        assertEquals(ApcaContrastTier.NonText, infoSurf.contrastTier)
+
+        val h1Node = infoSurf.children[0] as PrimitiveElementNode
+        val h3Node = infoSurf.children[1] as PrimitiveElementNode
+        val bodyNode = infoSurf.children[2] as PrimitiveElementNode
+        val labelNode = infoSurf.children[3] as PrimitiveElementNode
+        val secondaryNode = infoSurf.children[4] as PrimitiveElementNode
+        val primaryBtn = infoSurf.children[5] as PrimitiveElementNode
+
+        assertEquals(ApcaContrastTier.LargeHeading, h1Node.contrastTier)
+        assertEquals(ApcaContrastTier.UiControlOrHeading, h3Node.contrastTier)
+        assertEquals(ApcaContrastTier.BodyText, bodyNode.contrastTier)
+        assertEquals(ApcaContrastTier.UiControlOrHeading, labelNode.contrastTier)
+        assertEquals(ApcaContrastTier.UiControlOrHeading, secondaryNode.contrastTier)
+
+        assertEquals("var(--blok-brand-solid-surface)", primaryBtn.inlineStyles["--blok-btn-bg"])
+        assertEquals("var(--blok-brand-solid-surface-hover)", primaryBtn.inlineStyles["--blok-btn-bg-hover"])
+        assertEquals("var(--blok-brand-solid-surface-active)", primaryBtn.inlineStyles["--blok-btn-bg-active"])
+        assertEquals("var(--blok-brand-solid-ink)", primaryBtn.inlineStyles["--blok-btn-fg"])
+        assertEquals(SurfaceTone.BrandSolid, primaryBtn.surfaceContext?.tone)
+        assertEquals(ApcaContrastTier.UiControlOrHeading, primaryBtn.contrastTier)
+
+        val solidSurf = doc.children[1] as PrimitiveElementNode
+        assertEquals("brandsolid", solidSurf.staticAttrs["data-blok-surface"])
+        assertEquals("var(--blok-brand-solid-surface)", solidSurf.inlineStyles["background"])
+        assertEquals("var(--blok-brand-solid-ink)", solidSurf.inlineStyles["color"])
+
+        // Verify font-size-aware APCA audit through :blok-primitives DSL on a ~52 |Lc| surface
+        val bg = Oklch(0.18, 0.0, 0.0)
+        var lo = bg.l
+        var hi = 1.0
+        repeat(40) {
+            val mid = (lo + hi) / 2.0
+            if (kotlin.math.abs(Oklch(mid, 0.0, 0.0).apcaContrast(bg)) >= 52.0) hi = mid else lo = mid
+        }
+        val midSurface = SurfaceContext(
+            tone = SurfaceTone.Surface1,
+            background = bg,
+            foreground = Oklch(hi, 0.0, 0.0),
+            accent = Oklch(0.7, 0.1, 250.0),
+        )
+        val tierScope = TopologyScope(id = "doc.tier-check", theme = theme, initialSurfaceContext = midSurface)
+        tierScope.heading(id = "tier.h1", level = 1, text = "Large Heading")
+        tierScope.heading(id = "tier.h2", level = 2, text = "Second Heading")
+        tierScope.heading(id = "tier.h3", level = 3, text = "Small Heading")
+        tierScope.text(id = "tier.body", content = "Small body copy", emphasis = TextEmphasis.Body)
+        tierScope.divider(id = "tier.div")
+
+        val tierReport = SemanticAuditor.audit(tierScope.buildDocument(), chronicle, theme)
+        val failedIds = tierReport.violations.filter { it.ruleId == "primitive.contrast" }.map { it.nodeId }.toSet()
+        assertFalse("tier.h1" in failedIds)
+        assertFalse("tier.h2" in failedIds)
+        assertFalse("tier.div" in failedIds)
+        assertTrue("tier.h3" in failedIds)
+        assertTrue("tier.body" in failedIds)
     }
 
     private fun assertNoCssFootguns(nodes: List<SemanticNode>) {

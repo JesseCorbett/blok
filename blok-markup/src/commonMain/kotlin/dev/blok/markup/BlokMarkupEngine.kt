@@ -1141,12 +1141,14 @@ object BlokMarkupCompiler {
                 "elevated" -> SurfaceTone.Elevated
                 "neutral" -> SurfaceTone.Neutral
                 "accent" -> SurfaceTone.Accent
+                "brand-solid", "brandsolid" -> SurfaceTone.BrandSolid
+                "info" -> SurfaceTone.Info
                 "success" -> SurfaceTone.Success
                 "warning" -> SurfaceTone.Warning
                 "danger" -> SurfaceTone.Danger
                 "cortex" -> SurfaceTone.Cortex
                 else -> throw BlokMarkupException(
-                    "Invalid <blok-surface tone=\"$value\">; expected canvas, surface, elevated, accent, neutral, success, warning, danger, or cortex",
+                    "Invalid <blok-surface tone=\"$value\">; expected canvas, surface, elevated, accent, brand-solid, info, neutral, success, warning, danger, or cortex",
                     line,
                     column,
                 )

@@ -37,7 +37,7 @@ enum class BadgeTone {
     /** Neutral informational surface without semantic urgency. */
     Neutral,
 
-    /** Accent informational emphasis. */
+    /** Soft tinted informational emphasis backed by [SurfaceTone.Info]. */
     Info,
 
     /** Positive completion or healthy verification state. */

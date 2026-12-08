@@ -7,8 +7,10 @@ import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.contract.ProjectionId
+import dev.blok.style.ApcaContrastTier
 import dev.blok.style.ContrastAuditEntry
 import dev.blok.style.SurfaceContext
+import dev.blok.style.SurfaceTone
 import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeSpec
 import dev.blok.style.contrastLc
@@ -312,7 +314,8 @@ object SemanticAuditor {
      * - `a11y.disambiguated-actions` — unique accessible button names within each interactive scope.
      * - `a11y.single-main` — at most one `<main>` landmark per document.
      * - `visual.target-size` — WCAG 2.5.8 minimum `24px` touch target (using [measuredTargets] when supplied).
-     * - `visual.oklch-contrast` & `primitive.contrast` — WCAG token contrast ratios and APCA `|Lc| >= 30.0`.
+     * - `visual.oklch-contrast` & `primitive.contrast` — WCAG token contrast ratios and font-size-aware
+     *   APCA thresholds (`|Lc| >= 75` primary body/caption, `>= 60` secondary/UI/h3–h6, `>= 45` h1–h2, `>= 30` non-text).
      * - `primitive.a11y-label` & `primitive.img-alt` — non-blank interactive labels and valid `<img>` alt attributes.
      * - `contract.unbound` & `contract.duplicate` — bijective binding of all [dev.blok.contract.BlokContract] handles.
      *
@@ -475,23 +478,57 @@ object SemanticAuditor {
                     AuditViolation(
                         ruleId = "visual.oklch-contrast",
                         nodeId = "${check.mode.name}.${check.pairName}",
-                        message = "Contrast ratio ${check.ratio}:1 (${check.foregroundHex} on ${check.backgroundHex}) is below required ${check.requiredRatio}:1.",
+                        message = "Contrast ${check.ratio}:1 / APCA Lc=${check.apcaLc} (${check.foregroundHex} on ${check.backgroundHex}) is below required ${check.requiredRatio}:1 / |Lc| >= ${check.requiredApcaLc}.",
                     ),
                 )
             }
         }
 
         chronicle.readNow {
-            fun checkSurfaceContrast(nodeId: String, surface: SurfaceContext?) {
+            fun resolveContrastTier(node: PrimitiveElementNode): ApcaContrastTier {
+                node.contrastTier?.let { return it }
+                return when (node.tag.lowercase()) {
+                    "h1", "h2" -> ApcaContrastTier.LargeHeading
+                    "h3", "h4", "h5", "h6" -> ApcaContrastTier.UiControlOrHeading
+                    "button", "input", "select", "textarea", "label", "legend", "summary" ->
+                        ApcaContrastTier.UiControlOrHeading
+                    else -> when {
+                        isPrimitiveInteractive(node) -> ApcaContrastTier.UiControlOrHeading
+                        node.text != null -> {
+                            val tone = node.surfaceContext?.tone
+                            val isTintedTone = tone != null && tone !in setOf(
+                                SurfaceTone.Canvas,
+                                SurfaceTone.Surface1,
+                                SurfaceTone.Surface2,
+                                SurfaceTone.Elevated,
+                                SurfaceTone.Neutral,
+                            )
+                            if (isTintedTone || "blok-badge" in node.classes) {
+                                ApcaContrastTier.UiControlOrHeading
+                            } else {
+                                ApcaContrastTier.BodyText
+                            }
+                        }
+                        else -> ApcaContrastTier.NonText
+                    }
+                }
+            }
+
+            fun checkSurfaceContrast(
+                nodeId: String,
+                surface: SurfaceContext?,
+                tier: ApcaContrastTier = ApcaContrastTier.NonText,
+            ) {
                 if (surface == null) return
                 val lc = surface.contrastLc()
-                if (abs(lc) < 30.0) {
+                val requiredLc = tier.minAbsLc
+                if (abs(lc) < requiredLc) {
                     val roundedLc = (lc * 10.0).roundToInt() / 10.0
                     violations.add(
                         AuditViolation(
                             ruleId = "primitive.contrast",
                             nodeId = nodeId,
-                            message = "SurfaceContext APCA contrast Lc=$roundedLc on tone ${surface.tone} is below minimum |Lc| 30.0.",
+                            message = "SurfaceContext APCA contrast Lc=$roundedLc on tone ${surface.tone} is below minimum |Lc| $requiredLc for tier ${tier.name}.",
                             severity = AuditSeverity.Error,
                         ),
                     )
@@ -549,15 +586,15 @@ object SemanticAuditor {
                                 )
                             }
                         }
-                        checkSurfaceContrast(node.id.value, node.surfaceContext)
+                        checkSurfaceContrast(node.id.value, node.surfaceContext, resolveContrastTier(node))
                         node.children.forEach { auditRawNode(it) }
                     }
                     is SvgNode -> {
-                        checkSurfaceContrast(node.id.value, node.surfaceContext)
+                        checkSurfaceContrast(node.id.value, node.surfaceContext, ApcaContrastTier.NonText)
                         node.children.forEach { auditRawNode(it) }
                     }
                     is RawHtmlNode -> {
-                        checkSurfaceContrast(node.id.value, node.surfaceContext)
+                        checkSurfaceContrast(node.id.value, node.surfaceContext, ApcaContrastTier.NonText)
                         node.children.forEach { auditRawNode(it) }
                     }
                 }

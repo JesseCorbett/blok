@@ -1,6 +1,7 @@
 package dev.blok.style
 
 import dev.blok.BlokInternal
+import kotlinx.serialization.Serializable
 import kotlin.math.abs
 
 /**
@@ -56,6 +57,7 @@ object Space {
  * @property value Non-negative length in CSS pixels.
  * @throws IllegalArgumentException if [value] is negative.
  */
+@Serializable
 data class Px(val value: Int) : LengthToken {
     init {
         require(value >= 0) { "Px length must be >= 0, got $value" }
@@ -73,6 +75,7 @@ data class Px(val value: Int) : LengthToken {
  * @property value Finite, non-negative length in `rem` units.
  * @throws IllegalArgumentException if [value] is non-finite or negative.
  */
+@Serializable
 data class Rem(val value: Double) : LengthToken {
     init {
         require(value.isFinite() && value >= 0.0) { "Rem length must be finite and >= 0, got $value" }
@@ -90,6 +93,7 @@ data class Rem(val value: Double) : LengthToken {
  * @property value Finite percentage value.
  * @throws IllegalArgumentException if [value] is non-finite.
  */
+@Serializable
 data class Percent(val value: Double) : LengthToken {
     init {
         require(value.isFinite()) { "Percent length must be finite, got $value" }
@@ -107,6 +111,7 @@ data class Percent(val value: Double) : LengthToken {
  * @property value Finite, non-negative width in `ch` units.
  * @throws IllegalArgumentException if [value] is non-finite or negative.
  */
+@Serializable
 data class Ch(val value: Double) : LengthToken {
     init {
         require(value.isFinite() && value >= 0.0) { "Ch length must be finite and >= 0, got $value" }
@@ -125,6 +130,7 @@ data class Ch(val value: Double) : LengthToken {
  * @property value Finite, non-negative dynamic viewport height percentage (`0.0` to `100.0` typical).
  * @throws IllegalArgumentException if [value] is non-finite or negative.
  */
+@Serializable
 data class Dvh(val value: Double) : LengthToken {
     init {
         require(value.isFinite() && value >= 0.0) { "Dvh length must be finite and >= 0, got $value" }
@@ -143,6 +149,7 @@ data class Dvh(val value: Double) : LengthToken {
  * @property value Finite, non-negative container query inline-size percentage.
  * @throws IllegalArgumentException if [value] is non-finite or negative.
  */
+@Serializable
 data class Cqi(val value: Double) : LengthToken {
     init {
         require(value.isFinite() && value >= 0.0) { "Cqi length must be finite and >= 0, got $value" }
@@ -337,6 +344,9 @@ object Radii {
     /** Square corners (`0`). */
     val None: RadiusToken = RadiusValue("0")
 
+    /** Extra-small corner radius (`--blok-radius-xs`, fallback `0.25rem`). */
+    val Xs: RadiusToken = RadiusValue("var(--blok-radius-xs, 0.25rem)")
+
     /** Small corner radius (`--blok-radius-sm`, fallback `0.375rem`). */
     val Sm: RadiusToken = RadiusValue("var(--blok-radius-sm, 0.375rem)")
 
@@ -345,6 +355,15 @@ object Radii {
 
     /** Large corner radius (`--blok-radius-lg`, fallback `0.875rem`). */
     val Lg: RadiusToken = RadiusValue("var(--blok-radius-lg, 0.875rem)")
+
+    /** Extra-large corner radius (`--blok-radius-xl`, fallback `1.125rem`). */
+    val Xl: RadiusToken = RadiusValue("var(--blok-radius-xl, 1.125rem)")
+
+    /** Interactive control corner radius adapting to [ShapeProfile] (`--blok-radius-control`, fallback `0.625rem`). */
+    val Control: RadiusToken = RadiusValue("var(--blok-radius-control, var(--blok-radius-md, 0.625rem))")
+
+    /** Card/panel surface corner radius adapting to [ShapeProfile] (`--blok-radius-surface`, fallback `0.875rem`). */
+    val Surface: RadiusToken = RadiusValue("var(--blok-radius-surface, var(--blok-radius-lg, 0.875rem))")
 
     /** Full capsule/pill corner radius (`9999px`). */
     val Pill: RadiusToken = RadiusValue("9999px")
@@ -532,8 +551,14 @@ enum class SurfaceTone {
     /** Neutral semantic status tone. */
     Neutral,
 
-    /** Primary brand/accent semantic tone. */
+    /** Soft tinted primary brand/accent semantic tone. */
     Accent,
+
+    /** High-impact solid brand call-to-action surface with contrast-verified ink. */
+    BrandSolid,
+
+    /** Soft tinted informational callout and status tone, distinct from [Accent]. */
+    Info,
 
     /** Positive/healthy semantic status tone. */
     Success,
@@ -618,6 +643,18 @@ fun BlokTheme.contextFor(
         )
         SurfaceTone.Neutral -> toneSurfaceContext(tone, palette.tones.getValue(Tone.Neutral), layer)
         SurfaceTone.Accent -> toneSurfaceContext(tone, palette.tones.getValue(Tone.Accent), layer)
+        SurfaceTone.BrandSolid -> SurfaceContext(
+            tone = tone,
+            background = palette.brandSolidSurface,
+            foreground = palette.brandSolidInk,
+            accent = palette.focusRing,
+            layer = layer,
+        )
+        SurfaceTone.Info -> toneSurfaceContext(
+            tone,
+            palette.tones[Tone.Info] ?: palette.tones.getValue(Tone.Accent),
+            layer,
+        )
         SurfaceTone.Success -> toneSurfaceContext(tone, palette.tones.getValue(Tone.Success), layer)
         SurfaceTone.Warning -> toneSurfaceContext(tone, palette.tones.getValue(Tone.Warning), layer)
         SurfaceTone.Danger -> toneSurfaceContext(tone, palette.tones.getValue(Tone.Danger), layer)

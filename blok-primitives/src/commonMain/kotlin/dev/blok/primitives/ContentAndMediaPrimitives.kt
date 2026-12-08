@@ -11,12 +11,17 @@ import dev.blok.chronicle.constSignal
 import dev.blok.contract.Bound
 import dev.blok.contract.ReadoutHandle
 import dev.blok.style.AltText
+import dev.blok.style.ApcaContrastTier
 import dev.blok.style.LengthToken
 import dev.blok.style.MediaFit
 import dev.blok.style.OverflowPolicy
 import dev.blok.style.Radii
 import dev.blok.style.RadiusToken
 import dev.blok.style.StyleModifier
+import dev.blok.style.SurfaceContext
+import dev.blok.style.SurfaceTone
+import dev.blok.style.ThemeMode
+import dev.blok.style.Tone
 import dev.blok.topology.BlokTopologyDsl
 import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.SvgNode
@@ -35,8 +40,14 @@ enum class TextTone(internal val cssVar: String) {
     /** Muted supporting ink for metadata, captions, and secondary labels. */
     Secondary("var(--blok-ink-secondary)"),
 
-    /** Accent-tinted ink for interactive highlights and informational callouts. */
+    /** Subtle muted ink verified legible on primary surfaces (`--blok-ink-muted`). */
+    Muted("var(--blok-ink-muted)"),
+
+    /** Accent-tinted ink for interactive brand highlights. */
     Accent("var(--blok-tone-accent-ink)"),
+
+    /** Informational ink distinct from brand accent (`--blok-tone-info-ink`). */
+    Info("var(--blok-tone-info-ink)"),
 
     /** Positive semantic ink for healthy, verified, or completed states. */
     Success("var(--blok-tone-success-ink)"),
@@ -91,6 +102,8 @@ fun TopologyScope.heading(
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf("color" to tone.cssVar)
     applyStyleModifier(modifier, attrs, styles)
+    val resolvedSurface = resolveTextSurfaceContext(tone)
+    val tier = if (clamped <= 2) ApcaContrastTier.LargeHeading else ApcaContrastTier.UiControlOrHeading
 
     addNode(
         PrimitiveElementNode(
@@ -100,8 +113,9 @@ fun TopologyScope.heading(
             staticAttrs = attrs,
             inlineStyles = styles,
             text = text,
-            surfaceContext = surfaceContext,
+            surfaceContext = resolvedSurface,
             modifier = modifier,
+            contrastTier = tier,
         ),
     )
 }
@@ -151,6 +165,8 @@ fun TopologyScope.text(
     val styles = linkedMapOf("color" to tone.cssVar)
     applyTextEmphasis(emphasis, styles)
     applyStyleModifier(modifier, attrs, styles)
+    val resolvedSurface = resolveTextSurfaceContext(tone)
+    val tier = contrastTierForText(tone, emphasis, resolvedSurface.tone)
 
     addNode(
         PrimitiveElementNode(
@@ -160,8 +176,9 @@ fun TopologyScope.text(
             staticAttrs = attrs,
             inlineStyles = styles,
             text = content,
-            surfaceContext = surfaceContext,
+            surfaceContext = resolvedSurface,
             modifier = modifier,
+            contrastTier = tier,
         ),
     )
 }
@@ -218,6 +235,8 @@ fun <T> TopologyScope.text(
     val styles = linkedMapOf("color" to tone.cssVar)
     applyTextEmphasis(emphasis, styles)
     applyStyleModifier(modifier, attrs, styles)
+    val resolvedSurface = resolveTextSurfaceContext(tone)
+    val tier = contrastTierForText(tone, emphasis, resolvedSurface.tone)
 
     addNode(
         PrimitiveElementNode(
@@ -227,9 +246,10 @@ fun <T> TopologyScope.text(
             staticAttrs = attrs,
             inlineStyles = styles,
             text = handle.value.mapSignal(handle.formatter),
-            surfaceContext = surfaceContext,
+            surfaceContext = resolvedSurface,
             boundHandleId = handle.id,
             modifier = modifier,
+            contrastTier = tier,
         ),
     )
     recordBoundHandle(handle.id, nodeId)
@@ -283,6 +303,7 @@ fun TopologyScope.codeBlock(
             inlineStyles = styles,
             surfaceContext = surfaceContext,
             modifier = modifier,
+            contrastTier = ApcaContrastTier.NonText,
             children = listOf(
                 PrimitiveElementNode(
                     id = NodeId("$id.code"),
@@ -291,6 +312,7 @@ fun TopologyScope.codeBlock(
                     staticAttrs = codeAttrs,
                     text = code,
                     surfaceContext = surfaceContext,
+                    contrastTier = ApcaContrastTier.BodyText,
                 ),
             ),
         ),
@@ -1088,6 +1110,39 @@ private class MappedSignal<A, B>(
 
     @BlokInternal
     override fun readTracked(scope: ReadScope): B = with(scope) { transform(source.value) }
+}
+
+private fun TopologyScope.resolveTextSurfaceContext(tone: TextTone): SurfaceContext {
+    if (tone == TextTone.Primary) return surfaceContext
+    val effectiveMode = if (surfaceContext.background.l >= 0.55) ThemeMode.Light else ThemeMode.Dark
+    val palette = theme.paletteFor(effectiveMode)
+    val fg = when (tone) {
+        TextTone.Primary -> surfaceContext.foreground
+        TextTone.Secondary -> palette.inkSecondary
+        TextTone.Muted -> palette.inkMuted
+        TextTone.Accent -> palette.tones[Tone.Accent]?.ink ?: palette.inkPrimary
+        TextTone.Info -> palette.tones[Tone.Info]?.ink ?: palette.inkPrimary
+        TextTone.Success -> palette.tones[Tone.Success]?.ink ?: palette.inkPrimary
+        TextTone.Warning -> palette.tones[Tone.Warning]?.ink ?: palette.inkPrimary
+        TextTone.Danger -> palette.tones[Tone.Danger]?.ink ?: palette.inkPrimary
+        TextTone.Cortex -> palette.tones[Tone.Cortex]?.ink ?: palette.inkPrimary
+    }
+    return surfaceContext.copy(foreground = fg)
+}
+
+private fun contrastTierForText(
+    tone: TextTone,
+    emphasis: TextEmphasis,
+    surfaceTone: SurfaceTone,
+): ApcaContrastTier {
+    if (tone != TextTone.Primary) return ApcaContrastTier.UiControlOrHeading
+    if (emphasis == TextEmphasis.Label || emphasis == TextEmphasis.Lead) {
+        return ApcaContrastTier.UiControlOrHeading
+    }
+    if (surfaceTone == SurfaceTone.BrandSolid) {
+        return ApcaContrastTier.UiControlOrHeading
+    }
+    return ApcaContrastTier.BodyText
 }
 
 private fun applyTextEmphasis(emphasis: TextEmphasis, styles: MutableMap<String, String>) {

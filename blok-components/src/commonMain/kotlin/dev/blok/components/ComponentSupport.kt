@@ -17,7 +17,7 @@ import dev.blok.style.SurfaceTone
  */
 internal fun BadgeTone.toSurfaceTone(): SurfaceTone = when (this) {
     BadgeTone.Neutral -> SurfaceTone.Neutral
-    BadgeTone.Info -> SurfaceTone.Accent
+    BadgeTone.Info -> SurfaceTone.Info
     BadgeTone.Success -> SurfaceTone.Success
     BadgeTone.Warning -> SurfaceTone.Warning
     BadgeTone.Danger -> SurfaceTone.Danger
@@ -31,7 +31,7 @@ internal fun BadgeTone.toSurfaceTone(): SurfaceTone = when (this) {
  */
 internal fun BadgeTone.progressFillCssVar(): String = when (this) {
     BadgeTone.Neutral -> "var(--blok-tone-neutral-border)"
-    BadgeTone.Info -> "var(--blok-tone-accent-border)"
+    BadgeTone.Info -> "var(--blok-tone-info-border)"
     BadgeTone.Success -> "var(--blok-tone-success-border)"
     BadgeTone.Warning -> "var(--blok-tone-warning-border)"
     BadgeTone.Danger -> "var(--blok-tone-danger-border)"
@@ -55,6 +55,8 @@ internal fun secondaryTextToneFor(surfaceTone: SurfaceTone): TextTone = when (su
     SurfaceTone.Neutral,
     -> TextTone.Secondary
     SurfaceTone.Accent,
+    SurfaceTone.BrandSolid,
+    SurfaceTone.Info,
     SurfaceTone.Success,
     SurfaceTone.Warning,
     SurfaceTone.Danger,

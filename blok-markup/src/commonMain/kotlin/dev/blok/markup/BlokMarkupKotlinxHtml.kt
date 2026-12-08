@@ -623,6 +623,8 @@ private fun SurfaceTone.toMarkupAttr(): String = when (this) {
     SurfaceTone.Elevated -> "elevated"
     SurfaceTone.Neutral -> "neutral"
     SurfaceTone.Accent -> "accent"
+    SurfaceTone.BrandSolid -> "brand-solid"
+    SurfaceTone.Info -> "info"
     SurfaceTone.Success -> "success"
     SurfaceTone.Warning -> "warning"
     SurfaceTone.Danger -> "danger"

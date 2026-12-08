@@ -309,6 +309,9 @@ class ComponentsTest {
         // Inspect structural primitives produced by components
         val nodesById = flattenNodes(doc.children).associateBy { it.id.value }
 
+        val badgeReactiveSurface = nodesById.getValue("badge.reactive") as PrimitiveElementNode
+        assertEquals(SurfaceTone.Info, badgeReactiveSurface.surfaceContext?.tone)
+        assertEquals("info", badgeReactiveSurface.staticAttrs["data-blok-surface"])
         val badgeReactiveText = nodesById.getValue("badge.reactive.label") as PrimitiveElementNode
         assertEquals("Rolling", chronicle.readNow { badgeReactiveText.text!!.value })
 
@@ -319,6 +322,7 @@ class ComponentsTest {
         assertEquals("64%", chronicle.readNow { progressReadout.text!!.value })
         val progressSvg = nodesById.getValue("prog.rollout.track") as SvgNode
         val fillRect = progressSvg.shapes[1]
+        assertEquals("var(--blok-tone-info-border)", fillRect.staticAttrs["fill"])
         assertEquals("64", chronicle.readNow { fillRect.dynamicAttrs.getValue("width").value })
         assertEquals("64", chronicle.readNow { fillRect.dynamicAttrs.getValue("aria-valuenow").value })
 

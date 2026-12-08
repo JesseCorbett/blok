@@ -7,6 +7,7 @@ import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.contract.HandleId
+import dev.blok.style.ApcaContrastTier
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceContext
 
@@ -45,6 +46,9 @@ import dev.blok.style.SurfaceContext
  * @property accessibleLabel Optional explicit accessible name used by [dev.blok.spec.SemanticAuditor].
  * @property modifier Token-governed [StyleModifier] applied to this element.
  * @property children Ordered child [SemanticNode]s contained within this element.
+ * @property contrastTier Optional explicit [ApcaContrastTier] guiding font-size-aware APCA
+ *   contrast enforcement in [dev.blok.spec.SemanticAuditor]. When `null`, the auditor infers
+ *   the tier from [tag], interactivity, and text presence.
  */
 @BlokInternal
 data class PrimitiveElementNode(
@@ -72,6 +76,7 @@ data class PrimitiveElementNode(
     val accessibleLabel: String? = null,
     val modifier: StyleModifier = StyleModifier.Empty,
     val children: List<SemanticNode> = emptyList(),
+    val contrastTier: ApcaContrastTier? = null,
 ) : SemanticNode
 
 /**

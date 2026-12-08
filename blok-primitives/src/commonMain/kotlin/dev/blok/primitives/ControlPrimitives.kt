@@ -15,6 +15,7 @@ import dev.blok.contract.ListHandle
 import dev.blok.contract.OverlayHandle
 import dev.blok.contract.RangeFieldHandle
 import dev.blok.contract.TextFieldHandle
+import dev.blok.style.ApcaContrastTier
 import dev.blok.style.FlexDirection
 import dev.blok.style.Radii
 import dev.blok.style.Space
@@ -32,7 +33,7 @@ import kotlin.math.roundToInt
  * Visual emphasis tier for Handle-First [button] primitives.
  */
 enum class ButtonVariant {
-    /** High-emphasis accent call-to-action button. */
+    /** High-impact solid brand call-to-action button (`--blok-brand-solid-*`). */
     Primary,
 
     /** Standard surface-backed action button. */
@@ -84,26 +85,38 @@ fun <I : Any> TopologyScope.button(
         "min-block-size" to "var(--blok-target-min, 36px)",
         "min-inline-size" to "var(--blok-target-min, 36px)",
     )
-    when (variant) {
+    val buttonSurface = when (variant) {
         ButtonVariant.Primary -> {
-            styles["background"] = "var(--blok-tone-accent-surface)"
-            styles["color"] = "var(--blok-tone-accent-ink)"
-            styles["border-color"] = "var(--blok-tone-accent-border)"
+            styles["--blok-btn-bg"] = "var(--blok-brand-solid-surface)"
+            styles["--blok-btn-bg-hover"] = "var(--blok-brand-solid-surface-hover)"
+            styles["--blok-btn-bg-active"] = "var(--blok-brand-solid-surface-active)"
+            styles["--blok-btn-fg"] = "var(--blok-brand-solid-ink)"
+            styles["--blok-btn-border"] = "var(--blok-brand-solid-surface)"
+            theme.contextFor(SurfaceTone.BrandSolid, surfaceContext.layer, themeMode.currentUntracked())
         }
         ButtonVariant.Secondary -> {
-            styles["background"] = "var(--blok-surface-bg, var(--blok-surface-1))"
-            styles["color"] = "var(--blok-surface-fg, var(--blok-ink-primary))"
-            styles["border-color"] = "var(--blok-border-strong)"
+            styles["--blok-btn-bg"] = "var(--blok-surface-bg, var(--blok-surface-1))"
+            styles["--blok-btn-bg-hover"] = "var(--blok-surface-1-hover)"
+            styles["--blok-btn-bg-active"] = "var(--blok-surface-1-active)"
+            styles["--blok-btn-fg"] = "var(--blok-surface-fg, var(--blok-ink-primary))"
+            styles["--blok-btn-border"] = "var(--blok-border-strong)"
+            surfaceContext
         }
         ButtonVariant.Danger -> {
-            styles["background"] = "var(--blok-tone-danger-surface)"
-            styles["color"] = "var(--blok-tone-danger-ink)"
-            styles["border-color"] = "var(--blok-tone-danger-border)"
+            styles["--blok-btn-bg"] = "var(--blok-tone-danger-surface)"
+            styles["--blok-btn-bg-hover"] = "var(--blok-tone-danger-surface-hover)"
+            styles["--blok-btn-bg-active"] = "var(--blok-tone-danger-surface-active)"
+            styles["--blok-btn-fg"] = "var(--blok-tone-danger-ink)"
+            styles["--blok-btn-border"] = "var(--blok-tone-danger-border)"
+            theme.contextFor(SurfaceTone.Danger, surfaceContext.layer, themeMode.currentUntracked())
         }
         ButtonVariant.Ghost -> {
-            styles["background"] = "transparent"
-            styles["color"] = "var(--blok-surface-fg, var(--blok-ink-primary))"
-            styles["border-color"] = "transparent"
+            styles["--blok-btn-bg"] = "transparent"
+            styles["--blok-btn-bg-hover"] = "var(--blok-surface-2-hover)"
+            styles["--blok-btn-bg-active"] = "var(--blok-surface-2-active)"
+            styles["--blok-btn-fg"] = "var(--blok-surface-fg, var(--blok-ink-primary))"
+            styles["--blok-btn-border"] = "transparent"
+            surfaceContext
         }
     }
     applyStyleModifier(modifier, attrs, styles)
@@ -123,10 +136,11 @@ fun <I : Any> TopologyScope.button(
             disabled = disabledSignal,
             guard = simulatedGuard,
             onClick = { handle.intent() },
-            surfaceContext = surfaceContext,
+            surfaceContext = buttonSurface,
             boundHandleId = handle.id,
             interactive = true,
             modifier = modifier,
+            contrastTier = ApcaContrastTier.UiControlOrHeading,
         ),
     )
     recordBoundHandle(handle.id, nodeId)
