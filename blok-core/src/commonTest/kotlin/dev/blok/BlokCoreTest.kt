@@ -341,6 +341,58 @@ class BlokCoreTest {
         row2.dispose()
     }
 
+    @Test
+    fun serializedSnapshotExportImportAndBaselineSurviveEviction() {
+        val chronicle = Chronicle(
+            config = ChronicleConfig(maxHistoryEntries = 2, checkpointInterval = 2),
+        )
+        val count = chronicle.serializedCell("test.count", 1)
+        val title = chronicle.cell("test.title", "init")
+        val flag = chronicle.cell("test.flag", false)
+
+        chronicle.transact("S1") {
+            count.set(10)
+            flag.set(true)
+        }
+        chronicle.transact("S2") { title.set("mid") }
+        chronicle.transact("S3") { count.set(20) }
+        chronicle.transact("S4") { title.set("end") }
+
+        // Revisions 1 and 2 evicted; retained history is [3, 4], so baseline is rev#2
+        assertEquals(2L, chronicle.baselineRevision.value)
+        val baseline = chronicle.exportBaselineSerializedSnapshot()
+        assertEquals("10", baseline["test.count"])
+        assertEquals("\"mid\"", baseline["test.title"])
+        assertEquals("true", baseline["test.flag"])
+
+        val current = chronicle.exportSerializedSnapshot()
+        assertEquals("20", current["test.count"])
+        assertEquals("\"end\"", current["test.title"])
+        assertEquals("true", current["test.flag"])
+
+        // Hydrate a fresh Chronicle (with reactive binding + unknown extra key in payload)
+        val target = Chronicle()
+        val tCount = target.serializedCell("test.count", 0)
+        val tTitle = target.cell("test.title", "")
+        val tFlag = target.cell("test.flag", false)
+        var observedCount = -1
+        val handle = target.subscribeBinding("obs.count") { observedCount = tCount.value }
+        assertEquals(0, observedCount)
+
+        val applied = target.importSerializedSnapshot(
+            snapshotJson = current + ("unknown.cell" to "123"),
+            baseRevision = RevisionId(4L),
+        )
+        assertEquals(3, applied)
+        assertEquals(4L, target.currentRevision.value)
+        assertEquals(4L, target.baselineRevision.value)
+        assertEquals(20, observedCount)
+        assertEquals(20, target.readNow { tCount.value })
+        assertEquals("end", target.readNow { tTitle.value })
+        assertTrue(target.readNow { tFlag.value })
+        handle.dispose()
+    }
+
     private fun buildCounterBlok(
         ambiguousButtonNames: Boolean = false,
         coalescePolicy: (CounterIntent) -> CoalescePolicy? = { null },

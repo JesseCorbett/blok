@@ -3,6 +3,7 @@ package dev.blok.topology
 import dev.blok.BlokInternal
 import dev.blok.chronicle.Computed
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.contract.HandleId
@@ -240,6 +241,8 @@ sealed interface RawHtmlBinding {
  * @property inlineStyles Static inline CSS declarations applied to the wrapper container.
  * @property modifier Token-governed [StyleModifier] applied to the wrapper container.
  * @property children Optional nested [SemanticNode] children.
+ * @property renderHtml Optional SSR re-render callback evaluated inside a [ReadScope] by `HtmlRenderer`
+ *   to emit fresh `TagConsumer` HTML directly from current signal values without regex string mutation.
  */
 @BlokInternal
 data class RawHtmlNode(
@@ -252,4 +255,5 @@ data class RawHtmlNode(
     val inlineStyles: Map<String, String> = emptyMap(),
     val modifier: StyleModifier = StyleModifier.Empty,
     val children: List<SemanticNode> = emptyList(),
+    val renderHtml: (ReadScope.() -> String)? = null,
 ) : SemanticNode

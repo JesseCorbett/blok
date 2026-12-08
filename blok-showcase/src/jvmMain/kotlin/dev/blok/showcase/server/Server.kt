@@ -60,12 +60,13 @@ fun Application.configureBlokServer(
 
     routing {
         get("/api/health") {
+            val room = hub.roomFor(call.resolveRoomId())
             call.respond(
                 HealthResponse(
                     status = "ok",
                     framework = "Blok 0.1.0-experimental",
-                    browserConnected = hub.browserTabs.isNotEmpty(),
-                    jvmTwinRevision = jvmTwin.chronicle.currentRevision.value,
+                    browserConnected = room.browserTabs.isNotEmpty(),
+                    jvmTwinRevision = room.session.chronicle.currentRevision.value,
                 ),
             )
         }
@@ -78,7 +79,7 @@ fun Application.configureBlokServer(
         )
 
         registerSsrAndAssetRoutes(
-            jvmTwin = jvmTwin,
+            hub = hub,
             runtimeMode = runtimeMode,
             distDir = distDir,
             wasmDistDir = wasmDistDir,

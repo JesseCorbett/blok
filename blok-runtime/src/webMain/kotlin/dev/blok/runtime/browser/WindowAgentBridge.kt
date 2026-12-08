@@ -3,7 +3,6 @@
 package dev.blok.runtime.browser
 
 import dev.blok.BlokInternal
-import dev.blok.chronicle.RevisionId
 import dev.blok.runtime.AgentSnapshot
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.ChaosRequestDto
@@ -16,6 +15,7 @@ import dev.blok.runtime.dom.WindowAgentApiCallbacks
 import dev.blok.runtime.flight.FlightRecorder
 import dev.blok.runtime.flight.RuntimeMode
 import dev.blok.runtime.sync.IntentAuthority
+import dev.blok.runtime.sync.MvccSyncClientController
 import dev.blok.runtime.sync.PendingServerCommit
 import dev.blok.runtime.sync.SyncEnvelope
 import kotlinx.serialization.encodeToString
@@ -40,6 +40,7 @@ import org.w3c.dom.WebSocket
  * @param dom Platform [BrowserDomAdapter] providing window API installation, target measurement, and timers.
  * @param authorityClassifier Classifies each dispatched intent as [IntentAuthority.Local] or [IntentAuthority.Authoritative].
  * @param runtimeMode Controls whether mutating agent RPCs are permitted ([RuntimeMode.Development]) or rejected ([RuntimeMode.Production]).
+ * @param room Optional room/tenant identifier appended as `?room=<room>` to the `/agent/ws` URL when not already resolved from `window.location.search`.
  */
 class WindowAgentBridge<Store, I : Any, E : Any>(
     private val session: BlokSession<Store, I, E>,
@@ -48,32 +49,47 @@ class WindowAgentBridge<Store, I : Any, E : Any>(
     private val dom: BrowserDomAdapter = platformDomAdapter(),
     private val authorityClassifier: (I) -> IntentAuthority = { IntentAuthority.Local },
     private val runtimeMode: RuntimeMode = RuntimeMode.Development,
+    private val room: String? = null,
 ) {
     private val resolvedEndpoint: Pair<String, String> = dom.resolveSessionIdAndWsUrl("/agent/ws")
     private val sessionId: String get() = resolvedEndpoint.first
-    private val wsUrl: String get() = resolvedEndpoint.second
+    private val wsUrl: String = appendRoomIfNeeded(resolvedEndpoint.second, room)
     private var socket: WebSocket? = null
-    private var txSeq: Long = 0L
-    private val _pendingCommits: MutableList<PendingServerCommit> = mutableListOf()
+
+    private val syncController = MvccSyncClientController(
+        session = session,
+        sessionId = sessionId,
+        authorityClassifier = authorityClassifier,
+        sendClientIntent = { envelope -> sendEnvelopeOverSocket(envelope) },
+        onStateChanged = { status, pendingCount ->
+            hud?.updateSyncState(status, pendingCount, sessionId)
+        },
+        runWithTransition = { block ->
+            dom.runWithViewTransition(enabled = true, domMutate = block)
+        },
+    )
 
     /**
      * Snapshot list of optimistic authoritative client transactions currently awaiting a
      * [SyncEnvelope.ServerCommit] or [SyncEnvelope.ServerRollback] from `/agent/ws`.
      */
     val pendingCommits: List<PendingServerCommit>
-        get() = _pendingCommits.toList()
+        get() = syncController.pendingCommits
 
     /**
      * Current synchronization status label (`"Local"`, `"Synced"`, or `"Pending"`).
      */
-    var syncStatus: String = "Local"
+    val syncStatus: String
+        get() = syncController.syncStatus
 
     /**
-     * Installs the `window.__BLOK_AGENT__` JavaScript API on the host window, updates the HUD sync
+     * Installs [dispatchWithSync] as [session]'s interactive [dev.blok.runtime.IntentDispatcher],
+     * attaches the `window.__BLOK_AGENT__` JavaScript API on the host window, updates the HUD sync
      * state, and opens the auto-reconnecting WebSocket connection to `/agent/ws`.
      */
     fun install() {
-        hud?.updateSyncState(syncStatus, _pendingCommits.size, sessionId)
+        syncController.attachToSession()
+        hud?.updateSyncState(syncStatus, pendingCommits.size, sessionId)
         dom.installWindowAgentApi(
             WindowAgentApiCallbacks(
                 sessionId = sessionId,
@@ -144,45 +160,8 @@ class WindowAgentBridge<Store, I : Any, E : Any>(
      * @param intent Typed domain intent to dispatch.
      * @return Immediate local [DispatchResponseDto] resulting from the local or optimistic commit.
      */
-    fun dispatchWithSync(intent: I): DispatchResponseDto {
-        if (authorityClassifier(intent) == IntentAuthority.Local) {
-            return session.dispatch(intent)
-        }
-
-        val baseRevision = session.chronicle.currentRevision.value
-        val response = session.dispatch(intent)
-        if (!response.accepted) {
-            return response
-        }
-
-        val intentName = session.definition.intentCodec.intentName(intent)
-        val payloadJson = session.definition.intentCodec.encodePayload(intent)
-        val txId = "tx-$sessionId-${++txSeq}"
-        val pending = PendingServerCommit(
-            txId = txId,
-            baseRevision = baseRevision,
-            intentName = intentName,
-            payloadJson = payloadJson,
-        )
-        _pendingCommits.add(pending)
-        syncStatus = "Pending"
-        hud?.updateSyncState(syncStatus, _pendingCommits.size, sessionId)
-
-        val ws = socket
-        if (ws != null && ws.readyState.toInt() == 1) {
-            val envelope = SyncEnvelope.ClientIntent(
-                txId = txId,
-                sessionId = sessionId,
-                baseRevision = baseRevision,
-                intentName = intentName,
-                payloadJson = payloadJson,
-            )
-            runCatching {
-                ws.send(json.encodeToString(SyncEnvelope.serializer(), envelope))
-            }
-        }
-        return response
-    }
+    fun dispatchWithSync(intent: I): DispatchResponseDto =
+        syncController.dispatchWithSync(intent)
 
     /**
      * Exports the session's MVCC revision log as a deterministic [FlightRecorder] JSON trace.
@@ -201,21 +180,31 @@ class WindowAgentBridge<Store, I : Any, E : Any>(
         )
     }
 
+    private fun sendEnvelopeOverSocket(envelope: SyncEnvelope) {
+        val ws = socket
+        if (ws != null && ws.readyState.toInt() == 1) {
+            try {
+                ws.send(json.encodeToString(SyncEnvelope.serializer(), envelope))
+            } catch (_: Throwable) {
+                // Socket may close concurrently; reconnect flow will resync.
+            }
+        }
+    }
+
     private fun connectWebSocket() {
         if (wsUrl.isBlank()) return
         try {
             val ws = WebSocket(wsUrl)
             socket = ws
             ws.onopen = {
-                syncStatus = if (_pendingCommits.isEmpty()) "Synced" else "Pending"
-                hud?.updateSyncState(syncStatus, _pendingCommits.size, sessionId)
+                syncController.onConnected()
             }
             ws.onmessage = { event ->
                 val raw = dom.extractMessageText(event)
                 if (raw != null) {
                     val syncEnvelope = tryDecodeSyncEnvelope(raw)
                     if (syncEnvelope != null) {
-                        handleSyncEnvelope(syncEnvelope)
+                        syncController.handleEnvelope(syncEnvelope)
                     } else {
                         val reply = handleBridgeMessage(raw)
                         ws.send(json.encodeToString(WsBridgeResponse.serializer(), reply))
@@ -226,8 +215,7 @@ class WindowAgentBridge<Store, I : Any, E : Any>(
                 if (socket === ws) {
                     socket = null
                 }
-                syncStatus = if (_pendingCommits.isEmpty()) "Local" else "Pending"
-                hud?.updateSyncState(syncStatus, _pendingCommits.size, sessionId)
+                syncController.onDisconnected()
                 dom.scheduleTimeout(3000) { connectWebSocket() }
             }
         } catch (_: Throwable) {
@@ -241,40 +229,12 @@ class WindowAgentBridge<Store, I : Any, E : Any>(
         return runCatching { json.decodeFromString(SyncEnvelope.serializer(), raw) }.getOrNull()
     }
 
-    private fun handleSyncEnvelope(envelope: SyncEnvelope) {
-        when (envelope) {
-            is SyncEnvelope.InitialSync -> {
-                syncStatus = if (_pendingCommits.isEmpty()) "Synced" else "Pending"
-                hud?.updateSyncState(syncStatus, _pendingCommits.size, sessionId)
-            }
-            is SyncEnvelope.ServerCommit -> {
-                val wasPending = _pendingCommits.removeAll { it.txId == envelope.txId }
-                if (!wasPending && !envelope.txId.startsWith("tx-$sessionId-")) {
-                    dom.runWithViewTransition(enabled = true) {
-                        session.dispatchEnvelope(
-                            DispatchRequestDto(
-                                intentName = envelope.intentName,
-                                payloadJson = envelope.payloadJson,
-                            ),
-                        )
-                    }
-                }
-                syncStatus = if (_pendingCommits.isEmpty()) "Synced" else "Pending"
-                hud?.updateSyncState(syncStatus, _pendingCommits.size, sessionId)
-            }
-            is SyncEnvelope.ServerRollback -> {
-                val pending = _pendingCommits.firstOrNull { it.txId == envelope.txId }
-                _pendingCommits.removeAll { it.txId == envelope.txId }
-                if (pending != null) {
-                    dom.runWithViewTransition(enabled = true) {
-                        session.chronicle.timeTravel(RevisionId(pending.baseRevision))
-                    }
-                }
-                syncStatus = if (_pendingCommits.isEmpty()) "Synced" else "Pending"
-                hud?.updateSyncState(syncStatus, _pendingCommits.size, sessionId)
-            }
-            is SyncEnvelope.ClientIntent -> Unit
-        }
+    private fun appendRoomIfNeeded(baseUrl: String, explicitRoom: String?): String {
+        val cleanRoom = explicitRoom?.trim()?.takeIf { it.isNotBlank() } ?: return baseUrl
+        if (baseUrl.isBlank()) return baseUrl
+        if (baseUrl.contains("?room=") || baseUrl.contains("&room=")) return baseUrl
+        val sep = if (baseUrl.contains('?')) '&' else '?'
+        return "$baseUrl${sep}room=$cleanRoom"
     }
 
     private fun handleBridgeMessage(raw: String): WsBridgeResponse {

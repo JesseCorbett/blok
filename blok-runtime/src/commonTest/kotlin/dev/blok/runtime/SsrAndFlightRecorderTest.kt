@@ -4,6 +4,7 @@ package dev.blok.runtime
 
 import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.ChronicleConfig
 import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.constSignal
 import dev.blok.runtime.flight.FlightRecorder
@@ -11,6 +12,7 @@ import dev.blok.runtime.flight.FlightTrace
 import dev.blok.runtime.flight.RuntimeMode
 import dev.blok.runtime.ssr.HtmlRenderer
 import dev.blok.spec.BlokDefinition
+import dev.blok.spec.BlokStore
 import dev.blok.spec.IntentDescriptor
 import dev.blok.spec.JsonIntentCodec
 import dev.blok.spec.ScenarioRunner
@@ -372,5 +374,184 @@ class SsrAndFlightRecorderTest {
 
         // Verify RuntimeMode values
         assertEquals(listOf(RuntimeMode.Development, RuntimeMode.Production), RuntimeMode.entries)
+    }
+
+    @Test
+    fun flightRecorderEvictionCapturesBaselineSnapshotAndReplaysMidSessionDeterministically() {
+        val def = createFlightTestDefinition()
+
+        // Test both checkpointInterval <= maxHistoryEntries and checkpointInterval > maxHistoryEntries
+        for (checkpointInterval in listOf(2, 10)) {
+            val boundedChronicle = Chronicle(
+                config = ChronicleConfig(maxHistoryEntries = 3, checkpointInterval = checkpointInterval),
+            )
+            val session = BlokSession(def, def.instantiate(chronicle = boundedChronicle))
+
+            // Early revisions (1..3) will be evicted when revisions 4..6 commit:
+            // Rev 1 sets ready=true, which is REQUIRED by invariant `ready.required` for rev 6's Deploy!
+            assertTrue(session.dispatch(FlightTestIntent.ToggleReady).accepted) // rev 1 (evicted)
+            assertTrue(session.dispatch(FlightTestIntent.AddTokens(15)).accepted) // rev 2 (evicted): tokens=35
+            assertTrue(session.dispatch(FlightTestIntent.SetNote("Pre-eviction note")).accepted) // rev 3 (evicted)
+            assertTrue(session.dispatch(FlightTestIntent.AddTokens(10)).accepted) // rev 4 (retained): tokens=45
+            assertTrue(session.dispatch(FlightTestIntent.AddTokens(5)).accepted) // rev 5 (retained): tokens=50
+            assertTrue(session.dispatch(FlightTestIntent.Deploy).accepted) // rev 6 (retained): requires ready=true!
+
+            val trace = FlightRecorder.exportTrace(session)
+            assertEquals(3L, trace.initialRevision, "checkpointInterval=$checkpointInterval")
+            assertEquals(6L, trace.currentRevision)
+            assertEquals(3, trace.entries.size)
+            assertEquals(listOf("AddTokens", "AddTokens", "Deploy"), trace.entries.map { it.intentName })
+            assertTrue(trace.baselineCellsJson.isNotEmpty(), "Post-eviction trace must include baselineCellsJson")
+            assertEquals("true", trace.baselineCellsJson["test.ready"])
+            assertEquals("35", trace.baselineCellsJson["test.tokens"])
+
+            val exportedJson = FlightRecorder.exportJson(session)
+            var replayedTokens = -1
+            var replayedReady = false
+            var replayedDeployed = false
+            var replayedNote = ""
+            var replayedRev = -1L
+
+            val replayResult = FlightRecorder.replay(
+                definition = def,
+                traceJson = exportedJson,
+                name = "Evicted Flight Replay (cp=$checkpointInterval)",
+            ) { replayed ->
+                replayedTokens = replayed.chronicle.readNow { replayed.store.tokens.value }
+                replayedReady = replayed.chronicle.readNow { replayed.store.ready.value }
+                replayedDeployed = replayed.chronicle.readNow { replayed.store.deployed.value }
+                replayedNote = replayed.chronicle.readNow { replayed.store.note.value }
+                replayedRev = replayed.chronicle.currentRevision.value
+            }
+            assertTrue(replayResult.passed, "Post-eviction replay failed (cp=$checkpointInterval): ${replayResult.failureReason}")
+            assertEquals(50, replayedTokens)
+            assertTrue(replayedReady)
+            assertTrue(replayedDeployed)
+            assertEquals("Pre-eviction note", replayedNote)
+            assertEquals(6L, replayedRev)
+        }
+    }
+
+    @Test
+    fun flightRecorderToScenarioHydratesBaselineForBlokStoreWithScenarioRunner() {
+        class EvictBlokStore(chronicle: Chronicle) : BlokStore(chronicle, "evict") {
+            val ready by serializedCell(false)
+            val tokens by serializedCell(10)
+            val deployed by serializedCell(false)
+            val theme by serializedCell(ThemeMode.Dark)
+        }
+
+        val codec = JsonIntentCodec(
+            serializer = FlightTestIntent.serializer(),
+            nameOf = {
+                when (it) {
+                    is FlightTestIntent.SetNote -> "SetNote"
+                    is FlightTestIntent.AddTokens -> "AddTokens"
+                    FlightTestIntent.ToggleReady -> "ToggleReady"
+                    FlightTestIntent.Deploy -> "Deploy"
+                    FlightTestIntent.ToggleTheme -> "ToggleTheme"
+                }
+            },
+        )
+        val def = BlokDefinition<EvictBlokStore, FlightTestIntent, Unit>(
+            id = "blok.evict.store.test",
+            description = "BlokStore eviction replay test",
+            theme = ThemeSpec.synthesize(),
+            intentCodec = codec,
+            createStore = { EvictBlokStore(it) },
+            intentDescriptors = emptyList(),
+            registerInvariants = { chronicle, store ->
+                chronicle.registerInvariant("ready.required", "Must be ready before deploying") {
+                    if (store.deployed.value && !store.ready.value) {
+                        InvariantVerdict.Fail("Not ready")
+                    } else {
+                        InvariantVerdict.Pass
+                    }
+                }
+            },
+            transition = { store, intent ->
+                when (intent) {
+                    FlightTestIntent.ToggleReady -> store.ready.update { !it }
+                    is FlightTestIntent.AddTokens -> store.tokens.update { it + intent.delta }
+                    FlightTestIntent.Deploy -> store.deployed.set(true)
+                    FlightTestIntent.ToggleTheme -> store.theme.update {
+                        if (it == ThemeMode.Dark) ThemeMode.Light else ThemeMode.Dark
+                    }
+                    is FlightTestIntent.SetNote -> Unit
+                }
+                emptyList()
+            },
+            titleSignal = { constSignal("Evict Store") },
+            themeModeSignal = { it.theme },
+        )
+
+        val bounded = Chronicle(config = ChronicleConfig(maxHistoryEntries = 2, checkpointInterval = 2))
+        val session = BlokSession(def, def.instantiate(chronicle = bounded))
+        assertTrue(session.dispatch(FlightTestIntent.ToggleReady).accepted) // rev 1 (evicted)
+        assertTrue(session.dispatch(FlightTestIntent.AddTokens(20)).accepted) // rev 2 (evicted)
+        assertTrue(session.dispatch(FlightTestIntent.AddTokens(5)).accepted) // rev 3 (retained)
+        assertTrue(session.dispatch(FlightTestIntent.Deploy).accepted) // rev 4 (retained, needs ready=true!)
+
+        val exported = FlightRecorder.exportJson(session)
+        val scenario = FlightRecorder.toScenario<EvictBlokStore, FlightTestIntent>(
+            traceJson = exported,
+            intentCodec = def.intentCodec,
+            name = "ScenarioRunner Post-Eviction Replay",
+        )
+        val scenarioResult = ScenarioRunner.runScenario(def, scenario)
+        assertTrue(scenarioResult.passed, "ScenarioRunner post-eviction replay failed: ${scenarioResult.failureReason}")
+    }
+
+    @Test
+    fun htmlRendererRendersRawHtmlClassToggleBindingViaRenderHtmlWithoutRegex() {
+        val codec = JsonIntentCodec(
+            serializer = FlightTestIntent.serializer(),
+            nameOf = {
+                when (it) {
+                    FlightTestIntent.ToggleReady -> "ToggleReady"
+                    else -> "Other"
+                }
+            },
+        )
+        val def = BlokDefinition<FlightTestStore, FlightTestIntent, Unit>(
+            id = "blok.raw.class.ssr",
+            description = "ClassToggleBinding SSR test",
+            theme = ThemeSpec.synthesize(),
+            intentCodec = codec,
+            createStore = { FlightTestStore(it) },
+            intentDescriptors = emptyList(),
+            registerInvariants = { _, _ -> },
+            transition = { store, intent ->
+                if (intent == FlightTestIntent.ToggleReady) store.ready.update { !it }
+                emptyList()
+            },
+            titleSignal = { constSignal("ClassToggle SSR") },
+            themeModeSignal = { it.theme },
+            buildTopology = { store ->
+                addNode(
+                    dev.blok.topology.RawHtmlNode(
+                        id = NodeId("raw.badge"),
+                        html = "<span data-blok-slot=\"slot-0\">Standby</span>",
+                        bindings = listOf(
+                            dev.blok.topology.RawHtmlBinding.ClassToggleBinding("slot-0", "is-ready", store.ready),
+                        ),
+                        renderHtml = {
+                            val cls = if (store.ready.value) " class=\"is-ready\"" else ""
+                            val label = if (store.ready.value) "Ready" else "Standby"
+                            "<span data-blok-slot=\"slot-0\"$cls>$label</span>"
+                        },
+                    ),
+                )
+            },
+        )
+
+        val session = BlokSession(def)
+        val before = HtmlRenderer.renderDocument(session, includeSnapshotScript = false)
+        assertTrue(before.contains("<span data-blok-slot=\"slot-0\">Standby</span>"))
+        assertFalse(before.contains("is-ready"))
+
+        assertTrue(session.dispatch(FlightTestIntent.ToggleReady).accepted)
+        val after = HtmlRenderer.renderDocument(session, includeSnapshotScript = false)
+        assertTrue(after.contains("<span data-blok-slot=\"slot-0\" class=\"is-ready\">Ready</span>"))
     }
 }

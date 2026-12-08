@@ -86,19 +86,31 @@ sealed interface SyncEnvelope {
      * Server-to-client rejection instructing the originating client to roll back its optimistic
      * transaction [txId] due to domain invariant violations on the authoritative server.
      *
+     * When [canonicalCellsJson] is non-empty (exported via [dev.blok.chronicle.Chronicle.exportSerializedSnapshot]),
+     * the client hydrates its [dev.blok.chronicle.Chronicle] to the authoritative server snapshot at
+     * [canonicalRevision], drops [txId], and replays any remaining local and pending optimistic
+     * intents in order.
+     *
      * @property txId Transaction ID matching the rejected [ClientIntent.txId].
      * @property canonicalRevision Current authoritative server MVCC revision.
      * @property violations Domain invariant violations explaining why the server rejected the intent.
+     * @property canonicalCellsJson Optional serialized canonical cell snapshot at [canonicalRevision]
+     *   compatible with [dev.blok.chronicle.Chronicle.importSerializedSnapshot].
      */
     @Serializable
     data class ServerRollback(
         val txId: String,
         val canonicalRevision: Long,
         val violations: List<InvariantViolation> = emptyList(),
+        val canonicalCellsJson: Map<String, String> = emptyMap(),
     ) : SyncEnvelope
 
     /**
      * Initial synchronization handshake sent by the server when a browser tab connects to `/agent/ws`.
+     *
+     * [cellValuesJson] carries serialized cell JSON produced by
+     * [dev.blok.chronicle.Chronicle.exportSerializedSnapshot] and hydrated on the client via
+     * [dev.blok.chronicle.Chronicle.importSerializedSnapshot].
      *
      * @property canonicalRevision Current authoritative server MVCC revision.
      * @property cellValuesJson Map of Chronicle cell IDs to their serialized JSON values at [canonicalRevision].

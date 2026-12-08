@@ -4,9 +4,6 @@ import dev.blok.contract.ProjectionId
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.flight.RuntimeMode
 import dev.blok.runtime.ssr.HtmlRenderer
-import dev.blok.showcase.model.AegisEffect
-import dev.blok.showcase.model.AegisIntent
-import dev.blok.showcase.state.AegisStore
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -16,21 +13,24 @@ import io.ktor.server.response.respondFile
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 private val wasmContentType = ContentType("application", "wasm")
 
 /**
- * Registers JVM SSR document routes (`/`, `/overview`, `/workstreams`, `/quorum`),
+ * Registers room-scoped JVM SSR document routes (`/`, `/overview`, `/workstreams`, `/quorum`),
  * Kotlin/WasmJs entrypoint (`/wasm`), and static JS/Wasm distribution assets.
  */
 internal fun Route.registerSsrAndAssetRoutes(
-    jvmTwin: BlokSession<AegisStore, AegisIntent, AegisEffect>,
+    hub: AgentControlHub,
     runtimeMode: RuntimeMode,
     distDir: File,
     wasmDistDir: File,
 ) {
     suspend fun ApplicationCall.respondSsrDocument() {
+        val room = hub.roomFor(resolveRoomId())
+        val twin = room.session
         val requestedProjection = request.queryParameters["projection"]?.trim()?.lowercase()?.let { raw ->
             when (raw) {
                 "desktop" -> ProjectionId.Desktop
@@ -39,28 +39,30 @@ internal fun Route.registerSsrAndAssetRoutes(
                 else -> null
             }
         }
-        val html = if (requestedProjection != null &&
-            requestedProjection in jvmTwin.availableProjections &&
-            requestedProjection != jvmTwin.activeProjectionId
-        ) {
-            val renderSession = BlokSession(
-                definition = jvmTwin.definition,
-                instance = jvmTwin.instance.fork("ssr-${requestedProjection.value}"),
-            )
-            renderSession.switchProjection(requestedProjection)
-            HtmlRenderer.renderDocument(
-                session = renderSession,
-                scriptSrc = "/blok-showcase.js",
-                includeSnapshotScript = true,
-                runtimeMode = runtimeMode,
-            )
-        } else {
-            HtmlRenderer.renderDocument(
-                session = jvmTwin,
-                scriptSrc = "/blok-showcase.js",
-                includeSnapshotScript = true,
-                runtimeMode = runtimeMode,
-            )
+        val html = room.mutex.withLock {
+            if (requestedProjection != null &&
+                requestedProjection in twin.availableProjections &&
+                requestedProjection != twin.activeProjectionId
+            ) {
+                val renderSession = BlokSession(
+                    definition = twin.definition,
+                    instance = twin.instance.fork("ssr-${requestedProjection.value}"),
+                )
+                renderSession.switchProjection(requestedProjection)
+                HtmlRenderer.renderDocument(
+                    session = renderSession,
+                    scriptSrc = "/blok-showcase.js",
+                    includeSnapshotScript = true,
+                    runtimeMode = runtimeMode,
+                )
+            } else {
+                HtmlRenderer.renderDocument(
+                    session = twin,
+                    scriptSrc = "/blok-showcase.js",
+                    includeSnapshotScript = true,
+                    runtimeMode = runtimeMode,
+                )
+            }
         }
         respondText(html, ContentType.Text.Html, HttpStatusCode.OK)
     }

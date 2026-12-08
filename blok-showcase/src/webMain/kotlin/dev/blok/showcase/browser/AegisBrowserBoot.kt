@@ -72,7 +72,7 @@ internal fun bootAegis() {
         onPopState = { cb -> dom.onPopState(cb) },
         dispatchRouteIntent = { target ->
             if (session.chronicle.readNow { session.store.router.route.value } != target) {
-                session.dispatch(AegisIntent.NavigateTo(target))
+                session.dispatchInteractive(AegisIntent.NavigateTo(target))
             }
         },
     )
@@ -94,25 +94,30 @@ internal fun bootAegis() {
         hud = hud,
         dom = dom,
         authorityClassifier = ::aegisIntentAuthority,
+        room = resolveQueryParamFromUrl(window.location.search, "room"),
     )
     bridge.install()
 }
 
-private fun resolveInitialProjectionFromUrl(search: String): ProjectionId? {
+private fun resolveQueryParamFromUrl(search: String, key: String): String? {
     if (search.isBlank()) return null
     val query = search.removePrefix("?")
     for (pair in query.split("&")) {
         val parts = pair.split("=", limit = 2)
-        if (parts.size == 2 && parts[0] == "projection") {
-            return when (parts[1].trim().lowercase()) {
-                "desktop" -> ProjectionId.Desktop
-                "mobile" -> ProjectionId.Mobile
-                "markup" -> ProjectionId.Markup
-                else -> null
-            }
+        if (parts.size == 2 && parts[0] == key) {
+            return parts[1].trim().takeIf { it.isNotBlank() }
         }
     }
     return null
+}
+
+private fun resolveInitialProjectionFromUrl(search: String): ProjectionId? {
+    return when (resolveQueryParamFromUrl(search, "projection")?.lowercase()) {
+        "desktop" -> ProjectionId.Desktop
+        "mobile" -> ProjectionId.Mobile
+        "markup" -> ProjectionId.Markup
+        else -> null
+    }
 }
 
 private fun mountProjectionSwitcherBar(

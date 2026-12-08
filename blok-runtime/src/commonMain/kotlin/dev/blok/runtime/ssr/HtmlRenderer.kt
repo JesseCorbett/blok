@@ -19,7 +19,6 @@ import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.KeyedListNode
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.PrimitiveElementNode
-import dev.blok.topology.RawHtmlBinding
 import dev.blok.topology.RawHtmlNode
 import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SemanticNode
@@ -501,99 +500,12 @@ object HtmlRenderer {
             surfaceContext = node.surfaceContext,
         )
         sb.append('>')
-        sb.append(injectRawHtmlSlotValues(node.html, node.bindings))
+        sb.append(node.renderHtml?.invoke(this) ?: node.html)
         for (child in node.children) {
             appendNode(sb, child)
         }
         sb.append("</div>")
     }
-
-    private fun ReadScope.injectRawHtmlSlotValues(
-        rawHtml: String,
-        bindings: List<RawHtmlBinding>,
-    ): String {
-        if (bindings.isEmpty() || !rawHtml.contains("data-blok-slot")) return rawHtml
-        var html = rawHtml
-        for (binding in bindings) {
-            val escapedKey = Regex.escape(binding.slotKey)
-            when (binding) {
-                is RawHtmlBinding.TextBinding -> {
-                    val value = escapeHtml(binding.text.value)
-                    val textSlotRegex = Regex(
-                        "(<([a-zA-Z][a-zA-Z0-9-]*)([^>]*\\bdata-blok-slot\\s*=\\s*(?:\"$escapedKey\"|'$escapedKey')[^>]*)>)([^<]*)(</\\2>)",
-                    )
-                    html = textSlotRegex.replace(html) { match ->
-                        "${match.groupValues[1]}$value${match.groupValues[5]}"
-                    }
-                }
-                is RawHtmlBinding.AttrBinding -> {
-                    val attrName = sanitizeAttrName(binding.attrName) ?: continue
-                    val v = binding.value.value
-                    html = updateSlotOpeningTagAttr(html, escapedKey, attrName, v)
-                }
-                is RawHtmlBinding.InputBinding -> {
-                    html = updateSlotOpeningTagAttr(html, escapedKey, "value", binding.value.value)
-                    binding.enabled?.let { en ->
-                        html = if (en.value) {
-                            removeSlotOpeningTagAttr(html, escapedKey, "disabled")
-                        } else {
-                            updateSlotOpeningTagAttr(html, escapedKey, "disabled", "")
-                        }
-                    }
-                }
-                is RawHtmlBinding.ActionBinding -> {
-                    binding.enabled?.let { en ->
-                        val enabled = en.value
-                        html = updateSlotOpeningTagAttr(html, escapedKey, "aria-disabled", (!enabled).toString())
-                    }
-                }
-                is RawHtmlBinding.ChoiceBinding<*> -> {
-                    val selected = binding.selected.value == binding.value
-                    html = updateSlotOpeningTagAttr(html, escapedKey, "aria-pressed", selected.toString())
-                    binding.enabled?.let { en ->
-                        html = if (en.value) {
-                            removeSlotOpeningTagAttr(html, escapedKey, "disabled")
-                        } else {
-                            updateSlotOpeningTagAttr(html, escapedKey, "disabled", "")
-                        }
-                    }
-                }
-                is RawHtmlBinding.ClassToggleBinding -> Unit
-            }
-        }
-        return html
-    }
-
-    private fun updateSlotOpeningTagAttr(
-        html: String,
-        escapedSlotKey: String,
-        attrName: String,
-        attrValue: String?,
-    ): String {
-        val openTagRegex = Regex(
-            "<([a-zA-Z][a-zA-Z0-9-]*)([^>]*\\bdata-blok-slot\\s*=\\s*(?:\"$escapedSlotKey\"|'$escapedSlotKey')[^>]*)>",
-        )
-        val escapedAttrRegex = Regex.escape(attrName)
-        val existingAttrRegex = Regex("\\s+$escapedAttrRegex(?:\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+))?")
-        return openTagRegex.replace(html) { match ->
-            val tag = match.groupValues[1]
-            val attrsPart = match.groupValues[2]
-            val stripped = existingAttrRegex.replace(attrsPart, "")
-            if (attrValue == null) {
-                "<$tag$stripped>"
-            } else if (attrValue.isEmpty() && (attrName == "disabled" || attrName == "checked" || attrName == "open")) {
-                "<$tag$stripped $attrName>"
-            } else {
-                "<$tag$stripped $attrName=\"${escapeAttr(attrValue)}\">"
-            }
-        }
-    }
-
-    private fun removeSlotOpeningTagAttr(
-        html: String,
-        escapedSlotKey: String,
-        attrName: String,
-    ): String = updateSlotOpeningTagAttr(html, escapedSlotKey, attrName, null)
 
     private fun appendCombinedStylesAndModifier(
         sb: StringBuilder,

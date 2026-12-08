@@ -1,12 +1,19 @@
 package dev.blok.showcase
 
 import dev.blok.runtime.AgentSnapshot
+import dev.blok.runtime.BlokSession
+import dev.blok.runtime.DispatchRequestDto
 import dev.blok.runtime.DispatchResponseDto
 import dev.blok.runtime.NodeExplanationDto
 import dev.blok.runtime.SimulateResponseDto
+import dev.blok.runtime.sync.SyncEnvelope
 import dev.blok.showcase.model.AegisIntent
+import dev.blok.showcase.model.ReleaseEnvironment
 import dev.blok.showcase.model.SafetyGate
+import dev.blok.showcase.server.HealthResponse
 import dev.blok.showcase.server.configureBlokServer
+import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
+import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -17,6 +24,10 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import io.ktor.websocket.readText
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
@@ -236,5 +247,183 @@ class ServerAndMcpTest {
         val flightText = flightResult["content"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
         assertTrue(flightText.contains("blok.aegis.mission-control"))
         assertTrue(flightText.contains("ToggleTheme"))
+    }
+
+    @Test
+    fun multiTenantRoomIsolationSeparatesHttpSsrMcpAndWebSocketSync() = testApplication {
+        val token = "room-isolation-token"
+        application {
+            configureBlokServer(agentToken = token)
+        }
+
+        val codec = AegisMissionBlok.intentCodec
+        val budgetReq = DispatchRequestDto(
+            intentName = codec.intentName(AegisIntent.SetTokenBudgetCap(140_000)),
+            payloadJson = codec.encodePayload(AegisIntent.SetTokenBudgetCap(140_000)),
+        )
+
+        // 1. Mutate room "alpha" via ?room=alpha
+        val dispatchAlpha = client.post("/agent/dispatch?room=alpha") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+            contentType(ContentType.Application.Json)
+            setBody(json.encodeToString(DispatchRequestDto.serializer(), budgetReq))
+        }
+        assertEquals(HttpStatusCode.OK, dispatchAlpha.status)
+        val alphaRes = json.decodeFromString(DispatchResponseDto.serializer(), dispatchAlpha.bodyAsText())
+        assertTrue(alphaRes.accepted)
+        assertEquals(1L, alphaRes.revision)
+
+        // 2. Verify X-Blok-Room: alpha sees revision 1 & budget 140000, while beta and default remain at rev 0
+        val snapAlpha = json.decodeFromString(
+            AgentSnapshot.serializer(),
+            client.get("/agent/snapshot") {
+                header(HttpHeaders.Authorization, "Bearer $token")
+                header("X-Blok-Room", "alpha")
+            }.bodyAsText(),
+        )
+        assertEquals(1L, snapAlpha.revision)
+        assertEquals("140000", snapAlpha.cells.first { it.cellId.value == "aegis.maxTokenBudget" }.valueRepr)
+
+        val snapBeta = json.decodeFromString(
+            AgentSnapshot.serializer(),
+            client.get("/agent/snapshot?room=beta") {
+                header(HttpHeaders.Authorization, "Bearer $token")
+            }.bodyAsText(),
+        )
+        assertEquals(0L, snapBeta.revision)
+        assertEquals("100000", snapBeta.cells.first { it.cellId.value == "aegis.maxTokenBudget" }.valueRepr)
+
+        val snapDefault = json.decodeFromString(
+            AgentSnapshot.serializer(),
+            client.get("/agent/snapshot") {
+                header(HttpHeaders.Authorization, "Bearer $token")
+            }.bodyAsText(),
+        )
+        assertEquals(0L, snapDefault.revision)
+
+        // 3. Verify SSR and /api/health honor ?room=<id>
+        val healthAlpha = json.decodeFromString(
+            HealthResponse.serializer(),
+            client.get("/api/health?room=alpha").bodyAsText(),
+        )
+        assertEquals(1L, healthAlpha.jvmTwinRevision)
+        val healthDefault = json.decodeFromString(
+            HealthResponse.serializer(),
+            client.get("/api/health").bodyAsText(),
+        )
+        assertEquals(0L, healthDefault.jvmTwinRevision)
+
+        val ssrAlpha = client.get("/?room=alpha").bodyAsText()
+        assertTrue(ssrAlpha.contains("\"revision\":1"))
+        val ssrBeta = client.get("/?room=beta").bodyAsText()
+        assertTrue(ssrBeta.contains("\"revision\":0"))
+
+        // 3b. Verify MCP POST /mcp?room=<id> isolates snapshots per room
+        val mcpSnapPayload = """{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"blok_snapshot","arguments":{}}}"""
+        val mcpAlphaText = json.parseToJsonElement(
+            client.post("/mcp?room=alpha") {
+                header(HttpHeaders.Authorization, "Bearer $token")
+                contentType(ContentType.Application.Json)
+                setBody(mcpSnapPayload)
+            }.bodyAsText(),
+        ).jsonObject["result"]!!.jsonObject["content"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
+        val mcpBetaText = json.parseToJsonElement(
+            client.post("/mcp?room=beta") {
+                header(HttpHeaders.Authorization, "Bearer $token")
+                contentType(ContentType.Application.Json)
+                setBody(mcpSnapPayload)
+            }.bodyAsText(),
+        ).jsonObject["result"]!!.jsonObject["content"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
+        assertEquals(1L, json.decodeFromString(AgentSnapshot.serializer(), mcpAlphaText).revision)
+        assertEquals(0L, json.decodeFromString(AgentSnapshot.serializer(), mcpBetaText).revision)
+
+        // 4. Verify WebSocket InitialSync hydration, room-isolated ServerCommit broadcasts, and ServerRollback canonicalCellsJson
+        val wsClient = createClient {
+            install(ClientWebSockets)
+        }
+        val wsAlpha1 = wsClient.webSocketSession("/agent/ws?sessionId=a1&room=alpha&token=$token")
+        val wsAlpha2 = wsClient.webSocketSession("/agent/ws?sessionId=a2&room=alpha&token=$token")
+        val wsBeta = wsClient.webSocketSession("/agent/ws?sessionId=b1&room=beta&token=$token")
+
+        try {
+            val initAlpha1 = json.decodeFromString(
+                SyncEnvelope.serializer(),
+                (wsAlpha1.incoming.receive() as Frame.Text).readText(),
+            ) as SyncEnvelope.InitialSync
+            val initAlpha2 = json.decodeFromString(
+                SyncEnvelope.serializer(),
+                (wsAlpha2.incoming.receive() as Frame.Text).readText(),
+            ) as SyncEnvelope.InitialSync
+            val initBeta = json.decodeFromString(
+                SyncEnvelope.serializer(),
+                (wsBeta.incoming.receive() as Frame.Text).readText(),
+            ) as SyncEnvelope.InitialSync
+
+            assertEquals(1L, initAlpha1.canonicalRevision)
+            assertEquals("140000", initAlpha1.cellValuesJson["aegis.maxTokenBudget"])
+            assertEquals(1L, initAlpha2.canonicalRevision)
+            assertEquals(0L, initBeta.canonicalRevision)
+            assertEquals("100000", initBeta.cellValuesJson["aegis.maxTokenBudget"])
+
+            // Hydrate a fresh client BlokSession directly from InitialSync payload
+            val hydratedClient = BlokSession(AegisMissionBlok.definition)
+            val hydratedCount = hydratedClient.chronicle.importSerializedSnapshot(
+                initAlpha1.cellValuesJson,
+                dev.blok.chronicle.RevisionId(initAlpha1.canonicalRevision),
+            )
+            assertTrue(hydratedCount > 0)
+            assertEquals(140_000, hydratedClient.chronicle.readNow { hydratedClient.store.maxTokenBudget.value })
+
+            // Send valid ClientIntent in room alpha -> both alpha tabs receive ServerCommit, beta receives NOTHING
+            val commitIntent = AegisIntent.SetTokenBudgetCap(120_000)
+            val clientIntent = SyncEnvelope.ClientIntent(
+                txId = "tx-a1-1",
+                sessionId = "a1",
+                baseRevision = 1L,
+                intentName = codec.intentName(commitIntent),
+                payloadJson = codec.encodePayload(commitIntent),
+            )
+            wsAlpha1.send(Frame.Text(json.encodeToString(SyncEnvelope.serializer(), clientIntent)))
+
+            val commit1 = json.decodeFromString(
+                SyncEnvelope.serializer(),
+                (wsAlpha1.incoming.receive() as Frame.Text).readText(),
+            ) as SyncEnvelope.ServerCommit
+            val commit2 = json.decodeFromString(
+                SyncEnvelope.serializer(),
+                (wsAlpha2.incoming.receive() as Frame.Text).readText(),
+            ) as SyncEnvelope.ServerCommit
+            assertEquals("tx-a1-1", commit1.txId)
+            assertEquals(2L, commit1.canonicalRevision)
+            assertEquals("tx-a1-1", commit2.txId)
+            assertEquals(2L, commit2.canonicalRevision)
+
+            val leakedToBeta = withTimeoutOrNull(250L) { wsBeta.incoming.receive() }
+            assertEquals(null, leakedToBeta, "Room beta must NOT receive ServerCommit broadcast from room alpha")
+
+            // Send invariant-violating ClientIntent in room alpha -> receives ServerRollback with canonicalCellsJson
+            val blockedIntent = AegisIntent.PromoteEnvironment(ReleaseEnvironment.Production)
+            val rejectedClientIntent = SyncEnvelope.ClientIntent(
+                txId = "tx-a1-2",
+                sessionId = "a1",
+                baseRevision = 2L,
+                intentName = codec.intentName(blockedIntent),
+                payloadJson = codec.encodePayload(blockedIntent),
+            )
+            wsAlpha1.send(Frame.Text(json.encodeToString(SyncEnvelope.serializer(), rejectedClientIntent)))
+
+            val rollback = json.decodeFromString(
+                SyncEnvelope.serializer(),
+                (wsAlpha1.incoming.receive() as Frame.Text).readText(),
+            ) as SyncEnvelope.ServerRollback
+            assertEquals("tx-a1-2", rollback.txId)
+            assertEquals(2L, rollback.canonicalRevision)
+            assertTrue(rollback.violations.isNotEmpty())
+            assertEquals("120000", rollback.canonicalCellsJson["aegis.maxTokenBudget"])
+        } finally {
+            wsAlpha1.close()
+            wsAlpha2.close()
+            wsBeta.close()
+        }
     }
 }

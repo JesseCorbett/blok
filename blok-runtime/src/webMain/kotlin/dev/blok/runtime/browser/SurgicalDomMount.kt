@@ -346,14 +346,37 @@ abstract class AbstractWebDomAdapter : BrowserDomAdapter {
         val host = window.location.host
         if (host.isBlank()) return sessionId to ""
         val token = resolveAuthToken()
+        val room = resolveRoomParam()
         val cleanPath = if (baseWsPath.startsWith("/")) baseWsPath else "/$baseWsPath"
         val wsUrl = buildString {
             append("$protocol//$host$cleanPath?sessionId=${encodeUriComponent(sessionId)}")
+            if (room != null) {
+                append("&room=${encodeUriComponent(room)}")
+            }
             if (token != null) {
                 append("&token=${encodeUriComponent(token)}")
             }
         }
         return sessionId to wsUrl
+    }
+
+    private fun resolveRoomParam(): String? {
+        val fromQuery = runCatching {
+            val search = window.location.search
+            if (search.isNotBlank()) {
+                getQueryParam(search, "room")?.trim()?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+        }.getOrNull()
+        if (fromQuery != null) return fromQuery
+
+        return runCatching {
+            document.querySelector("meta[name='blok-room']")
+                ?.getAttribute("content")
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
+        }.getOrNull()
     }
 
     private fun resolveAuthToken(): String? {
@@ -991,7 +1014,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         @Suppress("UNCHECKED_CAST")
         val intent = result as? I
         if (intent != null) {
-            session.dispatch(intent)
+            session.dispatchInteractive(intent)
         }
     }
 
@@ -1589,7 +1612,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                     @Suppress("UNCHECKED_CAST")
                     val intent = rawIntent as? I
                     if (intent != null) {
-                        session.dispatch(intent)
+                        session.dispatchInteractive(intent)
                     }
                 }
                 scopeHandles.onDispose {
@@ -1652,7 +1675,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                 @Suppress("UNCHECKED_CAST")
                 val intent = rawIntent as? I
                 if (intent != null) {
-                    session.dispatch(intent)
+                    session.dispatchInteractive(intent)
                 }
             }
             scopeHandles.onDispose {

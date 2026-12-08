@@ -16,6 +16,7 @@ import dev.blok.runtime.WsBridgeResponse
 import dev.blok.runtime.flight.FlightRecorder
 import dev.blok.runtime.mcp.McpServerCore
 import dev.blok.runtime.sync.SyncEnvelope
+import dev.blok.showcase.AegisMissionBlok
 import dev.blok.showcase.model.AegisEffect
 import dev.blok.showcase.model.AegisIntent
 import dev.blok.showcase.state.AegisStore
@@ -23,6 +24,7 @@ import dev.blok.spec.ChaosReport
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
@@ -37,38 +39,99 @@ import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
+/** Default room/tenant key used when neither `?room=` nor `X-Blok-Room` is supplied. */
+internal const val DEFAULT_ROOM_ID: String = "default"
+
+/** Optional HTTP request header selecting a tenant/room-scoped authoritative session. */
+internal const val ROOM_HEADER_NAME: String = "X-Blok-Room"
+
+/**
+ * Resolves the tenant/room identifier for this HTTP or WebSocket call from the `?room=<id>`
+ * query parameter or `X-Blok-Room` header, defaulting to [DEFAULT_ROOM_ID].
+ */
+internal fun ApplicationCall.resolveRoomId(): String {
+    val fromQuery = request.queryParameters["room"]?.trim()?.takeIf { it.isNotBlank() }
+    val fromHeader = request.headers[ROOM_HEADER_NAME]?.trim()?.takeIf { it.isNotBlank() }
+    val raw = fromQuery ?: fromHeader ?: return DEFAULT_ROOM_ID
+    return raw.take(64)
+}
+
 data class BrowserTabConnection(
     val sessionId: String,
     val socket: WebSocketSession,
     val connectedAtMs: Long,
     val userAgent: String,
+    val roomId: String = DEFAULT_ROOM_ID,
 )
 
 /**
- * Shared hub tracking connected browser tabs over `/agent/ws` and proxying
- * Agent Control Plane / MCP operations to the live browser (falling back to the JVM twin).
+ * Isolated authoritative state container for a single room/tenant key, pairing its own
+ * JVM [BlokSession], connected WebSocket browser tabs, and serialization mutex.
  */
-internal class AgentControlHub(
-    val jvmTwin: BlokSession<AegisStore, AegisIntent, AegisEffect>,
-    private val wireJson: Json,
+internal class RoomState(
+    val roomId: String,
+    val session: BlokSession<AegisStore, AegisIntent, AegisEffect>,
 ) {
     val browserTabs = ConcurrentHashMap<String, BrowserTabConnection>()
+    val mutex = Mutex()
+}
+
+/**
+ * Multi-tenant hub managing room-scoped JVM [BlokSession]s and connected browser tabs over
+ * `/agent/ws`, proxying Agent Control Plane / MCP operations strictly within each room.
+ */
+internal class AgentControlHub(
+    jvmTwin: BlokSession<AegisStore, AegisIntent, AegisEffect>,
+    private val wireJson: Json,
+    private val sessionFactory: () -> BlokSession<AegisStore, AegisIntent, AegisEffect> = {
+        BlokSession(AegisMissionBlok.definition)
+    },
+) {
+    private val rooms = ConcurrentHashMap<String, RoomState>().apply {
+        put(DEFAULT_ROOM_ID, RoomState(DEFAULT_ROOM_ID, jvmTwin))
+    }
+    private val mcpCores = ConcurrentHashMap<String, McpServerCore<AegisStore, AegisIntent, AegisEffect>>()
     val pendingReplies = ConcurrentHashMap<String, CompletableDeferred<WsBridgeResponse>>()
     val reqCounter = AtomicLong(0L)
 
+    /** Backward-compatible accessor for the `"default"` room's JVM twin session. */
+    val jvmTwin: BlokSession<AegisStore, AegisIntent, AegisEffect>
+        get() = roomFor(DEFAULT_ROOM_ID).session
+
+    /** Backward-compatible accessor for the `"default"` room's connected browser tabs. */
+    val browserTabs: ConcurrentHashMap<String, BrowserTabConnection>
+        get() = roomFor(DEFAULT_ROOM_ID).browserTabs
+
+    fun roomFor(roomId: String = DEFAULT_ROOM_ID): RoomState {
+        val normalized = roomId.trim().ifBlank { DEFAULT_ROOM_ID }
+        return rooms.computeIfAbsent(normalized) { key ->
+            RoomState(roomId = key, session = sessionFactory())
+        }
+    }
+
+    fun sessionFor(roomId: String = DEFAULT_ROOM_ID): BlokSession<AegisStore, AegisIntent, AegisEffect> =
+        roomFor(roomId).session
+
     fun nextRequestId(): String = "req-${reqCounter.incrementAndGet()}"
 
-    suspend fun proxyToBrowserOrNull(request: WsBridgeRequest, sessionId: String? = null): WsBridgeResponse? {
+    suspend fun proxyToBrowserOrNull(
+        request: WsBridgeRequest,
+        sessionId: String? = null,
+        roomId: String = DEFAULT_ROOM_ID,
+    ): WsBridgeResponse? {
+        val tabs = roomFor(roomId).browserTabs
         val target = if (!sessionId.isNullOrBlank()) {
-            browserTabs[sessionId]
+            tabs[sessionId]
         } else {
-            browserTabs.values.maxByOrNull { it.connectedAtMs }
+            tabs.values.maxByOrNull { it.connectedAtMs }
         } ?: return null
 
         val deferred = CompletableDeferred<WsBridgeResponse>()
@@ -83,8 +146,8 @@ internal class AgentControlHub(
         }
     }
 
-    fun listBrowserSessions(): List<BrowserSessionInfoDto> =
-        browserTabs.values
+    fun listBrowserSessions(roomId: String = DEFAULT_ROOM_ID): List<BrowserSessionInfoDto> =
+        roomFor(roomId).browserTabs.values
             .sortedBy { it.connectedAtMs }
             .map {
                 BrowserSessionInfoDto(
@@ -94,81 +157,99 @@ internal class AgentControlHub(
                 )
             }
 
-    fun createMcpCore(): McpServerCore<AegisStore, AegisIntent, AegisEffect> = McpServerCore(
-        session = jvmTwin,
-        listSessions = { listBrowserSessions() },
-        snapshotProvider = { sessionId ->
-            val bridged = proxyToBrowserOrNull(WsBridgeRequest(requestId = nextRequestId(), op = "snapshot"), sessionId)
-            if (bridged != null && bridged.ok) {
-                wireJson.decodeFromString(AgentSnapshot.serializer(), bridged.payloadJson)
-            } else {
-                jvmTwin.snapshot(source = "jvm-headless-twin")
-            }
-        },
-        explainProvider = { nodeId, sessionId ->
-            val bridged = proxyToBrowserOrNull(
-                WsBridgeRequest(requestId = nextRequestId(), op = "explain", nodeId = nodeId),
-                sessionId,
-            )
-            if (bridged != null && bridged.ok) {
-                wireJson.decodeFromString(NodeExplanationDto.serializer(), bridged.payloadJson)
-            } else {
-                jvmTwin.explain(nodeId)
-            }
-        },
-        simulateProvider = { req, sessionId ->
-            val bridged = proxyToBrowserOrNull(
-                WsBridgeRequest(requestId = nextRequestId(), op = "simulate", simulate = req),
-                sessionId,
-            )
-            if (bridged != null && bridged.ok) {
-                wireJson.decodeFromString(SimulateResponseDto.serializer(), bridged.payloadJson)
-            } else {
-                jvmTwin.simulate(req)
-            }
-        },
-        dispatchProvider = { req, sessionId ->
-            val bridged = proxyToBrowserOrNull(
-                WsBridgeRequest(requestId = nextRequestId(), op = "dispatch", dispatch = req),
-                sessionId,
-            )
-            if (bridged != null && bridged.ok) {
-                runCatching { jvmTwin.dispatchEnvelope(req) }
-                wireJson.decodeFromString(DispatchResponseDto.serializer(), bridged.payloadJson)
-            } else {
-                jvmTwin.dispatchEnvelope(req)
-            }
-        },
-        timeTravelProvider = { rev, sessionId ->
-            val bridged = proxyToBrowserOrNull(
-                WsBridgeRequest(requestId = nextRequestId(), op = "time-travel", timeTravel = TimeTravelRequestDto(rev)),
-                sessionId,
-            )
-            if (bridged != null && bridged.ok) {
-                wireJson.decodeFromString(AgentSnapshot.serializer(), bridged.payloadJson)
-            } else {
-                jvmTwin.timeTravel(rev, source = "jvm-headless-twin")
-            }
-        },
-        chaosProvider = { req, sessionId ->
-            val bridged = proxyToBrowserOrNull(
-                WsBridgeRequest(requestId = nextRequestId(), op = "chaos", chaos = req),
-                sessionId,
-            )
-            if (bridged != null && bridged.ok) {
-                wireJson.decodeFromString(ChaosReport.serializer(), bridged.payloadJson)
-            } else {
-                jvmTwin.runChaos(req)
-            }
-        },
-        flightProvider = { _ ->
-            FlightRecorder.exportJson(jvmTwin)
-        },
-    )
+    fun mcpCoreFor(roomId: String = DEFAULT_ROOM_ID): McpServerCore<AegisStore, AegisIntent, AegisEffect> {
+        val normalized = roomId.trim().ifBlank { DEFAULT_ROOM_ID }
+        return mcpCores.computeIfAbsent(normalized) { createMcpCore(it) }
+    }
+
+    fun createMcpCore(roomId: String = DEFAULT_ROOM_ID): McpServerCore<AegisStore, AegisIntent, AegisEffect> {
+        val room = roomFor(roomId)
+        val twin = room.session
+        return McpServerCore(
+            session = twin,
+            listSessions = { listBrowserSessions(room.roomId) },
+            snapshotProvider = { sessionId ->
+                val bridged = proxyToBrowserOrNull(
+                    WsBridgeRequest(requestId = nextRequestId(), op = "snapshot"),
+                    sessionId = sessionId,
+                    roomId = room.roomId,
+                )
+                if (bridged != null && bridged.ok) {
+                    wireJson.decodeFromString(AgentSnapshot.serializer(), bridged.payloadJson)
+                } else {
+                    room.mutex.withLock { twin.snapshot(source = "jvm-headless-twin") }
+                }
+            },
+            explainProvider = { nodeId, sessionId ->
+                val bridged = proxyToBrowserOrNull(
+                    WsBridgeRequest(requestId = nextRequestId(), op = "explain", nodeId = nodeId),
+                    sessionId = sessionId,
+                    roomId = room.roomId,
+                )
+                if (bridged != null && bridged.ok) {
+                    wireJson.decodeFromString(NodeExplanationDto.serializer(), bridged.payloadJson)
+                } else {
+                    room.mutex.withLock { twin.explain(nodeId) }
+                }
+            },
+            simulateProvider = { req, sessionId ->
+                val bridged = proxyToBrowserOrNull(
+                    WsBridgeRequest(requestId = nextRequestId(), op = "simulate", simulate = req),
+                    sessionId = sessionId,
+                    roomId = room.roomId,
+                )
+                if (bridged != null && bridged.ok) {
+                    wireJson.decodeFromString(SimulateResponseDto.serializer(), bridged.payloadJson)
+                } else {
+                    room.mutex.withLock { twin.simulate(req) }
+                }
+            },
+            dispatchProvider = { req, sessionId ->
+                val bridged = proxyToBrowserOrNull(
+                    WsBridgeRequest(requestId = nextRequestId(), op = "dispatch", dispatch = req),
+                    sessionId = sessionId,
+                    roomId = room.roomId,
+                )
+                if (bridged != null && bridged.ok) {
+                    room.mutex.withLock { runCatching { twin.dispatchEnvelope(req) } }
+                    wireJson.decodeFromString(DispatchResponseDto.serializer(), bridged.payloadJson)
+                } else {
+                    room.mutex.withLock { twin.dispatchEnvelope(req) }
+                }
+            },
+            timeTravelProvider = { rev, sessionId ->
+                val bridged = proxyToBrowserOrNull(
+                    WsBridgeRequest(requestId = nextRequestId(), op = "time-travel", timeTravel = TimeTravelRequestDto(rev)),
+                    sessionId = sessionId,
+                    roomId = room.roomId,
+                )
+                if (bridged != null && bridged.ok) {
+                    wireJson.decodeFromString(AgentSnapshot.serializer(), bridged.payloadJson)
+                } else {
+                    room.mutex.withLock { twin.timeTravel(rev, source = "jvm-headless-twin") }
+                }
+            },
+            chaosProvider = { req, sessionId ->
+                val bridged = proxyToBrowserOrNull(
+                    WsBridgeRequest(requestId = nextRequestId(), op = "chaos", chaos = req),
+                    sessionId = sessionId,
+                    roomId = room.roomId,
+                )
+                if (bridged != null && bridged.ok) {
+                    wireJson.decodeFromString(ChaosReport.serializer(), bridged.payloadJson)
+                } else {
+                    room.mutex.withLock { twin.runChaos(req) }
+                }
+            },
+            flightProvider = { _ ->
+                room.mutex.withLock { FlightRecorder.exportJson(twin) }
+            },
+        )
+    }
 }
 
 /**
- * Registers `/agent/ws` MVCC WebSocket sync, `/agent/...` Control Plane HTTP endpoints,
+ * Registers `/agent/ws` room-scoped MVCC WebSocket sync, `/agent/...` Control Plane HTTP endpoints,
  * and `POST /mcp` JSON-RPC 2.0 endpoint.
  */
 internal fun Route.registerAgentBridgeAndMcpRoutes(
@@ -177,9 +258,6 @@ internal fun Route.registerAgentBridgeAndMcpRoutes(
     hub: AgentControlHub,
     wireJson: Json,
 ) {
-    val jvmTwin = hub.jvmTwin
-    val mcpCore = hub.createMcpCore()
-
     // Bi-directional WebSocket channel opened automatically by WindowAgentBridge in each browser tab.
     webSocket("/agent/ws") {
         if (agentToken != null) {
@@ -196,6 +274,9 @@ internal fun Route.registerAgentBridgeAndMcpRoutes(
             }
         }
 
+        val roomId = call.resolveRoomId()
+        val room = hub.roomFor(roomId)
+        val twin = room.session
         val sessionId = call.request.queryParameters["sessionId"]?.takeIf { it.isNotBlank() }
             ?: "tab-${hub.reqCounter.incrementAndGet()}"
         val userAgent = call.request.headers[HttpHeaders.UserAgent] ?: "browser"
@@ -204,15 +285,20 @@ internal fun Route.registerAgentBridgeAndMcpRoutes(
             socket = this,
             connectedAtMs = System.currentTimeMillis(),
             userAgent = userAgent,
+            roomId = roomId,
         )
-        hub.browserTabs[sessionId] = conn
+        room.browserTabs[sessionId] = conn
 
-        val initialSync = SyncEnvelope.InitialSync(
-            canonicalRevision = jvmTwin.chronicle.currentRevision.value,
-            cellValuesJson = jvmTwin.chronicle.inspectCells().associate { it.cellId.value to it.valueRepr },
-        )
-        runCatching {
+        val initialSync = room.mutex.withLock {
+            SyncEnvelope.InitialSync(
+                canonicalRevision = twin.chronicle.currentRevision.value,
+                cellValuesJson = twin.chronicle.exportSerializedSnapshot(),
+            )
+        }
+        try {
             send(Frame.Text(wireJson.encodeToString(SyncEnvelope.serializer(), initialSync)))
+        } catch (_: Throwable) {
+            // Peer closed before handshake completed.
         }
 
         try {
@@ -221,26 +307,35 @@ internal fun Route.registerAgentBridgeAndMcpRoutes(
                     val text = frame.readText()
                     val envelope = tryDecodeSyncEnvelope(text, wireJson)
                     if (envelope is SyncEnvelope.ClientIntent) {
-                        val outcome = runCatching {
-                            jvmTwin.dispatchEnvelope(
-                                DispatchRequestDto(
-                                    intentName = envelope.intentName,
-                                    payloadJson = envelope.payloadJson,
-                                ),
-                            )
-                        }.getOrElse { err ->
-                            DispatchResponseDto(
-                                accepted = false,
-                                revision = jvmTwin.chronicle.currentRevision.value,
-                                intentName = envelope.intentName,
-                                violations = listOf(
-                                    InvariantViolation(
-                                        invariantId = "sync.decode",
-                                        description = "Intent decode or execution failure",
-                                        message = err.message ?: err.toString(),
+                        val (outcome, canonicalRev, canonicalCellsJson) = room.mutex.withLock {
+                            val result = runCatching {
+                                twin.dispatchEnvelope(
+                                    DispatchRequestDto(
+                                        intentName = envelope.intentName,
+                                        payloadJson = envelope.payloadJson,
                                     ),
-                                ),
-                            )
+                                )
+                            }.getOrElse { err ->
+                                DispatchResponseDto(
+                                    accepted = false,
+                                    revision = twin.chronicle.currentRevision.value,
+                                    intentName = envelope.intentName,
+                                    violations = listOf(
+                                        InvariantViolation(
+                                            invariantId = "sync.decode",
+                                            description = "Intent decode or execution failure",
+                                            message = err.message ?: err.toString(),
+                                        ),
+                                    ),
+                                )
+                            }
+                            val rev = twin.chronicle.currentRevision.value
+                            val snapshot = if (!result.accepted) {
+                                twin.chronicle.exportSerializedSnapshot()
+                            } else {
+                                emptyMap()
+                            }
+                            Triple(result, rev, snapshot)
                         }
                         if (outcome.accepted) {
                             val commit = SyncEnvelope.ServerCommit(
@@ -251,17 +346,24 @@ internal fun Route.registerAgentBridgeAndMcpRoutes(
                                 cellDeltas = outcome.mutatedCells,
                             )
                             val commitJson = wireJson.encodeToString(SyncEnvelope.serializer(), commit)
-                            for (tab in hub.browserTabs.values.toList()) {
-                                runCatching { tab.socket.send(Frame.Text(commitJson)) }
+                            for (tab in room.browserTabs.values.toList()) {
+                                try {
+                                    tab.socket.send(Frame.Text(commitJson))
+                                } catch (_: Throwable) {
+                                    // Tab disconnected mid-broadcast.
+                                }
                             }
                         } else {
                             val rollback = SyncEnvelope.ServerRollback(
                                 txId = envelope.txId,
-                                canonicalRevision = jvmTwin.chronicle.currentRevision.value,
+                                canonicalRevision = canonicalRev,
                                 violations = outcome.violations,
+                                canonicalCellsJson = canonicalCellsJson,
                             )
-                            runCatching {
+                            try {
                                 send(Frame.Text(wireJson.encodeToString(SyncEnvelope.serializer(), rollback)))
+                            } catch (_: Throwable) {
+                                // Tab disconnected before rollback arrived.
                             }
                         }
                     } else if (envelope == null) {
@@ -275,112 +377,142 @@ internal fun Route.registerAgentBridgeAndMcpRoutes(
                 }
             }
         } finally {
-            hub.browserTabs.remove(sessionId, conn)
+            room.browserTabs.remove(sessionId, conn)
         }
     }
 
-    // Lists all active browser tab sessions connected over WebSocket.
+    // Lists all active browser tab sessions connected over WebSocket in the resolved room.
     get("/agent/sessions") {
         if (!call.requireAgentAuth(agentToken)) return@get
-        call.respond(hub.listBrowserSessions())
+        val roomId = call.resolveRoomId()
+        call.respond(hub.listBrowserSessions(roomId))
     }
 
     // Returns full Semantic Twin JSON: cells, invariants, A11y/OKLCH audit, history & semantic tree.
     get("/agent/snapshot") {
         if (!call.requireAgentAuth(agentToken)) return@get
+        val roomId = call.resolveRoomId()
+        val room = hub.roomFor(roomId)
         val sessionId = call.request.queryParameters["sessionId"]
-        val bridged = hub.proxyToBrowserOrNull(WsBridgeRequest(requestId = hub.nextRequestId(), op = "snapshot"), sessionId)
+        val bridged = hub.proxyToBrowserOrNull(
+            WsBridgeRequest(requestId = hub.nextRequestId(), op = "snapshot"),
+            sessionId = sessionId,
+            roomId = roomId,
+        )
         if (bridged != null && bridged.ok) {
             call.respondText(bridged.payloadJson, ContentType.Application.Json)
         } else {
-            call.respond(jvmTwin.snapshot(source = "jvm-headless-twin"))
+            val snap = room.mutex.withLock { room.session.snapshot(source = "jvm-headless-twin") }
+            call.respond(snap)
         }
     }
 
     // Backward causal DAG explanation for any SemanticNode (e.g. why a button is disabled).
     get("/agent/explain/{nodeId}") {
         if (!call.requireAgentAuth(agentToken)) return@get
+        val roomId = call.resolveRoomId()
+        val room = hub.roomFor(roomId)
         val sessionId = call.request.queryParameters["sessionId"]
         val nodeId = call.parameters["nodeId"] ?: ""
         val bridged = hub.proxyToBrowserOrNull(
             WsBridgeRequest(requestId = hub.nextRequestId(), op = "explain", nodeId = nodeId),
-            sessionId,
+            sessionId = sessionId,
+            roomId = roomId,
         )
         if (bridged != null && bridged.ok) {
             call.respondText(bridged.payloadJson, ContentType.Application.Json)
         } else {
-            call.respond(jvmTwin.explain(nodeId))
+            val explanation = room.mutex.withLock { room.session.explain(nodeId) }
+            call.respond(explanation)
         }
     }
 
     // Dispatches a typed Intent directly into the live browser tab (wrapped in View Transitions).
     post("/agent/dispatch") {
         if (!call.requireAgentAuth(agentToken)) return@post
+        val roomId = call.resolveRoomId()
+        val room = hub.roomFor(roomId)
         val sessionId = call.request.queryParameters["sessionId"]
         val req = call.receive<DispatchRequestDto>()
         val bridged = hub.proxyToBrowserOrNull(
             WsBridgeRequest(requestId = hub.nextRequestId(), op = "dispatch", dispatch = req),
-            sessionId,
+            sessionId = sessionId,
+            roomId = roomId,
         )
         if (bridged != null && bridged.ok) {
-            runCatching { jvmTwin.dispatchEnvelope(req) }
+            room.mutex.withLock { runCatching { room.session.dispatchEnvelope(req) } }
             call.respondText(bridged.payloadJson, ContentType.Application.Json)
         } else {
-            call.respond(jvmTwin.dispatchEnvelope(req))
+            val outcome = room.mutex.withLock { room.session.dispatchEnvelope(req) }
+            call.respond(outcome)
         }
     }
 
     // Speculatively forks MVCC state in memory, runs a sequence of Intents, and returns diffs without touching the DOM.
     post("/agent/simulate") {
         if (!call.requireAgentAuth(agentToken)) return@post
+        val roomId = call.resolveRoomId()
+        val room = hub.roomFor(roomId)
         val sessionId = call.request.queryParameters["sessionId"]
         val req = call.receive<SimulateRequestDto>()
         val bridged = hub.proxyToBrowserOrNull(
             WsBridgeRequest(requestId = hub.nextRequestId(), op = "simulate", simulate = req),
-            sessionId,
+            sessionId = sessionId,
+            roomId = roomId,
         )
         if (bridged != null && bridged.ok) {
             call.respondText(bridged.payloadJson, ContentType.Application.Json)
         } else {
-            call.respond(jvmTwin.simulate(req))
+            val sim = room.mutex.withLock { room.session.simulate(req) }
+            call.respond(sim)
         }
     }
 
     // Jumps the live browser (and twin) to any historical MVCC RevisionId.
     post("/agent/time-travel") {
         if (!call.requireAgentAuth(agentToken)) return@post
+        val roomId = call.resolveRoomId()
+        val room = hub.roomFor(roomId)
         val sessionId = call.request.queryParameters["sessionId"]
         val req = call.receive<TimeTravelRequestDto>()
         val bridged = hub.proxyToBrowserOrNull(
             WsBridgeRequest(requestId = hub.nextRequestId(), op = "time-travel", timeTravel = req),
-            sessionId,
+            sessionId = sessionId,
+            roomId = roomId,
         )
         if (bridged != null && bridged.ok) {
             call.respondText(bridged.payloadJson, ContentType.Application.Json)
         } else {
-            call.respond(jvmTwin.timeTravel(req.revision, source = "jvm-headless-twin"))
+            val snap = room.mutex.withLock { room.session.timeTravel(req.revision, source = "jvm-headless-twin") }
+            call.respond(snap)
         }
     }
 
     // Runs a multi-timeline ChaosExplorer invariant & A11y proof burst on demand.
     post("/agent/chaos") {
         if (!call.requireAgentAuth(agentToken)) return@post
+        val roomId = call.resolveRoomId()
+        val room = hub.roomFor(roomId)
         val sessionId = call.request.queryParameters["sessionId"]
         val req = runCatching { call.receive<ChaosRequestDto>() }.getOrDefault(ChaosRequestDto())
         val bridged = hub.proxyToBrowserOrNull(
             WsBridgeRequest(requestId = hub.nextRequestId(), op = "chaos", chaos = req),
-            sessionId,
+            sessionId = sessionId,
+            roomId = roomId,
         )
         if (bridged != null && bridged.ok) {
             call.respondText(bridged.payloadJson, ContentType.Application.Json)
         } else {
-            call.respond(jvmTwin.runChaos(req))
+            val report = room.mutex.withLock { room.session.runChaos(req) }
+            call.respond(report)
         }
     }
 
     // Native Model Context Protocol (MCP) JSON-RPC 2.0 endpoint bridged to live browser tabs or JVM twin.
     post("/mcp") {
         if (!call.requireAgentAuth(agentToken)) return@post
+        val roomId = call.resolveRoomId()
+        val mcpCore = hub.mcpCoreFor(roomId)
         val body = call.receiveText()
         val responseJson = mcpCore.handleJsonRpc(body)
         if (responseJson == null) {

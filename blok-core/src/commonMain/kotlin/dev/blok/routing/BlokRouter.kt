@@ -6,6 +6,7 @@ import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.Computed
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.WriteScope
+import kotlinx.serialization.builtins.serializer
 
 /**
  * Bidirectional codec mapping typed application route objects [R] to URL path strings.
@@ -60,6 +61,13 @@ class BlokRouter<R : Any>(
         initial = initialRoute,
         label = "Route",
         formatter = { codec.encodePath(it) },
+        encoder = { chronicle.json.encodeToString(String.serializer(), codec.encodePath(it)) },
+        decoder = { raw ->
+            val path = runCatching {
+                chronicle.json.decodeFromString(String.serializer(), raw)
+            }.getOrDefault(raw)
+            codec.decodePath(path)
+        },
     )
 
     /**

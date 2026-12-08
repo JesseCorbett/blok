@@ -56,17 +56,27 @@ internal class MappedHtmlSignal<S, T>(
  * every bound [dev.blok.contract.ContractHandle] on the owning [TopologyScope] so
  * [dev.blok.spec.SemanticAuditor] can verify projection completeness.
  *
- * @param topologyScope Enclosing [TopologyScope] receiving bound handle registrations.
+ * @param topologyScope Enclosing [TopologyScope] receiving bound handle registrations (`null` during
+ *   SSR-only re-renders where topology handles were already recorded).
  * @param hostNodeId Stable [NodeId] of the owning [RawHtmlNode].
+ * @param readScope Optional [ReadScope] used during SSR re-renders to read live signal values.
  */
 class RawHtmlBindingScope @BlokInternal constructor(
-    private val topologyScope: TopologyScope,
+    private val topologyScope: TopologyScope?,
     private val hostNodeId: NodeId,
+    private val readScope: ReadScope? = null,
 ) {
     private var slotCounter: Int = 0
     private val bindings: MutableList<RawHtmlBinding> = mutableListOf()
     private val boundHandleIds: MutableList<HandleId> = mutableListOf()
     private val deduplicatedHandles: MutableSet<HandleId> = linkedSetOf()
+
+    /**
+     * Reads [signal] through [readScope] when rendering inside an active SSR [ReadScope], or via
+     * [Signal.currentUntracked] during initial topology construction.
+     */
+    internal fun <T> read(signal: Signal<T>): T =
+        if (readScope != null) with(readScope) { signal.value } else signal.currentUntracked()
 
     /**
      * Returns the existing `data-blok-slot` key on [tag] if already assigned, or allocates
@@ -105,7 +115,7 @@ class RawHtmlBindingScope @BlokInternal constructor(
     fun recordHandle(handleId: HandleId) {
         boundHandleIds.add(handleId)
         deduplicatedHandles.add(handleId)
-        topologyScope.recordBoundHandle(handleId, hostNodeId)
+        topologyScope?.recordBoundHandle(handleId, hostNodeId)
     }
 
     /**
@@ -117,7 +127,7 @@ class RawHtmlBindingScope @BlokInternal constructor(
     internal fun recordHandleOnce(handleId: HandleId) {
         if (deduplicatedHandles.add(handleId)) {
             boundHandleIds.add(handleId)
-            topologyScope.recordBoundHandle(handleId, hostNodeId)
+            topologyScope?.recordBoundHandle(handleId, hostNodeId)
         }
     }
 
@@ -300,25 +310,40 @@ fun TopologyScope.rawHtml(
 ) {
     val hostNodeId = NodeId(id)
     val bindingScope = RawHtmlBindingScope(this, hostNodeId)
-    val buffer = StringBuilder()
-    val consumer = buffer.appendHTML(prettyPrint = false)
-    val builder = RawHtmlBuilder(
-        topologyScope = this,
-        bindingScope = bindingScope,
-        consumer = consumer,
-        hostNodeId = hostNodeId,
-    )
-    builder.block()
-    consumer.finalize()
+
+    fun renderFragment(activeScope: RawHtmlBindingScope): String {
+        val buffer = StringBuilder()
+        val consumer = buffer.appendHTML(prettyPrint = false)
+        val builder = RawHtmlBuilder(
+            topologyScope = this,
+            bindingScope = activeScope,
+            consumer = consumer,
+            hostNodeId = hostNodeId,
+        )
+        builder.block()
+        consumer.finalize()
+        return buffer.toString()
+    }
+
+    val initialHtml = renderFragment(bindingScope)
+    val ssrRenderer: ReadScope.() -> String = {
+        val ssrScope = RawHtmlBindingScope(
+            topologyScope = null,
+            hostNodeId = hostNodeId,
+            readScope = this,
+        )
+        renderFragment(ssrScope)
+    }
     addNode(
         RawHtmlNode(
             id = hostNodeId,
-            html = buffer.toString(),
+            html = initialHtml,
             bindings = bindingScope.bindingsSnapshot(),
             surfaceContext = surfaceContext,
             boundHandleIds = bindingScope.boundHandleIdsSnapshot(),
             classes = classes,
             modifier = modifier,
+            renderHtml = ssrRenderer,
         ),
     )
 }
@@ -339,7 +364,7 @@ fun HTMLTag.bindText(
 ) {
     val slotKey = scope.slotKeyFor(this)
     scope.registerBinding(RawHtmlBinding.TextBinding(slotKey = slotKey, text = signal))
-    consumer.onTagContent(signal.currentUntracked())
+    consumer.onTagContent(scope.read(signal))
 }
 
 /**
@@ -364,7 +389,7 @@ fun <T> HTMLTag.bindReadout(
     )
     scope.registerBinding(RawHtmlBinding.TextBinding(slotKey = slotKey, text = formattedSignal))
     scope.recordHandle(handle.id)
-    consumer.onTagContent(formattedSignal.currentUntracked())
+    consumer.onTagContent(scope.read(formattedSignal))
     return Bound(handle.id)
 }
 
@@ -394,15 +419,18 @@ fun HTMLTag.bindAttr(
             value = signal,
         ),
     )
-    val initial = signal.currentUntracked()
+    val initial = scope.read(signal)
     if (initial != null) {
         attributes[attrName] = initial
+    } else {
+        attributes.remove(attrName)
     }
 }
 
 /**
  * Attaches a `data-blok-slot` marker, registers a [RawHtmlBinding.ClassToggleBinding] for
- * [className], and includes [className] in the initial SSR `class` attribute if [active] is `true`.
+ * [className], and includes (or removes) [className] in the initial SSR `class` attribute
+ * according to [active].
  *
  * @param scope Active [RawHtmlBindingScope] tracking slots for the enclosing [RawHtmlNode].
  * @param className Non-blank CSS class name to toggle.
@@ -423,11 +451,14 @@ fun HTMLTag.bindClass(
             active = active,
         ),
     )
-    if (active.currentUntracked()) {
-        val existing = attributes["class"]?.split(' ')?.filter { it.isNotBlank() }.orEmpty()
+    val existing = attributes["class"]?.split(' ')?.filter { it.isNotBlank() }.orEmpty()
+    if (scope.read(active)) {
         if (className !in existing) {
             attributes["class"] = (existing + className).joinToString(" ")
         }
+    } else if (className in existing) {
+        val filtered = existing.filterNot { it == className }
+        if (filtered.isEmpty()) attributes.remove("class") else attributes["class"] = filtered.joinToString(" ")
     }
 }
 
@@ -476,8 +507,8 @@ fun <I : Any> HTMLTag.bindInput(
     handle: TextFieldHandle<I>,
 ): Bound<TextFieldHandle<I>> {
     val slotKey = scope.slotKeyFor(this)
-    applyDisabledAttribute(handle.enabled)
-    attributes["value"] = handle.value.currentUntracked()
+    applyDisabledAttribute(scope, handle.enabled)
+    attributes["value"] = scope.read(handle.value)
     scope.registerBinding(
         RawHtmlBinding.InputBinding(
             slotKey = slotKey,
@@ -506,12 +537,12 @@ fun <I : Any> HTMLTag.bindRange(
     handle: RangeFieldHandle<I>,
 ): Bound<RangeFieldHandle<I>> {
     val slotKey = scope.slotKeyFor(this)
-    applyDisabledAttribute(handle.enabled)
+    applyDisabledAttribute(scope, handle.enabled)
     attributes["type"] = "range"
     attributes["min"] = handle.min.toString()
     attributes["max"] = handle.max.toString()
     attributes["step"] = handle.step.toString()
-    attributes["value"] = handle.value.currentUntracked().toString()
+    attributes["value"] = scope.read(handle.value).toString()
 
     val stringValue = MappedHtmlSignal(
         source = handle.value,
@@ -552,8 +583,8 @@ fun <T, I : Any> HTMLTag.bindChoice(
     handle: ChoiceHandle<T, I>,
 ): Bound<ChoiceHandle<T, I>> {
     val slotKey = scope.slotKeyFor(this)
-    applyDisabledAttribute(handle.enabled)
-    val current = handle.selected.currentUntracked()
+    applyDisabledAttribute(scope, handle.enabled)
+    val current = scope.read(handle.selected)
     val currentKey = handle.options.firstOrNull { it.value == current }?.key ?: current.toString()
     attributes["data-blok-selected"] = currentKey
 
@@ -590,8 +621,8 @@ fun <T, I : Any> HTMLTag.bindChoiceOption(
     option: ChoiceHandleOption<T>,
 ): Bound<ChoiceHandle<T, I>> {
     val slotKey = scope.slotKeyFor(this)
-    applyDisabledAttribute(handle.enabled)
-    val selectedNow = handle.selected.currentUntracked() == option.value
+    applyDisabledAttribute(scope, handle.enabled)
+    val selectedNow = scope.read(handle.selected) == option.value
     attributes["aria-pressed"] = selectedNow.toString()
     attributes["data-blok-choice-key"] = option.key
     scope.registerBinding(
@@ -606,6 +637,12 @@ fun <T, I : Any> HTMLTag.bindChoiceOption(
     )
     scope.recordHandleOnce(handle.id)
     return Bound(handle.id)
+}
+
+private fun HTMLTag.applyDisabledAttribute(scope: RawHtmlBindingScope, enabled: Signal<Boolean>?) {
+    if (enabled != null && !scope.read(enabled)) {
+        attributes["disabled"] = "disabled"
+    }
 }
 
 private fun HTMLTag.applyDisabledAttribute(enabled: Signal<Boolean>?) {

@@ -25,6 +25,25 @@ import dev.blok.topology.SemanticNode
 import dev.blok.topology.SvgNode
 
 /**
+ * Functional hook intercepting interactive UI dispatches on a [BlokSession], enabling layers
+ * such as full-stack MVCC WebSocket synchronization (`WindowAgentBridge.dispatchWithSync`)
+ * to classify intents by [dev.blok.runtime.sync.IntentAuthority] and route authoritative
+ * mutations over `/agent/ws`.
+ *
+ * @param I Typed domain intent hierarchy.
+ */
+fun interface IntentDispatcher<I : Any> {
+    /**
+     * Executes or routes a user-initiated interactive [intent] and returns the immediate
+     * [DispatchResponseDto].
+     *
+     * @param intent Typed domain intent emitted by a UI interaction.
+     * @return [DispatchResponseDto] reflecting the local or optimistic commit outcome.
+     */
+    fun dispatch(intent: I): DispatchResponseDto
+}
+
+/**
  * Unified headless and browser-backing session for a mounted [BlokDefinition].
  *
  * Powers JVM sub-millisecond verification, `window.__BLOK_AGENT__`, the in-browser
@@ -135,6 +154,37 @@ class BlokSession<Store, I : Any, E : Any>(
         )
     }
 
+    private var interactiveDispatcher: IntentDispatcher<I>? = null
+
+    /**
+     * Installs (or clears when `null`) an [IntentDispatcher] invoked by [dispatchInteractive] for
+     * user-driven UI events (DOM clicks, inputs, range changes, choice selections, dialog/popover
+     * closes, rawHtml slots, and island callbacks).
+     *
+     * Passing `null` restores direct execution via [dispatch].
+     *
+     * @param dispatcher Custom [IntentDispatcher] hook (for example, `WindowAgentBridge::dispatchWithSync`), or `null` to reset.
+     */
+    fun setIntentDispatcher(dispatcher: IntentDispatcher<I>?) {
+        interactiveDispatcher = dispatcher
+    }
+
+    /**
+     * Dispatches a user-initiated interactive [intent] through the [IntentDispatcher] registered
+     * via [setIntentDispatcher], or directly through [dispatch] when no custom dispatcher is installed.
+     *
+     * Interactive DOM listeners in `SurgicalDomMount` route through this method so browser events
+     * automatically participate in full-stack MVCC sync (`IntentAuthority.Local` vs. optimistic
+     * `IntentAuthority.Authoritative` WebSocket sync).
+     *
+     * @param intent Typed domain intent emitted by an interactive control.
+     * @return [DispatchResponseDto] detailing the immediate local or optimistic commit outcome.
+     */
+    fun dispatchInteractive(intent: I): DispatchResponseDto {
+        val hook = interactiveDispatcher
+        return if (hook != null) hook.dispatch(intent) else dispatch(intent)
+    }
+
     /**
      * Dispatches a typed domain [intent] through the session's MVCC transaction pipeline.
      *
@@ -184,7 +234,7 @@ class BlokSession<Store, I : Any, E : Any>(
             is PrimitiveElementNode -> {
                 @Suppress("UNCHECKED_CAST")
                 val intent = found.onClick?.invoke() as? I
-                if (intent != null) dispatch(intent)
+                if (intent != null) dispatchInteractive(intent)
                 else DispatchResponseDto(
                     accepted = found.onClick != null,
                     revision = chronicle.currentRevision.value,
@@ -214,7 +264,7 @@ class BlokSession<Store, I : Any, E : Any>(
                 val callback = found.onInput ?: found.onChange
                 @Suppress("UNCHECKED_CAST")
                 val intent = callback?.invoke(rawValue) as? I
-                if (intent != null) dispatch(intent)
+                if (intent != null) dispatchInteractive(intent)
                 else DispatchResponseDto(
                     accepted = callback != null,
                     revision = chronicle.currentRevision.value,

@@ -67,6 +67,8 @@ open class BlokStore(
             initial = initial,
             label = label,
             formatter = { value -> chronicle.json.encodeToString(ser, value) },
+            encoder = { value -> chronicle.json.encodeToString(ser, value) },
+            decoder = { raw -> chronicle.json.decodeFromString(ser, raw) },
         )
     }
 
@@ -123,6 +125,8 @@ class CellDelegateProvider<T> @PublishedApi internal constructor(
     private val initial: T,
     private val label: String?,
     private val formatter: (T) -> String,
+    private val encoder: ((T) -> String)? = null,
+    private val decoder: ((String) -> T)? = null,
 ) {
     /**
      * Eagerly creates and registers the [Cell] on [thisRef]'s [BlokStore.chronicle] using an ID
@@ -143,6 +147,8 @@ class CellDelegateProvider<T> @PublishedApi internal constructor(
             initial = initial,
             label = cellLabel,
             formatter = formatter,
+            encoder = encoder,
+            decoder = decoder,
         )
         return ReadOnlyProperty { _, _ -> created }
     }

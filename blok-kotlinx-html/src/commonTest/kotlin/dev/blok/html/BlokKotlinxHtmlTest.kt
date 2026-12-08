@@ -281,4 +281,76 @@ class BlokKotlinxHtmlTest {
         assertTrue(badReport.violations.any { it.ruleId == "primitive.contrast" && it.nodeId == "bad.panel" })
         assertTrue(badReport.violations.any { it.ruleId == "contract.unbound" && it.nodeId == "serviceName" })
     }
+
+    @Test
+    fun rawHtmlSsrRendererUpdatesAllSlotsIncludingClassToggleWithoutRegex() {
+        val chronicle = Chronicle()
+        val store = HtmlTestStore(chronicle)
+        val contract = HtmlTestContract(store)
+        val theme = ThemeSpec.synthesize()
+
+        val scope = TopologyScope(
+            id = "doc.ssr.rerender",
+            theme = theme,
+            contract = contract,
+            projectionId = ProjectionId.Markup,
+        )
+        scope.rawHtml("panel.ssr") {
+            span {
+                bindClass("is-active", store.active)
+                bindAttr("data-status", store.badgeAttr)
+                bindText(store.serviceName)
+            }
+            p { bindReadout(contract.summary) }
+            input { bindInput(contract.serviceInput) }
+            input { bindRange(contract.replicasRange) }
+            for (opt in contract.envChoice.options) {
+                button {
+                    bindChoiceOption(contract.envChoice, opt)
+                    +opt.label
+                }
+            }
+            button {
+                bindAction(contract.deploy)
+                +"Deploy"
+            }
+        }
+
+        val rawNode = scope.buildDocument().children.single() as RawHtmlNode
+        val renderer = assertNotNull(rawNode.renderHtml, "rawHtml must attach SSR renderHtml callback")
+
+        // Initial render has active class, data-status, staging pressed
+        val before = chronicle.readNow { renderer() }
+        assertTrue(before.contains("class=\"is-active\""), "Expected is-active initially: $before")
+        assertTrue(before.contains("data-status=\"live\""))
+        assertTrue(before.contains(">gateway</span>"))
+        assertTrue(before.contains(">3 pods</p>"))
+        assertTrue(before.contains("value=\"gateway\""))
+        assertTrue(before.contains("value=\"3\""))
+
+        // Mutate state: active=false, badgeAttr=null, serviceName, replicas, env=prod, canDeploy=false
+        chronicle.transact("mutate-ssr") {
+            store.active.set(false)
+            store.badgeAttr.set(null)
+            store.serviceName.set("edge-router")
+            store.replicas.set(8)
+            store.env.set("prod")
+            store.canDeploy.set(false)
+        }
+
+        val after = chronicle.readNow { renderer() }
+        assertFalse(after.contains("is-active"), "ClassToggleBinding false must omit is-active: $after")
+        assertFalse(after.contains("data-status="), "Null AttrBinding must omit data-status: $after")
+        assertTrue(after.contains(">edge-router</span>"))
+        assertTrue(after.contains(">8 pods</p>"))
+        assertTrue(after.contains("value=\"edge-router\""))
+        assertTrue(after.contains("value=\"8\""))
+        assertTrue(after.contains("data-blok-choice-key=\"prod\"") && after.contains("aria-pressed=\"true\""))
+        assertTrue(after.contains("disabled=\"disabled\""))
+
+        // Toggle active back to true and verify class re-appears
+        chronicle.transact("reactivate") { store.active.set(true) }
+        val reactivated = chronicle.readNow { renderer() }
+        assertTrue(reactivated.contains("class=\"is-active\""), "Expected is-active restored: $reactivated")
+    }
 }

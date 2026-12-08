@@ -210,16 +210,18 @@ private fun createPrimWcDefinition(): BlokDefinition<PrimWcStore, PrimWcIntent, 
                     ),
                 )
 
+                val rawEnabled = store.chronicle.computed("ui.rawEnabled") { store.count.value < 5 }
                 addNode(
                     RawHtmlNode(
                         id = NodeId("desktop.raw"),
-                        html = "<div class=\"card\"><span data-blok-slot=\"count\">0</span><input data-blok-slot=\"title\" value=\"\"><button data-blok-slot=\"inc\">+1</button></div>",
+                        html = "<div class=\"card\"><span data-blok-slot=\"count\">Count: 1</span><input data-blok-slot=\"title\" value=\"Hello Blok\"><button data-blok-slot=\"inc\" aria-disabled=\"false\">+1</button></div>",
                         classes = listOf("raw-wrap"),
                         inlineStyles = mapOf("border" to "1px solid currentColor"),
                         boundHandleIds = listOf(c.countReadout.id),
                         bindings = listOf(
                             RawHtmlBinding.TextBinding("count", countStr),
                             RawHtmlBinding.AttrBinding("count", "data-tier", optBadgeAttr),
+                            RawHtmlBinding.ClassToggleBinding("count", "is-checked", store.checked),
                             RawHtmlBinding.InputBinding(
                                 slotKey = "title",
                                 value = store.title,
@@ -229,9 +231,15 @@ private fun createPrimWcDefinition(): BlokDefinition<PrimWcStore, PrimWcIntent, 
                                 slotKey = "inc",
                                 handleId = c.increment.id,
                                 onTrigger = { PrimWcIntent.Increment },
-                                enabled = store.chronicle.computed("ui.rawEnabled") { store.count.value < 5 },
+                                enabled = rawEnabled,
                             ),
                         ),
+                        renderHtml = {
+                            val tierAttr = optBadgeAttr.value?.let { " data-tier=\"$it\"" } ?: ""
+                            val classAttr = if (store.checked.value) " class=\"is-checked\"" else ""
+                            val ariaDis = (!rawEnabled.value).toString()
+                            "<div class=\"card\"><span data-blok-slot=\"count\"$classAttr$tierAttr>${countStr.value}</span><input data-blok-slot=\"title\" value=\"${store.title.value}\"><button data-blok-slot=\"inc\" aria-disabled=\"$ariaDis\">+1</button></div>"
+                        },
                     ),
                 )
 
@@ -292,17 +300,18 @@ private fun createPrimWcDefinition(): BlokDefinition<PrimWcStore, PrimWcIntent, 
             },
             ProjectionId.Markup to { store ->
                 val c = contract as PrimWcContract
+                val mkVal = store.chronicle.computed("ui.mk.val") { "Markup:${store.count.value}" }
                 addNode(
                     RawHtmlNode(
                         id = NodeId("markup.root"),
-                        html = "<p data-blok-slot=\"val\">0</p>",
+                        html = "<p data-blok-slot=\"val\">Markup:${store.count.currentUntracked()}</p>",
                         boundHandleIds = listOf(c.increment.id, c.titleInput.id),
                         bindings = listOf(
-                            RawHtmlBinding.TextBinding(
-                                "val",
-                                store.chronicle.computed("ui.mk.val") { "Markup:${store.count.value}" },
-                            ),
+                            RawHtmlBinding.TextBinding("val", mkVal),
                         ),
+                        renderHtml = {
+                            "<p data-blok-slot=\"val\">${mkVal.value}</p>"
+                        },
                     ),
                 )
                 recordBoundHandle(c.increment.id, NodeId("markup.root"))
@@ -371,7 +380,7 @@ class RuntimePrimitivesAndWcTest {
         assertTrue(updatedHtml.contains(" checked"))
         assertTrue(updatedHtml.contains("<details data-blok-node=\"desktop.details\" data-blok-id=\"desktop.details\" open>"))
         assertTrue(updatedHtml.contains("<circle cx=\"50\" cy=\"50\" r=\"12\"></circle>"))
-        assertTrue(updatedHtml.contains("<span data-blok-slot=\"count\" data-tier=\"elevated\">Count: 2</span>"))
+        assertTrue(updatedHtml.contains("<span data-blok-slot=\"count\" class=\"is-checked\" data-tier=\"elevated\">Count: 2</span>"))
         assertTrue(updatedHtml.contains("<input data-blok-slot=\"title\" value=\"Signal Updated\">"))
     }
 

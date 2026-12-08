@@ -2,6 +2,7 @@ package dev.blok.chronicle
 
 import dev.blok.BlokInternal
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
 import kotlin.time.TimeMark
@@ -142,6 +143,8 @@ class Cell<T> internal constructor(
     override val label: String,
     initialValue: T,
     internal val formatter: (T) -> String,
+    internal val serializerFn: ((T) -> String)? = null,
+    internal val deserializerFn: ((String) -> T)? = null,
 ) : Signal<T> {
     @BlokInternal
     override val signalId: String get() = "cell:${id.value}"
@@ -161,9 +164,23 @@ class Cell<T> internal constructor(
      */
     override fun currentUntracked(): T = rawValue
 
+    internal val isSerializable: Boolean
+        get() = serializerFn != null && deserializerFn != null
+
     internal fun formatAny(v: Any?): String {
         @Suppress("UNCHECKED_CAST")
         return formatter(v as T)
+    }
+
+    internal fun encodeAny(v: Any?): String? {
+        val enc = serializerFn ?: return null
+        @Suppress("UNCHECKED_CAST")
+        return enc(v as T)
+    }
+
+    internal fun decodeRaw(encoded: String): T? {
+        val dec = deserializerFn ?: return null
+        return dec(encoded)
     }
 }
 
@@ -352,8 +369,17 @@ class Chronicle(
 
     private var minRetainedRevision: Long = 0L
     private var latestKnownRevision: RevisionId = RevisionId(0L)
+    private var baselineSnapshot: RevisionSnapshot? = null
     private var lastCoalesceKey: String? = null
     private var lastCoalesceMark: TimeMark? = null
+
+    /**
+     * Baseline [RevisionId] immediately preceding the oldest retained entry in [history]
+     * (starts at `rev#0` and advances whenever [ChronicleConfig.maxHistoryEntries] evicts
+     * older revisions or a snapshot is imported at a non-zero base revision).
+     */
+    var baselineRevision: RevisionId = RevisionId(0L)
+        private set
 
     /**
      * Currently active [RevisionId] of this Chronicle (starts at `rev#0` and updates on
@@ -422,11 +448,18 @@ class Chronicle(
     /**
      * Creates and registers a new MVCC-versioned [Cell] in this Chronicle.
      *
+     * When [encoder] and [decoder] are omitted and [initial] is a JSON-compatible primitive
+     * (`String`, `Boolean`, `Int`, `Long`, `Double`, or `Float`), a default JSON codec is attached
+     * automatically so [exportSerializedSnapshot] and [importSerializedSnapshot] can round-trip
+     * the cell. For structured `@Serializable` domain types, prefer [serializedCell].
+     *
      * @param T Value type stored in the cell.
      * @param id Unique cell identifier string.
      * @param initial Initial value stored at baseline revision `rev#0`.
      * @param label Human-readable label for diagnostics (defaults to [id]).
      * @param formatter Function formatting cell values for [CellDelta]s, snapshots, and provenance.
+     * @param encoder Optional serializer turning a cell value into a JSON string for snapshot export.
+     * @param decoder Optional deserializer restoring a cell value from a JSON string during snapshot import.
      * @return The newly registered [Cell].
      */
     fun <T> cell(
@@ -434,9 +467,18 @@ class Chronicle(
         initial: T,
         label: String = id,
         formatter: (T) -> String = { it.toString() },
+        encoder: ((T) -> String)? = null,
+        decoder: ((String) -> T)? = null,
     ): Cell<T> {
         val cellId = CellId(id)
-        val cell = Cell(this, cellId, label, initial, formatter)
+        val (resolvedEncoder, resolvedDecoder) = if (encoder != null && decoder != null) {
+            encoder to decoder
+        } else if (encoder == null && decoder == null) {
+            inferPrimitiveCodec(initial) ?: (null to null)
+        } else {
+            encoder to decoder
+        }
+        val cell = Cell(this, cellId, label, initial, formatter, resolvedEncoder, resolvedDecoder)
         @Suppress("UNCHECKED_CAST")
         cells[cellId] = cell as Cell<Any?>
         captureInitialBaseline()
@@ -444,7 +486,9 @@ class Chronicle(
     }
 
     /**
-     * Creates and registers a [Cell] whose values are formatted as JSON using [json] and [serializer].
+     * Creates and registers a [Cell] whose values are serialized and deserialized as JSON using
+     * [json] and [serializer], enabling full round-trip [exportSerializedSnapshot] and
+     * [importSerializedSnapshot] support for MVCC sync and Flight Recorder baselines.
      *
      * @param T Serializable value type stored in the cell.
      * @param id Unique cell identifier string.
@@ -463,6 +507,8 @@ class Chronicle(
         initial = initial,
         label = label,
         formatter = { value -> json.encodeToString(serializer, value) },
+        encoder = { value -> json.encodeToString(serializer, value) },
+        decoder = { raw -> json.decodeFromString(serializer, raw) },
     )
 
     /**
@@ -961,13 +1007,106 @@ class Chronicle(
         currentRevision = baseRevision
         minRetainedRevision = baseRevision.value
         latestKnownRevision = baseRevision
+        baselineRevision = baseRevision
         lastCoalesceKey = null
         lastCoalesceMark = null
         historyLog.clear()
         rawDeltasByRevision.clear()
         checkpoints.clear()
-        checkpoints[baseRevision] = captureSnapshot()
+        val snap = captureSnapshot()
+        checkpoints[baseRevision] = snap
+        baselineSnapshot = snap
         invalidateAllComputeds()
+    }
+
+    /**
+     * Exports the current committed values of all serializable cells (registered via
+     * [serializedCell], explicit `encoder`/`decoder`, or built-in primitive codecs) as a
+     * `cellId -> JSON` map suitable for full-stack MVCC sync hydration and Flight Recorder baselines.
+     *
+     * @return Insertion-ordered map from cell ID string to serialized JSON string.
+     */
+    fun exportSerializedSnapshot(): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        for ((cellId, cell) in cells) {
+            val encoded = cell.encodeAny(cell.rawValue) ?: continue
+            out[cellId.value] = encoded
+        }
+        return out
+    }
+
+    /**
+     * Exports the serialized cell values captured at [baselineRevision] — the exact state
+     * immediately preceding the oldest retained entry in [history] after any
+     * [ChronicleConfig.maxHistoryEntries] eviction.
+     *
+     * Used by `FlightRecorder` so post-eviction flight traces carry an exact mid-session
+     * starting state before replaying retained [history] entries.
+     *
+     * @return Insertion-ordered map from cell ID string to serialized JSON string at [baselineRevision].
+     */
+    fun exportBaselineSerializedSnapshot(): Map<String, String> {
+        val snap = baselineSnapshot ?: captureSnapshot()
+        val out = linkedMapOf<String, String>()
+        for ((cellId, cell) in cells) {
+            val rawValue = if (snap.values.containsKey(cellId)) snap.values[cellId] else cell.rawValue
+            val encoded = cell.encodeAny(rawValue) ?: continue
+            out[cellId.value] = encoded
+        }
+        return out
+    }
+
+    /**
+     * Hydrates serializable cell values from [snapshotJson] (produced by [exportSerializedSnapshot]
+     * or [exportBaselineSerializedSnapshot]), resets retained history and checkpoints to
+     * [baseRevision], surgically notifies affected [Computed]s and reactive bindings, and notifies
+     * [onRevisionChanged] listeners.
+     *
+     * Unknown or non-serializable cell IDs in [snapshotJson] are ignored cleanly.
+     *
+     * @param snapshotJson Map of cell ID strings to serialized JSON cell values.
+     * @param baseRevision Authoritative or baseline [RevisionId] assigned after hydration.
+     * @return Number of registered serializable cells decoded and applied from [snapshotJson].
+     */
+    fun importSerializedSnapshot(
+        snapshotJson: Map<String, String>,
+        baseRevision: RevisionId = currentRevision,
+    ): Int {
+        val changedIds = linkedSetOf<CellId>()
+        var appliedCount = 0
+        for ((rawId, encoded) in snapshotJson) {
+            val cellId = CellId(rawId)
+            val cell = cells[cellId] ?: continue
+            if (!cell.isSerializable) continue
+            val decoded = cell.decodeRaw(encoded)
+            appliedCount++
+            if (cell.rawValue != decoded) {
+                cell.rawValue = decoded
+                changedIds.add(cellId)
+            }
+            cell.lastOrigin = null
+        }
+
+        currentRevision = baseRevision
+        minRetainedRevision = baseRevision.value
+        latestKnownRevision = baseRevision
+        baselineRevision = baseRevision
+        lastCoalesceKey = null
+        lastCoalesceMark = null
+        historyLog.clear()
+        rawDeltasByRevision.clear()
+        checkpoints.clear()
+        val snap = captureSnapshot()
+        checkpoints[baseRevision] = snap
+        baselineSnapshot = snap
+
+        if (changedIds.isNotEmpty()) {
+            invalidateAndNotify(changedIds)
+        } else {
+            invalidateAllComputeds()
+        }
+        revisionListeners.toList().forEach { it(baseRevision) }
+        return appliedCount
     }
 
     /**
@@ -1126,13 +1265,52 @@ class Chronicle(
 
     private fun captureInitialBaseline() {
         if (currentRevision == RevisionId(0L) && minRetainedRevision == 0L) {
-            checkpoints[RevisionId(0L)] = captureSnapshot()
+            val snap = captureSnapshot()
+            checkpoints[RevisionId(0L)] = snap
+            baselineRevision = RevisionId(0L)
+            baselineSnapshot = snap
         }
     }
 
     private fun captureInitialBaselineIfEmpty() {
         if (checkpoints.isEmpty()) {
-            checkpoints[currentRevision] = captureSnapshot()
+            val snap = captureSnapshot()
+            checkpoints[currentRevision] = snap
+            if (baselineSnapshot == null) {
+                baselineRevision = currentRevision
+                baselineSnapshot = snap
+            }
+        }
+    }
+
+    private fun <T> inferPrimitiveCodec(initial: T): Pair<(T) -> String, (String) -> T>? {
+        @Suppress("UNCHECKED_CAST")
+        return when (initial) {
+            is String -> (
+                { v: T -> if (v == null) "null" else json.encodeToString(String.serializer(), v as String) } to
+                    { raw: String -> (if (raw == "null") null else json.decodeFromString(String.serializer(), raw)) as T }
+                )
+            is Boolean -> (
+                { v: T -> if (v == null) "null" else json.encodeToString(Boolean.serializer(), v as Boolean) } to
+                    { raw: String -> (if (raw == "null") null else json.decodeFromString(Boolean.serializer(), raw)) as T }
+                )
+            is Int -> (
+                { v: T -> if (v == null) "null" else json.encodeToString(Int.serializer(), v as Int) } to
+                    { raw: String -> (if (raw == "null") null else json.decodeFromString(Int.serializer(), raw)) as T }
+                )
+            is Long -> (
+                { v: T -> if (v == null) "null" else json.encodeToString(Long.serializer(), v as Long) } to
+                    { raw: String -> (if (raw == "null") null else json.decodeFromString(Long.serializer(), raw)) as T }
+                )
+            is Double -> (
+                { v: T -> if (v == null) "null" else json.encodeToString(Double.serializer(), v as Double) } to
+                    { raw: String -> (if (raw == "null") null else json.decodeFromString(Double.serializer(), raw)) as T }
+                )
+            is Float -> (
+                { v: T -> if (v == null) "null" else json.encodeToString(Float.serializer(), v as Float) } to
+                    { raw: String -> (if (raw == "null") null else json.decodeFromString(Float.serializer(), raw)) as T }
+                )
+            else -> null
         }
     }
 
@@ -1159,24 +1337,32 @@ class Chronicle(
             val newFirstRetained = historyLog.firstOrNull()?.revision
             minRetainedRevision = newFirstRetained?.value ?: latestKnownRevision.value
 
+            // Advance the exact baseline snapshot to evictedRev (the parent revision of newFirstRetained)
+            // BEFORE pruning checkpoints below newFirstRetained, so FlightRecorder always has the exact
+            // starting state preceding historyLog.first().
+            val snapshotAtEvicted: RevisionSnapshot? = checkpoints[evictedRev]
+                ?: baselineSnapshot?.let { base ->
+                    val nextValues = base.values.toMutableMap()
+                    val nextOrigins = base.origins.toMutableMap()
+                    for (change in evictedChanges) {
+                        nextValues[change.cellId] = change.afterRaw
+                        nextOrigins[change.cellId] = change.afterOrigin
+                    }
+                    RevisionSnapshot(nextValues, nextOrigins)
+                }
+            if (snapshotAtEvicted != null) {
+                baselineRevision = evictedRev
+                baselineSnapshot = snapshotAtEvicted
+            }
+
             if (newFirstRetained != null && newFirstRetained in checkpoints) {
                 checkpoints.keys.removeAll { it < newFirstRetained }
                 rawDeltasByRevision.remove(newFirstRetained)
             } else if (evictedRev in checkpoints) {
                 checkpoints.keys.removeAll { it < evictedRev }
-            } else {
-                val priorAnchorRev = checkpoints.keys.filter { it < evictedRev }.maxOrNull()
-                val priorSnapshot = if (priorAnchorRev != null) checkpoints[priorAnchorRev] else null
-                if (priorSnapshot != null) {
-                    val nextValues = priorSnapshot.values.toMutableMap()
-                    val nextOrigins = priorSnapshot.origins.toMutableMap()
-                    for (change in evictedChanges) {
-                        nextValues[change.cellId] = change.afterRaw
-                        nextOrigins[change.cellId] = change.afterOrigin
-                    }
-                    checkpoints.keys.removeAll { it < evictedRev }
-                    checkpoints[evictedRev] = RevisionSnapshot(nextValues, nextOrigins)
-                }
+            } else if (snapshotAtEvicted != null) {
+                checkpoints.keys.removeAll { it < evictedRev }
+                checkpoints[evictedRev] = snapshotAtEvicted
             }
         }
     }
