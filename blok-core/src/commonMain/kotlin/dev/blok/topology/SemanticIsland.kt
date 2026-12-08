@@ -19,6 +19,15 @@ enum class KeyboardModel {
 }
 
 /**
+ * DOM isolation boundary mode for an open [SemanticIslandNode].
+ */
+@Serializable
+enum class IslandIsolation {
+    Shadow,
+    Light,
+}
+
+/**
  * Auditable accessibility and visual contract for custom-rendered semantic islands
  * (e.g., SVG charts, canvas editors, tree/grid widgets) embedded in a Blok topology.
  */

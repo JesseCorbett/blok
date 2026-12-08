@@ -9,11 +9,14 @@ import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.chronicle.TransactionOutcome
 import dev.blok.chronicle.WriteScope
+import dev.blok.contract.BlokContract
+import dev.blok.contract.ProjectionId
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import dev.blok.topology.DocumentBuilder
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.IntentGuardFactory
+import dev.blok.topology.TopologyScope
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -72,10 +75,17 @@ sealed interface ScenarioStep<Store, I : Any> {
     ) : ScenarioStep<Store, I>
 }
 
+private val NoOpTopology: DocumentBuilder<Any>.(Any?) -> Unit = {}
+
+@Suppress("UNCHECKED_CAST")
+private fun <S, I : Any> noOpTopology(): DocumentBuilder<I>.(S) -> Unit =
+    NoOpTopology as DocumentBuilder<I>.(S) -> Unit
+
 /**
  * The atomic vertical unit of software in Blok:
  * co-locates typed fine-grained Cell Store, exhaustive Intents, Domain Invariants,
- * pure transition reducer, OKLCH ThemeSpec, Phantom-Typed Semantic Topology, and proof scenarios.
+ * pure transition reducer, OKLCH ThemeSpec, optional [BlokContract], multi-projection
+ * Phantom-Typed Semantic Topologies, and proof scenarios.
  */
 class BlokDefinition<Store, I : Any, E : Any>(
     val id: String,
@@ -88,20 +98,30 @@ class BlokDefinition<Store, I : Any, E : Any>(
     val transition: WriteScope.(Store, I) -> List<E>,
     val titleSignal: (Store) -> Signal<String>,
     val themeModeSignal: (Store) -> Signal<ThemeMode>,
-    val buildTopology: DocumentBuilder<I>.(Store) -> Unit,
+    val buildTopology: DocumentBuilder<I>.(Store) -> Unit = noOpTopology(),
     val scenarios: List<BlokScenario<Store, I>> = emptyList(),
     val coalescePolicy: (I) -> CoalescePolicy? = { null },
+    val contractFactory: ((Store) -> BlokContract)? = null,
+    val projections: Map<ProjectionId, TopologyScope.(Store) -> Unit> = emptyMap(),
+    val defaultProjection: ProjectionId = ProjectionId.Default,
 ) {
-    fun instantiate(
-        chronicle: Chronicle = Chronicle(),
-        hydrateFrom: Chronicle? = null,
-    ): BlokInstance<Store, I, E> {
-        val store = createStore(chronicle)
-        registerInvariants(chronicle, store)
-        if (hydrateFrom != null) {
-            chronicle.importRawSnapshot(hydrateFrom.exportRawSnapshot(), hydrateFrom.currentRevision)
+    fun allProjections(): Map<ProjectionId, TopologyScope.(Store) -> Unit> {
+        val result = linkedMapOf<ProjectionId, TopologyScope.(Store) -> Unit>()
+        val hasExplicitBuildTopology = buildTopology !== NoOpTopology
+        if (projections.isEmpty() || (hasExplicitBuildTopology && defaultProjection !in projections)) {
+            result[defaultProjection] = { store ->
+                if (this is DocumentBuilder<*>) {
+                    @Suppress("UNCHECKED_CAST")
+                    (this as DocumentBuilder<I>).buildTopology(store)
+                }
+            }
         }
-        val guardFactory = object : IntentGuardFactory<I> {
+        result.putAll(projections)
+        return result
+    }
+
+    internal fun createGuardFactory(chronicle: Chronicle, store: Store): IntentGuardFactory<I> =
+        object : IntentGuardFactory<I> {
             override val chronicle: Chronicle = chronicle
             override fun guardFor(nodeId: String, produceIntent: () -> I): Computed<SimulationVerdict> {
                 return chronicle.computed(
@@ -122,19 +142,60 @@ class BlokDefinition<Store, I : Any, E : Any>(
                 }
             }
         }
+
+    internal fun buildDocumentFor(
+        store: Store,
+        guardFactory: IntentGuardFactory<I>,
+        contract: BlokContract?,
+        projectionId: ProjectionId,
+    ): DocumentRootNode {
+        val allProj = allProjections()
+        val projection = allProj[projectionId]
+            ?: throw IllegalArgumentException(
+                "Unknown projection '${projectionId.value}' for blok '$id'. Available: ${allProj.keys.map { it.value }}",
+            )
         val docBuilder = DocumentBuilder(
             id = id,
             title = titleSignal(store),
             themeMode = themeModeSignal(store),
             guardFactory = guardFactory,
+            theme = theme,
+            contract = contract,
+            projectionId = projectionId,
         )
-        docBuilder.buildTopology(store)
-        val root = docBuilder.build()
+        docBuilder.projection(store)
+        return docBuilder.buildDocument()
+    }
+
+    fun instantiate(
+        chronicle: Chronicle = Chronicle(),
+        hydrateFrom: Chronicle? = null,
+        initialProjectionId: ProjectionId? = null,
+    ): BlokInstance<Store, I, E> {
+        val store = createStore(chronicle)
+        registerInvariants(chronicle, store)
+        if (hydrateFrom != null) {
+            chronicle.importRawSnapshot(hydrateFrom.exportRawSnapshot(), hydrateFrom.currentRevision)
+        }
+        val guardFactory = createGuardFactory(chronicle, store)
+        val contract = contractFactory?.invoke(store)
+        val allProj = allProjections()
+        val resolvedProjection = initialProjectionId
+            ?: if (defaultProjection in allProj) defaultProjection else allProj.keys.first()
+        val root = buildDocumentFor(
+            store = store,
+            guardFactory = guardFactory,
+            contract = contract,
+            projectionId = resolvedProjection,
+        )
         return BlokInstance(
             definition = this,
             chronicle = chronicle,
             store = store,
             root = root,
+            contract = contract,
+            initialProjectionId = resolvedProjection,
+            guardFactory = guardFactory,
         )
     }
 }
@@ -143,14 +204,56 @@ class BlokInstance<Store, I : Any, E : Any>(
     val definition: BlokDefinition<Store, I, E>,
     val chronicle: Chronicle,
     val store: Store,
-    val root: DocumentRootNode,
+    root: DocumentRootNode,
+    val contract: BlokContract? = root.contract,
+    initialProjectionId: ProjectionId = root.projectionId,
+    private val guardFactory: IntentGuardFactory<I>? = null,
 ) {
+    var root: DocumentRootNode = root
+        private set
+
+    val document: DocumentRootNode
+        get() = root
+
+    var activeProjectionId: ProjectionId = initialProjectionId
+        private set
+
+    val availableProjections: Set<ProjectionId>
+        get() = definition.allProjections().keys
+
     val emittedEffects: MutableList<E> = mutableListOf()
     private val effectListeners = mutableListOf<(List<E>) -> Unit>()
+    private val projectionListeners = mutableListOf<(ProjectionId, DocumentRootNode) -> Unit>()
 
     fun onEffectsCommitted(listener: (List<E>) -> Unit): () -> Unit {
         effectListeners.add(listener)
         return { effectListeners.remove(listener) }
+    }
+
+    fun onProjectionChanged(listener: (ProjectionId, DocumentRootNode) -> Unit): () -> Unit {
+        projectionListeners.add(listener)
+        return { projectionListeners.remove(listener) }
+    }
+
+    fun buildDocument(projectionId: ProjectionId = activeProjectionId): DocumentRootNode {
+        val gf = guardFactory ?: definition.createGuardFactory(chronicle, store)
+        return definition.buildDocumentFor(
+            store = store,
+            guardFactory = gf,
+            contract = contract,
+            projectionId = projectionId,
+        )
+    }
+
+    /**
+     * Switches the active projection without mutating [Chronicle] state or revision history.
+     */
+    fun switchProjection(projectionId: ProjectionId): DocumentRootNode {
+        val newDoc = buildDocument(projectionId)
+        activeProjectionId = projectionId
+        root = newDoc
+        projectionListeners.toList().forEach { it(projectionId, newDoc) }
+        return newDoc
     }
 
     fun dispatch(intent: I): TransactionOutcome {
@@ -178,7 +281,11 @@ class BlokInstance<Store, I : Any, E : Any>(
             json = chronicle.json,
             config = chronicle.config,
         )
-        return definition.instantiate(chronicle = forkedChronicle, hydrateFrom = chronicle)
+        return definition.instantiate(
+            chronicle = forkedChronicle,
+            hydrateFrom = chronicle,
+            initialProjectionId = activeProjectionId,
+        )
     }
 }
 

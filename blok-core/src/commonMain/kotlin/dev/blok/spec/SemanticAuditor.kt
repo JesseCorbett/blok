@@ -1,40 +1,60 @@
 package dev.blok.spec
 
 import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.contract.ProjectionId
 import dev.blok.style.ContrastAuditEntry
+import dev.blok.style.SurfaceContext
 import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeSpec
+import dev.blok.style.contrastLc
+import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
 import dev.blok.topology.ActionTriggerNode
 import dev.blok.topology.BadgeNode
 import dev.blok.topology.CodeSnippetNode
 import dev.blok.topology.ConditionalNode
 import dev.blok.topology.DialogInvokerNode
 import dev.blok.topology.DocumentRootNode
+import dev.blok.topology.FooterLandmarkNode
+import dev.blok.topology.HeaderLandmarkNode
 import dev.blok.topology.KeyedListNode
 import dev.blok.topology.KeyboardModel
 import dev.blok.topology.LayoutContainerNode
+import dev.blok.topology.MainLandmarkNode
 import dev.blok.topology.MetricCardNode
 import dev.blok.topology.ModalDialogNode
 import dev.blok.topology.PopoverInvokerNode
 import dev.blok.topology.PopoverNode
+import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.ProgressMeterNode
 import dev.blok.topology.RangeFieldNode
+import dev.blok.topology.RawHtmlNode
 import dev.blok.topology.SectionNode
 import dev.blok.topology.SegmentedChoiceNode
 import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SemanticNode
 import dev.blok.topology.SubgridCardNode
+import dev.blok.topology.SvgNode
 import dev.blok.topology.TextFieldNode
 import dev.blok.topology.TextNode
 import kotlinx.serialization.Serializable
+
+@Serializable
+enum class AuditSeverity {
+    Error,
+    Warning,
+    Info,
+}
 
 @Serializable
 data class AuditViolation(
     val ruleId: String,
     val nodeId: String,
     val message: String,
+    val severity: AuditSeverity = AuditSeverity.Error,
 )
 
 @Serializable
@@ -63,6 +83,8 @@ data class SemanticAuditReport(
     val violations: List<AuditViolation>,
     val contrastChecks: List<ContrastAuditEntry>,
 )
+
+typealias AuditReport = SemanticAuditReport
 
 /**
  * Evaluates a [DocumentRootNode] at the current [Chronicle] revision and proves
@@ -353,7 +375,93 @@ object SemanticAuditor {
                     keyboardModel = node.manifest.keyboardModel.name,
                 ),
             )
+            is PrimitiveElementNode -> {
+                val resolvedText = node.text?.value ?: node.inputValue?.value
+                val resolvedAccName = resolvePrimitiveAccessibleName(node)
+                val inferredRole = node.role ?: inferPrimitiveRole(node)
+                listOf(
+                    EvaluatedSemanticNode(
+                        id = node.id.value,
+                        kind = "Primitive:${node.tag}",
+                        role = inferredRole,
+                        label = resolvedText,
+                        accessibleName = resolvedAccName,
+                        valueText = resolvedText,
+                        disabled = node.disabled?.value ?: false,
+                        minTargetPx = if (isPrimitiveInteractive(node)) targetDensity.minTargetPx else null,
+                        children = node.children.flatMap { evalNode(it, targetDensity) },
+                    ),
+                )
+            }
+            is SvgNode -> listOf(
+                EvaluatedSemanticNode(
+                    id = node.id.value,
+                    kind = "Svg",
+                    role = if (node.accessibleLabel.isNullOrBlank()) "presentation" else "img",
+                    accessibleName = node.accessibleLabel,
+                    children = node.children.flatMap { evalNode(it, targetDensity) },
+                ),
+            )
+            is RawHtmlNode -> listOf(
+                EvaluatedSemanticNode(
+                    id = node.id.value,
+                    kind = "RawHtml",
+                    role = "region",
+                    children = node.children.flatMap { evalNode(it, targetDensity) },
+                ),
+            )
         }
+    }
+
+    private fun ReadScope.resolvePrimitiveAccessibleName(node: PrimitiveElementNode): String? {
+        node.accessibleLabel?.takeIf { it.isNotBlank() }?.let { return it }
+        node.staticAttrs["aria-label"]?.takeIf { it.isNotBlank() }?.let { return it }
+        node.dynamicAttrs["aria-label"]?.value?.takeIf { it.isNotBlank() }?.let { return it }
+        node.staticAttrs["aria-labelledby"]?.takeIf { it.isNotBlank() }?.let { return it }
+        node.text?.value?.takeIf { it.isNotBlank() }?.let { return it }
+        return findFirstDescendantText(node.children)
+    }
+
+    private fun ReadScope.findFirstDescendantText(nodes: List<SemanticNode>): String? {
+        for (child in nodes) {
+            when (child) {
+                is TextNode -> child.text.value.takeIf { it.isNotBlank() }?.let { return it }
+                is PrimitiveElementNode -> {
+                    child.text?.value?.takeIf { it.isNotBlank() }?.let { return it }
+                    findFirstDescendantText(child.children)?.let { return it }
+                }
+                else -> Unit
+            }
+        }
+        return null
+    }
+
+    private fun isPrimitiveInteractive(node: PrimitiveElementNode): Boolean {
+        if (node.interactive || node.onClick != null || node.onInput != null || node.onChange != null) {
+            return true
+        }
+        return when (node.tag.lowercase()) {
+            "button", "input", "select", "textarea" -> true
+            "a" -> "href" in node.staticAttrs || "href" in node.dynamicAttrs
+            else -> false
+        }
+    }
+
+    private fun inferPrimitiveRole(node: PrimitiveElementNode): String = when (node.tag.lowercase()) {
+        "button" -> "button"
+        "a" -> if ("href" in node.staticAttrs || "href" in node.dynamicAttrs) "link" else "generic"
+        "input" -> when (node.staticAttrs["type"]?.lowercase()) {
+            "checkbox" -> "checkbox"
+            "radio" -> "radio"
+            "range" -> "slider"
+            "search" -> "searchbox"
+            else -> "textbox"
+        }
+        "select" -> "combobox"
+        "textarea" -> "textbox"
+        "img" -> "img"
+        "dialog" -> "dialog"
+        else -> "generic"
     }
 
     fun audit(
@@ -441,7 +549,8 @@ object SemanticAuditor {
                 }
             }
 
-            val isStandardInteractive = node.role in setOf("button", "textbox", "searchbox", "slider")
+            val isPrimitive = node.kind.startsWith("Primitive:")
+            val isStandardInteractive = !isPrimitive && node.role in setOf("button", "textbox", "searchbox", "slider")
             val isInteractive = isStandardInteractive ||
                 (isIsland && node.keyboardModel != null && node.keyboardModel != KeyboardModel.None.name)
             if (isInteractive || isIsland) {
@@ -538,6 +647,136 @@ object SemanticAuditor {
             }
         }
 
+        chronicle.readNow {
+            fun checkSurfaceContrast(nodeId: String, surface: SurfaceContext?) {
+                if (surface == null) return
+                val lc = surface.contrastLc()
+                if (abs(lc) < 30.0) {
+                    val roundedLc = (lc * 10.0).roundToInt() / 10.0
+                    violations.add(
+                        AuditViolation(
+                            ruleId = "primitive.contrast",
+                            nodeId = nodeId,
+                            message = "SurfaceContext APCA contrast Lc=$roundedLc on tone ${surface.tone} is below minimum |Lc| 30.0.",
+                            severity = AuditSeverity.Error,
+                        ),
+                    )
+                }
+            }
+
+            fun auditRawNode(node: SemanticNode) {
+                when (node) {
+                    is DocumentRootNode -> {
+                        node.header?.let { auditRawNode(it) }
+                        auditRawNode(node.main)
+                        node.footer?.let { auditRawNode(it) }
+                        node.dialogs.forEach { auditRawNode(it) }
+                        node.popovers.forEach { auditRawNode(it) }
+                    }
+                    is HeaderLandmarkNode -> node.children.forEach { auditRawNode(it) }
+                    is MainLandmarkNode -> node.children.forEach { auditRawNode(it) }
+                    is FooterLandmarkNode -> node.children.forEach { auditRawNode(it) }
+                    is SectionNode -> node.children.forEach { auditRawNode(it) }
+                    is LayoutContainerNode -> node.children.forEach { auditRawNode(it) }
+                    is SubgridCardNode -> {
+                        node.headerBadges.forEach { auditRawNode(it) }
+                        node.body.forEach { auditRawNode(it) }
+                        node.actions.forEach { auditRawNode(it) }
+                    }
+                    is ModalDialogNode -> node.children.forEach { auditRawNode(it) }
+                    is PopoverNode -> node.children.forEach { auditRawNode(it) }
+                    is ConditionalNode -> {
+                        if (node.condition.value) {
+                            node.content.forEach { auditRawNode(it) }
+                        }
+                    }
+                    is KeyedListNode<*> -> {
+                        @Suppress("UNCHECKED_CAST")
+                        val typed = node as KeyedListNode<Any?>
+                        for (item in typed.items.value) {
+                            val key = typed.keyOf(item)
+                            auditRawNode(typed.renderItem(key, dev.blok.chronicle.constSignal(item)))
+                        }
+                    }
+                    is SemanticIslandNode<*> -> node.children.forEach { auditRawNode(it) }
+                    is PrimitiveElementNode -> {
+                        if (isPrimitiveInteractive(node)) {
+                            interactiveNodes++
+                            if (resolvePrimitiveAccessibleName(node).isNullOrBlank()) {
+                                violations.add(
+                                    AuditViolation(
+                                        ruleId = "primitive.a11y-label",
+                                        nodeId = node.id.value,
+                                        message = "Interactive primitive <${node.tag}> '${node.id.value}' must have non-blank text or accessible label.",
+                                        severity = AuditSeverity.Error,
+                                    ),
+                                )
+                            }
+                        }
+                        if (node.tag.equals("img", ignoreCase = true)) {
+                            val ariaHidden = (node.dynamicAttrs["aria-hidden"]?.value
+                                ?: node.staticAttrs["aria-hidden"])
+                                ?.equals("true", ignoreCase = true) == true
+                            val hasDynamicAlt = node.dynamicAttrs["alt"]?.value != null
+                            val hasStaticAlt = "alt" in node.staticAttrs
+                            val altValue = node.dynamicAttrs["alt"]?.value ?: node.staticAttrs["alt"]
+                            val validAlt = (hasDynamicAlt || hasStaticAlt) &&
+                                (altValue == "" || altValue?.isNotBlank() == true)
+                            if (!ariaHidden && !validAlt) {
+                                violations.add(
+                                    AuditViolation(
+                                        ruleId = "primitive.img-alt",
+                                        nodeId = node.id.value,
+                                        message = "Primitive <img> '${node.id.value}' must declare non-empty alt, explicit decorative alt=\"\", or aria-hidden=\"true\".",
+                                        severity = AuditSeverity.Error,
+                                    ),
+                                )
+                            }
+                        }
+                        checkSurfaceContrast(node.id.value, node.surfaceContext)
+                        node.children.forEach { auditRawNode(it) }
+                    }
+                    is SvgNode -> {
+                        checkSurfaceContrast(node.id.value, node.surfaceContext)
+                        node.children.forEach { auditRawNode(it) }
+                    }
+                    is RawHtmlNode -> {
+                        checkSurfaceContrast(node.id.value, node.surfaceContext)
+                        node.children.forEach { auditRawNode(it) }
+                    }
+                    else -> Unit
+                }
+            }
+
+            auditRawNode(root)
+        }
+
+        root.contract?.let { contract ->
+            for ((handleId, handle) in contract.handles) {
+                val bindings = root.boundHandles[handleId].orEmpty()
+                if (handle.required && bindings.isEmpty()) {
+                    violations.add(
+                        AuditViolation(
+                            ruleId = "contract.unbound",
+                            nodeId = handleId.value,
+                            message = "Required contract handle '${handleId.value}' is not bound in projection '${root.projectionId.value}'.",
+                            severity = AuditSeverity.Error,
+                        ),
+                    )
+                }
+                if (!handle.allowMultipleBindings && bindings.size > 1) {
+                    violations.add(
+                        AuditViolation(
+                            ruleId = "contract.duplicate",
+                            nodeId = handleId.value,
+                            message = "Contract handle '${handleId.value}' does not allow multiple bindings, but was bound ${bindings.size} times (${bindings.joinToString { it.value }}).",
+                            severity = AuditSeverity.Error,
+                        ),
+                    )
+                }
+            }
+        }
+
         return SemanticAuditReport(
             passed = violations.isEmpty(),
             totalNodes = totalNodes,
@@ -545,5 +784,14 @@ object SemanticAuditor {
             violations = violations,
             contrastChecks = contrastChecks,
         )
+    }
+
+    fun auditAllProjections(instance: BlokInstance<*, *, *>): Map<ProjectionId, AuditReport> {
+        val results = linkedMapOf<ProjectionId, AuditReport>()
+        for (projectionId in instance.availableProjections) {
+            val doc = instance.buildDocument(projectionId)
+            results[projectionId] = audit(doc, instance.chronicle, instance.definition.theme)
+        }
+        return results
     }
 }

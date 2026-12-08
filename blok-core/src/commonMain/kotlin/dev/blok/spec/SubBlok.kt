@@ -13,12 +13,16 @@ import dev.blok.topology.KeyedListNode
 import dev.blok.topology.LayoutContainerNode
 import dev.blok.topology.ModalDialogNode
 import dev.blok.topology.PopoverNode
+import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.RangeFieldNode
+import dev.blok.topology.RawHtmlBinding
+import dev.blok.topology.RawHtmlNode
 import dev.blok.topology.SectionNode
 import dev.blok.topology.SegmentedChoiceNode
 import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SemanticNode
 import dev.blok.topology.SubgridCardNode
+import dev.blok.topology.SvgNode
 import dev.blok.topology.TextFieldNode
 
 /**
@@ -94,9 +98,18 @@ fun <H : HeadingLevel, ParentIntent : Any, ChildStore, ChildIntent : Any>
             headingLevel = this.headingLevel,
             guardFactory = childGuardFactory,
             registeredPopovers = childPopovers,
+            theme = this.theme,
+            contract = this.contract,
+            projectionId = this.projectionId,
+            initialSurfaceContext = this.surfaceContext,
         )
         childScope.build(childStore)
 
+        for ((handleId, nodeIds) in childScope.boundHandlesSnapshot()) {
+            for (nodeId in nodeIds) {
+                this.recordBoundHandle(handleId, nodeId)
+            }
+        }
         for (popover in childPopovers) {
             this.registeredPopovers.add(
                 popover.copy(
@@ -204,6 +217,40 @@ private fun <ChildIntent : Any, ParentIntent : Any> liftSemanticNode(
             children = node.children.map { liftSemanticNode(it, liftIntent) },
         )
         is SemanticIslandNode<*> -> liftSemanticIsland(node, liftIntent)
+        is PrimitiveElementNode -> node.copy(
+            onClick = node.onClick?.let { fn ->
+                {
+                    @Suppress("UNCHECKED_CAST")
+                    liftIntent(fn() as ChildIntent)
+                }
+            },
+            onInput = node.onInput?.let { fn ->
+                { value ->
+                    @Suppress("UNCHECKED_CAST")
+                    liftIntent(fn(value) as ChildIntent)
+                }
+            },
+            onChange = node.onChange?.let { fn ->
+                { value ->
+                    @Suppress("UNCHECKED_CAST")
+                    liftIntent(fn(value) as ChildIntent)
+                }
+            },
+            onClose = node.onClose?.let { fn ->
+                {
+                    @Suppress("UNCHECKED_CAST")
+                    liftIntent(fn() as ChildIntent)
+                }
+            },
+            children = node.children.map { liftSemanticNode(it, liftIntent) },
+        )
+        is SvgNode -> node.copy(
+            children = node.children.map { liftSemanticNode(it, liftIntent) },
+        )
+        is RawHtmlNode -> node.copy(
+            bindings = node.bindings.map { liftRawHtmlBinding(it, liftIntent) },
+            children = node.children.map { liftSemanticNode(it, liftIntent) },
+        )
         else -> node
     }
 }
@@ -243,3 +290,29 @@ private fun <Props, ChildIntent : Any, ParentIntent : Any> liftSemanticIsland(
         children = node.children.map { liftSemanticNode(it, liftIntent) },
     )
 }
+
+@Suppress("UNCHECKED_CAST")
+private fun <ChildIntent : Any, ParentIntent : Any> liftRawHtmlBinding(
+    binding: RawHtmlBinding,
+    liftIntent: (ChildIntent) -> ParentIntent,
+): RawHtmlBinding = when (binding) {
+    is RawHtmlBinding.ActionBinding -> binding.copy(
+        onTrigger = { liftIntent(binding.onTrigger() as ChildIntent) },
+    )
+    is RawHtmlBinding.InputBinding -> binding.copy(
+        onInput = { value -> liftIntent(binding.onInput(value) as ChildIntent) },
+    )
+    is RawHtmlBinding.ChoiceBinding<*> -> liftChoiceBinding(binding, liftIntent)
+    is RawHtmlBinding.TextBinding,
+    is RawHtmlBinding.AttrBinding,
+    is RawHtmlBinding.ClassToggleBinding,
+    -> binding
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun <T, ChildIntent : Any, ParentIntent : Any> liftChoiceBinding(
+    binding: RawHtmlBinding.ChoiceBinding<T>,
+    liftIntent: (ChildIntent) -> ParentIntent,
+): RawHtmlBinding.ChoiceBinding<T> = binding.copy(
+    onSelect = { value -> liftIntent(binding.onSelect(value) as ChildIntent) },
+)

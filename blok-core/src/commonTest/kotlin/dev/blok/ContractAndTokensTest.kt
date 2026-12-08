@@ -1,0 +1,579 @@
+package dev.blok
+
+import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.TransactionOutcome
+import dev.blok.chronicle.constSignal
+import dev.blok.contract.ActionHandle
+import dev.blok.contract.BlokContract
+import dev.blok.contract.Bound
+import dev.blok.contract.ChoiceHandleOption
+import dev.blok.contract.HandleId
+import dev.blok.contract.ProjectionId
+import dev.blok.spec.AuditSeverity
+import dev.blok.spec.AutoIntentCodec
+import dev.blok.spec.BlokDefinition
+import dev.blok.spec.BlokStore
+import dev.blok.spec.SemanticAuditor
+import dev.blok.style.AltText
+import dev.blok.style.Auto
+import dev.blok.style.BlokTheme
+import dev.blok.style.Calc
+import dev.blok.style.Ch
+import dev.blok.style.Clamp
+import dev.blok.style.Cqi
+import dev.blok.style.CssSynthesizer
+import dev.blok.style.Dvh
+import dev.blok.style.FitContent
+import dev.blok.style.Fixed
+import dev.blok.style.FlexAlign
+import dev.blok.style.FlexDirection
+import dev.blok.style.FlexJustify
+import dev.blok.style.Fr
+import dev.blok.style.LengthToken
+import dev.blok.style.MaxContent
+import dev.blok.style.MediaFit
+import dev.blok.style.MinContent
+import dev.blok.style.MinMax
+import dev.blok.style.Oklch
+import dev.blok.style.OverflowPolicy
+import dev.blok.style.Percent
+import dev.blok.style.Px
+import dev.blok.style.Radii
+import dev.blok.style.Rem
+import dev.blok.style.RepeatAutoFill
+import dev.blok.style.RepeatAutoFit
+import dev.blok.style.Space
+import dev.blok.style.SurfaceContext
+import dev.blok.style.SurfaceLayer
+import dev.blok.style.SurfaceTone
+import dev.blok.style.ThemeMode
+import dev.blok.style.ThemeSpec
+import dev.blok.style.contextFor
+import dev.blok.style.contrastLc
+import dev.blok.topology.IslandIsolation
+import dev.blok.topology.KeyboardModel
+import dev.blok.topology.PrimitiveElementNode
+import dev.blok.topology.RawHtmlBinding
+import dev.blok.topology.RawHtmlNode
+import dev.blok.topology.SemanticIslandManifest
+import dev.blok.topology.SemanticIslandNode
+import dev.blok.topology.SvgNode
+import dev.blok.topology.SvgShapeNode
+import dev.blok.topology.TextNode
+import dev.blok.topology.TopologyScope
+import kotlinx.serialization.Serializable
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@Serializable
+private sealed interface CounterContractIntent {
+    @Serializable
+    data object Increment : CounterContractIntent
+
+    @Serializable
+    data class SetNote(val note: String) : CounterContractIntent
+}
+
+private class CounterContractStore(chronicle: Chronicle) : BlokStore(chronicle, "counter") {
+    val count by cell(0)
+    val note by cell("initial")
+    val themeMode by serializedCell(ThemeMode.Dark)
+}
+
+private class CounterContract(store: CounterContractStore) : BlokContract() {
+    val increment = action("increment", description = "Increment counter") {
+        CounterContractIntent.Increment
+    }
+    val noteInput = textField("note", store.note, description = "Edit note") {
+        CounterContractIntent.SetNote(it)
+    }
+    val countReadout = readout("count", store.count, description = "Current count")
+}
+
+private class MultiHandleContract(store: CounterContractStore) : BlokContract() {
+    val step = rangeField("step", store.count, min = 0, max = 10, step = 1) {
+        CounterContractIntent.Increment
+    }
+    val mode = choice(
+        id = "mode",
+        selected = store.themeMode,
+        options = listOf(
+            ChoiceHandleOption(ThemeMode.Dark, "Dark"),
+            ChoiceHandleOption(ThemeMode.Light, "Light"),
+        ),
+    ) { CounterContractIntent.Increment }
+    val helpOverlay = overlay("help", isOpen = constSignal(false), required = false) {
+        CounterContractIntent.Increment
+    }
+    val itemList = list(
+        id = "items",
+        items = constSignal(listOf("a", "b")),
+        keyOf = { it },
+    ) { _ -> BlokContract() }
+}
+
+class ContractAndTokensTest {
+
+    @Test
+    fun tokenAlgebraCoversLengthsTracksPoliciesAndRejectsViewportFootguns() {
+        assertEquals("0", Space.None.cssValue)
+        assertTrue(Space.Xs.cssValue.contains("--blok-space-1"))
+        assertTrue(Space.Sm.cssValue.contains("--blok-space-2"))
+        assertTrue(Space.Md.cssValue.contains("--blok-space-3"))
+        assertTrue(Space.Lg.cssValue.contains("--blok-space-4"))
+        assertTrue(Space.Xl.cssValue.contains("--blok-space-5"))
+        assertTrue(Space.Xxl.cssValue.contains("--blok-space-6"))
+
+        assertEquals("12px", Px(12).cssValue)
+        assertFailsWith<IllegalArgumentException> { Px(-1) }
+        assertEquals("1.5rem", Rem(1.5).cssValue)
+        assertEquals("50%", Percent(50.0).cssValue)
+        assertEquals("65ch", Ch(65.0).cssValue)
+        assertEquals("100dvh", Dvh(100.0).cssValue)
+        assertEquals("40cqi", Cqi(40.0).cssValue)
+        assertEquals("clamp(1rem, 4cqi, 3rem)", Clamp(Rem(1.0), Cqi(4.0), Rem(3.0)).cssValue)
+
+        // Custom open LengthToken implementation
+        val custom = object : LengthToken {
+            override val cssValue: String = "3lh"
+        }
+        assertEquals("3lh", custom.cssValue)
+
+        // Calc allows dvh / cqi / % / rem and rejects vw / vh
+        assertEquals("calc(100dvh - 4rem)", Calc("100dvh - 4rem").cssValue)
+        assertEquals("calc(50% + 2cqi)", Calc("50% + 2cqi").cssValue)
+        assertFailsWith<IllegalArgumentException> { Calc("50vw") }
+        assertFailsWith<IllegalArgumentException> { Calc("100vh - 2rem") }
+        assertFailsWith<IllegalArgumentException> { Calc("100% - 12VW") }
+        assertFailsWith<IllegalArgumentException> { Calc("   ") }
+
+        // TrackSize algebra
+        assertEquals("2fr", Fr(2.0).cssValue)
+        assertEquals("200px", Fixed(Px(200)).cssValue)
+        assertEquals("minmax(12rem, 1fr)", MinMax(Rem(12.0), Fr(1.0)).cssValue)
+        assertEquals("auto", Auto.cssValue)
+        assertEquals("min-content", MinContent.cssValue)
+        assertEquals("max-content", MaxContent.cssValue)
+        assertEquals("fit-content(24ch)", FitContent(Ch(24.0)).cssValue)
+        assertEquals("repeat(auto-fit, minmax(min(100%, 16rem), 1fr))", RepeatAutoFit(Rem(16.0)).cssValue)
+        assertEquals("repeat(auto-fill, minmax(min(100%, 14rem), 1fr))", RepeatAutoFill(Rem(14.0)).cssValue)
+
+        // Radii & Enums
+        assertEquals("0", Radii.None.cssValue)
+        assertTrue(Radii.Sm.cssValue.contains("--blok-radius-sm"))
+        assertTrue(Radii.Md.cssValue.contains("--blok-radius-md"))
+        assertTrue(Radii.Lg.cssValue.contains("--blok-radius-lg"))
+        assertEquals("9999px", Radii.Pill.cssValue)
+
+        assertEquals(listOf("visible", "clip", "auto"), OverflowPolicy.entries.map { it.cssValue })
+        assertFalse(OverflowPolicy.entries.any { it.cssValue == "hidden" })
+        assertEquals("flex-start", FlexAlign.Start.cssValue)
+        assertEquals("space-between", FlexJustify.Between.cssValue)
+        assertEquals("column", FlexDirection.Column.cssValue)
+        assertEquals("cover", MediaFit.Cover.cssValue)
+        assertEquals(AltText.Decorative, AltText.Decorative)
+        assertEquals("Diagram", AltText.Description("Diagram").text)
+        assertEquals(40, SurfaceLayer.Modal.zRank)
+        assertEquals("popover", SurfaceLayer.Popover.cssLayerName)
+
+        // SurfaceContext & APCA contrast
+        val theme: BlokTheme = ThemeSpec.synthesize()
+        for (mode in ThemeMode.entries) {
+            for (tone in SurfaceTone.entries) {
+                val ctx = theme.contextFor(tone, SurfaceLayer.Raised, mode = mode)
+                assertEquals(tone, ctx.tone)
+                assertEquals(SurfaceLayer.Raised, ctx.layer)
+                assertTrue(
+                    abs(ctx.contrastLc()) >= 35.0,
+                    "Expected strong APCA contrast on $mode/$tone, got ${ctx.contrastLc()}",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun blokContractRegistersHandlesInOrderRejectsDuplicatesAndSupportsReceipts() {
+        val chronicle = Chronicle()
+        val store = CounterContractStore(chronicle)
+        val contract = CounterContract(store)
+
+        assertEquals(
+            listOf(HandleId("increment"), HandleId("note"), HandleId("count")),
+            contract.handles.keys.toList(),
+        )
+        assertFalse(contract.increment.allowMultipleBindings)
+        assertFalse(contract.noteInput.allowMultipleBindings)
+        assertTrue(contract.countReadout.allowMultipleBindings)
+
+        val receipt: Bound<ActionHandle<CounterContractIntent>> = Bound(contract.increment.id)
+        assertEquals(HandleId("increment"), receipt.handleId)
+
+        val multi = MultiHandleContract(store)
+        assertEquals(4, multi.handles.size)
+
+        // Duplicate handle ID throws IllegalArgumentException
+        assertFailsWith<IllegalArgumentException> {
+            object : BlokContract() {
+                val first = action("dup") { CounterContractIntent.Increment }
+                val second = textField("dup", store.note) { CounterContractIntent.SetNote(it) }
+            }
+        }
+
+        // Standard ProjectionIds
+        assertEquals("default", ProjectionId.Default.value)
+        assertEquals("desktop", ProjectionId.Desktop.value)
+        assertEquals("mobile", ProjectionId.Mobile.value)
+        assertEquals("markup", ProjectionId.Markup.value)
+    }
+
+    @Test
+    fun multiProjectionSwitchingPreservesChronicleStateAndRevision() {
+        val def = buildMultiProjectionCounterDef()
+        val instance = def.instantiate()
+
+        assertEquals(ProjectionId.Desktop, instance.activeProjectionId)
+        assertEquals(setOf(ProjectionId.Desktop, ProjectionId.Mobile, ProjectionId.Markup), instance.availableProjections)
+        assertEquals(ProjectionId.Desktop, instance.document.projectionId)
+
+        // Mutate state on Desktop projection
+        val tx1 = instance.dispatch(CounterContractIntent.Increment)
+        assertTrue(tx1 is TransactionOutcome.Committed)
+        val tx2 = instance.dispatch(CounterContractIntent.SetNote("updated"))
+        assertTrue(tx2 is TransactionOutcome.Committed)
+        val revBeforeSwitch = instance.chronicle.currentRevision
+        assertEquals(2L, revBeforeSwitch.value)
+
+        val observedSwitches = mutableListOf<ProjectionId>()
+        val disposeListener = instance.onProjectionChanged { id, _ -> observedSwitches.add(id) }
+
+        // Build another projection without switching
+        val markupPreview = instance.buildDocument(ProjectionId.Markup)
+        assertEquals(ProjectionId.Markup, markupPreview.projectionId)
+        assertEquals(ProjectionId.Desktop, instance.activeProjectionId)
+        assertTrue(observedSwitches.isEmpty())
+
+        // Switch projection -> zero Chronicle mutation, listener notified, document updated
+        val mobileDoc = instance.switchProjection(ProjectionId.Mobile)
+        assertEquals(ProjectionId.Mobile, instance.activeProjectionId)
+        assertEquals(ProjectionId.Mobile, instance.document.projectionId)
+        assertEquals(ProjectionId.Mobile, instance.root.projectionId)
+        assertEquals(mobileDoc, instance.document)
+        assertEquals(listOf(ProjectionId.Mobile), observedSwitches)
+        assertEquals(revBeforeSwitch, instance.chronicle.currentRevision)
+        assertEquals(1, instance.chronicle.readNow { instance.store.count.value })
+        assertEquals("updated", instance.chronicle.readNow { instance.store.note.value })
+
+        disposeListener()
+        instance.switchProjection(ProjectionId.Desktop)
+        assertEquals(listOf(ProjectionId.Mobile), observedSwitches)
+
+        assertFailsWith<IllegalArgumentException> {
+            instance.switchProjection(ProjectionId("nonexistent"))
+        }
+    }
+
+    @Test
+    fun semanticAuditorEnforcesContractsPrimitivesAndAllProjections() {
+        val def = buildMultiProjectionCounterDef()
+        val instance = def.instantiate()
+
+        val allReports = SemanticAuditor.auditAllProjections(instance)
+        assertEquals(setOf(ProjectionId.Desktop, ProjectionId.Mobile, ProjectionId.Markup), allReports.keys)
+        for ((projId, report) in allReports) {
+            assertTrue(report.passed, "Projection '${projId.value}' failed audit: ${report.violations}")
+        }
+
+        // Unbound required handle -> contract.unbound Error
+        val unboundDef = buildMultiProjectionCounterDef(omitNoteInMobile = true)
+        val unboundInstance = unboundDef.instantiate()
+        val unboundAll = SemanticAuditor.auditAllProjections(unboundInstance)
+        assertTrue(unboundAll.getValue(ProjectionId.Desktop).passed)
+        val mobileFail = unboundAll.getValue(ProjectionId.Mobile)
+        assertFalse(mobileFail.passed)
+        assertTrue(
+            mobileFail.violations.any {
+                it.ruleId == "contract.unbound" &&
+                    it.nodeId == "note" &&
+                    it.severity == AuditSeverity.Error
+            },
+            "Expected contract.unbound error for 'note', got ${mobileFail.violations}",
+        )
+
+        // Duplicate binding on non-multi-binding handle -> contract.duplicate Error
+        val dupDef = buildMultiProjectionCounterDef(duplicateIncrementInMobile = true)
+        val dupInstance = dupDef.instantiate()
+        val dupReport = SemanticAuditor.audit(
+            dupInstance.buildDocument(ProjectionId.Mobile),
+            dupInstance.chronicle,
+            dupDef.theme,
+        )
+        assertFalse(dupReport.passed)
+        assertTrue(
+            dupReport.violations.any {
+                it.ruleId == "contract.duplicate" &&
+                    it.nodeId == "increment" &&
+                    it.severity == AuditSeverity.Error
+            },
+            "Expected contract.duplicate error for 'increment', got ${dupReport.violations}",
+        )
+
+        // Primitive auditing: img-alt, a11y-label, contrast
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.synthesize()
+        val lowContrastSurface = SurfaceContext(
+            tone = SurfaceTone.Surface1,
+            background = Oklch(0.42, 0.0, 0.0),
+            foreground = Oklch(0.45, 0.0, 0.0),
+            accent = Oklch(0.6, 0.1, 250.0),
+        )
+        val badScope = TopologyScope(id = "doc.prim", theme = theme)
+        badScope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("img.missing-alt"),
+                tag = "img",
+                staticAttrs = mapOf("src" to "/logo.png"),
+            ),
+        )
+        badScope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("img.decorative-ok"),
+                tag = "img",
+                staticAttrs = mapOf("src" to "/sep.png", "alt" to ""),
+            ),
+        )
+        badScope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("img.aria-hidden-ok"),
+                tag = "img",
+                staticAttrs = mapOf("src" to "/icon.png", "aria-hidden" to "true"),
+            ),
+        )
+        badScope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("btn.unlabeled"),
+                tag = "button",
+                interactive = true,
+                onClick = {},
+            ),
+        )
+        badScope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("btn.nested-text-ok"),
+                tag = "button",
+                interactive = true,
+                children = listOf(TextNode(NodeId("btn.nested-text"), constSignal("Save"))),
+            ),
+        )
+        badScope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("box.bad-contrast"),
+                tag = "div",
+                surfaceContext = lowContrastSurface,
+            ),
+        )
+        badScope.addNode(
+            SvgNode(
+                id = NodeId("svg.bad-contrast"),
+                viewBox = "0 0 24 24",
+                shapes = listOf(SvgShapeNode("circle", mapOf("cx" to "12", "cy" to "12", "r" to "10"))),
+                surfaceContext = lowContrastSurface,
+            ),
+        )
+        badScope.addNode(
+            RawHtmlNode(
+                id = NodeId("html.bad-contrast"),
+                html = "<div data-blok-slot=\"msg\">hi</div>",
+                surfaceContext = lowContrastSurface,
+            ),
+        )
+
+        val primReport = SemanticAuditor.audit(badScope.buildDocument(), chronicle, theme)
+        assertFalse(primReport.passed)
+        assertTrue(primReport.violations.any { it.ruleId == "primitive.img-alt" && it.nodeId == "img.missing-alt" })
+        assertFalse(primReport.violations.any { it.nodeId == "img.decorative-ok" })
+        assertFalse(primReport.violations.any { it.nodeId == "img.aria-hidden-ok" })
+        assertTrue(primReport.violations.any { it.ruleId == "primitive.a11y-label" && it.nodeId == "btn.unlabeled" })
+        assertFalse(primReport.violations.any { it.nodeId == "btn.nested-text-ok" })
+        assertTrue(primReport.violations.any { it.ruleId == "primitive.contrast" && it.nodeId == "box.bad-contrast" })
+        assertTrue(primReport.violations.any { it.ruleId == "primitive.contrast" && it.nodeId == "svg.bad-contrast" })
+        assertTrue(primReport.violations.any { it.ruleId == "primitive.contrast" && it.nodeId == "html.bad-contrast" })
+    }
+
+    @Test
+    fun islandIsolationDefaultsToShadowAndSupportsLightAndPrimitivesLayerCss() {
+        val theme = ThemeSpec.synthesize()
+        val scope = TopologyScope(id = "doc.islands", theme = theme)
+        val manifest = SemanticIslandManifest(
+            islandType = "chart",
+            role = "img",
+            accessibleName = constSignal("Metrics chart"),
+            keyboardModel = KeyboardModel.None,
+        )
+
+        scope.island(
+            id = "island.default",
+            manifest = manifest,
+            props = constSignal(1),
+            summaryText = constSignal("1 point"),
+        )
+        scope.island(
+            id = "island.light",
+            manifest = manifest,
+            props = constSignal(2),
+            summaryText = constSignal("2 points"),
+            isolation = IslandIsolation.Light,
+        )
+
+        val doc = scope.buildDocument()
+        val defaultIsland = doc.main.children[0] as SemanticIslandNode<*>
+        val lightIsland = doc.main.children[1] as SemanticIslandNode<*>
+        assertEquals(IslandIsolation.Shadow, defaultIsland.isolation)
+        assertEquals(IslandIsolation.Light, lightIsland.isolation)
+
+        val css = CssSynthesizer.synthesize(theme)
+        assertTrue(css.contains("@layer blok.reset, blok.tokens, blok.layout, blok.primitives, blok.surfaces, blok.overlays, blok.cortex;"))
+        assertTrue(css.contains("@layer blok.primitives {"))
+        assertTrue(css.contains("img, video, svg {"))
+        assertTrue(css.contains(".blok-prim-button"))
+        assertTrue(css.contains(".blok-prim-input"))
+        assertTrue(css.contains(".blok-prim-scroll"))
+        assertTrue(css.contains(".blok-prim-dialog::backdrop"))
+        assertTrue(css.contains("--blok-surface-bg"))
+        assertTrue(css.contains("--blok-surface-fg"))
+    }
+
+    private fun buildMultiProjectionCounterDef(
+        omitNoteInMobile: Boolean = false,
+        duplicateIncrementInMobile: Boolean = false,
+    ): BlokDefinition<CounterContractStore, CounterContractIntent, Unit> {
+        return BlokDefinition(
+            id = "blok.counter.contract",
+            description = "Multi-projection counter contract test",
+            theme = ThemeSpec.synthesize(),
+            intentCodec = AutoIntentCodec(CounterContractIntent.serializer()),
+            createStore = { CounterContractStore(it) },
+            intentDescriptors = emptyList(),
+            registerInvariants = { _, _ -> },
+            transition = { store, intent ->
+                when (intent) {
+                    CounterContractIntent.Increment -> store.count.update { it + 1 }
+                    is CounterContractIntent.SetNote -> store.note.set(intent.note)
+                }
+                emptyList()
+            },
+            titleSignal = { constSignal("Counter") },
+            themeModeSignal = { it.themeMode },
+            contractFactory = { CounterContract(it) },
+            defaultProjection = ProjectionId.Desktop,
+            projections = mapOf(
+                ProjectionId.Desktop to { store ->
+                    val c = contract as CounterContract
+                    withSurface(theme.contextFor(SurfaceTone.Surface1)) {
+                        val children = buildChildNodes {
+                            val incId = NodeId("desktop.inc")
+                            addNode(
+                                PrimitiveElementNode(
+                                    id = incId,
+                                    tag = "button",
+                                    text = constSignal("Increment"),
+                                    boundHandleId = c.increment.id,
+                                    interactive = true,
+                                    surfaceContext = surfaceContext,
+                                    onClick = { c.increment.intent() },
+                                ),
+                            )
+                            recordBoundHandle(c.increment.id, incId)
+
+                            val noteId = NodeId("desktop.note")
+                            addNode(
+                                PrimitiveElementNode(
+                                    id = noteId,
+                                    tag = "input",
+                                    inputValue = c.noteInput.value,
+                                    boundHandleId = c.noteInput.id,
+                                    interactive = true,
+                                    accessibleLabel = "Note",
+                                    onInput = { v -> c.noteInput.onInput(v) },
+                                ),
+                            )
+                            recordBoundHandle(c.noteInput.id, noteId)
+
+                            // Multi-binding ReadoutHandle bound twice cleanly
+                            val readout1 = NodeId("desktop.readout-1")
+                            val readout2 = NodeId("desktop.readout-2")
+                            addNode(TextNode(readout1, constSignal("Count")))
+                            addNode(TextNode(readout2, constSignal("Count copy")))
+                            recordBoundHandle(c.countReadout.id, readout1)
+                            recordBoundHandle(c.countReadout.id, readout2)
+                        }
+                        children.forEach { addNode(it) }
+                    }
+                },
+                ProjectionId.Mobile to { _ ->
+                    val c = contract as CounterContract
+                    val incId = NodeId("mobile.inc")
+                    addNode(
+                        PrimitiveElementNode(
+                            id = incId,
+                            tag = "button",
+                            text = constSignal("+1"),
+                            boundHandleId = c.increment.id,
+                            interactive = true,
+                        ),
+                    )
+                    recordBoundHandle(c.increment.id, incId)
+                    if (duplicateIncrementInMobile) {
+                        val dupId = NodeId("mobile.inc-dup")
+                        addNode(
+                            PrimitiveElementNode(
+                                id = dupId,
+                                tag = "button",
+                                text = constSignal("+1 again"),
+                                boundHandleId = c.increment.id,
+                                interactive = true,
+                            ),
+                        )
+                        recordBoundHandle(c.increment.id, dupId)
+                    }
+                    if (!omitNoteInMobile) {
+                        val noteId = NodeId("mobile.note")
+                        addNode(
+                            PrimitiveElementNode(
+                                id = noteId,
+                                tag = "input",
+                                inputValue = c.noteInput.value,
+                                boundHandleId = c.noteInput.id,
+                                interactive = true,
+                                accessibleLabel = "Mobile Note",
+                            ),
+                        )
+                        recordBoundHandle(c.noteInput.id, noteId)
+                    }
+                },
+                ProjectionId.Markup to { _ ->
+                    val c = contract as CounterContract
+                    val rawId = NodeId("markup.root")
+                    addNode(
+                        RawHtmlNode(
+                            id = rawId,
+                            html = "<button data-blok-slot=\"inc\">+</button><input data-blok-slot=\"note\" />",
+                            bindings = listOf(
+                                RawHtmlBinding.ActionBinding("inc", c.increment.id, { c.increment.intent() }),
+                                RawHtmlBinding.InputBinding("note", c.noteInput.id, c.noteInput.value, { c.noteInput.onInput(it) }),
+                            ),
+                            boundHandleIds = listOf(c.increment.id, c.noteInput.id),
+                            surfaceContext = surfaceContext,
+                        ),
+                    )
+                    recordBoundHandle(c.increment.id, rawId)
+                    recordBoundHandle(c.noteInput.id, rawId)
+                },
+            ),
+        )
+    }
+}

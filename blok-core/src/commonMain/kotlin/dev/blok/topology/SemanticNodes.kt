@@ -4,6 +4,9 @@ import dev.blok.chronicle.Computed
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.contract.BlokContract
+import dev.blok.contract.HandleId
+import dev.blok.contract.ProjectionId
 import dev.blok.style.StyleModifier
 import dev.blok.style.ThemeMode
 import dev.blok.style.Tone
@@ -73,6 +76,9 @@ data class DocumentRootNode(
     val footer: FooterLandmarkNode? = null,
     val dialogs: List<ModalDialogNode> = emptyList(),
     val popovers: List<PopoverNode> = emptyList(),
+    val contract: BlokContract? = null,
+    val projectionId: ProjectionId = ProjectionId.Default,
+    val boundHandles: Map<HandleId, List<NodeId>> = emptyMap(),
 ) : SemanticNode
 
 data class HeaderLandmarkNode(
@@ -272,4 +278,5 @@ data class SemanticIslandNode<Props>(
     val summaryText: Signal<String>,
     val children: List<SemanticNode> = emptyList(),
     val modifier: StyleModifier = StyleModifier.Empty,
+    val isolation: IslandIsolation = IslandIsolation.Shadow,
 ) : SemanticNode

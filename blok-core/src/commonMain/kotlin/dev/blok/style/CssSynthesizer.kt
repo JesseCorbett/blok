@@ -11,7 +11,7 @@ object CssSynthesizer {
         val darkVars = emitTokenBlock(theme.dark)
         val lightVars = emitTokenBlock(theme.light)
         return """
-@layer blok.reset, blok.tokens, blok.layout, blok.surfaces, blok.overlays, blok.cortex;
+@layer blok.reset, blok.tokens, blok.layout, blok.primitives, blok.surfaces, blok.overlays, blok.cortex;
 
 @layer blok.reset {
   *, *::before, *::after {
@@ -98,6 +98,81 @@ $darkVars
   :root[data-blok-theme="light"] {
     color-scheme: light;
 $lightVars
+  }
+}
+
+@layer blok.primitives {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+  img, video, svg {
+    display: block;
+    max-inline-size: 100%;
+  }
+  [data-blok-surface] {
+    background-color: var(--blok-surface-bg, var(--blok-canvas));
+    color: var(--blok-surface-fg, var(--blok-ink-primary));
+    accent-color: var(--blok-surface-accent, var(--blok-focus-ring));
+  }
+  .blok-prim-button {
+    display: inline-flex;
+    align-items: safe center;
+    justify-content: center;
+    gap: var(--blok-space-2);
+    min-block-size: var(--blok-target-min, 36px);
+    min-inline-size: var(--blok-target-min, 36px);
+    padding-inline: var(--blok-space-3);
+    padding-block: var(--blok-space-2);
+    border-radius: var(--blok-radius-md);
+    border: 1px solid var(--blok-border-strong);
+    background-color: var(--blok-surface-bg, var(--blok-surface-1));
+    color: var(--blok-surface-fg, var(--blok-ink-primary));
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .blok-prim-button:disabled,
+  .blok-prim-button[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.62;
+  }
+  .blok-prim-input {
+    min-block-size: var(--blok-target-min, 36px);
+    padding-inline: var(--blok-space-3);
+    padding-block: var(--blok-space-2);
+    border-radius: var(--blok-radius-md);
+    border: 1px solid var(--blok-border-strong);
+    background-color: var(--blok-surface-2);
+    color: var(--blok-ink-primary);
+    font: inherit;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .blok-prim-scroll {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+  .blok-prim-dialog {
+    inline-size: min(calc(100% - 2rem), 38rem);
+    max-block-size: 88dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background-color: var(--blok-surface-bg, var(--blok-elevated));
+    color: var(--blok-surface-fg, var(--blok-ink-primary));
+    border: 1px solid var(--blok-border-strong);
+    border-radius: var(--blok-radius-lg);
+    padding: var(--blok-space-5);
+  }
+  .blok-prim-dialog::backdrop {
+    background: oklch(0% 0 0 / 0.58);
+    backdrop-filter: blur(4px);
+  }
+  :where(.blok-prim-button, .blok-prim-input, [data-blok-prim] :is(a:any-link, button, input, select, textarea, summary, [tabindex])):focus-visible {
+    outline: 3px solid var(--blok-focus-ring);
+    outline-offset: 3px;
   }
 }
 
