@@ -205,6 +205,14 @@ object SemanticAuditor {
             )
             is PrimitiveElementNode -> {
                 val resolvedText = node.text?.value ?: node.inputValue?.value
+                val resolvedValueText = if (node.tag.equals("meter", ignoreCase = true)) {
+                    node.dynamicAttrs["aria-valuetext"]?.value
+                        ?: node.dynamicAttrs["value"]?.value
+                        ?: node.staticAttrs["value"]
+                        ?: resolvedText
+                } else {
+                    resolvedText
+                }
                 val resolvedAccName = resolvePrimitiveAccessibleName(node)
                 val inferredRole = node.role ?: inferPrimitiveRole(node)
                 val verdict = node.guard?.value
@@ -217,7 +225,7 @@ object SemanticAuditor {
                         role = inferredRole,
                         label = resolvedText,
                         accessibleName = resolvedAccName,
-                        valueText = resolvedText,
+                        valueText = resolvedValueText,
                         headingRank = headingRank,
                         disabled = isDisabled,
                         guardReason = (verdict as? SimulationVerdict.Blocked)?.primaryReason,
@@ -263,9 +271,26 @@ object SemanticAuditor {
         node.staticAttrs["aria-label"]?.takeIf { it.isNotBlank() }?.let { return it }
         node.dynamicAttrs["aria-label"]?.value?.takeIf { it.isNotBlank() }?.let { return it }
         node.staticAttrs["aria-labelledby"]?.takeIf { it.isNotBlank() }?.let { return it }
+        node.dynamicAttrs["aria-labelledby"]?.value?.takeIf { it.isNotBlank() }?.let { return it }
+        if (node.tag.equals("img", ignoreCase = true)) {
+            node.dynamicAttrs["alt"]?.value?.takeIf { it.isNotBlank() }?.let { return it }
+            node.staticAttrs["alt"]?.takeIf { it.isNotBlank() }?.let { return it }
+        }
         node.text?.value?.takeIf { it.isNotBlank() }?.let { return it }
         return findFirstDescendantText(node.children)
     }
+
+    private fun ReadScope.resolveExplicitLandmarkLabel(node: PrimitiveElementNode): String? {
+        node.staticAttrs["aria-label"]?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        node.dynamicAttrs["aria-label"]?.value?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        node.staticAttrs["aria-labelledby"]?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        node.dynamicAttrs["aria-labelledby"]?.value?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        node.accessibleLabel?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        return null
+    }
+
+    private fun ReadScope.hasExplicitSectionName(node: PrimitiveElementNode): Boolean =
+        resolveExplicitLandmarkLabel(node) != null
 
     private fun ReadScope.findFirstDescendantText(nodes: List<SemanticNode>): String? {
         for (child in nodes) {
@@ -288,7 +313,7 @@ object SemanticAuditor {
         }
     }
 
-    private fun inferPrimitiveRole(node: PrimitiveElementNode): String = when (node.tag.lowercase()) {
+    private fun ReadScope.inferPrimitiveRole(node: PrimitiveElementNode): String = when (node.tag.lowercase()) {
         "button" -> "button"
         "a" -> if ("href" in node.staticAttrs || "href" in node.dynamicAttrs) "link" else "generic"
         "input" -> when (node.staticAttrs["type"]?.lowercase()) {
@@ -300,12 +325,31 @@ object SemanticAuditor {
         }
         "select" -> "combobox"
         "textarea" -> "textbox"
+        "h1", "h2", "h3", "h4", "h5", "h6" -> "heading"
         "img" -> "img"
+        "picture" -> "group"
         "dialog" -> "dialog"
         "main" -> "main"
         "header" -> "banner"
         "footer" -> "contentinfo"
         "nav" -> "navigation"
+        "aside" -> "complementary"
+        "article" -> "article"
+        "section" -> if (hasExplicitSectionName(node)) "region" else "generic"
+        "table" -> "table"
+        "thead", "tbody", "tfoot" -> "rowgroup"
+        "tr" -> "row"
+        "th" -> when (node.staticAttrs["scope"]?.lowercase()) {
+            "row", "rowgroup" -> "rowheader"
+            else -> "columnheader"
+        }
+        "td" -> "cell"
+        "caption" -> "caption"
+        "ul", "ol", "dl" -> "list"
+        "li" -> "listitem"
+        "dt" -> "term"
+        "dd" -> "definition"
+        "meter" -> "meter"
         else -> "generic"
     }
 
@@ -318,10 +362,13 @@ object SemanticAuditor {
      * - `a11y.island-contract` & `a11y.accessible-names` — non-blank roles, names, and keyboard models on islands.
      * - `a11y.disambiguated-actions` — unique accessible button names within each interactive scope.
      * - `a11y.single-main` — at most one `<main>` landmark per document.
+     * - `a11y.nav-distinct-labels` — when multiple `<nav>` (`role="navigation"`) landmarks exist in a
+     *   document, every `<nav>` must carry a non-blank, distinct `aria-label` or `aria-labelledby`.
      * - `visual.target-size` — WCAG 2.5.8 minimum `24px` touch target (using [measuredTargets] when supplied).
      * - `visual.oklch-contrast` & `primitive.contrast` — WCAG token contrast ratios and font-size-aware
      *   APCA thresholds (`|Lc| >= 75` primary body/caption, `>= 60` secondary/UI/h3–h6, `>= 45` h1–h2, `>= 30` non-text).
-     * - `primitive.a11y-label` & `primitive.img-alt` — non-blank interactive labels and valid `<img>` alt attributes.
+     * - `primitive.a11y-label` & `primitive.img-alt` — non-blank interactive labels and valid `<img>`
+     *   alt attributes (including fallback `<img>` elements inside `<picture>`).
      * - `contract.unbound`, `contract.duplicate`, & `contract.unregistered-interactive` — strict
      *   bijective binding across root, keyed item (`ItemC`), and mounted SubBlok [BlokContract]s.
      *
@@ -542,12 +589,14 @@ object SemanticAuditor {
         }
 
         chronicle.readNow {
+            val navLandmarks = mutableListOf<Pair<String, String?>>()
+
             fun resolveContrastTier(node: PrimitiveElementNode): ApcaContrastTier {
                 node.contrastTier?.let { return it }
                 return when (node.tag.lowercase()) {
                     "h1", "h2" -> ApcaContrastTier.LargeHeading
                     "h3", "h4", "h5", "h6" -> ApcaContrastTier.UiControlOrHeading
-                    "button", "input", "select", "textarea", "label", "legend", "summary" ->
+                    "button", "input", "select", "textarea", "label", "legend", "summary", "th", "dt", "caption" ->
                         ApcaContrastTier.UiControlOrHeading
                     else -> when {
                         isPrimitiveInteractive(node) -> ApcaContrastTier.UiControlOrHeading
@@ -648,11 +697,23 @@ object SemanticAuditor {
                         }
                     }
                     is SemanticIslandNode<*> -> {
+                        if (node.manifest.role.trim().equals("navigation", ignoreCase = true)) {
+                            navLandmarks.add(
+                                node.id.value to node.manifest.accessibleName.value.trim().takeIf { it.isNotBlank() },
+                            )
+                        }
                         node.children.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
                     }
                     is PrimitiveElementNode -> {
                         val lowerTag = node.tag.lowercase()
+                        val effectiveRole = node.role?.trim()?.lowercase() ?: inferPrimitiveRole(node)
+                        if (effectiveRole == "navigation") {
+                            navLandmarks.add(node.id.value to resolveExplicitLandmarkLabel(node))
+                        }
                         val isPureDisclosureChrome = lowerTag in setOf("details", "summary") &&
+                            node.onClick == null && node.onInput == null && node.onChange == null && node.onClose == null
+                        val isNonMutatingExternalLink = lowerTag == "a" &&
+                            node.staticAttrs["data-blok-external"] == "true" &&
                             node.onClick == null && node.onInput == null && node.onChange == null && node.onClose == null
                         val primitiveInteractive = isPrimitiveInteractive(node)
                         if (primitiveInteractive) {
@@ -668,7 +729,7 @@ object SemanticAuditor {
                                 )
                             }
                         }
-                        if (effectiveContract != null && !isPureDisclosureChrome && (primitiveInteractive || node.onClose != null)) {
+                        if (effectiveContract != null && !isPureDisclosureChrome && !isNonMutatingExternalLink && (primitiveInteractive || node.onClose != null)) {
                             val boundId = node.boundHandleId
                             if (boundId == null) {
                                 violations.add(
@@ -690,7 +751,22 @@ object SemanticAuditor {
                                 )
                             }
                         }
-                        if (node.tag.equals("img", ignoreCase = true)) {
+                        if (lowerTag == "picture") {
+                            val hasFallbackImg = node.children.any {
+                                it is PrimitiveElementNode && it.tag.equals("img", ignoreCase = true)
+                            }
+                            if (!hasFallbackImg) {
+                                violations.add(
+                                    AuditViolation(
+                                        ruleId = "primitive.img-alt",
+                                        nodeId = node.id.value,
+                                        message = "Primitive <picture> '${node.id.value}' must contain a fallback <img> child with valid alt text.",
+                                        severity = AuditSeverity.Error,
+                                    ),
+                                )
+                            }
+                        }
+                        if (lowerTag == "img") {
                             val ariaHidden = (node.dynamicAttrs["aria-hidden"]?.value
                                 ?: node.staticAttrs["aria-hidden"])
                                 ?.equals("true", ignoreCase = true) == true
@@ -761,6 +837,37 @@ object SemanticAuditor {
                 activeContract = root.contract,
                 mountedByRootId = indexMountedScopes(root.mountedContractScopes),
             )
+
+            if (navLandmarks.size > 1) {
+                val seenNavLabels = linkedMapOf<String, String>()
+                for ((navId, explicitLabel) in navLandmarks) {
+                    if (explicitLabel.isNullOrBlank()) {
+                        violations.add(
+                            AuditViolation(
+                                ruleId = "a11y.nav-distinct-labels",
+                                nodeId = navId,
+                                message = "Multiple <nav> landmarks exist (${navLandmarks.size}); navigation landmark '$navId' must declare a non-blank aria-label or aria-labelledby.",
+                                severity = AuditSeverity.Error,
+                            ),
+                        )
+                    } else {
+                        val normalized = explicitLabel.lowercase()
+                        val existingId = seenNavLabels[normalized]
+                        if (existingId != null && existingId != navId) {
+                            violations.add(
+                                AuditViolation(
+                                    ruleId = "a11y.nav-distinct-labels",
+                                    nodeId = navId,
+                                    message = "Navigation landmark '$navId' shares duplicate label '$explicitLabel' with '$existingId'; when multiple <nav> landmarks exist, each must have a distinct aria-label or aria-labelledby.",
+                                    severity = AuditSeverity.Error,
+                                ),
+                            )
+                        } else {
+                            seenNavLabels[normalized] = navId
+                        }
+                    }
+                }
+            }
         }
 
         root.contract?.let { contract ->

@@ -31,9 +31,20 @@ import dev.blok.style.TypographySpec
 import dev.blok.style.contextFor
 import dev.blok.chronicle.NodeId
 import dev.blok.topology.DocumentRootNode
+import dev.blok.topology.H1
+import dev.blok.topology.H2
+import dev.blok.topology.H3
+import dev.blok.topology.H4
+import dev.blok.topology.H5
+import dev.blok.topology.H6
+import dev.blok.topology.HeadingLevel
+import dev.blok.topology.HeadingSectionScope
 import dev.blok.topology.IntentGuardFactory
+import dev.blok.topology.NextHeading
 import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.TopologyScope
+import dev.blok.topology.emitHeadingSection
+import dev.blok.topology.next
 import kotlinx.serialization.json.Json
 import kotlin.math.PI
 import kotlin.math.abs
@@ -736,6 +747,287 @@ class StyleAndAuditTest {
         assertFalse("div.nontext-35" in failedIds, "NonText divider at |Lc| ~35 must pass (>=30): $failedIds")
         assertTrue("h2.35" in failedIds, "h2 LargeHeading at |Lc| ~35 must fail (<45): $failedIds")
         assertTrue("div.nontext-20" in failedIds, "NonText divider at |Lc| ~20 must fail (<30): $failedIds")
+    }
+
+    @Test
+    fun phantomHeadingLevelHierarchyAndEmitHeadingSectionProgressMonotonically() {
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), listOf(H1, H2, H3, H4, H5, H6).map(HeadingLevel::rank))
+        assertEquals(H2, H1.next())
+        assertEquals(H3, H2.next())
+        assertEquals(H4, H3.next())
+        assertEquals(H5, H4.next())
+        assertEquals(H6, H5.next())
+        assertEquals(H6, H6.next())
+
+        assertEquals(H2, NextHeading.FromH1.next)
+        assertEquals(H3, NextHeading.FromH2.next)
+        assertEquals(H4, NextHeading.FromH3.next)
+        assertEquals(H5, NextHeading.FromH4.next)
+        assertEquals(H6, NextHeading.FromH5.next)
+        assertEquals(H6, NextHeading.FromH6.next)
+
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.precision()
+        val observedLevels = mutableListOf<HeadingLevel>()
+        val doc = buildTestDocument(chronicle) {
+            emitHeadingSection("sec.root", H2, constSignal("Overview")) {
+                observedLevels.add(headingLevel)
+                emitHeadingSection("sec.sub", NextHeading.FromH2.next, constSignal("Details")) {
+                    observedLevels.add(headingLevel)
+                    emitHeadingSection("sec.leaf", NextHeading.FromH3.next, constSignal("Metrics")) {
+                        observedLevels.add(headingLevel)
+                    }
+                }
+            }
+        }
+
+        assertEquals(listOf<HeadingLevel>(H2, H3, H4), observedLevels)
+        val rootSection = doc.children.single() as PrimitiveElementNode
+        assertEquals("section", rootSection.tag)
+        assertEquals("sec.root.heading", rootSection.staticAttrs["aria-labelledby"])
+        val h2 = rootSection.children[0] as PrimitiveElementNode
+        assertEquals("h2", h2.tag)
+        assertEquals("sec.root.heading", h2.staticAttrs["id"])
+        val subSection = rootSection.children[1] as PrimitiveElementNode
+        assertEquals("h3", (subSection.children[0] as PrimitiveElementNode).tag)
+        val leafSection = subSection.children[1] as PrimitiveElementNode
+        assertEquals("h4", (leafSection.children[0] as PrimitiveElementNode).tag)
+
+        val report = SemanticAuditor.audit(doc, chronicle, theme)
+        assertTrue(report.passed, "Expected valid heading section hierarchy to pass: ${report.violations}")
+    }
+
+    @Test
+    fun semanticAuditorEnforcesNavDistinctLabelsRule() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.precision()
+
+        // 1. Single <nav> without label passes
+        val singleNav = buildTestDocument(chronicle) {
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("nav.only"),
+                    tag = "nav",
+                ),
+            )
+        }
+        assertTrue(SemanticAuditor.audit(singleNav, chronicle, theme).passed)
+
+        // 2. Two <nav> landmarks with distinct aria-label and aria-labelledby pass
+        val distinctNavs = buildTestDocument(chronicle) {
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("nav.primary"),
+                    tag = "nav",
+                    staticAttrs = mapOf("aria-label" to "Primary"),
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("nav.breadcrumb"),
+                    tag = "nav",
+                    staticAttrs = mapOf("aria-labelledby" to "crumb-heading"),
+                ),
+            )
+        }
+        val distinctReport = SemanticAuditor.audit(distinctNavs, chronicle, theme)
+        assertTrue(distinctReport.passed, "Expected distinct nav landmarks to pass: ${distinctReport.violations}")
+
+        // 3. Two <nav> landmarks where one is missing aria-label (even with child text) fails
+        val missingLabelNavs = buildTestDocument(chronicle) {
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("nav.primary"),
+                    tag = "nav",
+                    staticAttrs = mapOf("aria-label" to "Primary"),
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("nav.unlabeled"),
+                    tag = "nav",
+                    children = listOf(
+                        PrimitiveElementNode(
+                            id = NodeId("nav.unlabeled.txt"),
+                            tag = "span",
+                            text = constSignal("Child Text Should Not Count As Nav Label"),
+                        ),
+                    ),
+                ),
+            )
+        }
+        val missingReport = SemanticAuditor.audit(missingLabelNavs, chronicle, theme)
+        assertFalse(missingReport.passed)
+        assertTrue(
+            missingReport.violations.any { it.ruleId == "a11y.nav-distinct-labels" && it.nodeId == "nav.unlabeled" },
+            "Expected a11y.nav-distinct-labels violation on nav.unlabeled, got ${missingReport.violations}",
+        )
+
+        // 4. Two <nav> landmarks sharing duplicate label (case-insensitive) fail
+        val duplicateNavs = buildTestDocument(chronicle) {
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("nav.top"),
+                    tag = "nav",
+                    staticAttrs = mapOf("aria-label" to "Site Navigation"),
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("nav.bottom"),
+                    tag = "nav",
+                    staticAttrs = mapOf("aria-label" to "site navigation"),
+                ),
+            )
+        }
+        val duplicateReport = SemanticAuditor.audit(duplicateNavs, chronicle, theme)
+        assertFalse(duplicateReport.passed)
+        assertTrue(
+            duplicateReport.violations.any { it.ruleId == "a11y.nav-distinct-labels" && it.nodeId == "nav.bottom" },
+            "Expected a11y.nav-distinct-labels violation on duplicate nav.bottom, got ${duplicateReport.violations}",
+        )
+    }
+
+    @Test
+    fun semanticAuditorInfersStructuralRolesAndAuditsPictureImgAltAndSingleMain() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.precision()
+        val quotaCell = chronicle.cell("meter.quota", "72")
+
+        val validDoc = buildTestDocument(chronicle) {
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("shell.main"),
+                    tag = "main",
+                    children = listOf(
+                        PrimitiveElementNode(
+                            id = NodeId("sec.named"),
+                            tag = "section",
+                            staticAttrs = mapOf("aria-labelledby" to "sec.named.h"),
+                        ),
+                        PrimitiveElementNode(
+                            id = NodeId("sec.unnamed"),
+                            tag = "section",
+                        ),
+                        PrimitiveElementNode(
+                            id = NodeId("art.1"),
+                            tag = "article",
+                        ),
+                        PrimitiveElementNode(
+                            id = NodeId("aside.1"),
+                            tag = "aside",
+                            staticAttrs = mapOf("aria-label" to "Inspector"),
+                        ),
+                        PrimitiveElementNode(
+                            id = NodeId("ul.1"),
+                            tag = "ul",
+                            children = listOf(PrimitiveElementNode(id = NodeId("li.1"), tag = "li")),
+                        ),
+                        PrimitiveElementNode(
+                            id = NodeId("dl.1"),
+                            tag = "dl",
+                            children = listOf(
+                                PrimitiveElementNode(id = NodeId("dt.1"), tag = "dt", text = constSignal("Key")),
+                                PrimitiveElementNode(id = NodeId("dd.1"), tag = "dd", text = constSignal("Value")),
+                            ),
+                        ),
+                        PrimitiveElementNode(
+                            id = NodeId("tbl.1"),
+                            tag = "table",
+                            children = listOf(
+                                PrimitiveElementNode(id = NodeId("cap.1"), tag = "caption", text = constSignal("Stats")),
+                                PrimitiveElementNode(
+                                    id = NodeId("thead.1"),
+                                    tag = "thead",
+                                    children = listOf(
+                                        PrimitiveElementNode(
+                                            id = NodeId("tr.1"),
+                                            tag = "tr",
+                                            children = listOf(
+                                                PrimitiveElementNode(id = NodeId("th.col"), tag = "th", staticAttrs = mapOf("scope" to "col"), text = constSignal("Col")),
+                                                PrimitiveElementNode(id = NodeId("th.row"), tag = "th", staticAttrs = mapOf("scope" to "row"), text = constSignal("Row")),
+                                                PrimitiveElementNode(id = NodeId("td.1"), tag = "td", text = constSignal("42")),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                        PrimitiveElementNode(
+                            id = NodeId("meter.1"),
+                            tag = "meter",
+                            staticAttrs = mapOf("min" to "0", "max" to "100"),
+                            dynamicAttrs = mapOf("value" to quotaCell),
+                            accessibleLabel = "Quota",
+                        ),
+                        PrimitiveElementNode(
+                            id = NodeId("pic.1"),
+                            tag = "picture",
+                            children = listOf(
+                                PrimitiveElementNode(id = NodeId("pic.src"), tag = "source", staticAttrs = mapOf("srcset" to "/a.avif")),
+                                PrimitiveElementNode(id = NodeId("pic.img"), tag = "img", staticAttrs = mapOf("src" to "/a.png", "alt" to "Architecture diagram")),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+        }
+
+        val evaluated = SemanticAuditor.evaluateTree(validDoc, chronicle)
+        assertEquals("main", findNode(evaluated, "shell.main")?.role)
+        assertEquals("region", findNode(evaluated, "sec.named")?.role)
+        assertEquals("generic", findNode(evaluated, "sec.unnamed")?.role)
+        assertEquals("article", findNode(evaluated, "art.1")?.role)
+        assertEquals("complementary", findNode(evaluated, "aside.1")?.role)
+        assertEquals("list", findNode(evaluated, "ul.1")?.role)
+        assertEquals("listitem", findNode(evaluated, "li.1")?.role)
+        assertEquals("list", findNode(evaluated, "dl.1")?.role)
+        assertEquals("term", findNode(evaluated, "dt.1")?.role)
+        assertEquals("definition", findNode(evaluated, "dd.1")?.role)
+        assertEquals("table", findNode(evaluated, "tbl.1")?.role)
+        assertEquals("caption", findNode(evaluated, "cap.1")?.role)
+        assertEquals("rowgroup", findNode(evaluated, "thead.1")?.role)
+        assertEquals("row", findNode(evaluated, "tr.1")?.role)
+        assertEquals("columnheader", findNode(evaluated, "th.col")?.role)
+        assertEquals("rowheader", findNode(evaluated, "th.row")?.role)
+        assertEquals("cell", findNode(evaluated, "td.1")?.role)
+        assertEquals("meter", findNode(evaluated, "meter.1")?.role)
+        assertEquals("72", findNode(evaluated, "meter.1")?.valueText)
+        assertEquals("group", findNode(evaluated, "pic.1")?.role)
+        assertEquals("img", findNode(evaluated, "pic.img")?.role)
+        assertEquals("Architecture diagram", findNode(evaluated, "pic.img")?.accessibleName)
+
+        val validReport = SemanticAuditor.audit(validDoc, chronicle, theme)
+        assertTrue(validReport.passed, "Expected valid structural tree to pass: ${validReport.violations}")
+
+        // Invalid: duplicate <main>, <picture> missing <img>, and <picture> with missing alt on <img>
+        val invalidDoc = buildTestDocument(chronicle) {
+            addNode(PrimitiveElementNode(id = NodeId("main.1"), tag = "main"))
+            addNode(PrimitiveElementNode(id = NodeId("main.2"), tag = "main"))
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("pic.no-img"),
+                    tag = "picture",
+                    children = listOf(
+                        PrimitiveElementNode(id = NodeId("pic.no-img.src"), tag = "source", staticAttrs = mapOf("srcset" to "/a.avif")),
+                    ),
+                ),
+            )
+            addNode(
+                PrimitiveElementNode(
+                    id = NodeId("pic.bad-alt"),
+                    tag = "picture",
+                    children = listOf(
+                        PrimitiveElementNode(id = NodeId("pic.bad-alt.img"), tag = "img", staticAttrs = mapOf("src" to "/a.png")),
+                    ),
+                ),
+            )
+        }
+        val invalidReport = SemanticAuditor.audit(invalidDoc, chronicle, theme)
+        assertFalse(invalidReport.passed)
+        assertTrue(invalidReport.violations.any { it.ruleId == "a11y.single-main" })
+        assertTrue(invalidReport.violations.any { it.ruleId == "primitive.img-alt" && it.nodeId == "pic.no-img" })
+        assertTrue(invalidReport.violations.any { it.ruleId == "primitive.img-alt" && it.nodeId == "pic.bad-alt.img" })
     }
 
     private fun buildTestDocument(
