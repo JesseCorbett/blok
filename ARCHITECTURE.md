@@ -2,7 +2,7 @@
 
 ## 1. System Overview: One Co-Located Specification, Full-Stack Parity (`jvm` + `js` + `wasmJs`)
 
-In `Blok`, a feature is authored once as a strongly typed `BlokDefinition<Store, Intent, Effect>` in `commonMain`. The exact same `BlokStore` cells, dependency-indexed invariants, pure transitions, `EffectHandler`s, `BlokRouter`, `SubBlokSpec`s, OKLCH/APCA palette, and phantom-typed semantic topology run seamlessly across:
+In `Blok`, a feature is authored once as a strongly typed `BlokDefinition<Store, Intent, Effect>` in `commonMain`. The exact same `BlokStore` cells, dependency-indexed invariants, pure transitions, `EffectHandler`s, `BlokRouter`, `SubBlokSpec`s, OKLCH/APCA palette, and `BlokContract` + multi-projection topologies (`:blok-primitives`, `:blok-components`, `:blok-kotlinx-html`, and optional `:blok-markup`) run seamlessly across:
 1. **JVM Server Twin & SSR (`jvmMain`)**: Renders initial HTML5 + synthesized CSS via `HtmlRenderer`, hosts `/wasm` bundles, validates `Authoritative` MVCC commits over `/agent/ws`, serves Bearer-authenticated `/agent/*` and `POST /mcp`, and runs `McpStdioMain`.
 2. **Live Browsers (`jsMain` & `wasmJsMain`)**: Hydrates SSR DOM in-place (or cold-mounts on static shells like `/wasm`) via `SurgicalDomMount` (`DomAdapter`), `IslandRegistry`, `AgentCortexHud`, and `WindowAgentBridge` dual-mode MVCC sync.
 3. **Sub-Millisecond Headless Verifier (`jvmTest`, `jsNodeTest`, `wasmJsNodeTest`)**: Executes `ScenarioRunner`, `AutoIntentCatalogBuilder`, `SemanticAuditor`, `ChaosExplorer`, `AsyncChaosDriver`, and `FlightRecorder` replays.
@@ -45,7 +45,7 @@ Every mutation happens exclusively via `Chronicle.transact(intentName, payloadJs
 
 ```mermaid
 sequenceDiagram
-    participant UI as ActionTriggerNode (DOM Button)
+    participant UI as PrimitiveElementNode (DOM Button)
     participant Guard as Computed<SimulationVerdict>
     participant Overlay as DryRunOverlay (Chronicle.dryRun)
     participant Inv as DomainInvariants
@@ -62,13 +62,13 @@ sequenceDiagram
 
 ---
 
-## 3. Phantom-Typed Semantic Topology, `StyleModifier`, `SemanticIsland`, & `mountSubBlok`
+## 3. Minimal 7-Node Semantic IR, `BlokContract`, Primitives, `SemanticIsland`, & `mountSubBlok`
 
-- **Compile-Time Heading Hierarchy**: `DocumentBuilder.main(...)` emits `<main>` + `<h1 tabindex="-1">` + skip-link and opens `FlowScope<H2, I>`. Nested `section(...)` calls step `H2` → `H3` → ... → `H6` at compile time.
-- **Accessible Controls & Native Overlays**: `TextFieldNode` enforces `<label for>`, `AutocompleteToken`, and above-input hints via `aria-describedby`; `ModalDialogNode` emits `<dialog closedby="any">` with `getBoundingClientRect()` light-dismiss fallback; `PopoverNode` emits `[popover="auto"]` + Invoker Commands; `KeyedListNode` reorders via atomic `Element.moveBefore()`.
-- **Closed `StyleModifier` Tokens**: Containers, `SubgridCardNode`, and `SemanticIslandNode` accept `StyleModifier` (`SpaceToken`, `SurfaceElevation`, `colSpan`, `TargetDensity`, `containerName`) compiled into `@layer blok.layout`—zero arbitrary CSS strings.
-- **Contract-Verified `SemanticIsland`s**: Custom SVG/canvas widgets declare `SemanticIslandManifest` (`islandType`, `role`, `accessibleName`, `KeyboardModel`, `minTargetPx`, `usedContrastPairs`) + reactive `summaryText`, mounted via `WebIslandRenderer` in `IslandRegistry`.
-- **Fractal Composition (`SubBlokSpec` + `mountSubBlok`)**: Embeds child stores and invariants while preserving the caller's compile-time `HeadingLevel` and lifting child `SimulatedGuard`s and intents into the parent intent type.
+- **Minimal `:blok-core` Semantic IR**: `:blok-core` defines just 7 sealed `SemanticNode` types (`DocumentRootNode`, `PrimitiveElementNode`, `SvgNode`, `RawHtmlNode`, `ConditionalNode`, `KeyedListNode`, `SemanticIslandNode`) plus `TopologyScope` (`surfaceContext`, `guardFor`, `whenTrue`, `keyedList`, `island`). All higher-level UI APIs live in `:blok-primitives`, `:blok-components`, `:blok-kotlinx-html`, and experimental `:blok-markup`.
+- **Handle-First `BlokContract` & Multi-Projection Swapping**: `BlokContract` declares typed handles (`ActionHandle`, `TextFieldHandle`, `RangeFieldHandle`, `ChoiceHandle`, `OverlayHandle`, `ReadoutHandle`, `ListHandle`) returning zero-cost `Bound<H>` receipts when bound. Multiple projections (`Desktop`, `Mobile`, `Markup`) share a single `Chronicle` and swap live via `switchProjection(...)` with zero state loss.
+- **Safe-CSS `:blok-primitives` & Zero-Privilege `:blok-components`**: Open token interfaces (`TokenAlgebra`) omit CSS footguns (`vw`/`vh`, `float`, numeric `z-index`, `overflow: hidden`, raw hex colors). Native `<dialog closedby="any">`, `[popover="auto"]`, `<details>`, and `KeyedListNode` (`Element.moveBefore()`) preserve platform semantics.
+- **Pragmatic Web Components & Contract-Verified `SemanticIsland`s**: Primitives/components render clean Light DOM, while exported embeds (`HtmlRenderer.renderEmbed`, `defineBlokElement` with `ElementInternals`) and 3P `SemanticIslandNode`s (`IslandIsolation.Shadow` default vs `Light` opt-out) use Open Declarative Shadow DOM + `adoptedStyleSheets`.
+- **Fractal Composition (`SubBlokSpec` + `mountSubBlok`)**: Embeds child stores and invariants while propagating `SurfaceContext` and `boundHandlesSnapshot()` and lifting child `SimulatedGuard`s and intents into the parent intent type.
 
 ---
 
@@ -77,7 +77,7 @@ sequenceDiagram
 `ThemeSpec.synthesize(...)` derives Dark and Light palettes in perceptual **OKLCH (`Oklch(l, c, h, alpha)`)**:
 - **CSS Color 4 Gamut Mapping**: `Oklch.toSrgb()` binary-searches chroma `c` toward `0` when linear RGB exceeds `[0.0, 1.0]`, preserving lightness `L` and hue `h`.
 - **WCAG 2.1 + APCA `Lc`**: `ensureContrast(against, minRatio)` guarantees `>= 4.5:1` for text and `>= 3.0:1` for `:focus-visible` outlines and borders; `apcaContrast(against)` computes signed W3 APCA `Lc` values on every `ContrastAuditEntry`.
-- **`TargetDensity` & `@layer` Stylesheet**: `CssSynthesizer` compiles tokens and `TargetDensity` (`Compact(28)`, `Standard(36)`, `Comfortable(44)`) into `@layer blok.reset, blok.tokens, blok.layout, blok.surfaces, blok.overlays, blok.cortex;` using CSS logical properties, Subgrid, `@container` queries, `100dvh`, `scrollbar-gutter: stable`, and `prefers-reduced-motion`.
+- **`TargetDensity` & `@layer` Stylesheet**: `CssSynthesizer` compiles tokens and `TargetDensity` (`Compact(28)`, `Standard(36)`, `Comfortable(44)`) into `@layer blok.reset, blok.tokens, blok.layout, blok.primitives, blok.surfaces, blok.overlays, blok.cortex;` using CSS logical properties, Subgrid, `@container` queries, `100dvh`, `scrollbar-gutter: stable`, and `prefers-reduced-motion`.
 
 ---
 
@@ -100,6 +100,6 @@ sequenceDiagram
 ## 7. Autonomous Verification, `FlightRecorder`, & Native MCP
 
 - **`AutoIntentCodec` & `AutoIntentCatalogBuilder`**: Uses `kotlinx.serialization` `SerialDescriptor` introspection for zero-boilerplate codecs and throws `IncompleteIntentCoverageException` if any sealed `Intent` variant lacks coverage.
-- **`SemanticAuditor` & `ChaosExplorer`**: Audits 8 structural/a11y/contrast/target rules (`a11y.single-main`, `a11y.heading-sequence`, `a11y.island-contract`, `a11y.accessible-names`, `a11y.label-in-name`, `a11y.disambiguated-actions`, `visual.oklch-contrast`, `visual.target-size` with optional live `measuredTargets`) across forked `ChaosExplorer` timelines, shrinking counterexamples via `shrinkTrace`.
+- **`SemanticAuditor` & `ChaosExplorer`**: Audits structural, a11y, contrast, target, and contract completeness rules (`a11y.single-main`, `a11y.heading-sequence`, `a11y.island-contract`, `a11y.accessible-names`, `a11y.disambiguated-actions`, `primitive.a11y-label`, `primitive.img-alt`, `primitive.contrast`, `contract.unbound`, `contract.duplicate`, `visual.oklch-contrast`, `visual.target-size` with optional live `measuredTargets`) across projections (`auditAllProjections`) and forked `ChaosExplorer` timelines, shrinking counterexamples via `shrinkTrace`.
 - **`RuntimeMode` & `FlightRecorder`**: `RuntimeMode.Production` hides the `Agent Cortex` header button and disables mutating `window.__BLOK_AGENT__` RPCs, while `FlightRecorder.exportJson(...)` -> `FlightRecorder.toScenario(...)` enables deterministic replay of captured production traces in `ScenarioRunner`.
 - **Native MCP (`McpServerCore`)**: Exposes `blok_snapshot`, `blok_explain_node`, `blok_simulate_intents`, `blok_dispatch`, `blok_time_travel`, `blok_run_chaos`, `blok_list_sessions`, and `blok_export_flight_recorder` over Bearer-authenticated `POST /mcp` and local `stdio` (`McpStdioMain`).

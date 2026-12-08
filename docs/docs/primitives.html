@@ -488,8 +488,8 @@ svg(
               <tr>
                 <td><code>button</code></td>
                 <td><code>ActionHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code> (or <code>String</code>), <code>variant: ButtonVariant = Secondary</code> (<code>Primary</code>, <code>Secondary</code>, <code>Danger</code>, <code>Ghost</code>), <code>modifier</code></td>
-                <td>Sets <code>type="button"</code>, <code>aria-busy="true"</code> while <code>pending</code>, disables on <code>!enabled || pending</code>, enforces <code>var(--blok-target-min, 36px)</code>.</td>
+                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code> (or <code>String</code>), <code>variant: ButtonVariant = Secondary</code> (<code>Primary</code>, <code>Secondary</code>, <code>Danger</code>, <code>Ghost</code>), <code>modifier</code>, <code>guarded: Boolean = false</code></td>
+                <td>Sets <code>type="button"</code>, <code>aria-busy="true"</code> while <code>pending</code>, attaches reactive <code>SimulatedGuard</code> when <code>guarded = true</code>, disables on <code>!enabled || pending</code> (or blocked guard), enforces <code>var(--blok-target-min, 36px)</code>.</td>
               </tr>
               <tr>
                 <td><code>textInput</code></td>

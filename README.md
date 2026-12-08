@@ -21,8 +21,8 @@
 
 | Module | Targets | Responsibility |
 | :--- | :--- | :--- |
-| **`:blok-core`** | `jvm`, `js`, `wasmJs` | MVCC `Chronicle`, `BlokStore`, `SimulatedGuard`, `BlokContract`, `AutoIntentCodec`, `Oklch` + APCA/WCAG math, `StyleModifier`, `@layer` `CssSynthesizer`, Phantom-Typed Topology, `SemanticIsland`, `EffectRuntime` + `AsyncChaosDriver`, `BlokRouter`, `mountSubBlok`, `SemanticAuditor`, and `ChaosExplorer`. |
-| **`:blok-primitives`** | `jvm`, `js`, `wasmJs` | Handle-First, layout-safe, contrast-aware primitives (`surface`, `row`, `column`, `grid`, `subgrid`, `scrollBox`, `containerBox`, `button`, `textInput`, `rangeInput`, `choiceGroup`, `dialog`, `popover`, `disclosure`, `svg`, `heading`, `text`, `link`, `image`). |
+| **`:blok-core`** | `jvm`, `js`, `wasmJs` | MVCC `Chronicle`, `BlokStore`, `SimulatedGuard`, `BlokContract`, `AutoIntentCodec`, `Oklch` + APCA/WCAG math, `TokenAlgebra` (`SurfaceContext`), `StyleModifier`, `@layer` `CssSynthesizer`, minimal 7-node Semantic IR (`PrimitiveElementNode`, `SvgNode`, `RawHtmlNode`, `DocumentRootNode`, `KeyedListNode`, `ConditionalNode`, `SemanticIslandNode`), `EffectRuntime` + `AsyncChaosDriver`, `BlokRouter`, `mountSubBlok`, `SemanticAuditor`, and `ChaosExplorer`. |
+| **`:blok-primitives`** | `jvm`, `js`, `wasmJs` | Handle-First, layout-safe, contrast-aware primitives (`surface`, `row`, `column`, `grid`, `subgrid`, `scrollBox`, `containerBox`, `divider`, `spacer`, `heading`, `text`, `codeBlock`, `img`, `video`, `svg`, `button`, `textInput`, `rangeInput`, `choiceGroup`, `dialog`, `popover`, `disclosure`, `keyed`). |
 | **`:blok-components`** | `jvm`, `js`, `wasmJs` | Zero-privilege composite widgets built solely atop `:blok-primitives` and `BlokContract` (`statusBadge`, `metricCard`, `statStrip`, `dataTable`, `progressBar`, `workstreamCard`, `commandBar`, `alertBanner`, `bottomActionBar`, `accordionGroup`). |
 | **`:blok-kotlinx-html`** | `jvm`, `js`, `wasmJs` | Typed `kotlinx.html` escape hatch (`rawHtml`) with reactive `Chronicle` slot bindings (`bindText`, `bindAttr`, `bindAction`, `bindInput`, `bindReadout`, `bindChoice`). |
 | **`:blok-markup`** | `jvm`, `js`, `wasmJs` | *(Experimental)* Option D allowlisted `<blok-*>` declarative template compiler (`BlokMarkupCompiler`, `blokMarkup`) validated against `BlokContract` and `SemanticAuditor`. |
@@ -54,15 +54,16 @@ export BLOK_AGENT_TOKEN="dev-local-token"
 - Open **`http://127.0.0.1:8080`** for JVM SSR HTML + Kotlin/JS surgical hydration (append `?projection=desktop|mobile|markup` to switch SSR projection), or **`http://127.0.0.1:8080/wasm`** for Kotlin/WasmJS.
 - Click **`Agent Cortex`** in the header to inspect live MVCC revisions, sync state, Time-Travel, causal `"Why?"` graphs, export `FlightRecorder` traces, and run in-browser Chaos Proofs.
 
-### 3. Build the Static Documentation Site (with Live Applets & Dokka KDoc)
+### 3. Build & Serve the Documentation Site (with Live Applets & Dokka KDoc)
 ```bash
 ./gradlew buildDocsSite
 ```
-This assembles `docs`, the compiled `:blok-docs-applets` JS bundle, and aggregated Dokka HTML KDoc into `site/`:
-- **[`site/index.html`](site/index.html)** — Landing page with live Quota Allocator applet & framework overview
-- **[`site/blog/index.html`](site/blog/index.html)** — Engineering manifesto & architectural rationale
-- **[`site/api/index.html`](site/api/index.html)** — Aggregated Dokka HTML API reference across all library modules
-- Serve locally with `python3 -m http.server 8090 -d site` (uses strictly relative URLs so subpath hosting on GitHub Pages works identically).
+This builds the compiled `:blok-docs-applets` JS bundle into `docs/assets/blok-docs-applets.js`, generates aggregated Dokka HTML KDoc across all 6 library modules into `docs/api/`, and ensures `docs/.nojekyll` is present for GitHub Pages:
+- **[`docs/index.html`](docs/index.html)** — Flagship Home page with live Quota Allocator applet & framework overview
+- **[`docs/blog/index.html`](docs/blog/index.html)** — Engineering manifesto & architectural rationale
+- **[`docs/docs/examples.html`](docs/docs/examples.html)** — Interactive 5-applet gallery (`hero-quota`, `oklch-lab`, `projection-swapper`, `markup-playground`, `async-effects`)
+- **[`docs/api/index.html`](docs/api/index.html)** — Aggregated Dokka HTML API reference across all library modules
+- Serve locally with `python3 -m http.server 8090 -d docs` (uses strictly relative URLs so subpath hosting on GitHub Pages works identically).
 
 ### 4. Drive & Inspect via HTTP Agent Control Plane or Native MCP
 ```bash
@@ -92,18 +93,18 @@ Or launch the native **`stdio` MCP server** directly for Claude Code / Cursor / 
 
 ## Documentation
 
-- **Docs Site Sources (`docs`)**: Full 11-page interactive documentation site built via `./gradlew buildDocsSite` into `site/`
-- **[Markdown Documentation Index](docs/README.md)** — Repository markdown guides and cookbooks
-- **[Getting Started](docs/getting-started.md)** — Run the showcase (JS, Wasm, MCP) & build your first `Blok`
-- **[Introduction to Concepts](docs/concepts.md)** — Deep dive into `Chronicle`, `BlokStore`, `SimulatedGuard`, Phantom Topology, OKLCH/APCA, `EffectRuntime`, SSR, Dual-Mode MVCC Sync, and MCP
-- **[Glossary](docs/glossary.md)** — A–Z reference of core Blok concepts and types
-- **Cookbooks**:
-  - [Invariant-Driven UI (`SimulatedGuard`)](docs/cookbooks/invariant-driven-ui.md)
-  - [Forms, Native Dialogs, and Popovers](docs/cookbooks/forms-dialogs-and-popovers.md)
-  - [Keyed Lists, Filtering, and Atomic Sorting](docs/cookbooks/keyed-lists-and-sorting.md)
-  - [Async Effects, Routing, and Fractal Sub-Bloks](docs/cookbooks/async-effects-and-routing.md)
-  - [`SemanticIsland`s and Token-Governed `StyleModifier`s](docs/cookbooks/semantic-islands-and-modifiers.md)
-  - [JVM SSR Hydration, Dual-Mode MVCC Sync, Production Mode, and Native MCP](docs/cookbooks/ssr-mvcc-sync-and-mcp.md)
-  - [Scenarios, `SemanticAuditor`, `ChaosExplorer`, `AsyncChaosDriver`, and `FlightRecorder`](docs/cookbooks/testing-and-chaos-verification.md)
-  - [Using the Live `AgentCortex` Protocol](docs/cookbooks/agent-cortex-protocol.md)
-- **[Architecture Deep Dive](ARCHITECTURE.md)** — Mermaid diagrams and design rationale
+Browse the live GitHub Pages documentation site under [`docs/`](docs/index.html):
+
+- **[Overview](docs/index.html)** & **[Engineering Manifesto Blog](docs/blog/index.html)**
+- **[Getting Started](docs/docs/getting-started.html)** — Modules, prerequisites, and first Handle-First Blok app
+- **[Core Concepts](docs/docs/concepts.html)** — `Chronicle`, `BlokStore`, `DomainInvariant`, `AutoIntentCodec`, and OKLCH / APCA contrast
+- **[Layout, Media & Control Primitives (`:blok-primitives`)](docs/docs/primitives.html)** — `TokenAlgebra`, omitted CSS footguns, `svg`, and Handle-First controls
+- **[Zero-Privilege Components (`:blok-components`)](docs/docs/components.html)** — `statusBadge`, `metricCard`, `progressBar`, `statStrip`, `dataTable`, `workstreamCard`, `commandBar`, `alertBanner`, `bottomActionBar`, `accordionGroup`
+- **[Contracts & Multi-Layout Projections](docs/docs/contracts-and-projections.html)** — `BlokContract`, `Bound<H>`, Desktop/Mobile/Markup live swapping, and `auditAllProjections`
+- **[`:blok-kotlinx-html` & Experimental `:blok-markup`](docs/docs/kotlinx-html-and-markup.html)** — Slot-bound HTML escape hatches and Option D declarative `<blok-*>` templates
+- **[Router, Effects & Sub-Bloks](docs/docs/router-and-effects.html)** — `BlokRouter`, `EffectRuntime` (`launchLatest`), and `mountSubBlok`
+- **[Web Components & Semantic Islands](docs/docs/web-components-and-islands.html)** — Light DOM inside, Open Declarative Shadow DOM boundaries, `ElementInternals`, and `SemanticIsland`s
+- **[SSR, Full-Stack MVCC & Native MCP](docs/docs/ssr-mvcc-and-mcp.html)** — `HtmlRenderer`, `SurgicalDomMount.hydrate()`, `MvccSyncProtocol`, and `McpServerCore`
+- **[Auditor, Chaos Explorer & Flight Recorder](docs/docs/testing-and-chaos.html)** — `SemanticAuditor`, `ChaosExplorer`, `AsyncChaosDriver`, `FlightRecorder`, and `AgentCortexHud`
+- **[Interactive Examples Gallery](docs/docs/examples.html)** & **[Dokka API Reference](docs/api/index.html)**
+- **[Architecture Deep Dive](ARCHITECTURE.md)** — Mermaid diagrams and internals summary

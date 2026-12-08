@@ -155,7 +155,7 @@ class AegisStore(chronicle: Chronicle) : BlokStore(chronicle, namespace = "aegis
         <p>
           Inside your <code>BlokDefinition.transition</code> block, use <code>with(store.router) { navigate(intent.route) }</code>.
           If a <code>DomainInvariant</code> forbids leaving an unsaved form or locked view, the navigation transaction rolls back
-          automatically and any bound <code>actionTrigger</code> disables itself with a causal explanation.
+          automatically and any bound <code>button(..., guarded = true)</code> disables itself with a causal explanation.
         </p>
 
         <h3 id="browser-history-sync">2. Bidirectional URL &amp; History API Sync</h3>
@@ -284,20 +284,16 @@ val unsubEffects = session.instance.onEffectsCommitted { effects -&gt;
             </thead>
             <tbody>
               <tr>
-                <td><strong>Phantom Heading Rank <code>H</code></strong></td>
-                <td><code>FlowScope&lt;H, ParentIntent&gt;.mountSubBlok</code> propagates the caller's compile-time <code>HeadingLevel</code> <code>H</code> (e.g. <code>H3</code> inside an <code>H2</code> section), guaranteeing zero skipped headings in <code>SemanticAuditor</code>.</td>
+                <td><strong>Ambient <code>SurfaceContext</code> &amp; Guarding</strong></td>
+                <td><code>TopologyScope.mountSubBlok</code> inherits the parent's ambient <code>SurfaceContext</code>, <code>BlokContract</code>, and <code>IntentGuardFactory</code> (prefixing guard IDs with <code>"$namespace."</code> and dry-running <code>liftIntent(childIntent)</code> in <code>Chronicle.dryRun</code>).</td>
               </tr>
               <tr>
-                <td><strong>Scoped <code>SimulatedGuard</code></strong></td>
-                <td>Wraps the parent <code>IntentGuardFactory</code>, prefixes node IDs with <code>"$namespace."</code>, and simulates <code>liftIntent(childIntent)</code> inside <code>Chronicle.dryRun</code>.</td>
-              </tr>
-              <tr>
-                <td><strong>Intent Lifting</strong></td>
-                <td>Recursively lifts every interactive <code>SemanticNode</code> (<code>ActionTriggerNode</code>, <code>TextFieldNode</code>, <code>RangeFieldNode</code>, <code>SegmentedChoiceNode</code>, <code>PrimitiveElementNode</code>, <code>RawHtmlBinding</code>, popovers, dialogs, keyed lists) into <code>ParentIntent</code>.</td>
+                <td><strong>Unified 7-Node IR Intent Lifting</strong></td>
+                <td>Recursively lifts callbacks and reactive bindings inside every emitted <code>SemanticNode</code> (<code>PrimitiveElementNode</code> <code>onClick</code>/<code>onInput</code>/<code>onChange</code>/<code>onClose</code>, <code>RawHtmlBinding</code> slots, <code>SvgNode</code>, <code>ConditionalNode</code>, <code>KeyedListNode</code>, and <code>SemanticIslandNode</code>) into <code>ParentIntent</code>.</td>
               </tr>
               <tr>
                 <td><strong>Contract Handle Receipts</strong></td>
-                <td>Propagates child <code>boundHandlesSnapshot()</code> entries back to the parent <code>FlowScope</code> so <code>BlokContract</code> completeness checks remain intact.</td>
+                <td>Propagates child <code>boundHandlesSnapshot()</code> entries back to the parent <code>TopologyScope</code> so <code>BlokContract</code> completeness checks remain intact.</td>
               </tr>
             </tbody>
           </table>
@@ -306,8 +302,8 @@ val unsubEffects = session.instance.onEffectsCommitted { effects -&gt;
         <h3 id="sub-blok-example">Example: <code>AegisClusterPolicySubBlok</code></h3>
         <p>
           In <code>blok-showcase</code>, <code>ClusterPolicyStore</code> manages cluster canary and parallel-verify caps
-          under the <code>"policy"</code> namespace, while <code>AegisTopology.kt</code> mounts it inside an <code>H3</code>
-          section and lifts <code>ClusterPolicyIntent</code> into <code>AegisIntent.ClusterPolicy</code>:
+          under the <code>"policy"</code> namespace, while <code>AegisTopology.kt</code> mounts it inside the Safety
+          Quorum section and lifts <code>ClusterPolicyIntent</code> into <code>AegisIntent.ClusterPolicy</code>:
         </p>
 
         <div class="code-block">
@@ -316,7 +312,7 @@ val unsubEffects = session.instance.onEffectsCommitted { effects -&gt;
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">// 1. Sub-Blok store &amp; heading-polymorphic topology builder
+          <pre><code class="language-kotlin">// 1. Sub-Blok store &amp; primitive/component topology builder on TopologyScope
 class ClusterPolicyStore(
     chronicle: Chronicle,
     namespace: String = "policy",
@@ -326,15 +322,16 @@ class ClusterPolicyStore(
     val autoRollbackThresholdPct by serializedCell(85, "Auto-Rollback Threshold (%)")
 }
 
-internal fun &lt;H : HeadingLevel&gt; FlowScope&lt;H, ClusterPolicyIntent&gt;.buildClusterPolicySubBlok(
+internal fun TopologyScope.buildClusterPolicySubBlok(
     policy: ClusterPolicyStore,
 ) {
-    subgridCard(id = "policy.card", title = constSignal("Cluster Rollback &amp; Canary Policy")) {
-        // Controls emit ClusterPolicyIntent; guards dry-run lifted AegisIntent
+    surface(id = "policy.card", tone = SurfaceTone.Surface2) {
+        heading(id = "policy.card.title", level = 3, text = "Cluster Rollback &amp; Canary Policy")
+        // Controls emit ClusterPolicyIntent; button(..., guarded = true) dry-runs lifted AegisIntent
     }
 }
 
-// 2. Mount inside parent FlowScope&lt;H3, AegisIntent&gt;
+// 2. Mount inside parent TopologyScope
 mountSubBlok(
     chronicle = chronicle,
     namespace = "policy",
@@ -347,7 +344,7 @@ mountSubBlok(
 
         <p>
           You can also bundle store creation, invariant registration, intent lifting, and UI building into a reusable
-          <code>SubBlokSpec&lt;H, ParentStore, ParentIntent, ChildStore, ChildIntent, ChildEffect&gt;</code> and mount it
+          <code>SubBlokSpec&lt;ParentStore, ParentIntent, ChildStore, ChildIntent, ChildEffect&gt;</code> and mount it
           via <code>mountSubBlok(chronicle, spec)</code>.
         </p>
 

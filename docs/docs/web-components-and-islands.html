@@ -246,7 +246,7 @@
         <h2 id="semantic-islands">3P <code>SemanticIsland</code>s &amp; <code>WebIslandRenderer</code></h2>
         <p>
           When an application embeds an imperative SVG chart, canvas visualization, code editor, or third-party widget,
-          <code>semanticIsland(...)</code> creates a contract-verified boundary governed by a <code>SemanticIslandManifest</code>.
+          <code>island(...)</code> on <code>TopologyScope</code> creates a contract-verified boundary governed by a <code>SemanticIslandManifest</code>.
           Unlike raw escape hatches, every island must declare its ARIA <code>role</code>, reactive <code>accessibleName</code>,
           <code>KeyboardModel</code> (<code>None</code>, <code>Button</code>, <code>RovingTabindex</code>,
           <code>ArrowNavigation</code>, or <code>InteractiveWidget</code>), and <code>minTargetPx</code> so
@@ -284,8 +284,8 @@
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">// 1. Declare the audited island in commonMain topology
-semanticIsland(
+          <pre><code class="language-kotlin">// 1. Declare the audited island on TopologyScope in commonMain
+island(
     id = "island.token-allocation",
     manifest = SemanticIslandManifest(
         islandType = "token-allocation-chart",

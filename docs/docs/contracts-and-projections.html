@@ -261,8 +261,8 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
         <p>
           Inside <code>BlokDefinition</code>, pass <code>contractFactory = { store -&gt; ... }</code>,
           <code>defaultProjection</code>, and a <code>projections</code> map keyed by <code>ProjectionId</code>.
-          Each projection lambda executes with receiver <code>TopologyScope</code> (and <code>DocumentBuilder&lt;I&gt;</code>
-          when using landmark DSL), inheriting <code>contract</code> and <code>projectionId</code>.
+          Each projection lambda executes with receiver <code>TopologyScope</code>, inheriting
+          <code>theme</code>, ambient <code>surfaceContext</code>, <code>contract</code>, and <code>projectionId</code>.
         </p>
 
         <div class="code-block">
