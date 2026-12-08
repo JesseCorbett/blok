@@ -52,6 +52,9 @@ kotlin {
             implementation("io.ktor:ktor-serialization-kotlinx-json-jvm:3.6.1")
             implementation("ch.qos.logback:logback-classic:1.6.8")
         }
+        jvmTest.dependencies {
+            implementation("io.ktor:ktor-server-test-host-jvm:3.6.1")
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
@@ -60,8 +63,8 @@ kotlin {
 
 tasks.register<JavaExec>("runServer") {
     group = "application"
-    description = "Builds the browser bundle and runs the Ktor server + Agent Control Plane."
-    dependsOn("jsBrowserDistribution")
+    description = "Builds the JS + Wasm browser bundles and runs the Ktor server + Agent Control Plane + MCP."
+    dependsOn("jsBrowserDistribution", "wasmJsBrowserDistribution")
     mainClass.set("dev.blok.showcase.server.ServerKt")
     val jvmCompilation = kotlin.jvm().compilations["main"]
     classpath = files(
@@ -69,5 +72,19 @@ tasks.register<JavaExec>("runServer") {
         jvmCompilation.runtimeDependencyFiles
     )
     val distDir = layout.buildDirectory.dir("dist/js/productionExecutable")
+    val wasmDistDir = layout.buildDirectory.dir("dist/wasmJs/productionExecutable")
     systemProperty("blok.webDistDir", distDir.get().asFile.absolutePath)
+    systemProperty("blok.wasmDistDir", wasmDistDir.get().asFile.absolutePath)
+}
+
+tasks.register<JavaExec>("runMcpStdio") {
+    group = "application"
+    description = "Runs the Blok native MCP JSON-RPC 2.0 server over stdin/stdout."
+    mainClass.set("dev.blok.showcase.server.McpStdioMainKt")
+    val jvmCompilation = kotlin.jvm().compilations["main"]
+    classpath = files(
+        jvmCompilation.output.allOutputs,
+        jvmCompilation.runtimeDependencyFiles
+    )
+    standardInput = System.`in`
 }

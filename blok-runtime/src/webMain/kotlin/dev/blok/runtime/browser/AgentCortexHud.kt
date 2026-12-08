@@ -4,6 +4,7 @@ import dev.blok.chronicle.CausalProofNode
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.ChaosRequestDto
 import dev.blok.runtime.dom.DomAdapter
+import dev.blok.runtime.flight.FlightRecorder
 import kotlinx.browser.document
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLElement
@@ -14,7 +15,8 @@ import org.w3c.dom.HTMLSelectElement
  * Interactive built-in "Agent Cortex HUD" docked drawer inside the live browser UI.
  * Lets professional engineers inspect MVCC revisions, Time-Travel, trace backward
  * causal provenance ("Why?"), verify formal invariants + OKLCH contrast proofs,
- * and fire live in-browser 80-timeline speculative Chaos Proofs!
+ * monitor MVCC sync status, export Flight Recorder traces, and fire live in-browser
+ * speculative Chaos Proofs!
  */
 class AgentCortexHud<Store, I : Any, E : Any>(
     private val session: BlokSession<Store, I, E>,
@@ -26,6 +28,19 @@ class AgentCortexHud<Store, I : Any, E : Any>(
     private var isOpen: Boolean = false
     private var selectedExplainNodeId: String? = null
     private var lastChaosSummary: String? = null
+    private var lastFlightRecorderJson: String? = null
+    private var syncStatus: String = "Local"
+    private var pendingCommitCount: Int = 0
+    private var activeSessionId: String = "default"
+
+    fun updateSyncState(status: String, pendingCount: Int = 0, sessionId: String? = null) {
+        syncStatus = status
+        pendingCommitCount = pendingCount
+        if (!sessionId.isNullOrBlank()) {
+            activeSessionId = sessionId
+        }
+        if (isOpen) render()
+    }
 
     fun mount() {
         val aside = document.createElement("aside") as HTMLElement
@@ -75,9 +90,9 @@ class AgentCortexHud<Store, I : Any, E : Any>(
     fun render() {
         val container = body ?: return
         container.innerHTML = ""
-        val snap = session.snapshot(source = "browser-hud")
+        val snap = session.snapshot(source = "browser-hud", sessionId = activeSessionId)
 
-        // 1. Telemetry summary card
+        // 1. Telemetry summary card (with MVCC Sync badge & route/session indicator)
         val metaCard = card("Runtime Telemetry (Zero VDOM)")
         val badgeRow = document.createElement("div") as HTMLElement
         badgeRow.className = "blok-row"
@@ -85,7 +100,31 @@ class AgentCortexHud<Store, I : Any, E : Any>(
         badgeRow.appendChild(pill("${snap.totalBindingPatches} Surgical Patches", "accent"))
         badgeRow.appendChild(pill("${snap.rejectedTransactions} Guard Blocks", "warning"))
         badgeRow.appendChild(pill(if (snap.audit.passed) "A11y & OKLCH PASS" else "Audit Issues", if (snap.audit.passed) "success" else "danger"))
+
+        val syncTone = when (syncStatus) {
+            "Synced" -> "success"
+            "Pending" -> "warning"
+            else -> "neutral"
+        }
+        val syncText = if (syncStatus == "Pending" && pendingCommitCount > 0) {
+            "Sync: Pending ($pendingCommitCount)"
+        } else {
+            "Sync: $syncStatus"
+        }
+        val syncPill = pill(syncText, syncTone)
+        syncPill.id = "blok-cortex-sync-badge"
+        badgeRow.appendChild(syncPill)
         metaCard.appendChild(badgeRow)
+
+        val currentRoute = snap.cells
+            .firstOrNull { it.cellId.value == "router.route" || it.cellId.value.endsWith(".route") }
+            ?.valueRepr
+            ?: dom.currentPathname().ifBlank { "/" }
+        val routeSessionEl = document.createElement("p") as HTMLElement
+        routeSessionEl.id = "blok-cortex-route-session"
+        routeSessionEl.className = "blok-subtitle"
+        routeSessionEl.textContent = "Route: $currentRoute • Session: $activeSessionId"
+        metaCard.appendChild(routeSessionEl)
         container.appendChild(metaCard)
 
         // 2. Causal "Why?" Provenance Explorer
@@ -163,7 +202,32 @@ class AgentCortexHud<Store, I : Any, E : Any>(
         }
         container.appendChild(chaosCard)
 
-        // 4. Formal Invariants & OKLCH Contrast Proofs
+        // 4. Production Flight Recorder Export
+        val flightCard = card("Production Flight Recorder")
+        val exportBtn = document.createElement("button") as HTMLButtonElement
+        exportBtn.type = "button"
+        exportBtn.id = "blok-cortex-export-flight"
+        exportBtn.className = "blok-btn"
+        exportBtn.setAttribute("data-tone", "cortex")
+        exportBtn.textContent = "Export Flight Recorder"
+        exportBtn.addEventListener("click", {
+            lastFlightRecorderJson = FlightRecorder.exportJson(session)
+            render()
+        })
+        flightCard.appendChild(exportBtn)
+        lastFlightRecorderJson?.let { exported ->
+            val pre = document.createElement("pre") as HTMLElement
+            pre.id = "blok-cortex-flight-json"
+            pre.className = "blok-code-block"
+            pre.setAttribute("tabindex", "0")
+            val code = document.createElement("code") as HTMLElement
+            code.textContent = exported
+            pre.appendChild(code)
+            flightCard.appendChild(pre)
+        }
+        container.appendChild(flightCard)
+
+        // 5. Formal Invariants & OKLCH Contrast Proofs
         val proofCard = card("Formal Domain Invariants & Contrast Proofs")
         for (inv in snap.invariants) {
             val row = document.createElement("div") as HTMLElement
@@ -183,7 +247,7 @@ class AgentCortexHud<Store, I : Any, E : Any>(
         }
         container.appendChild(proofCard)
 
-        // 5. MVCC Revision Timeline & One-Click Time-Travel
+        // 6. MVCC Revision Timeline & One-Click Time-Travel
         val timelineCard = card("MVCC Chronicle Timeline (Click to Time-Travel)")
         val rev0Row = revRow(0L, "Initial Baseline", snap.revision == 0L)
         timelineCard.appendChild(rev0Row)
