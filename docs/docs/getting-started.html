@@ -97,10 +97,10 @@
           <div class="docs-prose__kicker">Foundations · Quickstart</div>
           <h1>Getting Started with Blok</h1>
           <p class="docs-prose__lead">
-            Build your first invariant-enforced Kotlin Multiplatform web application in six small steps:
-            define a <code>BlokStore</code>, publish a <code>BlokContract</code>, wire a pure reducer, project
-            with <code>:blok-primitives</code>, mount via <code>SurgicalDomMount</code>, and prove correctness
-            headlessly on the JVM.
+            Build your first contract-verified Blok application on the 90% stack (<code>:blok-core</code> +
+            <code>:blok-primitives</code> + <code>:blok-components</code>): separate your business rules into a
+            <code>BlokStore</code> and <code>BlokContract</code>, project explicit layout, mount via
+            <code>SurgicalDomMount</code>, and prove correctness headlessly on the JVM.
           </p>
         </header>
 
@@ -147,8 +147,11 @@
 
         <h2 id="module-dependencies">Module Architecture &amp; Dependencies</h2>
         <p>
-          Blok separates core state, safe styling primitives, composite components, optional HTML escape hatches,
-          and browser/server execution into focused multiplatform modules. Every module compiles for JVM, JS, and WasmJS.
+          90% of applications depend only on <code>:blok-core</code>, <code>:blok-primitives</code>,
+          <code>:blok-components</code>, and <code>:blok-runtime</code>—building custom themes and product components
+          from that foundation. Add <code>:blok-kotlinx-html</code> when you need a type-safe custom-HTML component
+          hatch, reserve <code>SemanticIsland</code> for emergency DOM/JS interop, and treat <code>:blok-markup</code>
+          as strictly optional. Every library module compiles for JVM, JS, and WasmJS.
         </p>
 
         <div class="table-wrap">

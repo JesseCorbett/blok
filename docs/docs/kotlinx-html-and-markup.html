@@ -95,24 +95,24 @@
     <main id="main-content" class="site-main">
       <article class="docs-prose">
         <header class="docs-prose__header">
-          <div class="docs-prose__kicker">UI &amp; Styling · Escape Hatches &amp; Option D</div>
-          <h1>kotlinx.html &amp; Declarative Markup</h1>
+          <div class="docs-prose__kicker">UI &amp; Styling · Type-Safe Escape Hatch &amp; Optional Markup</div>
+          <h1>kotlinx.html &amp; Optional Declarative Markup</h1>
           <p class="docs-prose__lead">
-            Reach for <code>:blok-kotlinx-html</code> when you need a narrow, slot-bound HTML escape hatch
-            with full <code>SurfaceContext</code> and <code>BlokContract</code> receipts—or opt into
-            experimental <code>:blok-markup</code> (Option D) for allowlisted HTML-like templates validated
-            directly against your contract.
+            90% of Blok UIs live on <code>:blok-primitives</code> and <code>:blok-components</code>. Reach for
+            <code>:blok-kotlinx-html</code> when you need to build your own custom HTML components inside a type-safe,
+            contract-verified environment (or drop to <a href="web-components-and-islands.html#semantic-islands"><code>SemanticIsland</code></a>
+            only as an emergency raw DOM/JS hatch). Keep experimental <code>:blok-markup</code> (Option D) strictly optional.
           </p>
         </header>
 
-        <h2 id="blok-kotlinx-html">Part 1: :blok-kotlinx-html Escape Hatch</h2>
+        <h2 id="blok-kotlinx-html">Part 1: :blok-kotlinx-html Type-Safe Component Hatch</h2>
         <p>
-          Most UI in Blok should be built with <code>:blok-primitives</code> and <code>:blok-components</code>,
-          which enforce safe CSS tokens, target sizes, and logical layout automatically. When you genuinely
-          need bespoke HTML structure (e.g. a custom <code>&lt;dl&gt;</code> grid, specialized semantic
-          markup, or fine-grained CSS utility integration), <code>:blok-kotlinx-html</code> bridges
-          <code>kotlinx.html</code> (<code>0.12.0</code>) cleanly into Blok without sacrificing reactive
-          O(1) DOM patching or contract auditing.
+          Most UI in Blok should be composed from <code>:blok-primitives</code>, <code>:blok-components</code>, and
+          custom <code>ThemeSpec</code> themes. When you need bespoke HTML structure for a custom component (e.g., a
+          specialized <code>&lt;dl&gt;</code> layout, custom table semantics, or bespoke markup) while staying inside
+          Blok's type-safe <code>BlokContract</code> and <code>SurfaceContext</code> guarantees,
+          <code>:blok-kotlinx-html</code> bridges <code>kotlinx.html</code> (<code>0.12.0</code>) directly into O(1)
+          surgical DOM patching and headless auditing.
         </p>
 
         <h3 id="rawhtml-architecture">rawHtml, RawHtmlBindingScope &amp; RawHtmlContext</h3>
