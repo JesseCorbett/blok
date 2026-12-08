@@ -2,6 +2,10 @@ package dev.blok.showcase
 
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.constSignal
+import dev.blok.spec.mountSubBlok
+import dev.blok.style.SpaceToken
+import dev.blok.style.StyleModifier
+import dev.blok.style.SurfaceElevation
 import dev.blok.style.ThemeMode
 import dev.blok.style.Tone
 import dev.blok.topology.AutocompleteToken
@@ -10,8 +14,10 @@ import dev.blok.topology.DocumentBuilder
 import dev.blok.topology.FlowScope
 import dev.blok.topology.H2
 import dev.blok.topology.H3
+import dev.blok.topology.KeyboardModel
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.SegmentedOption
+import dev.blok.topology.SemanticIslandManifest
 import dev.blok.topology.section
 
 /**
@@ -24,6 +30,7 @@ import dev.blok.topology.section
  *   to `FlowScope<H3>`, making skipped headings (`<h1>` -> `<h4>`) a Kotlin compile error.
  */
 internal fun DocumentBuilder<AegisIntent>.buildAegisTopology(store: AegisStore) {
+    val chronicle = store.chronicle
     buildHeader(store)
 
     // Single mandatory <main> landmark + <h1> + automatic skip-link.
@@ -32,15 +39,33 @@ internal fun DocumentBuilder<AegisIntent>.buildAegisTopology(store: AegisStore) 
         subtitle = constSignal("Every trigger below is governed directly by MVCC SimulatedGuard invariants — zero manual disabled= booleans, zero Virtual DOM, 100% WCAG OKLCH contrast verified."),
     ) {
         buildTelemetrySection(store)
-        buildQuorumSection(store)
-        buildWorkstreamMatrixSection(store)
+
+        showWhen(
+            id = "route.quorum-view",
+            condition = chronicle.computed("ui.showQuorum") {
+                val route = store.router.route.value
+                route == AegisRoute.Overview || route == AegisRoute.Quorum
+            },
+        ) {
+            buildQuorumSection(store)
+        }
+
+        showWhen(
+            id = "route.workstreams-view",
+            condition = chronicle.computed("ui.showWorkstreams") {
+                val route = store.router.route.value
+                route == AegisRoute.Overview || route == AegisRoute.Workstreams
+            },
+        ) {
+            buildWorkstreamMatrixSection(store)
+        }
     }
 
     buildFooter()
     buildSpawnWorkstreamDialog(store)
 }
 
-/** Sticky top bar with framework status pills, OKLCH theme toggle, and native modal invoker. */
+/** Sticky top bar with framework status pills, route switcher, OKLCH theme toggle, and native modal invoker. */
 private fun DocumentBuilder<AegisIntent>.buildHeader(store: AegisStore) {
     val chronicle = store.chronicle
     header {
@@ -60,6 +85,18 @@ private fun DocumentBuilder<AegisIntent>.buildHeader(store: AegisStore) {
                         ReleaseEnvironment.Production -> Tone.Success
                     }
                 },
+            )
+            segmentedChoice(
+                id = "nav.routes",
+                groupLabel = "Mission Control Views",
+                selected = store.router.route,
+                options = listOf(
+                    SegmentedOption(AegisRoute.Overview, "Overview", "Navigate to Overview route"),
+                    SegmentedOption(AegisRoute.Workstreams, "Workstreams", "Navigate to Workstreams route"),
+                    SegmentedOption(AegisRoute.Quorum, "Quorum", "Navigate to Quorum route"),
+                ),
+                useViewTransition = true,
+                onSelect = { AegisIntent.NavigateTo(it) },
             )
         }
         row("header.controls", pushToEnd = true) {
@@ -89,13 +126,13 @@ private fun DocumentBuilder<AegisIntent>.buildHeader(store: AegisStore) {
     }
 }
 
-/** Section 1 (H2): Live cluster telemetry cards, native `<progress>` bar, and budget ceiling presets. */
+/** Section 1 (H2): Live cluster telemetry cards, native `<progress>` bar, budget presets, and SemanticIsland SVG chart. */
 private fun FlowScope<H2, AegisIntent>.buildTelemetrySection(store: AegisStore) {
     val chronicle = store.chronicle
     section(
         id = "sec.telemetry",
         heading = "Cluster Economics & Telemetry",
-        subtitle = "Fine-grained Chronicle cells & computed signals with surgical DOM bindings.",
+        subtitle = "Fine-grained Chronicle cells, StyleModifiers, and contract-verified SemanticIsland visualizations.",
     ) {
         splitGrid("grid.metrics") {
             metricReadout(
@@ -178,16 +215,37 @@ private fun FlowScope<H2, AegisIntent>.buildTelemetrySection(store: AegisStore) 
                 ) { AegisIntent.SetTokenBudgetCap(140_000) }
             }
         }
+
+        // Contract-verified SemanticIsland: renders an interactive SVG allocation breakdown in browser DOM
+        // and an accessible summary fallback in SSR / headless audits.
+        semanticIsland(
+            id = "island.token-allocation",
+            manifest = SemanticIslandManifest(
+                islandType = "token-allocation-chart",
+                role = "region",
+                accessibleName = constSignal("Cluster Token Allocation Breakdown"),
+                keyboardModel = KeyboardModel.InteractiveWidget,
+                minTargetPx = 36,
+                tone = constSignal(Tone.Accent),
+            ),
+            props = store.tokenChartProps,
+            summaryText = chronicle.computed("ui.chartSummary") {
+                "Allocated ${store.allocatedTokens.value} of ${store.maxTokenBudget.value} tokens across ${store.tasks.value.size} workstreams."
+            },
+            modifier = StyleModifier.Empty
+                .padding(SpaceToken.Md)
+                .elevation(SurfaceElevation.Surface1),
+        )
     }
 }
 
-/** Section 2 (H2): Safety quorum gate toggles and invariant-governed environment promotions. */
+/** Section 2 (H2): Safety quorum gate toggles, async audit effect pipeline, environment promotions, and Policy Sub-Blok. */
 private fun FlowScope<H2, AegisIntent>.buildQuorumSection(store: AegisStore) {
     val chronicle = store.chronicle
     section(
         id = "sec.quorum",
         heading = "Safety Quorum & Release Promotion",
-        subtitle = "Toggle gates or finish synthesizing agents and watch SimulatedGuard unlock Production promotion automatically.",
+        subtitle = "Toggle gates, run async EffectRuntime security scans, configure ClusterPolicySubBlok, and watch SimulatedGuard unlock Production.",
     ) {
         panel("panel.quorum") {
             row("row.gates") {
@@ -231,6 +289,29 @@ private fun FlowScope<H2, AegisIntent>.buildQuorumSection(store: AegisStore) {
                 ) { AegisIntent.ToggleSafetyGate(SafetyGate.CanarySlo) }
             }
 
+            // Deterministic post-commit EffectRuntime trigger (launchLatest("security-scan"))
+            row("row.async-scan") {
+                actionTrigger(
+                    id = "action.run-async-scan",
+                    label = chronicle.computed("ui.scanBtnLbl") {
+                        val active = store.activeScanId.value
+                        if (active != null) "Re-Run Async Security Scan (#$active active)" else "Run Async Security Scan"
+                    },
+                    accessibleName = chronicle.computed("ui.scanBtnAcc") {
+                        val active = store.activeScanId.value
+                        if (active != null) "Re-Run Async Security Scan (#$active active) pipeline" else "Run Async Security Scan pipeline"
+                    },
+                    tone = constSignal(Tone.Cortex),
+                ) { AegisIntent.StartAsyncSecurityScan }
+
+                text(
+                    id = "txt.async-scan-status",
+                    text = store.lastScanStatus,
+                    subtle = true,
+                    mono = true,
+                )
+            }
+
             // Promote to Production has NO manual `disabled` condition — [production.quorum] drives it directly.
             row("row.promotion") {
                 actionTrigger(
@@ -254,6 +335,16 @@ private fun FlowScope<H2, AegisIntent>.buildQuorumSection(store: AegisStore) {
                     tone = Tone.Danger,
                 ) { AegisIntent.EmergencyRollback }
             }
+        }
+
+        // Embedded Fractal Sub-Blok inheriting H3 from sec.quorum and lifting child intents into AegisIntent.ClusterPolicy
+        mountSubBlok(
+            chronicle = chronicle,
+            namespace = "policy",
+            childStore = store.clusterPolicy,
+            liftIntent = { childIntent: ClusterPolicyIntent -> AegisIntent.ClusterPolicy(childIntent) },
+        ) { policy ->
+            buildClusterPolicySubBlok(policy)
         }
     }
 }
@@ -458,12 +549,12 @@ private fun DocumentBuilder<AegisIntent>.buildFooter() {
         row("footer.row") {
             text(
                 id = "footer.credit",
-                literal = "Blok Experimental Kotlin Web Framework • MVCC Chronicle + SimulatedGuard + Phantom Topology + OKLCH Contrast Algebra",
+                literal = "Blok Experimental Kotlin Web Framework • MVCC Chronicle + SimulatedGuard + SubBlok + SemanticIsland + OKLCH",
                 subtle = true,
             )
             text(
                 id = "footer.protocol",
-                literal = "Agent Protocol: window.__BLOK_AGENT__ & /agent/snapshot",
+                literal = "Agent Protocol: window.__BLOK_AGENT__, /agent/snapshot & POST /mcp",
                 subtle = true,
                 mono = true,
             )

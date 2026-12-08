@@ -1,10 +1,12 @@
 package dev.blok.showcase
 
 import dev.blok.chronicle.Chronicle
+import dev.blok.routing.BlokRouter
+import dev.blok.spec.BlokStore
 import dev.blok.style.ThemeMode
 
 /**
- * Reactive MVCC state store for Aegis Mission Control.
+ * Reactive MVCC state store for Aegis Mission Control using [BlokStore] property delegation.
  *
  * Notice there is zero component-local state (`useState`) anywhere in the UI:
  * every piece of state is a named, serializable [Cell] owned by [Chronicle].
@@ -13,55 +15,85 @@ import dev.blok.style.ThemeMode
  * 2. Track exact dependencies for [SimulatedGuard] dry-runs.
  * 3. Stamp every cell with the exact Intent & RevisionId that last mutated it.
  */
-class AegisStore(val chronicle: Chronicle) {
-    // --- Core cluster & release cells ---
-    val themeMode = chronicle.serializedCell("ui.themeMode", ThemeMode.Dark, "Theme Mode")
-    val maxTokenBudget = chronicle.serializedCell("cluster.budgetCap", 100_000, "Cluster Token Budget Cap")
-    val environment = chronicle.serializedCell("release.environment", ReleaseEnvironment.Staging, "Release Environment")
+class AegisStore(chronicle: Chronicle) : BlokStore(chronicle, namespace = "aegis") {
+    // --- Chronicle-native multi-route state ---
+    val router = BlokRouter(chronicle, AegisRoute.Overview, AegisRouteCodec)
 
-    // --- Release safety quorum gates ---
-    val securityAuditPassed = chronicle.serializedCell("gate.securityAudit", true, "Security Static Analysis Gate")
-    val specFuzzerPassed = chronicle.serializedCell("gate.specFuzzer", false, "Formal Spec Fuzzer Gate")
-    val canarySloHealthy = chronicle.serializedCell("gate.canarySlo", false, "Canary Latency SLO Gate")
+    // --- Fractal Sub-Blok store ---
+    val clusterPolicy = ClusterPolicyStore(chronicle, namespace = "policy")
+
+    // --- Core cluster & release cells ---
+    val themeMode by serializedCell(ThemeMode.Dark, "Theme Mode")
+    val maxTokenBudget by serializedCell(100_000, "Cluster Token Budget Cap")
+    val environment by serializedCell(ReleaseEnvironment.Staging, "Release Environment")
+
+    // --- Release safety quorum gates & async audit scan state ---
+    val securityAuditPassed by serializedCell(true, "Security Static Analysis Gate")
+    val specFuzzerPassed by serializedCell(false, "Formal Spec Fuzzer Gate")
+    val canarySloHealthy by serializedCell(false, "Canary Latency SLO Gate")
+    val nextScanSeq by serializedCell(1, "Next Security Scan Sequence")
+    val activeScanId by serializedCell<Int?>(null, "Active Security Scan ID")
+    val lastScanStatus by serializedCell("Idle — ready for async pipeline audit", "Last Security Scan Status")
 
     // --- Agent fleet collection ---
-    val tasks = chronicle.serializedCell("fleet.tasks", initialWorkstreams(), "Agent Workstreams")
-    val nextTaskSeq = chronicle.serializedCell("fleet.nextSeq", 7, "Next Workstream Sequence")
+    val tasks by serializedCell(initialWorkstreams(), "Agent Workstreams")
+    val nextTaskSeq by serializedCell(7, "Next Workstream Sequence")
 
     // --- Search, filter, and sort state ---
-    val searchQuery = chronicle.serializedCell("filter.search", "", "Workstream Search Query")
-    val statusFilter = chronicle.serializedCell("filter.status", StatusFilter.All, "Workstream Status Filter")
-    val sortOrder = chronicle.serializedCell("filter.sort", WorkstreamSort.PriorityOrder, "Workstream Sort Order")
+    val searchQuery by serializedCell("", "Workstream Search Query")
+    val statusFilter by serializedCell(StatusFilter.All, "Workstream Status Filter")
+    val sortOrder by serializedCell(WorkstreamSort.PriorityOrder, "Workstream Sort Order")
 
     // --- "Spawn New Workstream" modal draft cells ---
-    val createDialogOpen = chronicle.serializedCell("modal.spawnOpen", false, "Spawn Workstream Modal Open")
-    val draftTitle = chronicle.serializedCell("draft.title", "", "Draft Workstream Title")
-    val draftModule = chronicle.serializedCell("draft.module", ":blok-core", "Draft Target Module")
-    val draftTokens = chronicle.serializedCell("draft.tokens", 16_000, "Draft Token Allocation")
-    val draftPriority = chronicle.serializedCell("draft.priority", Priority.High, "Draft Priority")
+    val createDialogOpen by serializedCell(false, "Spawn Workstream Modal Open")
+    val draftTitle by serializedCell("", "Draft Workstream Title")
+    val draftModule by serializedCell(":blok-core", "Draft Target Module")
+    val draftTokens by serializedCell(16_000, "Draft Token Allocation")
+    val draftPriority by serializedCell(Priority.High, "Draft Priority")
 
     // --- Memoized derived signals (Computed<T>) ---
     // Each Computed dynamically records which cells it reads and only re-evaluates
     // when one of those upstream cells actually changes.
 
-    val activeSynthesizingCount = chronicle.computed("metrics.synthesizingCount", "Active Synthesizing Agents") {
+    val activeSynthesizingCount by computed("Active Synthesizing Agents") {
         tasks.value.count { it.status == WorkstreamStatus.Synthesizing }
     }
 
-    val allocatedTokens = chronicle.computed("metrics.allocatedTokens", "Allocated Cluster Tokens") {
+    val allocatedTokens by computed("Allocated Cluster Tokens") {
         tasks.value.filter { it.consumesBudget }.sumOf { it.tokenCost }
     }
 
-    val remainingTokens = chronicle.computed("metrics.remainingTokens", "Remaining Cluster Tokens") {
+    val remainingTokens by computed("Remaining Cluster Tokens") {
         maxTokenBudget.value - allocatedTokens.value
     }
 
-    val inReleaseCount = chronicle.computed("metrics.inReleaseCount", "Workstreams Staged in Release") {
+    val inReleaseCount by computed("Workstreams Staged in Release") {
         tasks.value.count { it.status == WorkstreamStatus.InRelease }
     }
 
-    val passedGatesCount = chronicle.computed("metrics.passedGates", "Passed Safety Gates") {
+    val passedGatesCount by computed("Passed Safety Gates") {
         listOf(securityAuditPassed.value, specFuzzerPassed.value, canarySloHealthy.value).count { it }
+    }
+
+    /**
+     * Reactive props payload powering the `token-allocation-chart` [SemanticIsland].
+     */
+    val tokenChartProps by computed("Token Allocation Chart Props") {
+        TokenChartProps(
+            maxBudget = maxTokenBudget.value,
+            allocatedTokens = allocatedTokens.value,
+            selectedQuery = searchQuery.value,
+            bars = tasks.value.map { task ->
+                TokenChartBar(
+                    id = task.id,
+                    title = task.title,
+                    moduleName = task.moduleName,
+                    tokenCost = task.tokenCost,
+                    status = task.status,
+                    consumesBudget = task.consumesBudget,
+                )
+            },
+        )
     }
 
     /**
@@ -69,7 +101,7 @@ class AegisStore(val chronicle: Chronicle) {
      * emits a new ordered list, and the browser reconciles card positions atomically
      * with `Element.moveBefore()`.
      */
-    val visibleWorkstreams = chronicle.computed("fleet.visibleWorkstreams", "Filtered & Sorted Workstreams") {
+    val visibleWorkstreams by computed("Filtered & Sorted Workstreams") {
         val q = searchQuery.value.trim().lowercase()
         val filter = statusFilter.value
         val sort = sortOrder.value
@@ -93,7 +125,7 @@ class AegisStore(val chronicle: Chronicle) {
         }
     }
 
-    val draftTitleError = chronicle.computed("draft.titleError", "Draft Title Validation") {
+    val draftTitleError by computed("Draft Title Validation") {
         val trimmed = draftTitle.value.trim()
         if (trimmed.isNotEmpty() && trimmed.length < 4) {
             "Workstream title must be at least 4 characters."
@@ -105,7 +137,7 @@ class AegisStore(val chronicle: Chronicle) {
     /**
      * Live pre-flight status displayed inside the Spawn Workstream dialog before submission.
      */
-    val draftPreflightSummary = chronicle.computed("draft.preflightSummary", "Live Speculative Pre-Flight") {
+    val draftPreflightSummary by computed("Live Speculative Pre-Flight") {
         val title = draftTitle.value.trim()
         val cost = draftTokens.value
         val rem = remainingTokens.value

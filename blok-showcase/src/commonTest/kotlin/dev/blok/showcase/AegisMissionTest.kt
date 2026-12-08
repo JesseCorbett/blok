@@ -1,14 +1,30 @@
 package dev.blok.showcase
 
+import dev.blok.chronicle.TransactionOutcome
+import dev.blok.effects.AsyncChaosDriver
+import dev.blok.effects.EffectRuntime
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.ChaosRequestDto
 import dev.blok.runtime.DispatchRequestDto
 import dev.blok.runtime.SimulateRequestDto
+import dev.blok.runtime.flight.FlightRecorder
+import dev.blok.runtime.sync.IntentAuthority
+import dev.blok.spec.EvaluatedSemanticNode
 import dev.blok.spec.ScenarioRunner
 import dev.blok.spec.SemanticAuditor
+import dev.blok.topology.ActionTriggerNode
+import dev.blok.topology.ConditionalNode
+import dev.blok.topology.LayoutContainerNode
+import dev.blok.topology.SectionNode
+import dev.blok.topology.SemanticNode
+import dev.blok.topology.SubgridCardNode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class AegisMissionTest {
@@ -71,5 +87,278 @@ class AegisMissionTest {
         assertEquals(2000, report.totalStepsExecuted)
         assertTrue(report.acceptedIntents > 0)
         assertTrue(report.guardRejectedIntents > 0)
+        assertTrue(report.uniqueStatesVisited > 1)
+    }
+
+    @Test
+    fun blokStoreDelegatesAndAutoIntentCodecAndCatalogAreComplete() {
+        val session = BlokSession(AegisMissionBlok.definition)
+        assertEquals("aegis.themeMode", session.store.themeMode.id.value)
+        assertEquals("aegis.maxTokenBudget", session.store.maxTokenBudget.id.value)
+        assertEquals("policy.strictCanaryMode", session.store.clusterPolicy.strictCanaryMode.id.value)
+
+        val descriptorNames = AegisMissionBlok.definition.intentDescriptors.map { it.name }.toSet()
+        assertTrue("ToggleTheme" in descriptorNames)
+        assertTrue("NavigateTo" in descriptorNames)
+        assertTrue("StartAsyncSecurityScan" in descriptorNames)
+        assertTrue("CompleteAsyncSecurityScan" in descriptorNames)
+        assertTrue("ClusterPolicy" in descriptorNames)
+
+        val codec = AegisMissionBlok.intentCodec
+        val samples = listOf(
+            AegisIntent.ToggleTheme,
+            AegisIntent.NavigateTo(AegisRoute.Quorum),
+            AegisIntent.SetTokenBudgetCap(140_000),
+            AegisIntent.ToggleSafetyGate(SafetyGate.SpecFuzzer),
+            AegisIntent.PromoteEnvironment(ReleaseEnvironment.Canary),
+            AegisIntent.EmergencyRollback,
+            AegisIntent.StartAsyncSecurityScan,
+            AegisIntent.CompleteAsyncSecurityScan(1, true),
+            AegisIntent.ClusterPolicy(ClusterPolicyIntent.ToggleStrictCanary),
+            AegisIntent.SetSearchQuery("oklch"),
+        )
+        for (intent in samples) {
+            val name = codec.intentName(intent)
+            val payload = codec.encodePayload(intent)
+            assertEquals(intent, codec.decode(name, payload))
+        }
+        // AutoIntentCodec also decodes payloads that omit the "type" discriminator
+        assertEquals(AegisIntent.ToggleTheme, codec.decode("ToggleTheme", "{}"))
+        assertEquals(AegisIntent.StartAsyncSecurityScan, codec.decode("StartAsyncSecurityScan", ""))
+        assertEquals(
+            AegisIntent.NavigateTo(AegisRoute.Workstreams),
+            codec.decode("NavigateTo", """{"route":"Workstreams"}"""),
+        )
+    }
+
+    @Test
+    fun blokRouterSwitchesRoutesPassesAuditAndSyncsBrowserHistory() {
+        val session = BlokSession(AegisMissionBlok.definition)
+        assertEquals(AegisRoute.Overview, session.chronicle.readNow { session.store.router.route.value })
+        assertTrue(session.explain("action.promote-production").found)
+        assertTrue(session.explain("list.workstreams").found)
+
+        // Workstreams route hides Quorum and keeps Workstreams + Telemetry passing audit
+        assertTrue(session.dispatch(AegisIntent.NavigateTo(AegisRoute.Workstreams)).accepted)
+        assertEquals("/workstreams", session.chronicle.readNow { session.store.router.currentPath.value })
+        assertFalse(session.explain("action.promote-production").found)
+        assertTrue(session.explain("list.workstreams").found)
+        val wsAudit = SemanticAuditor.audit(session.root, session.chronicle, AegisMissionBlok.definition.theme)
+        assertTrue(wsAudit.passed, "Workstreams route audit failed: ${wsAudit.violations}")
+
+        // Quorum route hides Workstreams and keeps Quorum + Policy Sub-Blok passing audit
+        assertTrue(session.dispatch(AegisIntent.NavigateTo(AegisRoute.Quorum)).accepted)
+        assertEquals("/quorum", session.chronicle.readNow { session.store.router.currentPath.value })
+        assertTrue(session.explain("action.promote-production").found)
+        assertFalse(session.explain("list.workstreams").found)
+        val quorumAudit = SemanticAuditor.audit(session.root, session.chronicle, AegisMissionBlok.definition.theme)
+        assertTrue(quorumAudit.passed, "Quorum route audit failed: ${quorumAudit.violations}")
+
+        // Bidirectional browser history sync test
+        var browserPath = "/workstreams"
+        val pushed = mutableListOf<String>()
+        var popHandler: ((String) -> Unit)? = null
+        val dispose = session.store.router.bindBrowserHistory(
+            readPath = { browserPath },
+            pushPath = { newPath ->
+                browserPath = newPath
+                pushed.add(newPath)
+            },
+            onPopState = { cb -> popHandler = cb },
+            dispatchRouteIntent = { target -> session.dispatch(AegisIntent.NavigateTo(target)) },
+        )
+
+        assertEquals(AegisRoute.Workstreams, session.chronicle.readNow { session.store.router.route.value })
+        assertEquals(emptyList(), pushed)
+
+        assertTrue(session.dispatch(AegisIntent.NavigateTo(AegisRoute.Overview)).accepted)
+        assertEquals(listOf("/overview"), pushed)
+
+        popHandler?.invoke("/quorum")
+        assertEquals(AegisRoute.Quorum, session.chronicle.readNow { session.store.router.route.value })
+        assertEquals(listOf("/overview"), pushed)
+
+        dispose()
+    }
+
+    @Test
+    fun clusterPolicySubBlokInheritsHeadingLevelAndLiftsIntentsAndGuards() {
+        val session = BlokSession(AegisMissionBlok.definition)
+        val evalTree = SemanticAuditor.evaluateTree(session.root, session.chronicle, AegisMissionBlok.definition.theme.targetDensity)
+
+        val policyCardEval = findEvaluatedNode(evalTree, "policy.card")
+        assertNotNull(policyCardEval)
+        assertEquals(3, policyCardEval.headingRank, "Embedded SubBlok card inside H2 section must inherit H3")
+
+        val strictBtnNode = findSemanticNode(session.root.main.children, "policy.toggle-strict-canary")
+        assertIs<ActionTriggerNode<*>>(strictBtnNode)
+        assertEquals(
+            AegisIntent.ClusterPolicy(ClusterPolicyIntent.ToggleStrictCanary),
+            strictBtnNode.produceIntent(),
+        )
+
+        // Promote to Canary (securityAuditPassed=true, specFuzzerPassed=false).
+        // Strict Canary toggle must now be auto-blocked by SimulatedGuard [policy.strict-canary].
+        assertTrue(session.dispatch(AegisIntent.PromoteEnvironment(ReleaseEnvironment.Canary)).accepted)
+        val strictExplainBlocked = session.explain("policy.toggle-strict-canary")
+        assertTrue(strictExplainBlocked.found)
+        assertTrue(strictExplainBlocked.disabled)
+        assertTrue(strictExplainBlocked.guardReason?.contains("policy.strict-canary") == true)
+
+        // Passing SpecFuzzer unlocks Strict Canary policy toggle
+        assertTrue(session.dispatch(AegisIntent.ToggleSafetyGate(SafetyGate.SpecFuzzer)).accepted)
+        val strictExplainUnlocked = session.explain("policy.toggle-strict-canary")
+        assertFalse(strictExplainUnlocked.disabled)
+        assertTrue(session.dispatch(AegisIntent.ClusterPolicy(ClusterPolicyIntent.ToggleStrictCanary)).accepted)
+        assertTrue(session.chronicle.readNow { session.store.clusterPolicy.strictCanaryMode.value })
+    }
+
+    @Test
+    fun tokenAllocationChartIslandMeetsSemanticAuditorContractAndUpdatesReactively() {
+        val session = BlokSession(AegisMissionBlok.definition)
+        val tree = SemanticAuditor.evaluateTree(session.root, session.chronicle, AegisMissionBlok.definition.theme.targetDensity)
+
+        val islandNode = findEvaluatedNode(tree, "island.token-allocation")
+        assertNotNull(islandNode)
+        assertEquals("SemanticIsland:token-allocation-chart", islandNode.kind)
+        assertEquals("region", islandNode.role)
+        assertEquals("InteractiveWidget", islandNode.keyboardModel)
+        assertEquals(36, islandNode.minTargetPx)
+        assertTrue(islandNode.valueText?.contains("78000 of 100000") == true)
+
+        assertTrue(session.dispatch(AegisIntent.SetTokenBudgetCap(140_000)).accepted)
+        val props = session.chronicle.readNow { session.store.tokenChartProps.value }
+        assertEquals(140_000, props.maxBudget)
+        assertEquals(78_000, props.allocatedTokens)
+        assertEquals(6, props.bars.size)
+    }
+
+    @Test
+    fun asyncSecurityScanEffectRuntimeAndAsyncChaosDriverVerifySafety() {
+        // 1. EffectRuntime executes post-commit RunSecurityAuditScan and re-enters Chronicle
+        val session1 = BlokSession(AegisMissionBlok.definition)
+        assertTrue(session1.dispatch(AegisIntent.ToggleSafetyGate(SafetyGate.SecurityAudit)).accepted)
+        assertFalse(session1.chronicle.readNow { session1.store.securityAuditPassed.value })
+
+        val runtime = EffectRuntime.forInstance(
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            instance = session1.instance,
+            handler = createAegisEffectHandler(scanDurationMs = 0L),
+        )
+        assertIs<TransactionOutcome.Committed>(
+            runtime.dispatch(session1.instance, AegisIntent.StartAsyncSecurityScan),
+        )
+        assertTrue(session1.chronicle.readNow { session1.store.securityAuditPassed.value })
+        assertEquals<Int?>(null, session1.chronicle.readNow { session1.store.activeScanId.value })
+        assertTrue(session1.chronicle.readNow { session1.store.lastScanStatus.value }.contains("PASSED"))
+
+        // 2. AsyncChaosDriver captures pending async scan effects, tests superseding & Canary invariant rejection
+        val session2 = BlokSession(AegisMissionBlok.definition)
+        val driver = AsyncChaosDriver(session2.instance)
+        assertIs<TransactionOutcome.Committed>(
+            driver.dispatch(AegisIntent.PromoteEnvironment(ReleaseEnvironment.Canary)),
+        )
+        assertIs<TransactionOutcome.Committed>(
+            driver.dispatch(AegisIntent.StartAsyncSecurityScan),
+        )
+        assertIs<TransactionOutcome.Committed>(
+            driver.dispatch(AegisIntent.StartAsyncSecurityScan),
+        )
+
+        val scanEffects = driver.pending().filter { it.effect is AegisEffect.RunSecurityAuditScan }
+        assertEquals(2, scanEffects.size)
+
+        // Completing scan #1 out-of-order is safely ignored because scan #2 superseded activeScanId
+        driver.completeAt(driver.pending().indexOfFirst { it.effect == AegisEffect.RunSecurityAuditScan(1) }) { eff ->
+            val scan = eff as? AegisEffect.RunSecurityAuditScan ?: return@completeAt null
+            AegisIntent.CompleteAsyncSecurityScan(scan.scanId, passed = false)
+        }
+        assertTrue(session2.chronicle.readNow { session2.store.securityAuditPassed.value })
+
+        // Fuzz remaining pending effects with failures/cancellations — canary.gate must hold at every step
+        val chaosReport = driver.fuzz(
+            seed = 0xAE615L,
+            maxSteps = 32,
+            resolveSuccess = { eff ->
+                when (eff) {
+                    is AegisEffect.RunSecurityAuditScan -> AegisIntent.CompleteAsyncSecurityScan(eff.scanId, passed = false)
+                    is AegisEffect.AuditTelemetryEvent -> null
+                }
+            },
+            resolveFailure = { eff, _ ->
+                when (eff) {
+                    is AegisEffect.RunSecurityAuditScan -> AegisIntent.CompleteAsyncSecurityScan(eff.scanId, passed = false)
+                    is AegisEffect.AuditTelemetryEvent -> null
+                }
+            },
+        )
+        assertTrue(chaosReport.passed, "AsyncChaosDriver failed: ${chaosReport.failureReason}")
+        assertTrue(session2.chronicle.readNow { session2.store.securityAuditPassed.value })
+    }
+
+    @Test
+    fun flightRecorderReplaysAegisSessionDeterministically() {
+        val session = BlokSession(AegisMissionBlok.definition)
+        assertTrue(session.dispatch(AegisIntent.NavigateTo(AegisRoute.Quorum)).accepted)
+        assertTrue(session.dispatch(AegisIntent.ClusterPolicy(ClusterPolicyIntent.SetMaxParallelVerify(3))).accepted)
+        assertTrue(session.dispatch(AegisIntent.ToggleSafetyGate(SafetyGate.SpecFuzzer)).accepted)
+        assertTrue(session.dispatch(AegisIntent.ToggleSafetyGate(SafetyGate.CanarySlo)).accepted)
+        assertTrue(session.dispatch(AegisIntent.CompleteVerification("ws-oklch")).accepted)
+        assertTrue(session.dispatch(AegisIntent.CompleteVerification("ws-subgrid")).accepted)
+        assertTrue(session.dispatch(AegisIntent.PromoteEnvironment(ReleaseEnvironment.Production)).accepted)
+        assertTrue(session.dispatch(AegisIntent.NavigateTo(AegisRoute.Overview)).accepted)
+
+        val traceJson = FlightRecorder.exportJson(session)
+        val scenario = FlightRecorder.toScenario<AegisStore, AegisIntent>(
+            traceJson = traceJson,
+            intentCodec = AegisMissionBlok.intentCodec,
+            name = "Aegis Production Promotion Flight Replay",
+        )
+
+        val replayResult = ScenarioRunner.runScenario(AegisMissionBlok.definition, scenario)
+        assertTrue(replayResult.passed, "Flight replay failed: ${replayResult.failureReason}")
+        assertEquals(9, replayResult.stepsExecuted)
+    }
+
+    @Test
+    fun coalescePolicyAndIntentAuthorityClassificationWorkAsDesigned() {
+        val session = BlokSession(AegisMissionBlok.definition)
+        assertTrue(session.dispatch(AegisIntent.SetSearchQuery("o")).accepted)
+        assertTrue(session.dispatch(AegisIntent.SetSearchQuery("ok")).accepted)
+        assertTrue(session.dispatch(AegisIntent.SetSearchQuery("oklch")).accepted)
+
+        assertEquals(1, session.chronicle.historySize(), "Rapid SetSearchQuery calls within 400ms must coalesce")
+        assertEquals("oklch", session.chronicle.readNow { session.store.searchQuery.value })
+
+        assertEquals(IntentAuthority.Local, aegisIntentAuthority(AegisIntent.ToggleTheme))
+        assertEquals(IntentAuthority.Local, aegisIntentAuthority(AegisIntent.NavigateTo(AegisRoute.Workstreams)))
+        assertEquals(IntentAuthority.Local, aegisIntentAuthority(AegisIntent.SetSearchQuery("mvcc")))
+        assertEquals(IntentAuthority.Authoritative, aegisIntentAuthority(AegisIntent.PromoteEnvironment(ReleaseEnvironment.Production)))
+        assertEquals(IntentAuthority.Authoritative, aegisIntentAuthority(AegisIntent.StartAsyncSecurityScan))
+        assertEquals(IntentAuthority.Authoritative, aegisIntentAuthority(AegisIntent.ClusterPolicy(ClusterPolicyIntent.ToggleStrictCanary)))
+    }
+
+    private fun findEvaluatedNode(node: EvaluatedSemanticNode, targetId: String): EvaluatedSemanticNode? {
+        if (node.id == targetId) return node
+        for (child in node.children) {
+            val hit = findEvaluatedNode(child, targetId)
+            if (hit != null) return hit
+        }
+        return null
+    }
+
+    private fun findSemanticNode(nodes: List<SemanticNode>, targetId: String): SemanticNode? {
+        for (node in nodes) {
+            if (node.id.value == targetId) return node
+            val nested = when (node) {
+                is SectionNode -> findSemanticNode(node.children, targetId)
+                is LayoutContainerNode -> findSemanticNode(node.children, targetId)
+                is SubgridCardNode -> findSemanticNode(node.headerBadges + node.body + node.actions, targetId)
+                is ConditionalNode -> findSemanticNode(node.content, targetId)
+                else -> null
+            }
+            if (nested != null) return nested
+        }
+        return null
     }
 }

@@ -1,9 +1,10 @@
 package dev.blok.showcase
 
+import dev.blok.routing.RouteCodec
 import kotlinx.serialization.Serializable
 
 /**
- * Domain types, Intents, and Effects for Aegis Mission Control.
+ * Domain types, Routes, Intents, and Effects for Aegis Mission Control.
  *
  * In Blok, every legal state mutation is modeled as an explicit, serializable
  * [AegisIntent] variant rather than ad-hoc callbacks or local component state.
@@ -57,6 +58,34 @@ enum class WorkstreamSort {
 }
 
 /**
+ * Typed Chronicle-native routes for Aegis Mission Control.
+ */
+@Serializable
+enum class AegisRoute(val label: String, val path: String) {
+    Overview("Overview", "/overview"),
+    Workstreams("Workstreams", "/workstreams"),
+    Quorum("Quorum", "/quorum"),
+}
+
+/**
+ * Bidirectional URL codec mapping [AegisRoute] values to `/overview` (and `/`),
+ * `/workstreams`, and `/quorum`.
+ */
+object AegisRouteCodec : RouteCodec<AegisRoute> {
+    override fun encodePath(route: AegisRoute): String = route.path
+
+    override fun decodePath(path: String): AegisRoute {
+        val normalized = path.trim().lowercase().trimEnd('/')
+        return when (normalized) {
+            "/workstreams" -> AegisRoute.Workstreams
+            "/quorum" -> AegisRoute.Quorum
+            "", "/", "/overview", "/wasm" -> AegisRoute.Overview
+            else -> AegisRoute.Overview
+        }
+    }
+}
+
+/**
  * A single unit of engineering work owned by a coding agent.
  * Only workstreams in active or release-bound states consume cluster token budget.
  */
@@ -77,14 +106,53 @@ data class AgentWorkstream(
 }
 
 /**
+ * Props payload driving the contract-verified `token-allocation-chart` [SemanticIsland].
+ */
+@Serializable
+data class TokenChartBar(
+    val id: String,
+    val title: String,
+    val moduleName: String,
+    val tokenCost: Int,
+    val status: WorkstreamStatus,
+    val consumesBudget: Boolean,
+)
+
+@Serializable
+data class TokenChartProps(
+    val maxBudget: Int,
+    val allocatedTokens: Int,
+    val selectedQuery: String,
+    val bars: List<TokenChartBar>,
+)
+
+/**
+ * Child intents owned by the embedded [ClusterPolicySubBlok] and lifted into [AegisIntent.ClusterPolicy].
+ */
+@Serializable
+sealed interface ClusterPolicyIntent {
+    @Serializable
+    data object ToggleStrictCanary : ClusterPolicyIntent
+
+    @Serializable
+    data class SetMaxParallelVerify(val limit: Int) : ClusterPolicyIntent
+
+    @Serializable
+    data class SetAutoRollbackThreshold(val pct: Int) : ClusterPolicyIntent
+}
+
+/**
  * Exhaustive catalog of every mutation Aegis Mission Control accepts.
  * Every [actionTrigger] and form control in the UI dispatches one of these values.
  */
 @Serializable
 sealed interface AegisIntent {
-    // Theme & cluster economics
+    // Theme, navigation & cluster economics
     @Serializable
     data object ToggleTheme : AegisIntent
+
+    @Serializable
+    data class NavigateTo(val route: AegisRoute) : AegisIntent
 
     @Serializable
     data class SetTokenBudgetCap(val cap: Int) : AegisIntent
@@ -98,6 +166,17 @@ sealed interface AegisIntent {
 
     @Serializable
     data object EmergencyRollback : AegisIntent
+
+    // Deterministic post-commit async security audit pipeline
+    @Serializable
+    data object StartAsyncSecurityScan : AegisIntent
+
+    @Serializable
+    data class CompleteAsyncSecurityScan(val scanId: Int, val passed: Boolean) : AegisIntent
+
+    // Lifted fractal Sub-Blok intents
+    @Serializable
+    data class ClusterPolicy(val action: ClusterPolicyIntent) : AegisIntent
 
     // Individual agent workstream lifecycle transitions
     @Serializable
@@ -152,4 +231,7 @@ sealed interface AegisIntent {
 sealed interface AegisEffect {
     @Serializable
     data class AuditTelemetryEvent(val summary: String) : AegisEffect
+
+    @Serializable
+    data class RunSecurityAuditScan(val scanId: Int) : AegisEffect
 }

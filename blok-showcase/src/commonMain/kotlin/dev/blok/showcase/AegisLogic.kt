@@ -1,101 +1,143 @@
 package dev.blok.showcase
 
 import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.CoalescePolicy
 import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.WriteScope
+import dev.blok.effects.EffectHandler
+import dev.blok.runtime.sync.IntentAuthority
+import dev.blok.spec.AutoIntentCatalogBuilder
+import dev.blok.spec.AutoIntentCodec
 import dev.blok.spec.IntentDescriptor
-import dev.blok.spec.JsonIntentCodec
 import dev.blok.style.ThemeMode
+import kotlinx.coroutines.delay
 
 /**
  * Business logic for Aegis Mission Control:
- * - JSON codec & symbolic intent catalog (for coding agents + ChaosExplorer fuzzing)
+ * - `SerialDescriptor`-driven [AutoIntentCodec] & complete [AutoIntentCatalogBuilder]
  * - Formal [DomainInvariant]s (which enforce MVCC atomicity AND drive UI button state via SimulatedGuard)
- * - Pure exhaustive state transition reducer
+ * - Pure exhaustive state transition reducer + deterministic post-commit [EffectHandler]
+ * - Full-stack [IntentAuthority] classifier & MVCC [CoalescePolicy]
  */
 
-/** Encodes/decodes [AegisIntent] to JSON for the HTTP/WS Agent Control Plane and revision logs. */
-internal val aegisIntentCodec = JsonIntentCodec(
-    serializer = AegisIntent.serializer(),
-    nameOf = { intent ->
-        when (intent) {
-            AegisIntent.ToggleTheme -> "ToggleTheme"
-            is AegisIntent.SetTokenBudgetCap -> "SetTokenBudgetCap"
-            is AegisIntent.ToggleSafetyGate -> "ToggleSafetyGate"
-            is AegisIntent.DispatchWorkstream -> "DispatchWorkstream"
-            is AegisIntent.CompleteVerification -> "CompleteVerification"
-            is AegisIntent.StageForRelease -> "StageForRelease"
-            is AegisIntent.DeallocateWorkstream -> "DeallocateWorkstream"
-            is AegisIntent.PromoteEnvironment -> "PromoteEnvironment"
-            AegisIntent.EmergencyRollback -> "EmergencyRollback"
-            is AegisIntent.SetSearchQuery -> "SetSearchQuery"
-            is AegisIntent.SetStatusFilter -> "SetStatusFilter"
-            is AegisIntent.SetSortOrder -> "SetSortOrder"
-            AegisIntent.OpenSpawnModal -> "OpenSpawnModal"
-            AegisIntent.CloseSpawnModal -> "CloseSpawnModal"
-            is AegisIntent.UpdateDraftTitle -> "UpdateDraftTitle"
-            is AegisIntent.UpdateDraftModule -> "UpdateDraftModule"
-            is AegisIntent.UpdateDraftTokens -> "UpdateDraftTokens"
-            is AegisIntent.UpdateDraftPriority -> "UpdateDraftPriority"
-            AegisIntent.SubmitNewWorkstream -> "SubmitNewWorkstream"
-        }
-    },
-)
+/** Zero-boilerplate [AutoIntentCodec] driven by `AegisIntent.serializer().descriptor`. */
+internal val aegisIntentCodec = AutoIntentCodec(AegisIntent.serializer())
 
 /**
- * Symbolic intent generators published in `/agent/snapshot` and sampled by `ChaosExplorer`
- * to fuzz 100+ MVCC timelines automatically during `./gradlew check`.
+ * Exhaustive, `SerialDescriptor`-verified symbolic intent catalog published in `/agent/snapshot`
+ * and sampled by `ChaosExplorer`. Every sealed variant of [AegisIntent] is either auto-synthesized,
+ * explicitly provided, or explicitly marked UI-only via `ignore`.
  */
-internal val aegisIntentDescriptors: List<IntentDescriptor<AegisStore, AegisIntent>> = listOf(
-    IntentDescriptor("ToggleTheme", "Switch between contrast-proven Dark and Light OKLCH themes") {
-        listOf(AegisIntent.ToggleTheme)
-    },
-    IntentDescriptor("SetTokenBudgetCap", "Adjust cluster token budget ceiling") {
-        listOf(
-            AegisIntent.SetTokenBudgetCap(60_000),
-            AegisIntent.SetTokenBudgetCap(100_000),
-            AegisIntent.SetTokenBudgetCap(140_000),
-        )
-    },
-    IntentDescriptor("ToggleSafetyGate", "Toggle a release safety quorum gate") {
-        SafetyGate.entries.map { AegisIntent.ToggleSafetyGate(it) }
-    },
-    IntentDescriptor("DispatchWorkstream", "Dispatch a queued workstream to an active coding agent") { store ->
-        store.tasks.value
-            .filter { it.status == WorkstreamStatus.Queued || it.status == WorkstreamStatus.RolledBack }
-            .map { AegisIntent.DispatchWorkstream(it.id) }
-    },
-    IntentDescriptor("CompleteVerification", "Mark a synthesizing workstream as formally verified") { store ->
-        store.tasks.value
-            .filter { it.status == WorkstreamStatus.Synthesizing }
-            .map { AegisIntent.CompleteVerification(it.id) }
-    },
-    IntentDescriptor("StageForRelease", "Include a verified workstream in the active release train") { store ->
-        store.tasks.value
-            .filter { it.status == WorkstreamStatus.Verified }
-            .map { AegisIntent.StageForRelease(it.id) }
-    },
-    IntentDescriptor("DeallocateWorkstream", "Deallocate tokens and return a workstream to RolledBack") { store ->
-        store.tasks.value
-            .filter { it.consumesBudget }
-            .map { AegisIntent.DeallocateWorkstream(it.id) }
-    },
-    IntentDescriptor("PromoteEnvironment", "Promote active release train to Canary or Production") {
-        listOf(
-            AegisIntent.PromoteEnvironment(ReleaseEnvironment.Canary),
-            AegisIntent.PromoteEnvironment(ReleaseEnvironment.Production),
-        )
-    },
-    IntentDescriptor("EmergencyRollback", "Roll release environment back to Staging") {
-        listOf(AegisIntent.EmergencyRollback)
-    },
-    IntentDescriptor("SetSortOrder", "Reorder workstream Subgrid cards via atomic moveBefore()") {
-        WorkstreamSort.entries.map { AegisIntent.SetSortOrder(it) }
-    },
-    IntentDescriptor("SetStatusFilter", "Filter visible agent workstreams by lifecycle stage") {
-        StatusFilter.entries.map { AegisIntent.SetStatusFilter(it) }
-    },
-)
+internal val aegisIntentDescriptors: List<IntentDescriptor<AegisStore, AegisIntent>> =
+    AutoIntentCatalogBuilder<AegisStore, AegisIntent>(AegisIntent.serializer())
+        .provide<AegisIntent.SetTokenBudgetCap>("Adjust cluster token budget ceiling") {
+            listOf(
+                AegisIntent.SetTokenBudgetCap(60_000),
+                AegisIntent.SetTokenBudgetCap(100_000),
+                AegisIntent.SetTokenBudgetCap(140_000),
+            )
+        }
+        .provide<AegisIntent.PromoteEnvironment>("Promote active release train to Canary or Production") {
+            listOf(
+                AegisIntent.PromoteEnvironment(ReleaseEnvironment.Canary),
+                AegisIntent.PromoteEnvironment(ReleaseEnvironment.Production),
+            )
+        }
+        .provide<AegisIntent.DispatchWorkstream>("Dispatch a queued workstream to an active coding agent") { store ->
+            store.tasks.value
+                .filter { it.status == WorkstreamStatus.Queued || it.status == WorkstreamStatus.RolledBack }
+                .map { AegisIntent.DispatchWorkstream(it.id) }
+        }
+        .provide<AegisIntent.CompleteVerification>("Mark a synthesizing workstream as formally verified") { store ->
+            store.tasks.value
+                .filter { it.status == WorkstreamStatus.Synthesizing }
+                .map { AegisIntent.CompleteVerification(it.id) }
+        }
+        .provide<AegisIntent.StageForRelease>("Include a verified workstream in the active release train") { store ->
+            store.tasks.value
+                .filter { it.status == WorkstreamStatus.Verified }
+                .map { AegisIntent.StageForRelease(it.id) }
+        }
+        .provide<AegisIntent.DeallocateWorkstream>("Deallocate tokens and return a workstream to RolledBack") { store ->
+            store.tasks.value
+                .filter { it.consumesBudget }
+                .map { AegisIntent.DeallocateWorkstream(it.id) }
+        }
+        .provide<AegisIntent.CompleteAsyncSecurityScan>("Complete an active async security audit scan") { store ->
+            val activeId = store.activeScanId.value
+            if (activeId != null) {
+                listOf(
+                    AegisIntent.CompleteAsyncSecurityScan(activeId, true),
+                    AegisIntent.CompleteAsyncSecurityScan(activeId, false),
+                )
+            } else {
+                emptyList()
+            }
+        }
+        .provide<AegisIntent.ClusterPolicy>("Adjust embedded ClusterPolicySubBlok governance policy") {
+            listOf(
+                AegisIntent.ClusterPolicy(ClusterPolicyIntent.ToggleStrictCanary),
+                AegisIntent.ClusterPolicy(ClusterPolicyIntent.SetMaxParallelVerify(1)),
+                AegisIntent.ClusterPolicy(ClusterPolicyIntent.SetMaxParallelVerify(2)),
+                AegisIntent.ClusterPolicy(ClusterPolicyIntent.SetMaxParallelVerify(3)),
+                AegisIntent.ClusterPolicy(ClusterPolicyIntent.SetAutoRollbackThreshold(75)),
+                AegisIntent.ClusterPolicy(ClusterPolicyIntent.SetAutoRollbackThreshold(85)),
+            )
+        }
+        .ignore<AegisIntent.SetSearchQuery>("High-frequency text search input")
+        .ignore<AegisIntent.OpenSpawnModal>("UI modal presentation state")
+        .ignore<AegisIntent.CloseSpawnModal>("UI modal presentation state")
+        .ignore<AegisIntent.UpdateDraftTitle>("UI modal draft text field")
+        .ignore<AegisIntent.UpdateDraftModule>("UI modal draft text field")
+        .ignore<AegisIntent.UpdateDraftTokens>("UI modal draft range slider")
+        .ignore<AegisIntent.UpdateDraftPriority>("UI modal draft priority selector")
+        .ignore<AegisIntent.SubmitNewWorkstream>("Requires non-empty modal draft title")
+        .buildAndVerifyComplete()
+
+/**
+ * Classifies whether an [AegisIntent] commits locally at 0ms ([IntentAuthority.Local])
+ * or requires authoritative server validation over `/agent/ws` ([IntentAuthority.Authoritative]).
+ */
+fun aegisIntentAuthority(intent: AegisIntent): IntentAuthority = when (intent) {
+    AegisIntent.ToggleTheme,
+    is AegisIntent.NavigateTo,
+    is AegisIntent.SetSearchQuery,
+    is AegisIntent.SetStatusFilter,
+    is AegisIntent.SetSortOrder,
+    AegisIntent.OpenSpawnModal,
+    AegisIntent.CloseSpawnModal,
+    is AegisIntent.UpdateDraftTitle,
+    is AegisIntent.UpdateDraftModule,
+    is AegisIntent.UpdateDraftTokens,
+    is AegisIntent.UpdateDraftPriority,
+    -> IntentAuthority.Local
+
+    is AegisIntent.SetTokenBudgetCap,
+    is AegisIntent.ToggleSafetyGate,
+    is AegisIntent.PromoteEnvironment,
+    AegisIntent.EmergencyRollback,
+    AegisIntent.StartAsyncSecurityScan,
+    is AegisIntent.CompleteAsyncSecurityScan,
+    is AegisIntent.ClusterPolicy,
+    is AegisIntent.DispatchWorkstream,
+    is AegisIntent.CompleteVerification,
+    is AegisIntent.StageForRelease,
+    is AegisIntent.DeallocateWorkstream,
+    AegisIntent.SubmitNewWorkstream,
+    -> IntentAuthority.Authoritative
+}
+
+/**
+ * Merges consecutive high-frequency search/draft updates into a single MVCC revision delta
+ * within a 400ms coalescing window while still firing surgical DOM bindings immediately.
+ */
+fun aegisCoalescePolicy(intent: AegisIntent): CoalescePolicy? = when (intent) {
+    is AegisIntent.SetSearchQuery -> CoalescePolicy(key = "aegis.searchQuery", windowMs = 400L)
+    is AegisIntent.UpdateDraftTitle -> CoalescePolicy(key = "aegis.draftTitle", windowMs = 400L)
+    is AegisIntent.UpdateDraftModule -> CoalescePolicy(key = "aegis.draftModule", windowMs = 400L)
+    is AegisIntent.UpdateDraftTokens -> CoalescePolicy(key = "aegis.draftTokens", windowMs = 400L)
+    else -> null
+}
 
 /**
  * Registers all formal domain invariants on [chronicle].
@@ -188,6 +230,23 @@ internal fun registerAegisInvariants(chronicle: Chronicle, store: AegisStore) {
             InvariantVerdict.Pass
         }
     }
+
+    // 6. Sub-Blok invariants + cross-cutting Strict Canary policy invariant.
+    registerClusterPolicyInvariants(chronicle, store.clusterPolicy)
+    chronicle.registerInvariant(
+        id = "policy.strict-canary",
+        description = "Strict Canary mode requires Spec Fuzzer gate when running in Canary or Production",
+    ) {
+        val env = store.environment.value
+        if (store.clusterPolicy.strictCanaryMode.value &&
+            (env == ReleaseEnvironment.Canary || env == ReleaseEnvironment.Production) &&
+            !store.specFuzzerPassed.value
+        ) {
+            InvariantVerdict.Fail("Strict Canary policy requires Spec Fuzzer gate to pass in $env.")
+        } else {
+            InvariantVerdict.Pass
+        }
+    }
 }
 
 /**
@@ -200,6 +259,12 @@ internal fun WriteScope.applyAegisTransition(store: AegisStore, intent: AegisInt
     when (intent) {
         AegisIntent.ToggleTheme -> store.themeMode.update {
             if (it == ThemeMode.Dark) ThemeMode.Light else ThemeMode.Dark
+        }
+
+        is AegisIntent.NavigateTo -> {
+            with(store.router) {
+                navigate(intent.route)
+            }
         }
 
         is AegisIntent.SetTokenBudgetCap -> store.maxTokenBudget.set(intent.cap)
@@ -245,6 +310,31 @@ internal fun WriteScope.applyAegisTransition(store: AegisStore, intent: AegisInt
             effects.add(AegisEffect.AuditTelemetryEvent("Emergency rollback to Staging"))
         }
 
+        AegisIntent.StartAsyncSecurityScan -> {
+            val scanId = store.nextScanSeq.value
+            store.nextScanSeq.set(scanId + 1)
+            store.activeScanId.set(scanId)
+            store.lastScanStatus.set("Scanning #$scanId (async pipeline running...)")
+            effects.add(AegisEffect.RunSecurityAuditScan(scanId))
+            effects.add(AegisEffect.AuditTelemetryEvent("Started async security scan #$scanId"))
+        }
+
+        is AegisIntent.CompleteAsyncSecurityScan -> {
+            if (store.activeScanId.value == intent.scanId) {
+                store.activeScanId.set(null)
+                store.securityAuditPassed.set(intent.passed)
+                store.lastScanStatus.set(
+                    if (intent.passed) "Scan #${intent.scanId} PASSED — Security Audit verified"
+                    else "Scan #${intent.scanId} FAILED — Security Audit blocked",
+                )
+                effects.add(AegisEffect.AuditTelemetryEvent("Completed async security scan #${intent.scanId}: passed=${intent.passed}"))
+            }
+        }
+
+        is AegisIntent.ClusterPolicy -> {
+            effects.addAll(applyClusterPolicyTransition(store.clusterPolicy, intent.action))
+        }
+
         is AegisIntent.SetSearchQuery -> store.searchQuery.set(intent.query)
         is AegisIntent.SetStatusFilter -> store.statusFilter.set(intent.filter)
         is AegisIntent.SetSortOrder -> store.sortOrder.set(intent.order)
@@ -277,4 +367,23 @@ internal fun WriteScope.applyAegisTransition(store: AegisStore, intent: AegisInt
         }
     }
     return effects
+}
+
+/**
+ * Deterministic post-commit [EffectHandler] executing async security audit scans with
+ * latest-wins cancellation under key `"security-scan"`.
+ */
+fun createAegisEffectHandler(
+    scanDurationMs: Long = 600L,
+    onTelemetry: (String) -> Unit = {},
+): EffectHandler<AegisEffect, AegisIntent> = EffectHandler { effect ->
+    when (effect) {
+        is AegisEffect.AuditTelemetryEvent -> onTelemetry(effect.summary)
+        is AegisEffect.RunSecurityAuditScan -> {
+            launchLatest("security-scan") {
+                delay(scanDurationMs)
+                dispatch(AegisIntent.CompleteAsyncSecurityScan(scanId = effect.scanId, passed = true))
+            }
+        }
+    }
 }

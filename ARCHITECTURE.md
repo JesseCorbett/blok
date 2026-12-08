@@ -1,32 +1,45 @@
 # `Blok` Architecture Deep Dive
 
-## 1. System Overview: One Co-Located Specification, Two Execution Twins
+## 1. System Overview: One Co-Located Specification, Full-Stack Parity (`jvm` + `js` + `wasmJs`)
 
-In `Blok`, a feature is authored once as a strongly typed `BlokDefinition<Store, Intent, Effect>` in `commonMain`. The exact same state cells, invariants, transitions, OKLCH palette, and phantom-typed semantic topology run simultaneously in:
-1. **The Live Browser (`jsMain`)** via a zero-VDOM surgical DOM applier (`SurgicalDomMount`) with built-in `AgentCortexHud` and `window.__BLOK_AGENT__`.
-2. **The Sub-Millisecond Headless Twin (`jvmMain` / `jsNode` / `wasmJsNode`)** powering embedded scenarios, `SemanticAuditor`, `ChaosExplorer`, and the Ktor Agent Control Plane fallback.
+In `Blok`, a feature is authored once as a strongly typed `BlokDefinition<Store, Intent, Effect>` in `commonMain`. The exact same `BlokStore` cells, dependency-indexed invariants, pure transitions, `EffectHandler`s, `BlokRouter`, `SubBlokSpec`s, OKLCH/APCA palette, and phantom-typed semantic topology run seamlessly across:
+1. **JVM Server Twin & SSR (`jvmMain`)**: Renders initial HTML5 + synthesized CSS via `HtmlRenderer`, hosts `/wasm` bundles, validates `Authoritative` MVCC commits over `/agent/ws`, serves Bearer-authenticated `/agent/*` and `POST /mcp`, and runs `McpStdioMain`.
+2. **Live Browsers (`jsMain` & `wasmJsMain`)**: Hydrates SSR DOM in-place (or cold-mounts on static shells like `/wasm`) via `SurgicalDomMount` (`DomAdapter`), `IslandRegistry`, `AgentCortexHud`, and `WindowAgentBridge` dual-mode MVCC sync.
+3. **Sub-Millisecond Headless Verifier (`jvmTest`, `jsNodeTest`, `wasmJsNodeTest`)**: Executes `ScenarioRunner`, `AutoIntentCatalogBuilder`, `SemanticAuditor`, `ChaosExplorer`, `AsyncChaosDriver`, and `FlightRecorder` replays.
 
 ```mermaid
 flowchart LR
-    Spec["BlokDefinition (commonMain)\nCells • Intents • Invariants • OKLCH • Phantom Topology"]
-    Chronicle["Chronicle MVCC Graph\nCell<T> • Computed<T> • DryRunOverlay • TimeTravel"]
-    Browser["Browser Runtime (jsMain)\nSurgicalDomMount • moveBefore() • ViewTransitions • <dialog> • [popover]"]
-    HUD["Agent Cortex HUD + window.__BLOK_AGENT__"]
-    Ktor["Ktor Agent Control Plane (jvmMain)\n/agent/snapshot • /agent/explain • /agent/simulate • /agent/ws"]
-    Chaos["Headless Verifier (JVM / Node / Wasm)\nSemanticAuditor • OKLCH Contrast • ChaosExplorer"]
+    Spec["BlokDefinition (commonMain)\nBlokStore • AutoIntentCodec • Invariants • OKLCH • Topology • BlokRouter • SubBlokSpec"]
+    Chronicle["Chronicle MVCC Graph\nCell<T> • Computed<T> • KeyedSignal<T> • DryRunOverlay • TimeTravel"]
+    Effects["EffectRuntime (commonMain)\nPost-Commit Coroutines • launchLatest(key)"]
+    SSR["HtmlRenderer (commonMain / JVM)\nHTML5 + @layer CSS + data-blok-node + #blok-snapshot"]
+    Browser["Browser Runtime (jsMain / wasmJsMain)\nSurgicalDomMount.hydrate() • moveBefore() • ViewTransitions • SemanticIsland"]
+    Bridge["WindowAgentBridge + AgentCortexHud\nDual-Mode IntentAuthority (Local / Authoritative) • FlightRecorder • RuntimeMode"]
+    Ktor["Ktor Server (jvmMain)\nSSR Routes • /wasm • /agent/ws (SyncEnvelope) • Bearer /agent/* • POST /mcp"]
+    MCP["McpServerCore (commonMain)\nHTTP POST /mcp & McpStdioMain (8 blok_* tools)"]
+    Verify["Headless Verifier (JVM / Node / Wasm)\nAutoIntentCatalogBuilder • SemanticAuditor • ChaosExplorer • AsyncChaosDriver"]
 
     Spec --> Chronicle
+    Chronicle --> Effects
+    Effects -->|Post-commit dispatch| Chronicle
+    Spec --> SSR
+    SSR -->|Initial HTML5 + Snapshot| Browser
     Chronicle --> Browser
-    Browser <--> HUD
-    HUD <-->|WebSocket /agent/ws| Ktor
-    Spec --> Chaos
+    Browser <--> Bridge
+    Bridge <-->|WS /agent/ws: SyncEnvelope & RPCs| Ktor
+    Ktor --> MCP
+    Spec --> Verify
+    Effects --> Verify
 ```
 
 ---
 
-## 2. `Chronicle` MVCC & `SimulatedGuard` (Zero Duplicated UI Disable Logic)
+## 2. `Chronicle` MVCC, `BlokStore`, & `SimulatedGuard`
 
-Every mutation happens exclusively via `Chronicle.transact(intentName, payloadJson) { ... }`. Before any mutation commits, `Chronicle` runs all registered `DomainInvariant`s against a tentative `OverlayWriteScope`. Any violation atomically discards the overlay with zero DOM patches.
+Every mutation happens exclusively via `Chronicle.transact(intentName, payloadJson, coalescePolicy) { ... }`:
+- **`BlokStore` Delegates**: Subclasses declare `by cell(...)`, `by serializedCell(...)`, and `by computed { ... }`, automatically deriving `"<namespace>.<propertyName>"` IDs and readable labels.
+- **Dependency-Indexed Invariants**: Each `DomainInvariant` tracks the exact `trackedCells` it inspects; commits skip invariants disjoint from the overlay's mutated cells while preserving atomic rollback with zero DOM patches on any failure.
+- **Transaction Coalescing & Bounded Retention**: `CoalescePolicy(key, windowMs)` collapses rapid draft/search commits into a single `RevisionEntry`, while `ChronicleConfig(maxHistoryEntries, checkpointInterval)` bounds memory and keeps periodic checkpoints for instant `timeTravel()`.
 
 `SimulatedGuard` turns that same invariant engine into live UI state without duplicating a single `disabled = ...` condition:
 
@@ -41,50 +54,52 @@ sequenceDiagram
     Guard->>Overlay: dryRun(produceIntent(), parentReadScope = Guard)
     Overlay->>Overlay: Read unmodified Cells via Guard's ReadScope (records exact deps!)
     Overlay->>Overlay: Write tentative mutations into throwaway HashMap
-    Overlay->>Inv: Evaluate all DomainInvariants against overlay
+    Overlay->>Inv: Evaluate intersecting DomainInvariants against overlay
     Inv-->>Overlay: Pass or List<InvariantViolation>
     Overlay-->>Guard: SimulationVerdict.Allowed(deltas) | Blocked(violations)
     Guard-->>UI: Patch aria-disabled + aria-description + causal proof handle
 ```
 
-Because `DryRunOverlay` delegates unmodified cell reads to `Guard`'s `ReadScope`, the `SimulatedGuard` `Computed` automatically subscribes to **the exact subset of `Cell`s inspected by the transition and invariants**—and never mutates real state or triggers reactive cycles.
+---
+
+## 3. Phantom-Typed Semantic Topology, `StyleModifier`, `SemanticIsland`, & `mountSubBlok`
+
+- **Compile-Time Heading Hierarchy**: `DocumentBuilder.main(...)` emits `<main>` + `<h1 tabindex="-1">` + skip-link and opens `FlowScope<H2, I>`. Nested `section(...)` calls step `H2` → `H3` → ... → `H6` at compile time.
+- **Accessible Controls & Native Overlays**: `TextFieldNode` enforces `<label for>`, `AutocompleteToken`, and above-input hints via `aria-describedby`; `ModalDialogNode` emits `<dialog closedby="any">` with `getBoundingClientRect()` light-dismiss fallback; `PopoverNode` emits `[popover="auto"]` + Invoker Commands; `KeyedListNode` reorders via atomic `Element.moveBefore()`.
+- **Closed `StyleModifier` Tokens**: Containers, `SubgridCardNode`, and `SemanticIslandNode` accept `StyleModifier` (`SpaceToken`, `SurfaceElevation`, `colSpan`, `TargetDensity`, `containerName`) compiled into `@layer blok.layout`—zero arbitrary CSS strings.
+- **Contract-Verified `SemanticIsland`s**: Custom SVG/canvas widgets declare `SemanticIslandManifest` (`islandType`, `role`, `accessibleName`, `KeyboardModel`, `minTargetPx`, `usedContrastPairs`) + reactive `summaryText`, mounted via `WebIslandRenderer` in `IslandRegistry`.
+- **Fractal Composition (`SubBlokSpec` + `mountSubBlok`)**: Embeds child stores and invariants while preserving the caller's compile-time `HeadingLevel` and lifting child `SimulatedGuard`s and intents into the parent intent type.
 
 ---
 
-## 3. Phantom-Typed Semantic Topology (Compile-Time Accessibility)
+## 4. Perceptual OKLCH Gamut Mapping, APCA `Lc`, & `@layer` CSS
 
-Traditional web frameworks let agents emit arbitrary `<div>` trees and skipped headings (`<h1>` → `<h4>`). `Blok` encodes document hierarchy directly in Kotlin's type system:
-
-- `DocumentBuilder.main(...)` emits the single `<main>` landmark + `<h1 tabindex="-1">` + skip-link and opens `FlowScope<H2, I>`.
-- `FlowScope<H2, I>.section(...)` emits `<h2>` and opens `FlowScope<H3, I>`.
-- `FlowScope<H3, I>.section(...)` emits `<h3>` and opens `FlowScope<H4, I>` (continuing through `H6`).
-- `ModalDialogNode` resets its interior to an independent dialog window context with `aria-labelledby`, `closedby="any"`, and a feature-detected `getBoundingClientRect()` backdrop light-dismiss fallback.
-- `TextFieldNode` enforces explicit `<label for>`, typed `AutocompleteToken`, and places hints *above* `<input>` linked via `aria-describedby`.
+`ThemeSpec.synthesize(...)` derives Dark and Light palettes in perceptual **OKLCH (`Oklch(l, c, h, alpha)`)**:
+- **CSS Color 4 Gamut Mapping**: `Oklch.toSrgb()` binary-searches chroma `c` toward `0` when linear RGB exceeds `[0.0, 1.0]`, preserving lightness `L` and hue `h`.
+- **WCAG 2.1 + APCA `Lc`**: `ensureContrast(against, minRatio)` guarantees `>= 4.5:1` for text and `>= 3.0:1` for `:focus-visible` outlines and borders; `apcaContrast(against)` computes signed W3 APCA `Lc` values on every `ContrastAuditEntry`.
+- **`TargetDensity` & `@layer` Stylesheet**: `CssSynthesizer` compiles tokens and `TargetDensity` (`Compact(28)`, `Standard(36)`, `Comfortable(44)`) into `@layer blok.reset, blok.tokens, blok.layout, blok.surfaces, blok.overlays, blok.cortex;` using CSS logical properties, Subgrid, `@container` queries, `100dvh`, `scrollbar-gutter: stable`, and `prefers-reduced-motion`.
 
 ---
 
-## 4. Perceptual OKLCH Token Algebra & Modern `@layer` CSS
+## 5. Post-Commit `EffectRuntime`, `BlokRouter`, & `AsyncChaosDriver`
 
-Instead of untyped hex codes or Tailwind class strings, `ThemeSpec.synthesize(...)` derives Dark and Light palettes in perceptual **OKLCH** space (`Oklch(l, c, h)`), converts to linear & gamma-encoded sRGB in pure Kotlin `commonMain`, and runs `ensureContrast(against, minRatio)` binary search on perceptual lightness `L` to mathematically guarantee:
-- Text / Surface pairs: **WCAG `>= 4.5:1`**
-- `:focus-visible` (`3px solid`, `3px` offset) & strong borders: **WCAG `>= 3.0:1`**
-
-`CssSynthesizer` compiles these tokens into `@layer blok.reset, blok.tokens, blok.layout, blok.surfaces, blok.overlays, blok.cortex;` using CSS Custom Properties (`--blok-*`), logical properties (`inline-size`, `block-size`, `padding-inline`, `margin-inline-start: auto`), `align-items: safe center`, `flex-wrap: balance`, CSS Subgrid, `@container` queries, `100dvh`, `scrollbar-gutter: stable`, `>= 24x24px` target sizing (`44px` on `pointer: coarse`), and `@media (prefers-reduced-motion: reduce)`.
+- **`EffectRuntime`**: Executes `EffectHandler` coroutines *only* after `Chronicle.transact` commits. `EffectContext.launchLatest(key)` cancels superseded coroutines under the same key, and `EffectContext.dispatch(intent)` enforces `ensureActive()` so cancelled work never commits stale intents.
+- **`BlokRouter<R>`**: Stores the active route inside an MVCC `Cell<R>` projected via `RouteCodec<R>` and syncs bidirectionally with browser History through `DomAdapter.bindBrowserHistory(...)`.
+- **`AsyncChaosDriver`**: Deterministic pure-`commonMain` harness capturing pending effects and `launchLatest` tasks so unit tests and seeded `fuzz(...)` can complete, fail, or cancel async work out of order while asserting all `DomainInvariant`s after every step.
 
 ---
 
-## 5. Autonomous Verification: `SemanticAuditor` + `ChaosExplorer`
+## 6. JVM SSR `HtmlRenderer`, Zero-VDOM `hydrate()`, & Dual-Mode MVCC Sync
 
-During `./gradlew check` (and live inside the browser Agent Cortex HUD), `ChaosExplorer` forks `N` independent MVCC timelines, executes thousands of valid `Intent` sequences from each `Blok`'s `IntentDescriptor` catalog, and proves at every reachable state:
-1. Rejected transactions mutate **zero** cells.
-2. Committed transactions satisfy **100%** of `DomainInvariant`s.
-3. `SemanticAuditor` reports **zero** violations across:
-   - `a11y.single-main`
-   - `a11y.heading-sequence`
-   - `a11y.accessible-names`
-   - `a11y.label-in-name` (WCAG 2.5.3)
-   - `a11y.disambiguated-actions` (WCAG 4.1.2)
-   - `visual.oklch-contrast` (both Dark and Light modes)
-   - `visual.target-size` (WCAG 2.5.8)
+- **`HtmlRenderer.renderDocument(...)`**: Renders complete HTML5 on the JVM (or any KMP target) with `<style id="blok-synthesized-css">`, semantic landmarks, `data-blok-node` / `data-blok-key` attributes, HTML-escaped content, and `<script id="blok-snapshot" type="application/json">`.
+- **`SurgicalDomMount.hydrate(...)`**: Preserves existing `[data-blok-root]` SSR DOM in place, binds reactive signals and event listeners directly to server-rendered nodes, and falls back to `mount(...)` when no SSR DOM is present (such as static `/wasm`).
+- **Dual-Mode MVCC Sync (`IntentAuthority`)**: `WindowAgentBridge.dispatchWithSync(...)` commits `IntentAuthority.Local` intents at 0ms on the client; `IntentAuthority.Authoritative` intents apply optimistically at 0ms, send `SyncEnvelope.ClientIntent` over `/agent/ws`, and converge via `SyncEnvelope.ServerCommit` broadcast across tabs or roll back via `SyncEnvelope.ServerRollback` + `timeTravel()`.
 
-If any violation is discovered, `ChaosExplorer` delta-debugs (`shrinkTrace`) the failing sequence down to a minimal counterexample trace.
+---
+
+## 7. Autonomous Verification, `FlightRecorder`, & Native MCP
+
+- **`AutoIntentCodec` & `AutoIntentCatalogBuilder`**: Uses `kotlinx.serialization` `SerialDescriptor` introspection for zero-boilerplate codecs and throws `IncompleteIntentCoverageException` if any sealed `Intent` variant lacks coverage.
+- **`SemanticAuditor` & `ChaosExplorer`**: Audits 8 structural/a11y/contrast/target rules (`a11y.single-main`, `a11y.heading-sequence`, `a11y.island-contract`, `a11y.accessible-names`, `a11y.label-in-name`, `a11y.disambiguated-actions`, `visual.oklch-contrast`, `visual.target-size` with optional live `measuredTargets`) across forked `ChaosExplorer` timelines, shrinking counterexamples via `shrinkTrace`.
+- **`RuntimeMode` & `FlightRecorder`**: `RuntimeMode.Production` hides the `Agent Cortex` header button and disables mutating `window.__BLOK_AGENT__` RPCs, while `FlightRecorder.exportJson(...)` -> `FlightRecorder.toScenario(...)` enables deterministic replay of captured production traces in `ScenarioRunner`.
+- **Native MCP (`McpServerCore`)**: Exposes `blok_snapshot`, `blok_explain_node`, `blok_simulate_intents`, `blok_dispatch`, `blok_time_travel`, `blok_run_chaos`, `blok_list_sessions`, and `blok_export_flight_recorder` over Bearer-authenticated `POST /mcp` and local `stdio` (`McpStdioMain`).

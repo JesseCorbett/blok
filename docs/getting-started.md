@@ -1,6 +1,6 @@
 # Getting Started with Blok
 
-This guide takes you from a fresh clone to running the **Aegis Mission Control** showcase, executing multi-target JVM/JS/Wasm proofs, and writing your first self-verifying `Blok` from scratch.
+This guide takes you from a fresh clone to running the **Aegis Mission Control** showcase (JS + SSR and Kotlin/WasmJS), executing multi-target JVM/JS/Wasm proofs, connecting over MCP, and writing your first self-verifying `Blok` from scratch.
 
 ---
 
@@ -12,21 +12,26 @@ This guide takes you from a fresh clone to running the **Aegis Mission Control**
 
 ---
 
-## 2. Run the Showcase & Multi-Target Proofs
+## 2. Run the Showcase, WasmJS Bundle, & Multi-Target Proofs
 
-Verify all three modules (`:blok-core`, `:blok-runtime`, `:blok-showcase`) across JVM, JS Node, and WasmJS Node, and build the production browser bundle:
+Verify all three modules (`:blok-core`, `:blok-runtime`, `:blok-showcase`) across JVM, JS Node, and WasmJS Node, and build both the Kotlin/JS and Kotlin/WasmJS production browser distributions:
 
 ```bash
-./gradlew check :blok-showcase:jsBrowserDistribution
+./gradlew check :blok-showcase:jsBrowserDistribution :blok-showcase:wasmJsBrowserDistribution
 ```
 
-Start the Ktor server hosting **Aegis Mission Control** and the live Agent Control Plane:
+Start the Ktor server hosting **Aegis Mission Control** (JVM SSR HTML + JS hydration, `/wasm`, WebSocket MVCC sync, Bearer-authenticated Agent Control Plane, and `POST /mcp`):
 
 ```bash
+# Optional: set an explicit token (otherwise a random token is printed in the startup banner)
+# For local-only unsecured testing, set BLOK_AGENT_AUTH=disabled
+export BLOK_AGENT_TOKEN="dev-local-token"
 ./gradlew :blok-showcase:runServer
 ```
 
-Open **`http://localhost:8080`** in your browser and click **Agent Cortex** in the header to inspect live MVCC revisions, Time-Travel, trace causal `"Why?"` graphs, and run an in-browser 60-timeline Chaos Proof.
+- Open **`http://127.0.0.1:8080`** for JVM SSR HTML + Kotlin/JS surgical hydration (or **`http://127.0.0.1:8080/wasm`** for the Kotlin/WasmJS runtime).
+- Click **`Agent Cortex`** in the header to inspect live MVCC revisions, MVCC sync status, Time-Travel, causal `"Why?"` graphs, export Flight Recorder traces, and run in-browser Chaos Proofs.
+- Or launch the local MCP `stdio` server directly: `./gradlew -q :blok-showcase:runMcpStdio`.
 
 ---
 
@@ -51,65 +56,67 @@ sealed interface QuotaIntent {
 }
 ```
 
-### Step 2 — Declare Fine-Grained `Cell`s and `Computed` Signals
+### Step 2 — Declare a `BlokStore` with Delegates
 
-Never hide state in closures or component hooks. Put every slice in a named `Cell<T>` owned by `Chronicle`:
+Subclass `BlokStore(chronicle, namespace)` and use `by serializedCell(...)` and `by computed { ... }` so stable IDs (`"quota.used"`) and readable labels are derived automatically:
 
 ```kotlin
 import dev.blok.chronicle.Chronicle
+import dev.blok.spec.BlokStore
 import dev.blok.style.ThemeMode
 
-class QuotaStore(val chronicle: Chronicle) {
-    val used = chronicle.serializedCell("quota.used", 0, label = "Allocated Units")
-    val limit = chronicle.serializedCell("quota.limit", 10, label = "Quota Limit")
-    val themeMode = chronicle.serializedCell("ui.themeMode", ThemeMode.Dark, label = "Theme Mode")
+class QuotaStore(chronicle: Chronicle) : BlokStore(chronicle, namespace = "quota") {
+    val used by serializedCell(0, label = "Allocated Units")
+    val limit by serializedCell(10, label = "Quota Limit")
+    val themeMode by serializedCell(ThemeMode.Dark, label = "Theme Mode")
 
-    val remaining = chronicle.computed("quota.remaining", label = "Remaining Units") {
+    val remaining by computed(label = "Remaining Units") {
         limit.value - used.value
+    }
+    val remainingLabel by computed {
+        "${remaining.value} / ${limit.value}"
     }
 }
 ```
 
-### Step 3 — Assemble `BlokDefinition` (Invariants, Reducer, Topology, Scenarios)
+### Step 3 — Assemble `BlokDefinition` (`AutoIntentCodec` + `AutoIntentCatalogBuilder`)
 
 Notice that the `"Allocate +4"` button below has **zero** `disabled = ...` code. The `quota.bounds` invariant simultaneously prevents invalid MVCC commits *and* automatically disables the button via `SimulatedGuard` once `used + 4 > limit`:
 
 ```kotlin
 import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.constSignal
+import dev.blok.spec.AutoIntentCatalogBuilder
+import dev.blok.spec.AutoIntentCodec
 import dev.blok.spec.BlokDefinition
 import dev.blok.spec.BlokScenario
-import dev.blok.spec.IntentDescriptor
-import dev.blok.spec.JsonIntentCodec
 import dev.blok.spec.ScenarioStep
+import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import dev.blok.style.Tone
 import dev.blok.topology.section
 
 object QuotaBlok {
-    val codec = JsonIntentCodec(
-        serializer = QuotaIntent.serializer(),
-        nameOf = {
-            when (it) {
-                is QuotaIntent.Allocate -> "Allocate"
-                is QuotaIntent.Release -> "Release"
-                QuotaIntent.ToggleTheme -> "ToggleTheme"
-            }
-        },
-    )
+    val codec = AutoIntentCodec(QuotaIntent.serializer())
+
+    val descriptors = AutoIntentCatalogBuilder<QuotaStore, QuotaIntent>(QuotaIntent.serializer())
+        .provide<QuotaIntent.Allocate>("Allocate quota units") { listOf(QuotaIntent.Allocate(4)) }
+        .provide<QuotaIntent.Release>("Release quota units") { listOf(QuotaIntent.Release(4)) }
+        // ToggleTheme is a `data object`, so AutoIntentCatalogBuilder synthesizes & verifies it automatically!
+        .buildAndVerifyComplete()
 
     val definition = BlokDefinition<QuotaStore, QuotaIntent, Unit>(
         id = "example.quota",
         description = "Minimal invariant-driven quota allocator",
-        theme = ThemeSpec.synthesize(name = "Quota Theme", brandHue = 240.0),
+        theme = ThemeSpec.synthesize(
+            name = "Quota Theme",
+            brandHue = 240.0,
+            targetDensity = TargetDensity.Standard,
+        ),
         intentCodec = codec,
         createStore = { QuotaStore(it) },
-        intentDescriptors = listOf(
-            IntentDescriptor("Allocate", "Allocate quota units") { listOf(QuotaIntent.Allocate(4)) },
-            IntentDescriptor("Release", "Release quota units") { listOf(QuotaIntent.Release(4)) },
-            IntentDescriptor("ToggleTheme", "Toggle Dark/Light theme") { listOf(QuotaIntent.ToggleTheme) },
-        ),
+        intentDescriptors = descriptors,
         registerInvariants = { chronicle, store ->
             chronicle.registerInvariant("quota.bounds", "Used units must stay in [0, limit]") {
                 when {
@@ -138,7 +145,7 @@ object QuotaBlok {
                     metricReadout(
                         id = "metric.remaining",
                         label = "Remaining Capacity",
-                        value = store.chronicle.computed("ui.rem") { "${store.remaining.value} / ${store.limit.value}" },
+                        value = store.remainingLabel,
                         tone = constSignal(Tone.Accent),
                     )
                     row("row.actions") {
@@ -171,9 +178,11 @@ object QuotaBlok {
 }
 ```
 
-### Step 4 — Verify Headlessly on JVM (Zero Browser Required)
+### Step 4 — Verify Headlessly (Scenarios, Chaos, & Flight Recorder Replay)
 
 ```kotlin
+import dev.blok.runtime.BlokSession
+import dev.blok.runtime.flight.FlightRecorder
 import dev.blok.spec.ChaosExplorer
 import dev.blok.spec.ScenarioRunner
 import kotlin.test.Test
@@ -181,17 +190,23 @@ import kotlin.test.assertTrue
 
 class QuotaBlokTest {
     @Test
-    fun verifyScenariosAndChaos() {
+    fun verifyScenariosChaosAndFlightReplay() {
         ScenarioRunner.runAll(QuotaBlok.definition).forEach {
             assertTrue(it.passed, it.failureReason)
         }
         val report = ChaosExplorer.explore(QuotaBlok.definition, timelines = 50, stepsPerTimeline = 20)
         assertTrue(report.passed, report.failure?.reason)
+
+        val session = BlokSession(QuotaBlok.definition)
+        session.dispatch(QuotaIntent.Allocate(4))
+        val traceJson = FlightRecorder.exportJson(session)
+        val replay = FlightRecorder.toScenario<QuotaStore, QuotaIntent>(traceJson, QuotaBlok.codec)
+        assertTrue(ScenarioRunner.runScenario(QuotaBlok.definition, replay).passed)
     }
 }
 ```
 
-### Step 5 — Mount in the Browser (`jsMain`)
+### Step 5 — Hydrate or Mount in the Browser (`jsMain` / `wasmJsMain`)
 
 ```kotlin
 import dev.blok.runtime.BlokSession
@@ -207,7 +222,8 @@ fun bootQuota() {
     val mount = SurgicalDomMount(session, host)
     val hud = AgentCortexHud(session, document.body ?: host)
 
-    mount.mount(onToggleCortex = { hud.toggle() })
+    // Hydrates JVM SSR DOM in-place if present, or falls back seamlessly to mount()
+    mount.hydrate(onToggleCortex = { hud.toggle() })
     hud.mount()
     WindowAgentBridge(session, hud).install()
 }
@@ -217,6 +233,6 @@ fun bootQuota() {
 
 ## Next Steps
 
-- Learn the six core ideas behind Blok in [Introduction to Concepts](concepts.md).
-- Explore working patterns in the [Cookbooks](cookbooks/invariant-driven-ui.md).
+- Learn the architectural pillars behind Blok in [Introduction to Concepts](concepts.md).
+- Explore working patterns in the [Cookbooks](README.md).
 - Inspect the modular **Aegis Mission Control** showcase in `blok-showcase/src/commonMain/kotlin/dev/blok/showcase/AegisMissionBlok.kt`.
