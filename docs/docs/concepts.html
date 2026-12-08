@@ -297,6 +297,7 @@
     id = "budget.non-negative",
     description = "Allocated tokens must stay within [0, maxTokenBudget]",
 ) {
+    // Reading .value here indexes allocatedTokens & maxTokenBudget as dependencies of this invariant
     val used = store.allocatedTokens.value
     val max = store.maxTokenBudget.value
     if (used in 0..max) {
@@ -306,12 +307,13 @@
     }
 }
 
+// Dispatches an atomic transaction; overlay rolls back cleanly if any intersecting invariant fails
 val outcome = chronicle.transact("AllocateBatch") {
     store.allocatedTokens.update { it + 50_000 }
 }
 when (outcome) {
-    is TransactionOutcome.Committed -&gt; println("Committed ${outcome.entry.revision}")
-    is TransactionOutcome.Rejected -&gt; println("Rolled back: ${outcome.violations}")
+    is TransactionOutcome.Committed -&gt; println("Committed ${outcome.entry.revision}") // Live DOM patched
+    is TransactionOutcome.Rejected -&gt; println("Rolled back: ${outcome.violations}") // Zero cells or DOM mutated
 }</code></pre>
         </div>
 
@@ -336,9 +338,10 @@ when (outcome) {
           </div>
           <pre><code class="language-kotlin">coalescePolicy = { intent -&gt;
     when (intent) {
+        // Bursts within 400ms fold into the top RevisionEntry while keeping live 60fps DOM patches
         is AppIntent.SetSearchQuery -&gt; CoalescePolicy(key = "search-query", windowMs = 400L)
         is AppIntent.SetThreshold -&gt; CoalescePolicy(key = "threshold-slider", windowMs = 250L)
-        else -&gt; null
+        else -&gt; null // Discrete actions always record distinct revisions
     }
 }</code></pre>
         </div>
@@ -386,12 +389,13 @@ sealed interface AppIntent {
     data class Rename(val title: String) : AppIntent // requires explicit provide or ignore
 }
 
-val codec = AutoIntentCodec(AppIntent.serializer())
+val codec = AutoIntentCodec(AppIntent.serializer()) // Reflects on SerialDescriptor: zero boilerplate when() tables
 val catalog = AutoIntentCatalogBuilder&lt;AppStore, AppIntent&gt;(AppIntent.serializer())
     .provide&lt;AppIntent.Rename&gt;("Rename active document") {
+        // Explicit sample generator required for unconstrained String payloads
         listOf(AppIntent.Rename("Release Candidate 1"))
     }
-    .buildAndVerifyComplete()</code></pre>
+    .buildAndVerifyComplete() // Throws IncompleteIntentCoverageException if any variant is missing!</code></pre>
         </div>
 
         <h2 id="oklch-apca">ThemeSpec, OKLCH Gamut Mapping &amp; APCA Lc Contrast</h2>

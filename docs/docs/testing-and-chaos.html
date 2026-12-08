@@ -171,6 +171,7 @@
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
           <pre><code class="language-kotlin">val instance = AegisMissionBlok.definition.instantiate()
+// Audits landmarks, headings, accessibility labels, OKLCH/APCA contrast &amp; BlokContract handle coverage
 val reports = SemanticAuditor.auditAllProjections(instance)
 reports.forEach { (projectionId, report) -&gt;
     assertTrue(report.passed, "Audit failed for ${projectionId.value}: ${report.violations}")
@@ -208,12 +209,13 @@ val browserReport = SemanticAuditor.audit(
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">val report = ChaosExplorer.explore(
+          <pre><code class="language-kotlin">// Forks 100 timelines and explores transitions guided by 64-bit state fingerprints
+val report = ChaosExplorer.explore(
     definition = AegisMissionBlok.definition,
     timelines = 100,
     stepsPerTimeline = 25,
-    seed = 0xB10C_A9E1L,
-    auditEveryNSteps = 4,
+    seed = 0xB10C_A9E1L, // Fixed seed makes CI fuzzing 100% reproducible
+    auditEveryNSteps = 4, // Periodically verifies full SemanticAuditor pass mid-timeline
 )
 assertTrue(report.passed, "Chaos failure: ${report.failure?.reason}")
 // Report also tracks uniqueStatesVisited, acceptedIntents, guardRejectedIntents, intentCoverage</code></pre>

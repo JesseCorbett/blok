@@ -214,6 +214,7 @@
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
           <pre><code class="language-kotlin">class ReleaseItemContract(item: ServiceRelease) : BlokContract() {
+    // Item-level contract instantiated for each entry rendered by keyed(...)
     val title = readout("item.title", constSignal(item.name))
     val promote = action("item.promote", enabled = constSignal(item.ready)) {
         ReleaseIntent.PromoteService(item.id)
@@ -221,6 +222,7 @@
 }
 
 class ReleaseContract(store: ReleaseStore) : BlokContract() {
+    // Text & numeric controls bind bi-directionally through typed handles
     val search = textField("release.search", store.query, description = "Filter services") {
         ReleaseIntent.SetQuery(it)
     }
@@ -233,6 +235,7 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
         options = Environment.entries.map { ChoiceHandleOption(it, it.label, it.name.lowercase()) },
     ) { ReleaseIntent.SelectEnv(it) }
 
+    // pending drives aria-busy + disabled while an async effect is running
     val approve = action(
         id = "release.approve",
         enabled = store.canApprove,
@@ -240,6 +243,7 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
         description = "Approve release promotion",
     ) { ReleaseIntent.Approve }
 
+    // OverlayHandle synchronizes native &lt;dialog&gt; or [popover="auto"] open state with Chronicle
     val confirmDialog = overlay(
         id = "release.confirm",
         isOpen = store.confirmOpen,
@@ -247,8 +251,10 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
         onClose = { ReleaseIntent.CloseConfirm },
     )
 
+    // Required readout with allowMultipleBindings = true
     val summary = readout("release.summary", store.summaryText, required = true)
 
+    // ListHandle links collection identity (keyOf) to a per-row itemContract
     val services = list(
         id = "release.services",
         items = store.visibleServices,
@@ -282,8 +288,9 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
     transition = { store, intent -&gt; applyReleaseTransition(store, intent) },
     titleSignal = { constSignal("Release Orchestrator") },
     themeModeSignal = { it.themeMode },
-    contractFactory = { store -&gt; ReleaseContract(store) },
+    contractFactory = { store -&gt; ReleaseContract(store) }, // Constructed once per BlokInstance
     defaultProjection = ProjectionId.Desktop,
+    // Multiple TopologyScope layouts sharing the exact same live Chronicle and contract
     projections = mapOf(
         ProjectionId.Desktop to { store -&gt; renderDesktop(store) },
         ProjectionId.Mobile to { store -&gt; renderMobile(store) },
@@ -357,6 +364,7 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
           <pre><code class="language-kotlin">@Test
 fun allProjectionsBindEveryRequiredContractHandleWithoutDuplicates() {
     val instance = definition.instantiate()
+    // Builds and audits Desktop, Mobile, and Markup headlessly against A11y + contract rules
     val reports = SemanticAuditor.auditAllProjections(instance)
 
     assertEquals(
@@ -364,6 +372,7 @@ fun allProjectionsBindEveryRequiredContractHandleWithoutDuplicates() {
         reports.keys,
     )
     for ((projectionId, report) in reports) {
+        // Fails build immediately if any projection forgets a required handle or binds one twice
         assertTrue(
             report.passed,
             "Projection ${projectionId.value} failed audit: ${report.violations}",

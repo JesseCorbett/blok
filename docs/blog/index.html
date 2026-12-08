@@ -178,10 +178,12 @@
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">class QuotaStore(chronicle: Chronicle) : BlokStore(chronicle, "quota") {
+          <pre><code class="language-kotlin">// Each delegate creates a dependency-tracked Chronicle cell under namespace "quota"
+class QuotaStore(chronicle: Chronicle) : BlokStore(chronicle, "quota") {
     val gpuPct: Cell&lt;Int&gt; by cell(40)
     val cpuPct: Cell&lt;Int&gt; by cell(30)
     val memPct: Cell&lt;Int&gt; by cell(20)
+    // Automatically recomputes and notifies listeners only when gpuPct/cpuPct/memPct change
     val totalPct: Computed&lt;Int&gt; by computed { gpuPct.value + cpuPct.value + memPct.value }
 }
 
@@ -192,6 +194,7 @@ chronicle.registerInvariant(
 ) {
     val sum = store.gpuPct.value + store.cpuPct.value + store.memPct.value
     if (sum &gt; 100) {
+        // Rejects the entire MVCC overlay before any DOM patch runs
         InvariantVerdict.Fail("Allocation $sum% exceeds 100% cap.")
     } else {
         InvariantVerdict.Pass
@@ -363,17 +366,18 @@ check(auditByProjection.values.all { it.passed })</code></pre>
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">defineBlokElement(
+          <pre><code class="language-kotlin">// Package any BlokSession as a self-contained custom element with Open Shadow DOM
+defineBlokElement(
     tagName = "blok-quota-widget",
     sessionFactory = { BlokSession(quotaDefinition) },
     theme = DocsAppletTheme,
-    useShadowDom = true,
-    formAssociated = true,
+    useShadowDom = true,   // Isolates styles via adoptedStyleSheets inside open shadowRoot
+    formAssociated = true, // Enables native form submission + validation participation
     bindInternals = { session -&gt;
         BlokElementInternalsConfig(
-            pendingOptimisticCount = session.store.pendingOps,
-            offline = session.store.isOffline,
-            formValueSignal = session.store.totalDisplay,
+            pendingOptimisticCount = session.store.pendingOps, // Toggles :state(optimistic-pending)
+            offline = session.store.isOffline,                 // Toggles :state(offline)
+            formValueSignal = session.store.totalDisplay,      // Updates internals.setFormValue(...)
         )
     },
 )</code></pre>
@@ -416,10 +420,12 @@ check(auditByProjection.values.all { it.passed })</code></pre>
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">blokMarkup(
+          <pre><code class="language-kotlin">// Experimental Option D compiles safe HTML-like directives directly against BlokContract
+blokMarkup(
     id = "quota.markup",
     contract = contract,
     template = """
+        &lt;!-- Surface tones propagate OKLCH context; &lt;script&gt;/on* fail fast --&gt;
         &lt;blok-surface tone="surface1" padding="md"&gt;
           &lt;blok-column gap="md"&gt;
             &lt;h2&gt;Cluster Allocation: {{quota.readout.total}}&lt;/h2&gt;

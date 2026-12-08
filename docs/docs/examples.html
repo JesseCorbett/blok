@@ -201,21 +201,24 @@ svg(id = "quota.stacked.svg", viewBox = "0 0 400 28", accessibleLabel = "Stacked
               <button type="button" class="code-copy-btn">Copy</button>
             </div>
             <pre><code class="language-kotlin">OklchIntent.AutoFixContrast -&gt; {
+    // Convert 0..100 slider cells back into 0.0..1.0 OKLCH coordinates
     val surf = Oklch(store.surfaceL.value / 100.0, store.surfaceC.value / 100.0, store.surfaceH.value.toDouble())
     val ink = Oklch(store.inkL.value / 100.0, store.inkC.value / 100.0, store.inkH.value.toDouble())
+    // Binary-search ink lightness L until WCAG contrast >= 7.0:1 (AAA) while keeping hue h
     val fixed = ink.ensureContrast(against = surf, minRatio = 7.0)
     store.inkL.set((fixed.l * 100.0).roundToInt().coerceIn(0, 100))
 }
 
+// Escape hatch with explicit slot bindings: live swatch style + CSS token readout
 rawHtml("oklch.swatch.and.css") {
     div {
         div {
-            bindAttr("style", store.swatchInlineStyle)
+            bindAttr("style", store.swatchInlineStyle) // Updates background/color inline CSS surgically
             strong { bindText(store.swatchHeadingText) }
             p { bindText(store.swatchBodyText) }
         }
         pre("blok-code-block") {
-            code { bindReadout(c.cssReadout) }
+            code { bindReadout(c.cssReadout) } // Records Bound&lt;ReadoutHandle&gt; receipt
         }
     }
 }</code></pre>
@@ -260,19 +263,22 @@ rawHtml("oklch.swatch.and.css") {
               <button type="button" class="code-copy-btn">Copy</button>
             </div>
             <pre><code class="language-kotlin">projections = mapOf(
+    // Projection 1: Desktop layout via :blok-primitives &amp; :blok-components
     ProjectionId.Desktop to { store -&gt;
         val c = contract as SwapperContract
         statStrip(id = "swap.desktop.stats", items = listOf(/* ... */))
         textInput("swap.desktop.inp.title", c.taskTitle, label = "Task Title")
         button("swap.desktop.btn.complete", c.completeTask, "Complete Task (+1)", variant = ButtonVariant.Primary)
     },
+    // Projection 2: Thumb-friendly Mobile layout sharing the exact same SwapperContract
     ProjectionId.Mobile to { store -&gt;
         val c = contract as SwapperContract
         containerBox(id = "swap.mobile.box", maxInlineSize = Rem(28.0), center = true,
-            modifier = StyleModifier.Empty.density(TargetDensity.Comfortable)) {
+            modifier = StyleModifier.Empty.density(TargetDensity.Comfortable)) { // Enforces 44px touch targets
             bottomActionBar(id = "swap.mobile.bottombar", actions = listOf(c.completeTask to "Complete (+1)"))
         }
     },
+    // Projection 3: Experimental Option D declarative markup compiled against SwapperContract
     ProjectionId.Markup to { _ -&gt;
         blokMarkup(id = "swap.markup.view", contract = contract as SwapperContract, template = """
             &lt;blok-surface tone="elevated" padding="md"&gt;
@@ -415,6 +421,7 @@ val scenario = FlightRecorder.toScenario&lt;AsyncEffectsStore, AsyncDemoIntent&g
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
           <pre><code class="language-kotlin">class ReleaseContract(store: ReleaseStore) : BlokContract() {
+    // Shared open/close overlay handle driving native &lt;dialog&gt; open attribute and Backdrop/Esc dismissal
     val confirmModal: OverlayHandle&lt;ReleaseIntent&gt; = overlay(
         id = "overlay.confirm-promote",
         isOpen = store.confirmOpen,
@@ -426,6 +433,9 @@ val scenario = FlightRecorder.toScenario&lt;AsyncEffectsStore, AsyncDemoIntent&g
     val openConfirm: ActionHandle&lt;ReleaseIntent&gt; = action("act.open-confirm") {
         ReleaseIntent.SetConfirmOpen(true)
     }
+    val closeConfirm: ActionHandle&lt;ReleaseIntent&gt; = action("act.close-confirm") {
+        ReleaseIntent.SetConfirmOpen(false)
+    }
     val confirmPromote: ActionHandle&lt;ReleaseIntent&gt; = action("act.confirm-promote") {
         ReleaseIntent.PromoteProduction
     }
@@ -434,6 +444,7 @@ val scenario = FlightRecorder.toScenario&lt;AsyncEffectsStore, AsyncDemoIntent&g
 // Inside TopologyScope:
 button("btn.open-confirm", c.openConfirm, "Promote to Production", variant = ButtonVariant.Primary)
 
+// Renders &lt;dialog closedby="any"&gt; in SurfaceLayer.Modal (top layer, no manual z-index)
 dialog(id = "dlg.confirm-promote", handle = c.confirmModal, title = "Confirm Production Rollout") {
     column("dlg.body", gap = Space.Md) {
         text("dlg.warn", "This will promote revision #${store.revision} to 100% traffic.", tone = TextTone.Secondary)
@@ -458,6 +469,7 @@ dialog(id = "dlg.confirm-promote", handle = c.confirmModal, title = "Confirm Pro
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
           <pre><code class="language-kotlin">column("table.section", gap = Space.Md) {
+    // Search input + toolbar actions share one responsive landmark row
     commandBar(
         id = "table.search",
         searchHandle = c.searchQuery,
@@ -466,6 +478,7 @@ dialog(id = "dlg.confirm-promote", handle = c.confirmModal, title = "Confirm Pro
         actions = listOf(c.refreshTable to "Refresh"),
     )
 
+    // Keyed row list (&gt;3 columns wraps safely in overflow-inline: auto scrollBox)
     dataTable(
         id = "table.deployments",
         caption = "Active Cluster Deployments",
@@ -476,7 +489,7 @@ dialog(id = "dlg.confirm-promote", handle = c.confirmModal, title = "Confirm Pro
             DataColumn("replicas", "Replicas") { "${it.replicas}x" },
             DataColumn("status", "Status") { it.status.name },
         ),
-        keyOf = { it.id },
+        keyOf = { it.id }, // Stable key reconciles row DOM nodes in O(1) via moveBefore()
         emptyText = "No deployments match the current filter.",
     )
 }</code></pre>
@@ -493,18 +506,21 @@ dialog(id = "dlg.confirm-promote", handle = c.confirmModal, title = "Confirm Pro
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">containerBox(id = "page.shell", containerName = "workspace", maxInlineSize = Rem(72.0), center = true, padding = Space.Lg) {
+          <pre><code class="language-kotlin">// Centered workspace container enables @container queries at 72rem max inline size
+containerBox(id = "page.shell", containerName = "workspace", maxInlineSize = Rem(72.0), center = true, padding = Space.Lg) {
     grid(
         id = "page.split",
+        // Two bounded responsive tracks: master list >= 16rem (1fr), detail pane >= 22rem (2fr)
         columns = listOf(MinMax(Rem(16.0), Fr(1.0)), MinMax(Rem(22.0), Fr(2.0))),
         gap = Space.Lg,
     ) {
         surface("pane.master", tone = SurfaceTone.Surface1, padding = Space.Md, tag = "aside", ariaLabel = "Services list") {
             column("pane.master.list", gap = Space.Xs) {
-                // Navigation buttons dispatch router intents: with(store.router) { navigate(ServiceRoute.Detail(id)) }
+                // Choice triggers router intents: with(store.router) { navigate(ServiceRoute.Detail(id)) }
                 choiceGroup("nav.services", c.selectedServiceChoice, label = "Services", layout = FlexDirection.Column)
             }
         }
+        // Distinct Elevated/Surface2 tone ensures contrast &amp; visual hierarchy in the detail pane
         surface("pane.detail", tone = SurfaceTone.Surface2, padding = Space.Lg, tag = "section", ariaLabel = "Service details") {
             column("pane.detail.col", gap = Space.Md) {
                 heading("detail.title", level = 2, text = store.selectedServiceTitle)

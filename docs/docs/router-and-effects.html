@@ -135,6 +135,7 @@ enum class AegisRoute(val label: String, val path: String) {
     Quorum("Quorum", "/quorum"),
 }
 
+// Codec maps typed Route enum values bidirectionally to URL paths
 object AegisRouteCodec : RouteCodec&lt;AegisRoute&gt; {
     override fun encodePath(route: AegisRoute): String = route.path
 
@@ -148,6 +149,7 @@ object AegisRouteCodec : RouteCodec&lt;AegisRoute&gt; {
 }
 
 class AegisStore(chronicle: Chronicle) : BlokStore(chronicle, namespace = "aegis") {
+    // Stores the current route in an MVCC Cell so guards &amp; time-travel include navigation
     val router = BlokRouter(chronicle, AegisRoute.Overview, AegisRouteCodec)
 }</code></pre>
         </div>
@@ -169,11 +171,13 @@ class AegisStore(chronicle: Chronicle) : BlokStore(chronicle, namespace = "aegis
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">val unbindHistory = session.store.router.bindBrowserHistory(
+          <pre><code class="language-kotlin">// Connects commonMain BlokRouter to platform History without importing DOM types into commonMain
+val unbindHistory = session.store.router.bindBrowserHistory(
     readPath = { dom.currentPathname() },
     pushPath = { path -&gt; dom.historyPushState(path) },
     onPopState = { cb -&gt; dom.onPopState(cb) },
     dispatchRouteIntent = { target -&gt;
+        // Skip duplicate dispatches if Chronicle already holds the target route
         if (session.chronicle.readNow { session.store.router.route.value } != target) {
             session.dispatch(AegisIntent.NavigateTo(target))
         }
@@ -227,14 +231,17 @@ val effectRuntime = EffectRuntime.forInstance(
 ) { effect -&gt;
     when (effect) {
         is AsyncDemoEffect.RunOperation -&gt; {
+            // Cancels any previous in-flight "async-demo-op" coroutine before starting the replacement
             launchLatest("async-demo-op") {
                 delay(effect.delayMs.toLong())
+                // Checks ensureActive() so superseded jobs can never dispatch stale results
                 dispatch(AsyncDemoIntent.OperationCompleted(effect.runId, effect.kind.label))
             }
         }
     }
 }
 
+// Fires ONLY after Chronicle.transact commits (never on dryRun or invariant rollback)
 val unsubEffects = session.instance.onEffectsCommitted { effects -&gt;
     effectRuntime.enqueue(effects)
 }</code></pre>

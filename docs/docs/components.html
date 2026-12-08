@@ -386,6 +386,7 @@
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
           <pre><code class="language-kotlin">column(id = "ops.root", gap = Space.Md) {
+    // Reactive warning banner subscribing to store.gateSummary
     alertBanner(
         id = "ops.alert",
         title = "Canary Gate Active",
@@ -393,6 +394,7 @@
         tone = BadgeTone.Warning,
     )
 
+    // Scannable summary KPI bar aligned on CSS Grid
     statStrip(
         id = "ops.stats",
         items = listOf(
@@ -402,6 +404,7 @@
         ),
     )
 
+    // Binds search TextFieldHandle + toolbar ActionHandles with safe flex wrapping
     commandBar(
         id = "ops.cmd",
         searchHandle = contract.searchQuery,
@@ -413,6 +416,7 @@
         ),
     )
 
+    // Composes surface, heading, statusBadge, progressBar, and primary/secondary button handles
     workstreamCard(
         id = "ops.ws",
         title = "Rollout Pipeline",
@@ -426,6 +430,7 @@
         secondaryLabel = "Rollback",
     )
 
+    // Wrapped in scrollBox (overflow-inline: auto) + KeyedListNode row reconciliation
     dataTable(
         id = "ops.table",
         caption = "Active Services",
@@ -439,6 +444,7 @@
         ),
     )
 
+    // Renders native &lt;details&gt;/&lt;summary&gt; panels via disclosure()
     accordionGroup(
         id = "ops.faq",
         items = listOf(

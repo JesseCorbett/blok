@@ -229,14 +229,15 @@ mount.hydrate(onToggleCortex = { hud.toggle() }, runtimeMode = RuntimeMode.Devel
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">fun aegisIntentAuthority(intent: AegisIntent): IntentAuthority = when (intent) {
+          <pre><code class="language-kotlin">// Pure classifier splits ephemeral UI state (0ms local) from shared domain mutations (WS synced)
+fun aegisIntentAuthority(intent: AegisIntent): IntentAuthority = when (intent) {
     is AegisIntent.ToggleTheme,
     is AegisIntent.SetSearchQuery,
     is AegisIntent.SetStatusFilter,
     is AegisIntent.SetSortOrder,
     is AegisIntent.NavigateTo,
-    is AegisIntent.SetCreateDialogOpen -&gt; IntentAuthority.Local
-    else -&gt; IntentAuthority.Authoritative
+    is AegisIntent.SetCreateDialogOpen -&gt; IntentAuthority.Local // Commits client-side at 0ms
+    else -&gt; IntentAuthority.Authoritative // Applies optimistically, then reconciles with jvmTwin
 }
 
 val bridge = WindowAgentBridge(
@@ -244,9 +245,9 @@ val bridge = WindowAgentBridge(
     hud = hud,
     dom = dom,
     authorityClassifier = ::aegisIntentAuthority,
-    runtimeMode = RuntimeMode.Development,
+    runtimeMode = RuntimeMode.Development, // Set Production to strip mutating bridge RPCs
 )
-bridge.install()</code></pre>
+bridge.install() // Exposes window.__BLOK_AGENT__ and opens /agent/ws MVCC sync</code></pre>
         </div>
 
         <h2 id="runtime-mode"><code>RuntimeMode.Production</code> Lockdown</h2>

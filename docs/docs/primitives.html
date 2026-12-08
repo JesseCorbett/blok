@@ -359,7 +359,9 @@
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">containerBox(id = "deck.bounds", containerName = "deck", maxInlineSize = Rem(64.0), center = true) {
+          <pre><code class="language-kotlin">// containerBox enables @container (inline-size) queries and centers content cleanly without margin-left/right hacks
+containerBox(id = "deck.bounds", containerName = "deck", maxInlineSize = Rem(64.0), center = true) {
+    // surface() emits a new ambient SurfaceContext and CSS token vars for nested primitives
     surface(id = "deck.panel", tone = SurfaceTone.Surface1, padding = Space.Lg) {
         column(id = "deck.stack", gap = Space.Md) {
             row(id = "deck.toolbar", justify = FlexJustify.Between, align = FlexAlign.Center) {
@@ -367,12 +369,14 @@
                 spacer(id = "deck.sp", size = Space.Sm)
             }
             divider(id = "deck.hr")
+            // Responsive CSS Grid that auto-fits 18rem+ cards with min-inline-size: 0
             grid(id = "deck.cards", columns = RepeatAutoFit(Rem(18.0)), gap = Space.Md) {
                 surface(id = "card.a", tone = SurfaceTone.Surface2) {
                     subgrid(id = "card.a.sub") {
                         text(id = "card.a.txt", content = "Aligned subgrid body")
                     }
                 }
+                // scrollBox uses overflow-block: auto + overscroll-behavior: contain (never overflow: hidden!)
                 scrollBox(id = "card.log", maxBlockSize = Rem(14.0), axis = ScrollAxis.Block) {
                     text(id = "card.log.txt", content = logStreamSignal, emphasis = TextEmphasis.Code)
                 }
@@ -443,7 +447,8 @@
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">img(
+          <pre><code class="language-kotlin">// Responsive block &lt;img&gt;; AltText enforces an explicit description or AltText.Decorative
+img(
     id = "arch.diagram",
     src = "assets/chronicle-dag.png",
     alt = AltText.Description("Chronicle MVCC checkpoint and delta graph"),
@@ -451,6 +456,7 @@
     aspectRatio = "16 / 9",
 )
 
+// Typed commonMain SVG created via createElementNS on the browser and rendered inline by SSR
 svg(
     id = "quota.sparkline",
     viewBox = "0 0 120 32",
@@ -462,6 +468,7 @@ svg(
     rect(x = "0", y = "8", height = "16", rx = "8", fill = "var(--blok-tone-accent-border)") {
         attr("width", widthSignal) // Signal&lt;String?&gt; patches SVG attribute in O(1)!
     }
+    // Reactive SVG text node updating alongside the progress bar without recreating DOM elements
     svgText(x = "60", y = "20", text = labelSignal, textAnchor = "middle", fill = "var(--blok-ink-primary)")
 }</code></pre>
         </div>
@@ -544,24 +551,29 @@ svg(
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
           <pre><code class="language-kotlin">column(id = "controls.demo", gap = Space.Md) {
+    // Each control binds a typed handle, records Bound&lt;H&gt;, and wires WCAG-compliant labels
     textInput(id = "ctrl.query", handle = c.searchQuery, label = "Filter Services", inputType = "search")
     rangeInput(id = "ctrl.threshold", handle = c.rollbackThreshold, label = "Rollback Limit", valueSuffix = "%")
     choiceGroup(id = "ctrl.route", handle = c.navRoute, label = "Active View", layout = FlexDirection.Row)
 
     row(id = "ctrl.buttons", gap = Space.Sm) {
-        button(id = "ctrl.approve", handle = c.approve, label = "Approve Release", variant = ButtonVariant.Primary)
+        // guarded = true attaches a reactive SimulatedGuard backed by Chronicle.dryRun
+        button(id = "ctrl.approve", handle = c.approve, label = "Approve Release", variant = ButtonVariant.Primary, guarded = true)
         button(id = "ctrl.cancel", handle = c.reset, label = "Reset", variant = ButtonVariant.Danger)
     }
 
+    // Native &lt;details&gt;&lt;summary&gt; progressive disclosure with built-in keyboard handling
     disclosure(id = "ctrl.details", summary = "Invariant Diagnostics") {
         text(id = "ctrl.diag.text", content = store.diagnosticsSummary)
     }
 
+    // Native top-layer &lt;dialog closedby="any"&gt; synced to OverlayHandle.isOpen
     dialog(id = "ctrl.confirmModal", handle = c.confirmOverlay, title = "Confirm Canary Promotion") {
         text(id = "ctrl.modal.body", content = "Promote verified build to canary?")
         button(id = "ctrl.modal.go", handle = c.approve, label = "Confirm", variant = ButtonVariant.Primary)
     }
 
+    // Keyed list preserves DOM nodes by item key and scopes each row to its own itemContract
     keyed(id = "ctrl.items", handle = c.workstreams, emptyText = "All queues clear.") { item, itemContract -&gt;
         row(id = "item.${item.id}", justify = FlexJustify.Between) {
             text(id = "item.${item.id}.title", handle = itemContract.title)

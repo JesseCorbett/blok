@@ -157,11 +157,12 @@
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">val embedHtml = HtmlRenderer.renderEmbed(
+          <pre><code class="language-kotlin">// JVM SSR helper wraps the Blok app in an autonomous custom element with Declarative Shadow DOM
+val embedHtml = HtmlRenderer.renderEmbed(
     session = jvmTwin,
     tagName = "blok-embed",
     projectionId = ProjectionId.Desktop,
-    includeStyles = true,
+    includeStyles = true, // Inlines scoped @layer stylesheet inside &lt;template shadowrootmode="open"&gt;
 )</code></pre>
         </div>
         <p>
@@ -173,9 +174,11 @@
             <span class="code-block__lang">HTML</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-html">&lt;blok-embed data-blok-app="aegis.mission" data-blok-projection="desktop" data-blok-theme="dark"&gt;
+          <pre><code class="language-html">&lt;!-- Host page HTML parses Open Declarative Shadow DOM immediately before JS loads --&gt;
+&lt;blok-embed data-blok-app="aegis.mission" data-blok-projection="desktop" data-blok-theme="dark"&gt;
   &lt;template shadowrootmode="open"&gt;
     &lt;style&gt;/* @layer blok.reset, blok.tokens, ... scoped to :host */&lt;/style&gt;
+    &lt;!-- Standard Light DOM primitives render inside the single outer shadow boundary --&gt;
     &lt;div class="blok-shell" data-blok-root="aegis.mission" data-blok-theme="dark"&gt;...&lt;/div&gt;
   &lt;/template&gt;
 &lt;/blok-embed&gt;</code></pre>
@@ -196,17 +199,18 @@
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">defineBlokElement(
+          <pre><code class="language-kotlin">// Registers &lt;blok-embed&gt; extending HTMLElement, hydrating its open shadow root in place
+defineBlokElement(
     tagName = "blok-embed",
     sessionFactory = { BlokSession(QuotaBlok.definition) },
     theme = QuotaBlok.theme,
     useShadowDom = true,
-    formAssociated = true,
+    formAssociated = true, // Participates in surrounding native &lt;form&gt; submission via ElementInternals
     bindInternals = { session -&gt;
         BlokElementInternalsConfig(
-            pendingOptimisticCount = session.store.pendingCount,
-            offline = session.store.isOffline,
-            formValueSignal = session.store.serializedAllocation,
+            pendingOptimisticCount = session.store.pendingCount, // Drives :state(optimistic-pending)
+            offline = session.store.isOffline,                   // Drives :state(offline)
+            formValueSignal = session.store.serializedAllocation,// Updates internals.setFormValue(...)
         )
     },
 )</code></pre>

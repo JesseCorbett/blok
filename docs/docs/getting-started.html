@@ -238,10 +238,10 @@
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":blok-core"))
-            implementation(project(":blok-primitives"))
-            implementation(project(":blok-components"))
-            implementation(project(":blok-runtime"))
+            implementation(project(":blok-core"))        // Chronicle MVCC, BlokContract, Oklch/APCA, IR
+            implementation(project(":blok-primitives"))  // Safe-CSS Handle-First UI primitives
+            implementation(project(":blok-components"))  // Zero-privilege widgets built on primitives
+            implementation(project(":blok-runtime"))     // SurgicalDomMount, HtmlRenderer, MCP
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -272,15 +272,18 @@ import dev.blok.spec.BlokStore
 import dev.blok.style.ThemeMode
 
 class QuotaStore(chronicle: Chronicle) : BlokStore(chronicle, namespace = "quota") {
+    // Mutable MVCC cells backed by IDs "quota.themeMode", "quota.serviceName", etc.
     val themeMode: Cell&lt;ThemeMode&gt; by cell(ThemeMode.Dark)
     val serviceName: Cell&lt;String&gt; by cell("edge-gateway")
     val cpuCores: Cell&lt;Int&gt; by cell(4)
     val maxCores: Cell&lt;Int&gt; by cell(16)
 
+    // Lazy computed signals track only the Cells read during evaluation
     val utilizationPct: Computed&lt;Int&gt; by computed {
         ((cpuCores.value * 100.0) / maxCores.value.coerceAtLeast(1)).toInt()
     }
 
+    // Chained Computeds invalidate downstream DOM bindings in O(1)
     val summaryText: Computed&lt;String&gt; by computed {
         "${serviceName.value}: ${cpuCores.value}/${maxCores.value} cores (${utilizationPct.value}%)"
     }
@@ -327,6 +330,7 @@ sealed interface QuotaIntent {
 }
 
 class QuotaContract(store: QuotaStore) : BlokContract() {
+    // Required handles (default): SemanticAuditor fails if a projection forgets to bind them
     val serviceName: TextFieldHandle&lt;QuotaIntent&gt; = textField(
         id = "quota.serviceName",
         value = store.serviceName,
@@ -337,11 +341,12 @@ class QuotaContract(store: QuotaStore) : BlokContract() {
         id = "quota.cpuCores",
         value = store.cpuCores,
         min = 1,
-        max = 20,
+        max = 20, // Intentionally wider than maxCores (16) so invariant rollback can guard commits
         step = 1,
         description = "Allocated CPU cores",
     ) { cores -&gt; QuotaIntent.SetCpuCores(cores) }
 
+    // Reactive enabled signal automatically toggles disabled/aria-disabled on bound buttons
     val scaleUp: ActionHandle&lt;QuotaIntent&gt; = action(
         id = "quota.scaleUp",
         enabled = store.chronicle.computed("quota.canScaleUp") {
@@ -355,6 +360,7 @@ class QuotaContract(store: QuotaStore) : BlokContract() {
         description = "Reset CPU allocation to baseline",
     ) { QuotaIntent.Reset }
 
+    // ReadoutHandle allows multiple bindings across a single projection
     val summary: ReadoutHandle&lt;String&gt; = readout(
         id = "quota.summary",
         value = store.summaryText,
@@ -389,6 +395,7 @@ import dev.blok.style.ThemeSpec
 
 fun createQuotaDefinition(): BlokDefinition&lt;QuotaStore, QuotaIntent, Unit&gt; {
     val codec = AutoIntentCodec(QuotaIntent.serializer())
+    // Auto-generates descriptors for data objects (ScaleUp, Reset); throws if parameterized intents are omitted
     val descriptors = AutoIntentCatalogBuilder&lt;QuotaStore, QuotaIntent&gt;(QuotaIntent.serializer())
         .provide&lt;QuotaIntent.SetServiceName&gt;("Update service name") {
             listOf(QuotaIntent.SetServiceName("billing-api"))
@@ -401,11 +408,12 @@ fun createQuotaDefinition(): BlokDefinition&lt;QuotaStore, QuotaIntent, Unit&gt;
     return BlokDefinition(
         id = "example.quota",
         description = "Service CPU quota allocator with atomic MVCC rollback",
-        theme = ThemeSpec.synthesize(name = "Quota Precision", brandHue = 248.0),
+        theme = ThemeSpec.synthesize(name = "Quota Precision", brandHue = 248.0), // Generates OKLCH dark + light palettes
         intentCodec = codec,
         createStore = { chronicle -&gt; QuotaStore(chronicle) },
         intentDescriptors = descriptors,
         registerInvariants = { chronicle, store -&gt;
+            // Evaluated atomically in an overlay before any transaction commits
             chronicle.registerInvariant(
                 id = "quota.within-cap",
                 description = "Allocated CPU cores cannot exceed maxCores",
@@ -426,9 +434,10 @@ fun createQuotaDefinition(): BlokDefinition&lt;QuotaStore, QuotaIntent, Unit&gt;
                 QuotaIntent.ScaleUp -&gt; store.cpuCores.update { it + 2 }
                 QuotaIntent.Reset -&gt; store.cpuCores.set(4)
             }
-            emptyList()
+            emptyList() // Pure reducer; return effect values here if async work should run post-commit
         },
         coalescePolicy = { intent -&gt;
+            // Fold rapid typing / slider drags into a single history revision without skipping invariants
             when (intent) {
                 is QuotaIntent.SetServiceName -&gt; CoalescePolicy("quota.name", windowMs = 400L)
                 is QuotaIntent.SetCpuCores -&gt; CoalescePolicy("quota.cores", windowMs = 250L)
@@ -483,8 +492,9 @@ import dev.blok.style.SurfaceTone
 import dev.blok.topology.TopologyScope
 
 fun TopologyScope.renderQuotaDesktop(store: QuotaStore) {
-    val c = contract as QuotaContract
+    val c = contract as QuotaContract // Provided automatically via BlokDefinition.contractFactory
 
+    // surface() updates ambient SurfaceContext (OKLCH background/ink/accent) for nested nodes
     surface(id = "quota.card", tone = SurfaceTone.Surface1, padding = Space.Lg) {
         column(id = "quota.stack", gap = Space.Md) {
             row(id = "quota.header", justify = FlexJustify.Between, align = FlexAlign.Center) {
@@ -492,6 +502,7 @@ fun TopologyScope.renderQuotaDesktop(store: QuotaStore) {
                 text(id = "quota.summary", handle = c.summary, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             }
 
+            // Zero-privilege components from :blok-components compose :blok-primitives
             metricCard(
                 id = "quota.metric",
                 label = "CPU Saturation",
@@ -508,6 +519,7 @@ fun TopologyScope.renderQuotaDesktop(store: QuotaStore) {
                 tone = BadgeTone.Info,
             )
 
+            // Handle-First controls pair &lt;label&gt;, wire events, and record Bound&lt;H&gt; receipts
             textInput(id = "quota.name", handle = c.serviceName, label = "Service Name")
             rangeInput(id = "quota.cores", handle = c.cpuCores, label = "Allocated Cores", valueSuffix = " cores")
 
@@ -545,13 +557,13 @@ import org.w3c.dom.HTMLElement
 fun main() {
     window.addEventListener("DOMContentLoaded", {
         val host = document.getElementById("blok-app") as? HTMLElement ?: return@addEventListener
-        val session = BlokSession(createQuotaDefinition())
+        val session = BlokSession(createQuotaDefinition()) // Instantiates Chronicle + active projection
         val mount = SurgicalDomMount(
             session = session,
             host = host,
-            dom = platformDomAdapter(),
+            dom = platformDomAdapter(), // Bridges to JS or WasmJS DOM APIs uniformly
         )
-        mount.mount()
+        mount.mount() // Builds real DOM once and subscribes O(1) surgical signal patches
     })
 }</code></pre>
         </div>

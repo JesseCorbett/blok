@@ -216,7 +216,8 @@
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">scope.withSurface(theme.contextFor(SurfaceTone.Surface1)) {
+          <pre><code class="language-kotlin">// Preserves ambient SurfaceContext + OKLCH tokens inside the rawHtml escape hatch
+scope.withSurface(theme.contextFor(SurfaceTone.Surface1)) {
     rawHtml(
         id = "deploy.panel",
         classes = listOf("custom-panel"),
@@ -224,11 +225,13 @@
     ) {
         div("card") {
             span {
+                // Slot attributes/classes MUST precede bindText (bindText closes/flushes tag attributes)
                 bindClass("is-active", store.active)
                 bindAttr("data-status", store.statusBadge)
-                bindText(store.serviceName) // called AFTER bindClass &amp; bindAttr
+                bindText(store.serviceName) // Attaches data-blok-slot and SSR text
             }
             p {
+                // Returns a zero-cost Bound&lt;H&gt; receipt and records the binding on TopologyScope
                 val receipt: Bound&lt;ReadoutHandle&lt;Int&gt;&gt; = bindReadout(contract.summary)
             }
             input {
@@ -236,13 +239,14 @@
             }
             for (opt in contract.envChoice.options) {
                 button {
+                    // Explicitly wires a single choice button inside raw kotlinx.html markup
                     bindChoiceOption(contract.envChoice, opt)
                     +opt.label
                 }
             }
             with(bindingContext) {
                 button {
-                    bindAction(contract.deploy)
+                    bindAction(contract.deploy) // Subscribes click handler + enabled/pending disabled state
                     +"Deploy"
                 }
             }
@@ -367,28 +371,31 @@
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">scope.blokMarkupHtml("ops.markup", contract) {
-    blokSurface(tone = SurfaceTone.Elevated, padding = SpaceToken.Lg) {
+          <pre><code class="language-kotlin">// Compiled into standard Blok IR and validated by BlokMarkupCompiler + SemanticAuditor
+scope.blokMarkupHtml("ops.markup", contract) {
+    blokSurface(tone = SurfaceTone.Elevated, padding = SpaceToken.Lg) { // Propagates SurfaceContext
         section("panel") {
             h2 { +"Service Control" }
             p {
                 +"Status: "
-                strong { +"{{workerSummary}}" }
+                strong { +"{{workerSummary}}" } // Inline ReadoutHandle interpolation
             }
             blokRow(gap = SpaceToken.Sm) {
                 blokText(contract.workerSummary, tone = "accent")
-                blokAction(contract.deploy, label = "Deploy Now", variant = "primary")
+                blokAction(contract.deploy, label = "Deploy Now", variant = "primary") // Binds ActionHandle
             }
             blokColumn(gap = SpaceToken.Sm) {
+                // Dispatches to &lt;input&gt; or &lt;input type="range"&gt; depending on handle subtype
                 blokField(contract.titleField, label = "Service Name", placeholder = "edge-gateway")
                 blokField(contract.workersField, label = "Worker Count")
                 blokChoice(contract.tierChoice, label = "Plan Tier")
             }
-            blokIf(contract.advancedFlag) {
+            blokIf(contract.advancedFlag) { // Compiles to lazy ConditionalNode
                 div { code { +"mode=strict" } }
             }
             blokKeyed(contract.services, empty = "No services") {
                 article {
+                    // Bound by HandleId against ListHandle.itemContract
                     blokText(HandleId("itemName"))
                     blokAction(HandleId("removeItem"), label = "Remove", variant = "danger")
                 }

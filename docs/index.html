@@ -260,6 +260,7 @@
               <button type="button" class="code-copy-btn">Copy</button>
             </div>
             <pre><code class="language-kotlin">class QuotaContract(store: QuotaStore) : BlokContract() {
+    // Declare domain capabilities once; required handles must be bound in every projection
     val gpuSlider = rangeField(
         id = "quota.gpu",
         value = store.gpuPct,
@@ -276,14 +277,15 @@
     )
 }
 
-// Projection binds handles through safe-CSS :blok-primitives
+// Projection binds handles through safe-CSS :blok-primitives (Light DOM)
 val desktopProjection: TopologyScope.(QuotaStore) -> Unit = { store ->
     val c = contract as QuotaContract
+    // Establishes ambient SurfaceContext (OKLCH background/ink/accent) for children
     surface("quota.panel", tone = SurfaceTone.Surface1, padding = Space.Md) {
         column("quota.stack", gap = Space.Md) {
             row("quota.head", justify = FlexJustify.Between) {
                 heading("quota.title", level = 2, text = "Cluster Quota")
-                text("quota.total", c.totalReadout, tone = TextTone.Accent)
+                text("quota.total", c.totalReadout, tone = TextTone.Accent) // Returns Bound&lt;ReadoutHandle&gt;
             }
             rangeInput("quota.gpu.slider", c.gpuSlider, label = "GPU Allocation", valueSuffix = "%")
             button("quota.balanced", c.applyBalanced, "Balanced", variant = ButtonVariant.Primary)
@@ -293,7 +295,7 @@ val desktopProjection: TopologyScope.(QuotaStore) -> Unit = { store ->
 
 // Headless JVM verification across ALL projections (Desktop, Mobile, Markup)
 val instance = quotaDefinition.instantiate()
-val reports = SemanticAuditor.auditAllProjections(instance)
+val reports = SemanticAuditor.auditAllProjections(instance) // Checks unbound/duplicate handles + A11y + contrast
 check(reports.values.all { it.passed }) {
     "Audit violations: ${reports.values.flatMap { it.violations }}"
 }</code></pre>
