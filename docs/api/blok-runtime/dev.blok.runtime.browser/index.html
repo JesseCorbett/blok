@@ -1,0 +1,434 @@
+<!doctype html>
+<html class="no-js" lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
+    <title>dev.blok.runtime.browser</title>
+<link href="../../images/logo-icon.svg" rel="icon" type="image/svg"><script>var pathToRoot = "../../";</script>
+    <script>document.documentElement.classList.replace("no-js", "js");</script>
+    <script>const storage = localStorage.getItem("dokka-dark-mode")
+      if (storage == null) {
+        const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (osDarkSchemePreferred === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      } else {
+        const savedDarkMode = JSON.parse(storage)
+        if (savedDarkMode === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      }
+    </script>
+<script type="text/javascript" src="../../scripts/sourceset_dependencies.js" async></script>
+<link href="../../styles/style.css" rel="Stylesheet">
+<link href="../../styles/main.css" rel="Stylesheet">
+<link href="../../styles/prism.css" rel="Stylesheet">
+<link href="../../styles/logo-styles.css" rel="Stylesheet">
+<link href="../../ui-kit/ui-kit.min.css" rel="Stylesheet">
+<script type="text/javascript" src="../../scripts/safe-local-storage_blocking.js"></script>
+<script type="text/javascript" src="../../scripts/navigation-loader.js" async></script>
+<script type="text/javascript" src="../../scripts/platform-content-handler.js" async></script>
+<script type="text/javascript" src="../../scripts/main.js" defer></script>
+<script type="text/javascript" src="../../scripts/prism.js" async></script>
+<script type="text/javascript" src="../../ui-kit/ui-kit.min.js" defer></script></head>
+<body>
+<div class="root">
+    <header class="navigation theme-dark" id="navigation-wrapper" role="banner">
+<a class="library-name--link" href="../../index.html" tabindex="1">
+                    Blok
+            </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
+        </button>
+        <div class="navigation-controls--break ui-kit_mobile-only"></div>
+        <div class="library-version" id="library-version">0.1.0-experimental
+        </div>
+        <div class="navigation-controls">
+        <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
+                <button class="platform-tag platform-selector js-like" data-active="" aria-pressed="true" data-filter=":blok-runtime/jsMain">js</button>
+                <button class="platform-tag platform-selector wasm-like" data-active="" aria-pressed="true" data-filter=":blok-runtime/wasmJsMain">wasmJs</button>
+                <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true" data-filter=":blok-runtime/webMain">web</button>
+            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
+                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox" data-role="dropdown-toggle" aria-controls="platform-tags-listbox" aria-haspopup="listbox" aria-expanded="false" aria-label="Toggle source sets"></button>
+                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox" aria-label="Target filter">
+                    <div class="dropdown--header"><span>Target filter</span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close target filter">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                        <li role="option" class="dropdown--option platform-selector-option js-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":blok-runtime/jsMain" data-filter=":blok-runtime/jsMain">
+                                <span class="checkbox--icon"></span>
+                                js
+                            </label>
+                        </li>
+                        <li role="option" class="dropdown--option platform-selector-option wasm-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":blok-runtime/wasmJsMain" data-filter=":blok-runtime/wasmJsMain">
+                                <span class="checkbox--icon"></span>
+                                wasmJs
+                            </label>
+                        </li>
+                        <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":blok-runtime/webMain" data-filter=":blok-runtime/webMain">
+                                <span class="checkbox--icon"></span>
+                                web
+                            </label>
+                        </li>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </ul>
+            <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button" type="button">Switch theme
+            </button>
+            <div class="navigation-controls--btn navigation-controls--btn_search" id="searchBar" role="button">Search in
+                API
+            </div>
+        </div>
+    </header>
+    <div id="container">
+        <nav id="leftColumn" class="sidebar" data-item-type="SECTION" data-item-config="{&quot;defaultSize&quot;: 280, &quot;minSize&quot;: 200, &quot;maxSize&quot;: 400}">
+            <a class="toc--skip-link" href="#main">Skip to content</a>
+            <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list" data-role="dropdown-listbox" aria-label="Table of contents">
+                    <div class="dropdown--header">
+                            <span>
+                                    Blok
+                            </span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                    <div class="sidebar--inner" id="sideMenu"></div>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </nav>
+        <div id="resizer" class="resizer" data-item-type="BAR"></div>
+        <div id="main" data-item-type="SECTION" role="main">
+<div class="main-content" data-page-type="package" id="content" pageids="blok-runtime::dev.blok.runtime.browser////PointingToDeclaration//-37731886">
+  <div class="breadcrumbs"><a href="../index.html">blok-runtime</a><span class="delimiter">/</span><span class="current">dev.blok.runtime.browser</span></div>
+  <div class="cover ">
+    <h1 class="cover"><span><span>Package-level</span></span> <span><span>declarations</span></span></h1>
+  </div>
+  <div class="tabbedcontent">
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="TYPE">Types</button><button class="section-tab" data-togglable="FUNCTION,EXTENSION_FUNCTION">Functions</button></div>
+    <div class="tabs-section-body">
+      <div data-togglable="TYPE">
+        <h2 class="tableheader">Types</h2>
+        <div class="table"><a data-name="1349403806%2FClasslikes%2F221435762" anchor-label="AbstractWebDomAdapter" id="1349403806%2FClasslikes%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-abstract-web-dom-adapter/index.html"><span>Abstract</span><wbr><span>Web</span><wbr><span>Dom</span><wbr><span><span>Adapter</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1349403806%2FClasslikes%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">class </span><a href="-abstract-web-dom-adapter/index.html">AbstractWebDomAdapter</a> : <a href="-browser-dom-adapter/index.html">BrowserDomAdapter</a></div><div class="brief "><p class="paragraph">Shared <code class="lang-kotlin">webMain</code> DOM/Browser logic factored out from <code class="lang-kotlin">JsDomAdapter</code> and <code class="lang-kotlin">WasmDomAdapter</code> so only platform-specific JS interop hooks live in <code class="lang-kotlin">jsMain</code> / <code class="lang-kotlin">wasmJsMain</code>.</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1436839084%2FClasslikes%2F221435762" anchor-label="AgentCortexHud" id="-1436839084%2FClasslikes%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-agent-cortex-hud/index.html"><span>Agent</span><wbr><span>Cortex</span><wbr><span><span>Hud</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1436839084%2FClasslikes%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-agent-cortex-hud/index.html">AgentCortexHud</a><span class="token operator">&lt;</span><a href="-agent-cortex-hud/index.html">Store</a><span class="token punctuation">, </span><a href="-agent-cortex-hud/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="-agent-cortex-hud/index.html">E</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../dev.blok.runtime/-blok-session/index.html">BlokSession</a><span class="token operator">&lt;</span><a href="-agent-cortex-hud/index.html">Store</a><span class="token punctuation">, </span><a href="-agent-cortex-hud/index.html">I</a><span class="token punctuation">, </span><a href="-agent-cortex-hud/index.html">E</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">host<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/org.w3c.dom/-h-t-m-l-element/index.html">HTMLElement</a><span class="token punctuation">, </span></span><span class="parameter ">dom<span class="token operator">: </span><a href="../dev.blok.runtime.dom/-dom-adapter/index.html">DomAdapter</a><span class="token operator"> = </span>platformDomAdapter()</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Interactive built-in "Agent Cortex HUD" docked drawer inside the live browser UI. Lets professional engineers inspect MVCC revisions, Time-Travel, trace backward causal provenance ("Why?"), verify formal invariants + OKLCH contrast proofs, monitor MVCC sync status, export Flight Recorder traces, and fire live in-browser speculative Chaos Proofs!</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1540072547%2FClasslikes%2F221435762" anchor-label="BlokElementInternalsConfig" id="1540072547%2FClasslikes%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-blok-element-internals-config/index.html"><span>Blok</span><wbr><span>Element</span><wbr><span>Internals</span><wbr><span><span>Config</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1540072547%2FClasslikes%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-blok-element-internals-config/index.html">BlokElementInternalsConfig</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>pendingOptimisticCount<span class="token operator">: </span><a href="../../blok-core/dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">&gt;</span><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>offline<span class="token operator">: </span><a href="../../blok-core/dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>formValueSignal<span class="token operator">: </span><a href="../../blok-core/dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator">&gt;</span><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Reactive <code class="lang-kotlin">ElementInternals</code> signal hooks for an autonomous Blok custom element registered via <a href="define-blok-element.html">defineBlokElement</a>.</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="265566088%2FClasslikes%2F221435762" anchor-label="BrowserDomAdapter" id="265566088%2FClasslikes%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-browser-dom-adapter/index.html"><span>Browser</span><wbr><span>Dom</span><wbr><span><span>Adapter</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="265566088%2FClasslikes%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-browser-dom-adapter/index.html">BrowserDomAdapter</a> : <a href="../dev.blok.runtime.dom/-dom-adapter/index.html">DomAdapter</a></div><div class="brief "><p class="paragraph">Browser-DOM extension of <a href="../dev.blok.runtime.dom/-dom-adapter/index.html">DomAdapter</a> adding W3C DOM node operations shared across <code class="lang-kotlin">jsMain</code> and <code class="lang-kotlin">wasmJsMain</code>.</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1944240083%2FClasslikes%2F221435762" anchor-label="IslandRegistry" id="1944240083%2FClasslikes%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-island-registry/index.html"><span>Island</span><wbr><span><span>Registry</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1944240083%2FClasslikes%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-island-registry/index.html">IslandRegistry</a></div><div class="brief "><p class="paragraph">Registry mapping <code class="lang-kotlin">islandType</code> identifiers to browser <a href="-web-island-renderer/index.html">WebIslandRenderer</a> implementations.</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-469746449%2FClasslikes%2F1165114526" anchor-label="JsDomAdapter" id="-469746449%2FClasslikes%2F1165114526" data-filterable-set=":blok-runtime/jsMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/jsMain" data-filterable-set=":blok-runtime/jsMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-js-dom-adapter/index.html"><span>Js</span><wbr><span>Dom</span><wbr><span><span>Adapter</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-469746449%2FClasslikes%2F1165114526"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/jsMain" data-filterable-set=":blok-runtime/jsMain" data-active="" data-toggle=":blok-runtime/jsMain">js</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/jsMain"><div class="symbol monospace"><span class="token keyword">object </span><a href="-js-dom-adapter/index.html">JsDomAdapter</a> : <a href="-abstract-web-dom-adapter/index.html">AbstractWebDomAdapter</a></div><div class="brief "><p class="paragraph">Kotlin/JS implementation of <a href="-browser-dom-adapter/index.html">BrowserDomAdapter</a> using dynamic interop for modern Web APIs (<code class="lang-kotlin">Element.moveBefore</code>, <code class="lang-kotlin">document.startViewTransition</code>, <code class="lang-kotlin">&lt;dialog closedby&gt;</code>, <code class="lang-kotlin">[commandfor]</code>, and <code class="lang-kotlin">window.__BLOK_AGENT__</code>).</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2062035954%2FClasslikes%2F221435762" anchor-label="SurgicalDomMount" id="2062035954%2FClasslikes%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-surgical-dom-mount/index.html"><span>Surgical</span><wbr><span>Dom</span><wbr><span><span>Mount</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2062035954%2FClasslikes%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-surgical-dom-mount/index.html">SurgicalDomMount</a><span class="token operator">&lt;</span><a href="-surgical-dom-mount/index.html">Store</a><span class="token punctuation">, </span><a href="-surgical-dom-mount/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="-surgical-dom-mount/index.html">E</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Zero-VDOM surgical browser DOM applier. Creates real semantic HTML elements ONCE and subscribes individual reactive <a href="../../blok-core/dev.blok.chronicle/-chronicle/index.html">Chronicle</a> bindings directly to textContent, attributes, CSS custom properties, native <code class="lang-kotlin">&lt;dialog&gt;</code>/<code class="lang-kotlin">[popover]</code>, SVG namespaces, raw HTML slots, Shadow DOM islands, projection switching, and keyed lists using atomic <code class="lang-kotlin">Element.moveBefore()</code>.</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1068106572%2FClasslikes%2F1156828890" anchor-label="WasmDomAdapter" id="-1068106572%2FClasslikes%2F1156828890" data-filterable-set=":blok-runtime/wasmJsMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/wasmJsMain" data-filterable-set=":blok-runtime/wasmJsMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-wasm-dom-adapter/index.html"><span>Wasm</span><wbr><span>Dom</span><wbr><span><span>Adapter</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1068106572%2FClasslikes%2F1156828890"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/wasmJsMain" data-filterable-set=":blok-runtime/wasmJsMain" data-active="" data-toggle=":blok-runtime/wasmJsMain">wasmJs</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/wasmJsMain"><div class="symbol monospace"><span class="token keyword">object </span><a href="-wasm-dom-adapter/index.html">WasmDomAdapter</a> : <a href="-abstract-web-dom-adapter/index.html">AbstractWebDomAdapter</a></div><div class="brief "><p class="paragraph">Kotlin/WasmJs implementation of <a href="-browser-dom-adapter/index.html">BrowserDomAdapter</a> using strictly top-level <code class="lang-kotlin">js(...)</code> interop functions and zero <code class="lang-kotlin">dynamic</code> types.</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1169002191%2FClasslikes%2F221435762" anchor-label="WebDomElement" id="1169002191%2FClasslikes%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-web-dom-element/index.html"><span>Web</span><wbr><span>Dom</span><wbr><span><span>Element</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1169002191%2FClasslikes%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-web-dom-element/index.html">WebDomElement</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>node<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/org.w3c.dom/-node/index.html">Node</a></span></span><span class="token punctuation">)</span> : <a href="../dev.blok.runtime.dom/-dom-element/index.html">DomElement</a></div><div class="brief "><p class="paragraph">Browser-DOM wrapper implementing <a href="../dev.blok.runtime.dom/-dom-element/index.html">DomElement</a> around a W3C <a href="https://kotlinlang.org/api/core/kotlin-stdlib/org.w3c.dom/-node/index.html">Node</a> (such as an <a href="https://kotlinlang.org/api/core/kotlin-stdlib/org.w3c.dom/-element/index.html">Element</a> or <code class="lang-kotlin">ShadowRoot</code>).</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="418966001%2FClasslikes%2F221435762" anchor-label="WebIslandRenderer" id="418966001%2FClasslikes%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-web-island-renderer/index.html"><span>Web</span><wbr><span>Island</span><wbr><span><span>Renderer</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="418966001%2FClasslikes%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token keyword">interface </span><a href="-web-island-renderer/index.html">WebIslandRenderer</a><span class="token operator">&lt;</span><a href="-web-island-renderer/index.html">Props</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Browser-DOM renderer contract for an open <a href="../../blok-core/dev.blok.topology/-semantic-island-node/index.html">SemanticIslandNode</a>.</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-797480001%2FClasslikes%2F221435762" anchor-label="WindowAgentBridge" id="-797480001%2FClasslikes%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-window-agent-bridge/index.html"><span>Window</span><wbr><span>Agent</span><wbr><span><span>Bridge</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-797480001%2FClasslikes%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-window-agent-bridge/index.html">WindowAgentBridge</a><span class="token operator">&lt;</span><a href="-window-agent-bridge/index.html">Store</a><span class="token punctuation">, </span><a href="-window-agent-bridge/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="-window-agent-bridge/index.html">E</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../dev.blok.runtime/-blok-session/index.html">BlokSession</a><span class="token operator">&lt;</span><a href="-window-agent-bridge/index.html">Store</a><span class="token punctuation">, </span><a href="-window-agent-bridge/index.html">I</a><span class="token punctuation">, </span><a href="-window-agent-bridge/index.html">E</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">hud<span class="token operator">: </span><a href="-agent-cortex-hud/index.html">AgentCortexHud</a><span class="token operator">&lt;</span><a href="-window-agent-bridge/index.html">Store</a><span class="token punctuation">, </span><a href="-window-agent-bridge/index.html">I</a><span class="token punctuation">, </span><a href="-window-agent-bridge/index.html">E</a><span class="token operator">&gt;</span><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">json<span class="token operator">: </span><span data-unresolved-link="kotlinx.serialization.json/Json///PointingToDeclaration/">Json</span><span class="token operator"> = </span>Json { encodeDefaults = true; ignoreUnknownKeys = true }<span class="token punctuation">, </span></span><span class="parameter ">dom<span class="token operator">: </span><a href="-browser-dom-adapter/index.html">BrowserDomAdapter</a><span class="token operator"> = </span>platformDomAdapter()<span class="token punctuation">, </span></span><span class="parameter ">authorityClassifier<span class="token operator">: </span><span class="token punctuation">(</span><a href="-window-agent-bridge/index.html">I</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="../dev.blok.runtime.sync/-intent-authority/index.html">IntentAuthority</a><span class="token operator"> = </span>{ IntentAuthority.Local }<span class="token punctuation">, </span></span><span class="parameter ">runtimeMode<span class="token operator">: </span><a href="../dev.blok.runtime.flight/-runtime-mode/index.html">RuntimeMode</a><span class="token operator"> = </span>RuntimeMode.Development</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Exposes <code class="lang-kotlin">window.__BLOK_AGENT__</code> inside the browser runtime AND connects over WebSocket to <code class="lang-kotlin">/agent/ws</code> so external coding agents &amp; Ktor HTTP endpoints can inspect, explain, speculatively fork, time-travel, synchronize authoritative MVCC commits, and dispatch intents directly against the live browser tab.</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="FUNCTION">
+        <h2 class="tableheader">Functions</h2>
+        <div class="table"><a data-name="-1567280723%2FFunctions%2F221435762" anchor-label="asDomElement" id="-1567280723%2FFunctions%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-togglable="EXTENSION_FUNCTION" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="as-dom-element.html"><span>as</span><wbr><span>Dom</span><wbr><span><span>Element</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1567280723%2FFunctions%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/org.w3c.dom/-node/index.html">Node</a><span class="token punctuation">.</span><a href="as-dom-element.html"><span class="token function">asDomElement</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../dev.blok.runtime.dom/-dom-element/index.html">DomElement</a></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1629459823%2FFunctions%2F221435762" anchor-label="asElement" id="-1629459823%2FFunctions%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-togglable="EXTENSION_FUNCTION" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="as-element.html"><span>as</span><wbr><span><span>Element</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1629459823%2FFunctions%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="../dev.blok.runtime.dom/-dom-element/index.html">DomElement</a><span class="token punctuation">.</span><a href="as-element.html"><span class="token function">asElement</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/org.w3c.dom/-element/index.html">Element</a><span class="token operator">?</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1184119834%2FFunctions%2F221435762" anchor-label="asHtmlElement" id="-1184119834%2FFunctions%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-togglable="EXTENSION_FUNCTION" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="as-html-element.html"><span>as</span><wbr><span>Html</span><wbr><span><span>Element</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1184119834%2FFunctions%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="../dev.blok.runtime.dom/-dom-element/index.html">DomElement</a><span class="token punctuation">.</span><a href="as-html-element.html"><span class="token function">asHtmlElement</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/org.w3c.dom/-h-t-m-l-element/index.html">HTMLElement</a><span class="token operator">?</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-121466847%2FFunctions%2F221435762" anchor-label="asNode" id="-121466847%2FFunctions%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-togglable="EXTENSION_FUNCTION" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="as-node.html"><span>as</span><wbr><span><span>Node</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-121466847%2FFunctions%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="../dev.blok.runtime.dom/-dom-element/index.html">DomElement</a><span class="token punctuation">.</span><a href="as-node.html"><span class="token function">asNode</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/org.w3c.dom/-node/index.html">Node</a><span class="token operator">?</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1246659023%2FFunctions%2F221435762" anchor-label="defineBlokElement" id="-1246659023%2FFunctions%2F221435762" data-filterable-set=":blok-runtime/webMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="define-blok-element.html"><span>define</span><wbr><span>Blok</span><wbr><span><span>Element</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1246659023%2FFunctions%2F221435762"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-active="" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="define-blok-element.html">Store</a><span class="token punctuation">, </span><a href="define-blok-element.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="define-blok-element.html">E</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt; </span><a href="define-blok-element.html"><span class="token function">defineBlokElement</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">tagName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">sessionFactory<span class="token operator">: </span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="../dev.blok.runtime/-blok-session/index.html">BlokSession</a><span class="token operator">&lt;</span><a href="define-blok-element.html">Store</a><span class="token punctuation">, </span><a href="define-blok-element.html">I</a><span class="token punctuation">, </span><a href="define-blok-element.html">E</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">theme<span class="token operator">: </span><a href="../../blok-core/dev.blok.style/-theme-spec/index.html">ThemeSpec</a><span class="token punctuation">, </span></span><span class="parameter ">useShadowDom<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">true</span><span class="token punctuation">, </span></span><span class="parameter ">formAssociated<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">false</span><span class="token punctuation">, </span></span><span class="parameter ">pendingOptimisticCount<span class="token operator">: </span><a href="../../blok-core/dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">&gt;</span><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">offline<span class="token operator">: </span><a href="../../blok-core/dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">formValueSignal<span class="token operator">: </span><a href="../../blok-core/dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator">&gt;</span><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">bindInternals<span class="token operator">: </span><span class="token punctuation">(</span><a href="../dev.blok.runtime/-blok-session/index.html">BlokSession</a><span class="token operator">&lt;</span><a href="define-blok-element.html">Store</a><span class="token punctuation">, </span><a href="define-blok-element.html">I</a><span class="token punctuation">, </span><a href="define-blok-element.html">E</a><span class="token operator">&gt;</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="-blok-element-internals-config/index.html">BlokElementInternalsConfig</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">dom<span class="token operator">: </span><a href="-browser-dom-adapter/index.html">BrowserDomAdapter</a><span class="token operator"> = </span>platformDomAdapter()<span class="token punctuation">, </span></span><span class="parameter ">islands<span class="token operator">: </span><a href="-island-registry/index.html">IslandRegistry</a><span class="token operator"> = </span>IslandRegistry.Empty<span class="token punctuation">, </span></span><span class="parameter ">runtimeMode<span class="token operator">: </span><a href="../dev.blok.runtime.flight/-runtime-mode/index.html">RuntimeMode</a><span class="token operator"> = </span>RuntimeMode.Production</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Registers an autonomous Web Component custom element (<code class="lang-kotlin">extends HTMLElement</code>) that mounts or hydrates a <a href="../dev.blok.runtime/-blok-session/index.html">BlokSession</a> inside an Open Shadow Root (using <code class="lang-kotlin">adoptedStyleSheets</code> with <code class="lang-kotlin">&lt;style&gt;</code> fallback) or Light DOM, synchronizes <code class="lang-kotlin">ElementInternals</code> <code class="lang-kotlin">:state(hydrating)</code>, <code class="lang-kotlin">:state(optimistic-pending)</code>, <code class="lang-kotlin">:state(offline)</code>, and optional <code class="lang-kotlin">formAssociated</code> values, and disposes all reactive subscriptions deterministically in <code class="lang-kotlin">disconnectedCallback</code>.</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1807567558%2FFunctions%2F-37731886" anchor-label="platformDomAdapter" id="-1807567558%2FFunctions%2F-37731886" data-filterable-set=":blok-runtime/webMain,:blok-runtime/jsMain,:blok-runtime/wasmJsMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/webMain,:blok-runtime/jsMain,:blok-runtime/wasmJsMain" data-filterable-set=":blok-runtime/webMain,:blok-runtime/jsMain,:blok-runtime/wasmJsMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="platform-dom-adapter.html"><span>platform</span><wbr><span>Dom</span><wbr><span><span>Adapter</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1807567558%2FFunctions%2F-37731886"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":blok-runtime/jsMain" data-filterable-set=":blok-runtime/jsMain" data-active="" data-toggle=":blok-runtime/jsMain">js</button><button class="platform-bookmark" data-filterable-current=":blok-runtime/wasmJsMain" data-filterable-set=":blok-runtime/wasmJsMain" data-toggle=":blok-runtime/wasmJsMain">wasmJs</button><button class="platform-bookmark" data-filterable-current=":blok-runtime/webMain" data-filterable-set=":blok-runtime/webMain" data-toggle=":blok-runtime/webMain">web</button></div>
+<div class="content sourceset-dependent-content" data-togglable=":blok-runtime/jsMain"><div class="symbol monospace"><span class="token keyword">actual </span><span class="token keyword">fun </span><a href="platform-dom-adapter.html"><span class="token function">platformDomAdapter</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="-browser-dom-adapter/index.html">BrowserDomAdapter</a></div></div><div class="content sourceset-dependent-content" data-togglable=":blok-runtime/wasmJsMain"><div class="symbol monospace"><span class="token keyword">actual </span><span class="token keyword">fun </span><a href="platform-dom-adapter.html"><span class="token function">platformDomAdapter</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="-browser-dom-adapter/index.html">BrowserDomAdapter</a></div></div><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/webMain"><div class="symbol monospace"><span class="token keyword">expect </span><span class="token keyword">fun </span><a href="platform-dom-adapter.html"><span class="token function">platformDomAdapter</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="-browser-dom-adapter/index.html">BrowserDomAdapter</a></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    <div class="footer">
+        <div class="footer--container">
+            <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+            <div class="footer--content">
+                <div>
+                    <span>Generated by </span>
+                    <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                        Dokka
+                    </a>
+                    <div>© 2026 Copyright</div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

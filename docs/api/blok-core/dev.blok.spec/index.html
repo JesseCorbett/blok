@@ -1,0 +1,534 @@
+<!doctype html>
+<html class="no-js" lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
+    <title>dev.blok.spec</title>
+<link href="../../images/logo-icon.svg" rel="icon" type="image/svg"><script>var pathToRoot = "../../";</script>
+    <script>document.documentElement.classList.replace("no-js", "js");</script>
+    <script>const storage = localStorage.getItem("dokka-dark-mode")
+      if (storage == null) {
+        const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (osDarkSchemePreferred === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      } else {
+        const savedDarkMode = JSON.parse(storage)
+        if (savedDarkMode === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      }
+    </script>
+<script type="text/javascript" src="../../scripts/sourceset_dependencies.js" async></script>
+<link href="../../styles/style.css" rel="Stylesheet">
+<link href="../../styles/main.css" rel="Stylesheet">
+<link href="../../styles/prism.css" rel="Stylesheet">
+<link href="../../styles/logo-styles.css" rel="Stylesheet">
+<link href="../../ui-kit/ui-kit.min.css" rel="Stylesheet">
+<script type="text/javascript" src="../../scripts/safe-local-storage_blocking.js"></script>
+<script type="text/javascript" src="../../scripts/navigation-loader.js" async></script>
+<script type="text/javascript" src="../../scripts/platform-content-handler.js" async></script>
+<script type="text/javascript" src="../../scripts/main.js" defer></script>
+<script type="text/javascript" src="../../scripts/prism.js" async></script>
+<script type="text/javascript" src="../../ui-kit/ui-kit.min.js" defer></script></head>
+<body>
+<div class="root">
+    <header class="navigation theme-dark" id="navigation-wrapper" role="banner">
+<a class="library-name--link" href="../../index.html" tabindex="1">
+                    Blok
+            </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
+        </button>
+        <div class="navigation-controls--break ui-kit_mobile-only"></div>
+        <div class="library-version" id="library-version">0.1.0-experimental
+        </div>
+        <div class="navigation-controls">
+        <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
+                <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true" data-filter=":blok-core/commonMain">common</button>
+            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
+                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox" data-role="dropdown-toggle" aria-controls="platform-tags-listbox" aria-haspopup="listbox" aria-expanded="false" aria-label="Toggle source sets"></button>
+                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox" aria-label="Target filter">
+                    <div class="dropdown--header"><span>Target filter</span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close target filter">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                        <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":blok-core/commonMain" data-filter=":blok-core/commonMain">
+                                <span class="checkbox--icon"></span>
+                                common
+                            </label>
+                        </li>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </ul>
+            <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button" type="button">Switch theme
+            </button>
+            <div class="navigation-controls--btn navigation-controls--btn_search" id="searchBar" role="button">Search in
+                API
+            </div>
+        </div>
+    </header>
+    <div id="container">
+        <nav id="leftColumn" class="sidebar" data-item-type="SECTION" data-item-config="{&quot;defaultSize&quot;: 280, &quot;minSize&quot;: 200, &quot;maxSize&quot;: 400}">
+            <a class="toc--skip-link" href="#main">Skip to content</a>
+            <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list" data-role="dropdown-listbox" aria-label="Table of contents">
+                    <div class="dropdown--header">
+                            <span>
+                                    Blok
+                            </span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                    <div class="sidebar--inner" id="sideMenu"></div>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </nav>
+        <div id="resizer" class="resizer" data-item-type="BAR"></div>
+        <div id="main" data-item-type="SECTION" role="main">
+<div class="main-content" data-page-type="package" id="content" pageids="blok-core::dev.blok.spec////PointingToDeclaration//-483618657">
+  <div class="breadcrumbs"><a href="../index.html">blok-core</a><span class="delimiter">/</span><span class="current">dev.blok.spec</span></div>
+  <div class="cover ">
+    <h1 class="cover"><span><span>Package-level</span></span> <span><span>declarations</span></span></h1>
+  </div>
+  <div class="tabbedcontent">
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="TYPE">Types</button><button class="section-tab" data-togglable="FUNCTION,EXTENSION_FUNCTION">Functions</button></div>
+    <div class="tabs-section-body">
+      <div data-togglable="TYPE">
+        <h2 class="tableheader">Types</h2>
+        <div class="table"><a data-name="1851501767%2FClasslikes%2F-483618657" anchor-label="AuditReport" id="1851501767%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-audit-report/index.html"><span>Audit</span><wbr><span><span>Report</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1851501767%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">typealias </span><a href="-audit-report/index.html">AuditReport</a><span class="token operator"> = </span><a href="-semantic-audit-report/index.html">SemanticAuditReport</a></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1956206434%2FClasslikes%2F-483618657" anchor-label="AuditSeverity" id="-1956206434%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-audit-severity/index.html"><span>Audit</span><wbr><span><span>Severity</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1956206434%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">enum class </span><a href="-audit-severity/index.html">AuditSeverity</a> : <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-enum/index.html">Enum</a><span class="token operator">&lt;</span><a href="-audit-severity/index.html">AuditSeverity</a><span class="token operator">&gt; </span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2146792226%2FClasslikes%2F-483618657" anchor-label="AuditViolation" id="2146792226%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-audit-violation/index.html"><span>Audit</span><wbr><span><span>Violation</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2146792226%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="-audit-violation/index.html">AuditViolation</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>ruleId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>nodeId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>message<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>severity<span class="token operator">: </span><a href="-audit-severity/index.html">AuditSeverity</a><span class="token operator"> = </span>AuditSeverity.Error</span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1494315775%2FClasslikes%2F-483618657" anchor-label="AutoIntentCatalogBuilder" id="1494315775%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-auto-intent-catalog-builder/index.html"><span>Auto</span><wbr><span>Intent</span><wbr><span>Catalog</span><wbr><span><span>Builder</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1494315775%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-auto-intent-catalog-builder/index.html">AutoIntentCatalogBuilder</a><span class="token operator">&lt;</span><a href="-auto-intent-catalog-builder/index.html">Store</a><span class="token punctuation">, </span><a href="-auto-intent-catalog-builder/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">serializer<span class="token operator">: </span><span data-unresolved-link="kotlinx.serialization/KSerializer///PointingToDeclaration/">KSerializer</span><span class="token operator">&lt;</span><a href="-auto-intent-catalog-builder/index.html">I</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">json<span class="token operator">: </span><span data-unresolved-link="kotlinx.serialization.json/Json///PointingToDeclaration/">Json</span><span class="token operator"> = </span>Json { encodeDefaults = true; ignoreUnknownKeys = true }</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Exhaustive, <code class="lang-kotlin">SerialDescriptor</code>-verified builder for <a href="-intent-descriptor/index.html">IntentDescriptor</a> catalogs.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-760264437%2FClasslikes%2F-483618657" anchor-label="AutoIntentCodec" id="-760264437%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-auto-intent-codec/index.html"><span>Auto</span><wbr><span>Intent</span><wbr><span><span>Codec</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-760264437%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-auto-intent-codec/index.html">AutoIntentCodec</a><span class="token operator">&lt;</span><a href="-auto-intent-codec/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">serializer<span class="token operator">: </span><span data-unresolved-link="kotlinx.serialization/KSerializer///PointingToDeclaration/">KSerializer</span><span class="token operator">&lt;</span><a href="-auto-intent-codec/index.html">I</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">json<span class="token operator">: </span><span data-unresolved-link="kotlinx.serialization.json/Json///PointingToDeclaration/">Json</span><span class="token operator"> = </span>Json { encodeDefaults = true; ignoreUnknownKeys = true }</span></span><span class="token punctuation">)</span> : <a href="-intent-codec/index.html">IntentCodec</a><span class="token operator">&lt;</span><a href="-auto-intent-codec/index.html">I</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">Zero-boilerplate <a href="-intent-codec/index.html">IntentCodec</a> driven by <code class="lang-kotlin">kotlinx.serialization</code> <span data-unresolved-link="kotlinx.serialization.descriptors/SerialDescriptor///PointingToDeclaration/">SerialDescriptor</span> introspection.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1854551027%2FClasslikes%2F-483618657" anchor-label="BlokDefinition" id="1854551027%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-blok-definition/index.html"><span>Blok</span><wbr><span><span>Definition</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1854551027%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-blok-definition/index.html">BlokDefinition</a><span class="token operator">&lt;</span><a href="-blok-definition/index.html">Store</a><span class="token punctuation">, </span><a href="-blok-definition/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="-blok-definition/index.html">E</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>id<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>description<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>theme<span class="token operator">: </span><a href="../dev.blok.style/-theme-spec/index.html">ThemeSpec</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>intentCodec<span class="token operator">: </span><a href="-intent-codec/index.html">IntentCodec</a><span class="token operator">&lt;</span><a href="-blok-definition/index.html">I</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>createStore<span class="token operator">: </span><span class="token punctuation">(</span><a href="../dev.blok.chronicle/-chronicle/index.html">Chronicle</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="-blok-definition/index.html">Store</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>intentDescriptors<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="-intent-descriptor/index.html">IntentDescriptor</a><span class="token operator">&lt;</span><a href="-blok-definition/index.html">Store</a><span class="token punctuation">, </span><a href="-blok-definition/index.html">I</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>registerInvariants<span class="token operator">: </span><span class="token punctuation">(</span><a href="../dev.blok.chronicle/-chronicle/index.html">Chronicle</a><span class="token punctuation">, </span><a href="-blok-definition/index.html">Store</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>transition<span class="token operator">: </span><a href="../dev.blok.chronicle/-write-scope/index.html">WriteScope</a><span class="token punctuation">.</span><span class="token punctuation">(</span><a href="-blok-definition/index.html">Store</a><span class="token punctuation">, </span><a href="-blok-definition/index.html">I</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="-blok-definition/index.html">E</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>titleSignal<span class="token operator">: </span><span class="token punctuation">(</span><a href="-blok-definition/index.html">Store</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="../dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>themeModeSignal<span class="token operator">: </span><span class="token punctuation">(</span><a href="-blok-definition/index.html">Store</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="../dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="../dev.blok.style/-theme-mode/index.html">ThemeMode</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>buildTopology<span class="token operator">: </span><a href="../dev.blok.topology/-document-builder/index.html">DocumentBuilder</a><span class="token operator">&lt;</span><a href="-blok-definition/index.html">I</a><span class="token operator">&gt;</span><span class="token punctuation">.</span><span class="token punctuation">(</span><a href="-blok-definition/index.html">Store</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token operator"> = </span>noOpTopology()<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>scenarios<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="-blok-scenario/index.html">BlokScenario</a><span class="token operator">&lt;</span><a href="-blok-definition/index.html">Store</a><span class="token punctuation">, </span><a href="-blok-definition/index.html">I</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span><span class="token operator"> = </span>emptyList()<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>coalescePolicy<span class="token operator">: </span><span class="token punctuation">(</span><a href="-blok-definition/index.html">I</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="../dev.blok.chronicle/-coalesce-policy/index.html">CoalescePolicy</a><span class="token operator">?</span><span class="token operator"> = </span>{ null }<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>contractFactory<span class="token operator">: </span><span class="token punctuation">(</span><a href="-blok-definition/index.html">Store</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="../dev.blok.contract/-blok-contract/index.html">BlokContract</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>projections<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-map/index.html">Map</a><span class="token operator">&lt;</span><a href="../dev.blok.contract/-projection-id/index.html">ProjectionId</a><span class="token punctuation">, </span><a href="../dev.blok.topology/-topology-scope/index.html">TopologyScope</a><span class="token punctuation">.</span><span class="token punctuation">(</span><a href="-blok-definition/index.html">Store</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token operator">&gt;</span><span class="token operator"> = </span>emptyMap()<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultProjection<span class="token operator">: </span><a href="../dev.blok.contract/-projection-id/index.html">ProjectionId</a><span class="token operator"> = </span>ProjectionId.Default</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">The atomic vertical unit of software in Blok: co-locates typed fine-grained Cell Store, exhaustive Intents, Domain Invariants, pure transition reducer, OKLCH ThemeSpec, optional <a href="../dev.blok.contract/-blok-contract/index.html">BlokContract</a>, multi-projection Phantom-Typed Semantic Topologies, and proof scenarios.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="919833649%2FClasslikes%2F-483618657" anchor-label="BlokInstance" id="919833649%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-blok-instance/index.html"><span>Blok</span><wbr><span><span>Instance</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="919833649%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-blok-instance/index.html">BlokInstance</a><span class="token operator">&lt;</span><a href="-blok-instance/index.html">Store</a><span class="token punctuation">, </span><a href="-blok-instance/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="-blok-instance/index.html">E</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>definition<span class="token operator">: </span><a href="-blok-definition/index.html">BlokDefinition</a><span class="token operator">&lt;</span><a href="-blok-instance/index.html">Store</a><span class="token punctuation">, </span><a href="-blok-instance/index.html">I</a><span class="token punctuation">, </span><a href="-blok-instance/index.html">E</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>chronicle<span class="token operator">: </span><a href="../dev.blok.chronicle/-chronicle/index.html">Chronicle</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>store<span class="token operator">: </span><a href="-blok-instance/index.html">Store</a><span class="token punctuation">, </span></span><span class="parameter ">root<span class="token operator">: </span><a href="../dev.blok.topology/-document-root-node/index.html">DocumentRootNode</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>contract<span class="token operator">: </span><a href="../dev.blok.contract/-blok-contract/index.html">BlokContract</a><span class="token operator">?</span><span class="token operator"> = </span>root.contract<span class="token punctuation">, </span></span><span class="parameter ">initialProjectionId<span class="token operator">: </span><a href="../dev.blok.contract/-projection-id/index.html">ProjectionId</a><span class="token operator"> = </span>root.projectionId<span class="token punctuation">, </span></span><span class="parameter ">guardFactory<span class="token operator">: </span><a href="../dev.blok.topology/-intent-guard-factory/index.html">IntentGuardFactory</a><span class="token operator">&lt;</span><a href="-blok-instance/index.html">I</a><span class="token operator">&gt;</span><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1276046742%2FClasslikes%2F-483618657" anchor-label="BlokScenario" id="1276046742%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-blok-scenario/index.html"><span>Blok</span><wbr><span><span>Scenario</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1276046742%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-blok-scenario/index.html">BlokScenario</a><span class="token operator">&lt;</span><a href="-blok-scenario/index.html">Store</a><span class="token punctuation">, </span><a href="-blok-scenario/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>steps<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="-scenario-step/index.html">ScenarioStep</a><span class="token operator">&lt;</span><a href="-blok-scenario/index.html">Store</a><span class="token punctuation">, </span><a href="-blok-scenario/index.html">I</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Co-located formal behavioral scenario verified on the JVM without booting a browser.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="330117019%2FClasslikes%2F-483618657" anchor-label="BlokStore" id="330117019%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-blok-store/index.html"><span>Blok</span><wbr><span><span>Store</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="330117019%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">class </span><a href="-blok-store/index.html">BlokStore</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>chronicle<span class="token operator">: </span><a href="../dev.blok.chronicle/-chronicle/index.html">Chronicle</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>namespace<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">""</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Base class for declarative, MVCC-backed state stores using Kotlin property delegation.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2025145876%2FClasslikes%2F-483618657" anchor-label="CellDelegateProvider" id="2025145876%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-cell-delegate-provider/index.html"><span>Cell</span><wbr><span>Delegate</span><wbr><span><span>Provider</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2025145876%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-cell-delegate-provider/index.html">CellDelegateProvider</a><span class="token operator">&lt;</span><a href="-cell-delegate-provider/index.html">T</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Property delegate provider that eagerly registers a <a href="../dev.blok.chronicle/-cell/index.html">Cell</a> on <a href="-blok-store/chronicle.html">BlokStore.chronicle</a> during store instantiation.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1904344727%2FClasslikes%2F-483618657" anchor-label="ChaosExplorer" id="1904344727%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-chaos-explorer/index.html"><span>Chaos</span><wbr><span><span>Explorer</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1904344727%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">object </span><a href="-chaos-explorer/index.html">ChaosExplorer</a></div><div class="brief "><p class="paragraph">Autonomous multi-timeline state-space fuzzer &amp; invariant model checker. Forks N independent MVCC timelines, generates valid Intent sequences from registered <a href="-intent-descriptor/index.html">IntentDescriptor</a>s, proves that rejected intents mutate zero state, and verifies all domain invariants + <a href="-semantic-auditor/index.html">SemanticAuditor</a> accessibility/contrast proofs at every reachable state.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1305017851%2FClasslikes%2F-483618657" anchor-label="ChaosFailureTrace" id="1305017851%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-chaos-failure-trace/index.html"><span>Chaos</span><wbr><span>Failure</span><wbr><span><span>Trace</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1305017851%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="-chaos-failure-trace/index.html">ChaosFailureTrace</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>timelineIndex<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>reason<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>originalStepCount<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>shrunkIntentSequence<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-782812030%2FClasslikes%2F-483618657" anchor-label="ChaosReport" id="-782812030%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-chaos-report/index.html"><span>Chaos</span><wbr><span><span>Report</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-782812030%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="-chaos-report/index.html">ChaosReport</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>passed<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>seed<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>timelinesExplored<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>totalStepsExecuted<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>acceptedIntents<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>guardRejectedIntents<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>elapsedMs<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>intentsPerSecond<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>intentCoverage<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-map/index.html">Map</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>failure<span class="token operator">: </span><a href="-chaos-failure-trace/index.html">ChaosFailureTrace</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>uniqueStatesVisited<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator"> = </span><span class="token constant">0</span></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-689080503%2FClasslikes%2F-483618657" anchor-label="ComputedDelegateProvider" id="-689080503%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-computed-delegate-provider/index.html"><span>Computed</span><wbr><span>Delegate</span><wbr><span><span>Provider</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-689080503%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-computed-delegate-provider/index.html">ComputedDelegateProvider</a><span class="token operator">&lt;</span><a href="-computed-delegate-provider/index.html">T</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Property delegate provider that eagerly registers a <a href="../dev.blok.chronicle/-computed/index.html">Computed</a> signal on <a href="-blok-store/chronicle.html">BlokStore.chronicle</a> during store instantiation.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1561779331%2FClasslikes%2F-483618657" anchor-label="EvaluatedSemanticNode" id="1561779331%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-evaluated-semantic-node/index.html"><span>Evaluated</span><wbr><span>Semantic</span><wbr><span><span>Node</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1561779331%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="-evaluated-semantic-node/index.html">EvaluatedSemanticNode</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>id<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>kind<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>role<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>label<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>accessibleName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>valueText<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>headingRank<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>disabled<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">false</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>guardReason<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>predictedImpact<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>tone<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>minTargetPx<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>children<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="-evaluated-semantic-node/index.html">EvaluatedSemanticNode</a><span class="token operator">&gt;</span><span class="token operator"> = </span>emptyList()<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>keyboardModel<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1083776233%2FClasslikes%2F-483618657" anchor-label="IncompleteIntentCoverageException" id="1083776233%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-incomplete-intent-coverage-exception/index.html"><span>Incomplete</span><wbr><span>Intent</span><wbr><span>Coverage</span><wbr><span><span>Exception</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1083776233%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-incomplete-intent-coverage-exception/index.html">IncompleteIntentCoverageException</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>missingSubtypes<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span> : <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-illegal-state-exception/index.html">IllegalStateException</a></div><div class="brief "><p class="paragraph">Thrown by <a href="-auto-intent-catalog-builder/build-and-verify-complete.html">AutoIntentCatalogBuilder.buildAndVerifyComplete</a> when one or more sealed Intent variants lack both auto-synthesis and an explicit <a href="-auto-intent-catalog-builder/provide.html">AutoIntentCatalogBuilder.provide</a> or <a href="-auto-intent-catalog-builder/ignore.html">AutoIntentCatalogBuilder.ignore</a> entry.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="252198204%2FClasslikes%2F-483618657" anchor-label="IntentCodec" id="252198204%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-intent-codec/index.html"><span>Intent</span><wbr><span><span>Codec</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="252198204%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-intent-codec/index.html">IntentCodec</a><span class="token operator">&lt;</span><a href="-intent-codec/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Bidirectional JSON codec for typed Intents (used by HTTP/WS Agent Control Plane &amp; Causal Logs).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-216567839%2FClasslikes%2F-483618657" anchor-label="IntentDescriptor" id="-216567839%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-intent-descriptor/index.html"><span>Intent</span><wbr><span><span>Descriptor</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-216567839%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-intent-descriptor/index.html">IntentDescriptor</a><span class="token operator">&lt;</span><a href="-intent-descriptor/index.html">Store</a><span class="token punctuation">, </span><a href="-intent-descriptor/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>summary<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>sampleIntents<span class="token operator">: </span><a href="../dev.blok.chronicle/-read-scope/index.html">ReadScope</a><span class="token punctuation">.</span><span class="token punctuation">(</span><a href="-intent-descriptor/index.html">Store</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="-intent-descriptor/index.html">I</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Metadata and symbolic generator for an Intent variant so coding agents can discover all legal transitions and <a href="-chaos-explorer/index.html">ChaosExplorer</a> can autonomously fuzz state spaces.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1450569668%2FClasslikes%2F-483618657" anchor-label="JsonIntentCodec" id="1450569668%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-json-intent-codec/index.html"><span>Json</span><wbr><span>Intent</span><wbr><span><span>Codec</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1450569668%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-json-intent-codec/index.html">JsonIntentCodec</a><span class="token operator">&lt;</span><a href="-json-intent-codec/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">serializer<span class="token operator">: </span><span data-unresolved-link="kotlinx.serialization/KSerializer///PointingToDeclaration/">KSerializer</span><span class="token operator">&lt;</span><a href="-json-intent-codec/index.html">I</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">nameOf<span class="token operator">: </span><span class="token punctuation">(</span><a href="-json-intent-codec/index.html">I</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">json<span class="token operator">: </span><span data-unresolved-link="kotlinx.serialization.json/Json///PointingToDeclaration/">Json</span><span class="token operator"> = </span>Json { encodeDefaults = true; ignoreUnknownKeys = true }</span></span><span class="token punctuation">)</span> : <a href="-intent-codec/index.html">IntentCodec</a><span class="token operator">&lt;</span><a href="-json-intent-codec/index.html">I</a><span class="token operator">&gt; </span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1825668033%2FClasslikes%2F-483618657" anchor-label="ScenarioResult" id="-1825668033%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-scenario-result/index.html"><span>Scenario</span><wbr><span><span>Result</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1825668033%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="-scenario-result/index.html">ScenarioResult</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>scenarioName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>passed<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>stepsExecuted<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>failureReason<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1530365812%2FClasslikes%2F-483618657" anchor-label="ScenarioRunner" id="-1530365812%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-scenario-runner/index.html"><span>Scenario</span><wbr><span><span>Runner</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1530365812%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">object </span><a href="-scenario-runner/index.html">ScenarioRunner</a></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="598425392%2FClasslikes%2F-483618657" anchor-label="ScenarioStep" id="598425392%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-scenario-step/index.html"><span>Scenario</span><wbr><span><span>Step</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="598425392%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">sealed </span><span class="token keyword">interface </span><a href="-scenario-step/index.html">ScenarioStep</a><span class="token operator">&lt;</span><a href="-scenario-step/index.html">Store</a><span class="token punctuation">, </span><a href="-scenario-step/index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-381880066%2FClasslikes%2F-483618657" anchor-label="SemanticAuditor" id="-381880066%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-semantic-auditor/index.html"><span>Semantic</span><wbr><span><span>Auditor</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-381880066%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">object </span><a href="-semantic-auditor/index.html">SemanticAuditor</a></div><div class="brief "><p class="paragraph">Evaluates a <a href="../dev.blok.topology/-document-root-node/index.html">DocumentRootNode</a> at the current <a href="../dev.blok.chronicle/-chronicle/index.html">Chronicle</a> revision and proves structural accessibility, WCAG Label-in-Name, disambiguated action names, heading sequence, form label contracts, target sizes, and OKLCH contrast ratios.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1500163757%2FClasslikes%2F-483618657" anchor-label="SemanticAuditReport" id="1500163757%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-semantic-audit-report/index.html"><span>Semantic</span><wbr><span>Audit</span><wbr><span><span>Report</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1500163757%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="-semantic-audit-report/index.html">SemanticAuditReport</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>passed<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>totalNodes<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>interactiveNodes<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>violations<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="-audit-violation/index.html">AuditViolation</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>contrastChecks<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../dev.blok.style/-contrast-audit-entry/index.html">ContrastAuditEntry</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1492971399%2FClasslikes%2F-483618657" anchor-label="StateFingerprint" id="-1492971399%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-state-fingerprint/index.html"><span>State</span><wbr><span><span>Fingerprint</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1492971399%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">typealias </span><a href="-state-fingerprint/index.html">StateFingerprint</a><span class="token operator"> = </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1339093781%2FClasslikes%2F-483618657" anchor-label="SubBlokSpec" id="1339093781%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-sub-blok-spec/index.html"><span>Sub</span><wbr><span>Blok</span><wbr><span><span>Spec</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1339093781%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-sub-blok-spec/index.html">SubBlokSpec</a><span class="token operator">&lt;</span><a href="-sub-blok-spec/index.html">H</a><span class="token operator"> : </span><a href="../dev.blok.topology/-heading-level/index.html">HeadingLevel</a><span class="token punctuation">, </span><a href="-sub-blok-spec/index.html">ParentStore</a><span class="token punctuation">, </span><a href="-sub-blok-spec/index.html">ParentIntent</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="-sub-blok-spec/index.html">ChildStore</a><span class="token punctuation">, </span><a href="-sub-blok-spec/index.html">ChildIntent</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="-sub-blok-spec/index.html">ChildEffect</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>namespace<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>createChildStore<span class="token operator">: </span><span class="token punctuation">(</span><a href="../dev.blok.chronicle/-chronicle/index.html">Chronicle</a><span class="token punctuation">, </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="-sub-blok-spec/index.html">ChildStore</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>registerInvariants<span class="token operator">: </span><span class="token punctuation">(</span><a href="../dev.blok.chronicle/-chronicle/index.html">Chronicle</a><span class="token punctuation">, </span><a href="-sub-blok-spec/index.html">ChildStore</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token operator"> = </span>{ _, _ -&gt; }<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>liftIntent<span class="token operator">: </span><span class="token punctuation">(</span><a href="-sub-blok-spec/index.html">ChildIntent</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="-sub-blok-spec/index.html">ParentIntent</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>build<span class="token operator">: </span><a href="../dev.blok.topology/-flow-scope/index.html">FlowScope</a><span class="token operator">&lt;</span><a href="-sub-blok-spec/index.html">H</a><span class="token punctuation">, </span><a href="-sub-blok-spec/index.html">ChildIntent</a><span class="token operator">&gt;</span><span class="token punctuation">.</span><span class="token punctuation">(</span><a href="-sub-blok-spec/index.html">ChildStore</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Reusable, composable sub-blok descriptor preserving compile-time heading level <a href="-sub-blok-spec/index.html">H</a> and lifting child intents into <a href="-sub-blok-spec/index.html">ParentIntent</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="EXTENSION_FUNCTION">
+        <h2 class="tableheader">Functions</h2>
+        <div class="table"><a data-name="-780184130%2FFunctions%2F-483618657" anchor-label="mountSubBlok" id="-780184130%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="mount-sub-blok.html"><span>mount</span><wbr><span>Sub</span><wbr><span><span>Blok</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-780184130%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="mount-sub-blok.html">H</a><span class="token operator"> : </span><a href="../dev.blok.topology/-heading-level/index.html">HeadingLevel</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ParentStore</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ParentIntent</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ChildStore</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ChildIntent</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ChildEffect</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt; </span><a href="../dev.blok.topology/-flow-scope/index.html">FlowScope</a><span class="token operator">&lt;</span><a href="mount-sub-blok.html">H</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ParentIntent</a><span class="token operator">&gt;</span><span class="token punctuation">.</span><a href="mount-sub-blok.html"><span class="token function">mountSubBlok</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">chronicle<span class="token operator">: </span><a href="../dev.blok.chronicle/-chronicle/index.html">Chronicle</a><span class="token punctuation">, </span></span><span class="parameter ">spec<span class="token operator">: </span><a href="-sub-blok-spec/index.html">SubBlokSpec</a><span class="token operator">&lt;</span><a href="mount-sub-blok.html">H</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ParentStore</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ParentIntent</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ChildStore</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ChildIntent</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ChildEffect</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="mount-sub-blok.html">ChildStore</a></div><div class="brief "><p class="paragraph">Mounts a <a href="-sub-blok-spec/index.html">SubBlokSpec</a> inside the enclosing <a href="../dev.blok.topology/-flow-scope/index.html">FlowScope</a>, instantiating its namespaced <a href="mount-sub-blok.html">ChildStore</a>, registering its invariants on <a href="mount-sub-blok.html">chronicle</a>, and lifting all child nodes &amp; guards into <a href="mount-sub-blok.html">ParentIntent</a>.</p></div><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="mount-sub-blok.html">H</a><span class="token operator"> : </span><a href="../dev.blok.topology/-heading-level/index.html">HeadingLevel</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ParentIntent</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ChildStore</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ChildIntent</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt; </span><a href="../dev.blok.topology/-flow-scope/index.html">FlowScope</a><span class="token operator">&lt;</span><a href="mount-sub-blok.html">H</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ParentIntent</a><span class="token operator">&gt;</span><span class="token punctuation">.</span><a href="mount-sub-blok.html"><span class="token function">mountSubBlok</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">chronicle<span class="token operator">: </span><a href="../dev.blok.chronicle/-chronicle/index.html">Chronicle</a><span class="token punctuation">, </span></span><span class="parameter ">namespace<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">childStore<span class="token operator">: </span><a href="mount-sub-blok.html">ChildStore</a><span class="token punctuation">, </span></span><span class="parameter ">liftIntent<span class="token operator">: </span><span class="token punctuation">(</span><a href="mount-sub-blok.html">ChildIntent</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="mount-sub-blok.html">ParentIntent</a><span class="token punctuation">, </span></span><span class="parameter ">build<span class="token operator">: </span><a href="../dev.blok.topology/-flow-scope/index.html">FlowScope</a><span class="token operator">&lt;</span><a href="mount-sub-blok.html">H</a><span class="token punctuation">, </span><a href="mount-sub-blok.html">ChildIntent</a><span class="token operator">&gt;</span><span class="token punctuation">.</span><span class="token punctuation">(</span><a href="mount-sub-blok.html">ChildStore</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Fractal sub-blok composition primitive.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    <div class="footer">
+        <div class="footer--container">
+            <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+            <div class="footer--content">
+                <div>
+                    <span>Generated by </span>
+                    <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                        Dokka
+                    </a>
+                    <div>© 2026 Copyright</div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

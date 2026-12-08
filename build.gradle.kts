@@ -25,26 +25,31 @@ dokka {
     }
 }
 
-tasks.register<Sync>("buildDocsSite") {
+val syncDokkaToDocs = tasks.register<Sync>("syncDokkaToDocs") {
     group = "documentation"
-    description = "Assembles the static docs site, aggregated Dokka HTML API reference, and interactive JS applets into site/."
-    dependsOn(":dokkaGeneratePublicationHtml", ":blok-docs-applets:jsBrowserDistribution")
+    description = "Syncs aggregated Dokka HTML API reference into docs/api/."
+    dependsOn(":dokkaGeneratePublicationHtml")
+    from(layout.buildDirectory.dir("dokka/html"))
+    into(layout.projectDirectory.dir("docs/api"))
+}
 
-    val siteDir = layout.projectDirectory.dir("site")
-    val docsSiteDir = layout.projectDirectory.dir("docs")
-    val dokkaHtmlDir = layout.buildDirectory.dir("dokka/html")
-    val appletsDistDir = project(":blok-docs-applets").layout.buildDirectory.dir("dist/js/productionExecutable")
-
-    into(siteDir)
-    from(docsSiteDir)
-    from(dokkaHtmlDir) {
-        into("api")
+val copyAppletsToDocs = tasks.register<Copy>("copyAppletsToDocs") {
+    group = "documentation"
+    description = "Copies compiled Kotlin/JS docs applets into docs/assets/."
+    dependsOn(":blok-docs-applets:jsBrowserDistribution")
+    from(project(":blok-docs-applets").layout.buildDirectory.dir("dist/js/productionExecutable")) {
+        include("*.js")
     }
-    from(appletsDistDir) {
-        into("assets")
-    }
+    into(layout.projectDirectory.dir("docs/assets"))
+}
 
+tasks.register("buildDocsSite") {
+    group = "documentation"
+    description = "Builds and updates docs/api/ (Dokka HTML) and docs/assets/blok-docs-applets.js for GitHub Pages."
+    dependsOn(syncDokkaToDocs, copyAppletsToDocs)
+
+    val docsDir = layout.projectDirectory.dir("docs")
     doLast {
-        siteDir.file(".nojekyll").asFile.writeText("")
+        docsDir.file(".nojekyll").asFile.writeText("")
     }
 }

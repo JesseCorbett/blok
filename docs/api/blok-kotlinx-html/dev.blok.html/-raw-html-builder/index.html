@@ -1,0 +1,490 @@
+<!doctype html>
+<html class="no-js" lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
+    <title>RawHtmlBuilder</title>
+<link href="../../../images/logo-icon.svg" rel="icon" type="image/svg"><script>var pathToRoot = "../../../";</script>
+    <script>document.documentElement.classList.replace("no-js", "js");</script>
+    <script>const storage = localStorage.getItem("dokka-dark-mode")
+      if (storage == null) {
+        const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (osDarkSchemePreferred === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      } else {
+        const savedDarkMode = JSON.parse(storage)
+        if (savedDarkMode === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      }
+    </script>
+<script type="text/javascript" src="../../../scripts/sourceset_dependencies.js" async></script>
+<link href="../../../styles/style.css" rel="Stylesheet">
+<link href="../../../styles/main.css" rel="Stylesheet">
+<link href="../../../styles/prism.css" rel="Stylesheet">
+<link href="../../../styles/logo-styles.css" rel="Stylesheet">
+<link href="../../../ui-kit/ui-kit.min.css" rel="Stylesheet">
+<script type="text/javascript" src="../../../scripts/safe-local-storage_blocking.js"></script>
+<script type="text/javascript" src="../../../scripts/navigation-loader.js" async></script>
+<script type="text/javascript" src="../../../scripts/platform-content-handler.js" async></script>
+<script type="text/javascript" src="../../../scripts/main.js" defer></script>
+<script type="text/javascript" src="../../../scripts/prism.js" async></script>
+<script type="text/javascript" src="../../../ui-kit/ui-kit.min.js" defer></script></head>
+<body>
+<div class="root">
+    <header class="navigation theme-dark" id="navigation-wrapper" role="banner">
+<a class="library-name--link" href="../../../index.html" tabindex="1">
+                    Blok
+            </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
+        </button>
+        <div class="navigation-controls--break ui-kit_mobile-only"></div>
+        <div class="library-version" id="library-version">0.1.0-experimental
+        </div>
+        <div class="navigation-controls">
+        <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
+                <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true" data-filter=":blok-kotlinx-html/commonMain">common</button>
+            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
+                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox" data-role="dropdown-toggle" aria-controls="platform-tags-listbox" aria-haspopup="listbox" aria-expanded="false" aria-label="Toggle source sets"></button>
+                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox" aria-label="Target filter">
+                    <div class="dropdown--header"><span>Target filter</span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close target filter">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                        <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":blok-kotlinx-html/commonMain" data-filter=":blok-kotlinx-html/commonMain">
+                                <span class="checkbox--icon"></span>
+                                common
+                            </label>
+                        </li>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </ul>
+            <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button" type="button">Switch theme
+            </button>
+            <div class="navigation-controls--btn navigation-controls--btn_search" id="searchBar" role="button">Search in
+                API
+            </div>
+        </div>
+    </header>
+    <div id="container">
+        <nav id="leftColumn" class="sidebar" data-item-type="SECTION" data-item-config="{&quot;defaultSize&quot;: 280, &quot;minSize&quot;: 200, &quot;maxSize&quot;: 400}">
+            <a class="toc--skip-link" href="#main">Skip to content</a>
+            <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list" data-role="dropdown-listbox" aria-label="Table of contents">
+                    <div class="dropdown--header">
+                            <span>
+                                    Blok
+                            </span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                    <div class="sidebar--inner" id="sideMenu"></div>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </nav>
+        <div id="resizer" class="resizer" data-item-type="BAR"></div>
+        <div id="main" data-item-type="SECTION" role="main">
+<div class="main-content" data-page-type="classlike" id="content" pageids="blok-kotlinx-html::dev.blok.html/RawHtmlBuilder///PointingToDeclaration//1913864225">
+  <div class="breadcrumbs"><a href="../../index.html">blok-kotlinx-html</a><span class="delimiter">/</span><a href="../index.html">dev.blok.html</a><span class="delimiter">/</span><span class="current">RawHtmlBuilder</span></div>
+  <div class="cover ">
+    <h1 class="cover"><span>Raw</span><wbr><span>Html</span><wbr><span><span>Builder</span></span></h1>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="index.html">RawHtmlBuilder</a> : <a href="../-raw-html-context/index.html">RawHtmlContext</a>, <span data-unresolved-link="kotlinx.html/TagConsumer///PointingToDeclaration/">TagConsumer</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.text/-string-builder/index.html">StringBuilder</a><span class="token operator">&gt; </span></div><p class="paragraph">Builder receiver for <a href="../raw-html.html">TopologyScope.rawHtml</a> combining a <code class="lang-kotlin">kotlinx.html</code> <span data-unresolved-link="kotlinx.html/TagConsumer///PointingToDeclaration/">TagConsumer</span> with <a href="../-raw-html-context/index.html">RawHtmlContext</a> binding helpers and the ambient <a href="../../../blok-core/dev.blok.style/-surface-context/index.html">SurfaceContext</a>.</p></div></div>
+  </div>
+  <div class="tabbedcontent">
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
+    <div class="tabs-section-body">
+      <div data-togglable="PROPERTY">
+        <h2 class="tableheader">Properties</h2>
+        <div class="table"><a data-name="721542177%2FProperties%2F1913864225" anchor-label="bindingContext" id="721542177%2FProperties%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="binding-context.html"><span>binding</span><wbr><span><span>Context</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="721542177%2FProperties%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="binding-context.html">bindingContext</a><span class="token operator">: </span><a href="../-raw-html-context/index.html">RawHtmlContext</a></div><div class="brief "><p class="paragraph">Explicit reference to this builder as a <a href="../-raw-html-context/index.html">RawHtmlContext</a> for use with <code class="lang-kotlin">with(bindingContext) { ... }</code>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2082558224%2FProperties%2F1913864225" anchor-label="bindingScope" id="-2082558224%2FProperties%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../-raw-html-context/binding-scope.html"><span>binding</span><wbr><span><span>Scope</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2082558224%2FProperties%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="../-raw-html-context/binding-scope.html">bindingScope</a><span class="token operator">: </span><a href="../-raw-html-binding-scope/index.html">RawHtmlBindingScope</a></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2013593493%2FProperties%2F1913864225" anchor-label="consumer" id="2013593493%2FProperties%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="consumer.html"><span><span>consumer</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2013593493%2FProperties%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="consumer.html">consumer</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.html/TagConsumer///PointingToDeclaration/">TagConsumer</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.text/-string-builder/index.html">StringBuilder</a><span class="token operator">&gt;</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="548922470%2FProperties%2F1913864225" anchor-label="hostNodeId" id="548922470%2FProperties%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="host-node-id.html"><span>host</span><wbr><span>Node</span><wbr><span><span>Id</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="548922470%2FProperties%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="host-node-id.html">hostNodeId</a><span class="token operator">: </span><a href="../../../blok-core/dev.blok.chronicle/-node-id/index.html">NodeId</a></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2017229385%2FProperties%2F1913864225" anchor-label="surfaceContext" id="2017229385%2FProperties%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="surface-context.html"><span>surface</span><wbr><span><span>Context</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2017229385%2FProperties%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="surface-context.html">surfaceContext</a><span class="token operator">: </span><a href="../../../blok-core/dev.blok.style/-surface-context/index.html">SurfaceContext</a></div><div class="brief "><p class="paragraph">Ambient <a href="../../../blok-core/dev.blok.style/-surface-context/index.html">SurfaceContext</a> captured from the enclosing <a href="../../../blok-core/dev.blok.topology/-topology-scope/index.html">TopologyScope</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2147375126%2FProperties%2F1913864225" anchor-label="topologyScope" id="-2147375126%2FProperties%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="topology-scope.html"><span>topology</span><wbr><span><span>Scope</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2147375126%2FProperties%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="topology-scope.html">topologyScope</a><span class="token operator">: </span><a href="../../../blok-core/dev.blok.topology/-topology-scope/index.html">TopologyScope</a></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="FUNCTION">
+        <h2 class="tableheader">Functions</h2>
+        <div class="table"><a data-name="1141956245%2FFunctions%2F1913864225" anchor-label="bindAction" id="1141956245%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../-raw-html-context/bind-action.html"><span>bind</span><wbr><span><span>Action</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1141956245%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-action.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt; </span><span data-unresolved-link="kotlinx.html/HTMLTag///PointingToDeclaration/">HTMLTag</span><span class="token punctuation">.</span><a href="../-raw-html-context/bind-action.html"><span class="token function">bindAction</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">handle<span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-action-handle/index.html">ActionHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-action.html">I</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-bound/index.html">Bound</a><span class="token operator">&lt;</span><a href="../../../blok-core/dev.blok.contract/-action-handle/index.html">ActionHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-action.html">I</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Binds an <a href="../../../blok-core/dev.blok.contract/-action-handle/index.html">ActionHandle</a> trigger to this HTML tag and records its <a href="../../../blok-core/dev.blok.contract/-bound/index.html">Bound</a> receipt.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1319889108%2FFunctions%2F1913864225" anchor-label="bindAttr" id="-1319889108%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../-raw-html-context/bind-attr.html"><span>bind</span><wbr><span><span>Attr</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1319889108%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span data-unresolved-link="kotlinx.html/HTMLTag///PointingToDeclaration/">HTMLTag</span><span class="token punctuation">.</span><a href="../-raw-html-context/bind-attr.html"><span class="token function">bindAttr</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">attrName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">signal<span class="token operator">: </span><a href="../../../blok-core/dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Binds <a href="../-raw-html-context/bind-attr.html">signal</a> to HTML attribute <a href="../-raw-html-context/bind-attr.html">attrName</a>, writing the initial SSR attribute when non-null.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="606006695%2FFunctions%2F1913864225" anchor-label="bindChoice" id="606006695%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../-raw-html-context/bind-choice.html"><span>bind</span><wbr><span><span>Choice</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="606006695%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-choice.html">T</a><span class="token punctuation">, </span><a href="../-raw-html-context/bind-choice.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt; </span><span data-unresolved-link="kotlinx.html/HTMLTag///PointingToDeclaration/">HTMLTag</span><span class="token punctuation">.</span><a href="../-raw-html-context/bind-choice.html"><span class="token function">bindChoice</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">handle<span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-choice-handle/index.html">ChoiceHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-choice.html">T</a><span class="token punctuation">, </span><a href="../-raw-html-context/bind-choice.html">I</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-bound/index.html">Bound</a><span class="token operator">&lt;</span><a href="../../../blok-core/dev.blok.contract/-choice-handle/index.html">ChoiceHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-choice.html">T</a><span class="token punctuation">, </span><a href="../-raw-html-context/bind-choice.html">I</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Binds a <a href="../../../blok-core/dev.blok.contract/-choice-handle/index.html">ChoiceHandle</a> to this container/select tag and records its <a href="../../../blok-core/dev.blok.contract/-bound/index.html">Bound</a> receipt.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-814489908%2FFunctions%2F1913864225" anchor-label="bindChoiceOption" id="-814489908%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../-raw-html-context/bind-choice-option.html"><span>bind</span><wbr><span>Choice</span><wbr><span><span>Option</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-814489908%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-choice-option.html">T</a><span class="token punctuation">, </span><a href="../-raw-html-context/bind-choice-option.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt; </span><span data-unresolved-link="kotlinx.html/HTMLTag///PointingToDeclaration/">HTMLTag</span><span class="token punctuation">.</span><a href="../-raw-html-context/bind-choice-option.html"><span class="token function">bindChoiceOption</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">handle<span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-choice-handle/index.html">ChoiceHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-choice-option.html">T</a><span class="token punctuation">, </span><a href="../-raw-html-context/bind-choice-option.html">I</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">option<span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-choice-handle-option/index.html">ChoiceHandleOption</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-choice-option.html">T</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-bound/index.html">Bound</a><span class="token operator">&lt;</span><a href="../../../blok-core/dev.blok.contract/-choice-handle/index.html">ChoiceHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-choice-option.html">T</a><span class="token punctuation">, </span><a href="../-raw-html-context/bind-choice-option.html">I</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Binds a single <a href="../../../blok-core/dev.blok.contract/-choice-handle-option/index.html">ChoiceHandleOption</a> belonging to <a href="../-raw-html-context/bind-choice-option.html">handle</a> to this tag (e.g. an option button or radio).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1950238327%2FFunctions%2F1913864225" anchor-label="bindClass" id="1950238327%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../-raw-html-context/bind-class.html"><span>bind</span><wbr><span><span>Class</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1950238327%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span data-unresolved-link="kotlinx.html/HTMLTag///PointingToDeclaration/">HTMLTag</span><span class="token punctuation">.</span><a href="../-raw-html-context/bind-class.html"><span class="token function">bindClass</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">className<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">active<span class="token operator">: </span><a href="../../../blok-core/dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Toggles CSS class <a href="../-raw-html-context/bind-class.html">className</a> reactively from <a href="../-raw-html-context/bind-class.html">active</a>, adding it to the initial SSR <code class="lang-kotlin">class</code> attribute when <code class="lang-kotlin">active</code> starts <code class="lang-kotlin">true</code>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1604150170%2FFunctions%2F1913864225" anchor-label="bindInput" id="1604150170%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../-raw-html-context/bind-input.html"><span>bind</span><wbr><span><span>Input</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1604150170%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-input.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt; </span><span data-unresolved-link="kotlinx.html/HTMLTag///PointingToDeclaration/">HTMLTag</span><span class="token punctuation">.</span><a href="../-raw-html-context/bind-input.html"><span class="token function">bindInput</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">handle<span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-text-field-handle/index.html">TextFieldHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-input.html">I</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-bound/index.html">Bound</a><span class="token operator">&lt;</span><a href="../../../blok-core/dev.blok.contract/-text-field-handle/index.html">TextFieldHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-input.html">I</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Binds a <a href="../../../blok-core/dev.blok.contract/-text-field-handle/index.html">TextFieldHandle</a> to this input tag, setting its initial SSR <code class="lang-kotlin">value</code> attribute.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-509359715%2FFunctions%2F1913864225" anchor-label="bindRange" id="-509359715%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../-raw-html-context/bind-range.html"><span>bind</span><wbr><span><span>Range</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-509359715%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-range.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt; </span><span data-unresolved-link="kotlinx.html/HTMLTag///PointingToDeclaration/">HTMLTag</span><span class="token punctuation">.</span><a href="../-raw-html-context/bind-range.html"><span class="token function">bindRange</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">handle<span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-range-field-handle/index.html">RangeFieldHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-range.html">I</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-bound/index.html">Bound</a><span class="token operator">&lt;</span><a href="../../../blok-core/dev.blok.contract/-range-field-handle/index.html">RangeFieldHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-range.html">I</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Binds a <a href="../../../blok-core/dev.blok.contract/-range-field-handle/index.html">RangeFieldHandle</a> to this input tag, writing <code class="lang-kotlin">type="range"</code>, <code class="lang-kotlin">min</code>, <code class="lang-kotlin">max</code>, <code class="lang-kotlin">step</code>, and the initial SSR <code class="lang-kotlin">value</code> attribute.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="483666850%2FFunctions%2F1913864225" anchor-label="bindReadout" id="483666850%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../-raw-html-context/bind-readout.html"><span>bind</span><wbr><span><span>Readout</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="483666850%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-readout.html">T</a><span class="token operator">&gt; </span><span data-unresolved-link="kotlinx.html/HTMLTag///PointingToDeclaration/">HTMLTag</span><span class="token punctuation">.</span><a href="../-raw-html-context/bind-readout.html"><span class="token function">bindReadout</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">handle<span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-readout-handle/index.html">ReadoutHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-readout.html">T</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../../blok-core/dev.blok.contract/-bound/index.html">Bound</a><span class="token operator">&lt;</span><a href="../../../blok-core/dev.blok.contract/-readout-handle/index.html">ReadoutHandle</a><span class="token operator">&lt;</span><a href="../-raw-html-context/bind-readout.html">T</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Binds a <a href="../../../blok-core/dev.blok.contract/-readout-handle/index.html">ReadoutHandle</a> to this tag's text content using <a href="../../../blok-core/dev.blok.contract/-readout-handle/formatter.html">ReadoutHandle.formatter</a> and emits the initial formatted SSR text value.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-610256540%2FFunctions%2F1913864225" anchor-label="bindText" id="-610256540%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../-raw-html-context/bind-text.html"><span>bind</span><wbr><span><span>Text</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-610256540%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span data-unresolved-link="kotlinx.html/HTMLTag///PointingToDeclaration/">HTMLTag</span><span class="token punctuation">.</span><a href="../-raw-html-context/bind-text.html"><span class="token function">bindText</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">signal<span class="token operator">: </span><a href="../../../blok-core/dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Binds <a href="../-raw-html-context/bind-text.html">signal</a> to this tag's text content and emits the initial SSR text value.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1959267571%2FFunctions%2F1913864225" anchor-label="finalize" id="1959267571%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="index.html#1959267571%2FFunctions%2F1913864225"><span><span>finalize</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1959267571%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="index.html#1959267571%2FFunctions%2F1913864225"><span class="token function">finalize</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.text/-string-builder/index.html">StringBuilder</a></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-405457529%2FFunctions%2F1913864225" anchor-label="onTagAttributeChange" id="-405457529%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="index.html#-405457529%2FFunctions%2F1913864225"><span>on</span><wbr><span>Tag</span><wbr><span>Attribute</span><wbr><span><span>Change</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-405457529%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="index.html#-405457529%2FFunctions%2F1913864225"><span class="token function">onTagAttributeChange</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">tag<span class="token operator">: </span><span data-unresolved-link="kotlinx.html/Tag///PointingToDeclaration/">Tag</span><span class="token punctuation">, </span></span><span class="parameter ">attribute<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">value<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1028885551%2FFunctions%2F1913864225" anchor-label="onTagComment" id="-1028885551%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="index.html#-1028885551%2FFunctions%2F1913864225"><span>on</span><wbr><span>Tag</span><wbr><span><span>Comment</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1028885551%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="index.html#-1028885551%2FFunctions%2F1913864225"><span class="token function">onTagComment</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">content<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-char-sequence/index.html">CharSequence</a></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1455454955%2FFunctions%2F1913864225" anchor-label="onTagContent" id="1455454955%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="index.html#1455454955%2FFunctions%2F1913864225"><span>on</span><wbr><span>Tag</span><wbr><span><span>Content</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1455454955%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="index.html#1455454955%2FFunctions%2F1913864225"><span class="token function">onTagContent</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">content<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-char-sequence/index.html">CharSequence</a></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-267290363%2FFunctions%2F1913864225" anchor-label="onTagContentEntity" id="-267290363%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="index.html#-267290363%2FFunctions%2F1913864225"><span>on</span><wbr><span>Tag</span><wbr><span>Content</span><wbr><span><span>Entity</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-267290363%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="index.html#-267290363%2FFunctions%2F1913864225"><span class="token function">onTagContentEntity</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">entity<span class="token operator">: </span><span data-unresolved-link="kotlinx.html/Entities///PointingToDeclaration/">Entities</span></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1279918592%2FFunctions%2F1913864225" anchor-label="onTagContentUnsafe" id="-1279918592%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="index.html#-1279918592%2FFunctions%2F1913864225"><span>on</span><wbr><span>Tag</span><wbr><span>Content</span><wbr><span><span>Unsafe</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1279918592%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="index.html#-1279918592%2FFunctions%2F1913864225"><span class="token function">onTagContentUnsafe</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">block<span class="token operator">: </span><span data-unresolved-link="kotlinx.html/Unsafe///PointingToDeclaration/">Unsafe</span><span class="token punctuation">.</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1346727229%2FFunctions%2F1913864225" anchor-label="onTagEnd" id="-1346727229%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="index.html#-1346727229%2FFunctions%2F1913864225"><span>on</span><wbr><span>Tag</span><wbr><span><span>End</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1346727229%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="index.html#-1346727229%2FFunctions%2F1913864225"><span class="token function">onTagEnd</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">tag<span class="token operator">: </span><span data-unresolved-link="kotlinx.html/Tag///PointingToDeclaration/">Tag</span></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-516256845%2FFunctions%2F1913864225" anchor-label="onTagEvent" id="-516256845%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="index.html#-516256845%2FFunctions%2F1913864225"><span>on</span><wbr><span>Tag</span><wbr><span><span>Event</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-516256845%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="index.html#-516256845%2FFunctions%2F1913864225"><span class="token function">onTagEvent</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">tag<span class="token operator">: </span><span data-unresolved-link="kotlinx.html/Tag///PointingToDeclaration/">Tag</span><span class="token punctuation">, </span></span><span class="parameter ">event<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">value<span class="token operator">: </span><span class="token punctuation">(</span><span data-unresolved-link="kotlinx.html.org.w3c.dom.events/Event///PointingToDeclaration/">Event</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-59745444%2FFunctions%2F1913864225" anchor-label="onTagStart" id="-59745444%2FFunctions%2F1913864225" data-filterable-set=":blok-kotlinx-html/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-kotlinx-html/commonMain" data-filterable-set=":blok-kotlinx-html/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="index.html#-59745444%2FFunctions%2F1913864225"><span>on</span><wbr><span>Tag</span><wbr><span><span>Start</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-59745444%2FFunctions%2F1913864225"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-kotlinx-html/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="index.html#-59745444%2FFunctions%2F1913864225"><span class="token function">onTagStart</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">tag<span class="token operator">: </span><span data-unresolved-link="kotlinx.html/Tag///PointingToDeclaration/">Tag</span></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    <div class="footer">
+        <div class="footer--container">
+            <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+            <div class="footer--content">
+                <div>
+                    <span>Generated by </span>
+                    <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                        Dokka
+                    </a>
+                    <div>© 2026 Copyright</div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
