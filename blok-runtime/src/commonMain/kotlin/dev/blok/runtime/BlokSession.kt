@@ -5,6 +5,7 @@ import dev.blok.chronicle.CellDelta
 import dev.blok.chronicle.RevisionId
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.chronicle.TransactionOutcome
+import dev.blok.contract.ProjectionId
 import dev.blok.spec.BlokDefinition
 import dev.blok.spec.BlokInstance
 import dev.blok.spec.ChaosExplorer
@@ -21,12 +22,16 @@ import dev.blok.topology.LayoutContainerNode
 import dev.blok.topology.MetricCardNode
 import dev.blok.topology.ModalDialogNode
 import dev.blok.topology.PopoverNode
+import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.ProgressMeterNode
 import dev.blok.topology.RangeFieldNode
+import dev.blok.topology.RawHtmlNode
 import dev.blok.topology.SectionNode
 import dev.blok.topology.SegmentedChoiceNode
+import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SemanticNode
 import dev.blok.topology.SubgridCardNode
+import dev.blok.topology.SvgNode
 import dev.blok.topology.TextFieldNode
 import dev.blok.topology.TextNode
 
@@ -42,6 +47,23 @@ class BlokSession<Store, I : Any, E : Any>(
     val chronicle get() = instance.chronicle
     val store: Store get() = instance.store
     val root: DocumentRootNode get() = instance.root
+
+    /**
+     * Currently active topology projection identifier for this session.
+     */
+    val activeProjectionId: ProjectionId get() = instance.activeProjectionId
+
+    /**
+     * All projection identifiers declared by the underlying [BlokDefinition].
+     */
+    val availableProjections: Set<ProjectionId> get() = instance.availableProjections
+
+    /**
+     * Switches the active UI projection without mutating [Chronicle] state or revision history,
+     * returning the newly constructed [DocumentRootNode] and notifying live mounts.
+     */
+    fun switchProjection(projectionId: ProjectionId): DocumentRootNode =
+        instance.switchProjection(projectionId)
 
     fun snapshot(
         source: String = "headless",
@@ -89,6 +111,8 @@ class BlokSession<Store, I : Any, E : Any>(
             semanticTree = tree,
             sessionId = sessionId,
             measuredTargets = measuredTargets,
+            activeProjection = activeProjectionId.value,
+            availableProjections = availableProjections.map { it.value },
         )
     }
 
@@ -134,6 +158,16 @@ class BlokSession<Store, I : Any, E : Any>(
                     intentName = "DialogInvoker($nodeId)",
                 )
             }
+            is PrimitiveElementNode -> {
+                @Suppress("UNCHECKED_CAST")
+                val intent = found.onClick?.invoke() as? I
+                if (intent != null) dispatch(intent)
+                else DispatchResponseDto(
+                    accepted = found.onClick != null,
+                    revision = chronicle.currentRevision.value,
+                    intentName = "PrimitiveClick($nodeId)",
+                )
+            }
             else -> DispatchResponseDto(
                 accepted = false,
                 revision = chronicle.currentRevision.value,
@@ -159,6 +193,17 @@ class BlokSession<Store, I : Any, E : Any>(
                     intentName = "InvalidRangeInput($rawValue)",
                 )
                 dispatch(typed.onChangeIntent(parsed))
+            }
+            is PrimitiveElementNode -> {
+                val callback = found.onInput ?: found.onChange
+                @Suppress("UNCHECKED_CAST")
+                val intent = callback?.invoke(rawValue) as? I
+                if (intent != null) dispatch(intent)
+                else DispatchResponseDto(
+                    accepted = callback != null,
+                    revision = chronicle.currentRevision.value,
+                    intentName = "PrimitiveInput($nodeId)",
+                )
             }
             else -> DispatchResponseDto(
                 accepted = false,
@@ -369,6 +414,10 @@ class BlokSession<Store, I : Any, E : Any>(
                         search(typed.renderItem(key, dev.blok.chronicle.constSignal(item)))
                     }
                 }
+                is PrimitiveElementNode -> node.children.firstNotNullOfOrNull { search(it) }
+                is SvgNode -> node.children.firstNotNullOfOrNull { search(it) }
+                is RawHtmlNode -> node.children.firstNotNullOfOrNull { search(it) }
+                is SemanticIslandNode<*> -> node.children.firstNotNullOfOrNull { search(it) }
                 else -> null
             }
         }

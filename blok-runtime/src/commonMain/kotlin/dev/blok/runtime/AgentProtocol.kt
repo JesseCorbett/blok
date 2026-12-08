@@ -5,6 +5,7 @@ import dev.blok.chronicle.CellDelta
 import dev.blok.chronicle.CellSnapshotInfo
 import dev.blok.chronicle.InvariantViolation
 import dev.blok.chronicle.RevisionEntry
+import dev.blok.contract.ProjectionId
 import dev.blok.spec.ChaosReport
 import dev.blok.spec.EvaluatedSemanticNode
 import dev.blok.spec.SemanticAuditReport
@@ -55,6 +56,8 @@ data class AgentSnapshot(
     val semanticTree: EvaluatedSemanticNode,
     val sessionId: String = "default",
     val measuredTargets: Map<String, TargetRectDto> = emptyMap(),
+    val activeProjection: String = ProjectionId.Default.value,
+    val availableProjections: List<String> = listOf(ProjectionId.Default.value),
 )
 
 @Serializable

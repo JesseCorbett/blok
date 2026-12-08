@@ -77,6 +77,9 @@ class AgentCortexHud<Store, I : Any, E : Any>(
         session.chronicle.onRevisionChanged {
             if (isOpen) render()
         }
+        session.instance.onProjectionChanged { _, _ ->
+            if (isOpen) render()
+        }
     }
 
     fun toggle() = setOpen(!isOpen)
@@ -126,6 +129,34 @@ class AgentCortexHud<Store, I : Any, E : Any>(
         routeSessionEl.textContent = "Route: $currentRoute • Session: $activeSessionId"
         metaCard.appendChild(routeSessionEl)
         container.appendChild(metaCard)
+
+        // 1b. Multi-Projection Switcher (when multiple projections are registered)
+        if (session.availableProjections.size > 1) {
+            val projCard = card("Projection Switcher")
+            val projRow = document.createElement("div") as HTMLElement
+            projRow.id = "blok-cortex-projection-switcher"
+            projRow.className = "blok-row"
+            val activeProjection = session.activeProjectionId
+            for (projId in session.availableProjections) {
+                val isActive = projId == activeProjection
+                val projBtn = document.createElement("button") as HTMLButtonElement
+                projBtn.type = "button"
+                projBtn.className = "blok-btn"
+                projBtn.setAttribute("data-tone", if (isActive) "cortex" else "neutral")
+                projBtn.setAttribute("aria-pressed", isActive.toString())
+                projBtn.setAttribute("data-blok-projection-btn", projId.value)
+                projBtn.textContent = projId.value
+                projBtn.addEventListener("click", {
+                    if (session.activeProjectionId != projId) {
+                        session.switchProjection(projId)
+                    }
+                    render()
+                })
+                projRow.appendChild(projBtn)
+            }
+            projCard.appendChild(projRow)
+            container.appendChild(projCard)
+        }
 
         // 2. Causal "Why?" Provenance Explorer
         val explainCard = card("Causal \"Why?\" Provenance Explorer")

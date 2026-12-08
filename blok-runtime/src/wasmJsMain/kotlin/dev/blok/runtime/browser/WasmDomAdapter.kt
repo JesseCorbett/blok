@@ -2,11 +2,15 @@
 
 package dev.blok.runtime.browser
 
+import dev.blok.runtime.dom.CustomElementHandle
+import dev.blok.runtime.dom.DomElement
 import dev.blok.runtime.dom.WindowAgentApiCallbacks
+import kotlinx.browser.document
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.MessageEvent
 import org.w3c.dom.Node
+import org.w3c.dom.ParentNode
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
 import kotlin.js.js
@@ -76,8 +80,131 @@ private fun jsGetQueryParam(search: String, name: String): String? =
 private fun jsEncodeUriComponent(value: String): String =
     js("encodeURIComponent(value)")
 
-private fun jsSetTimeout(callback: () -> Unit, delayMs: Int) {
-    js("setTimeout(function() { callback(); }, delayMs);")
+private fun jsSetTimeout(callback: () -> Unit, delayMs: Int): Unit =
+    js("void setTimeout(function() { callback(); }, delayMs)")
+
+private fun jsSetInnerHtml(node: Node, html: String): Unit =
+    js("void(node.innerHTML = html)")
+
+private fun jsSetStyleProperty(node: Node, name: String, value: String): Unit =
+    js("(function() { if (node && node.style) { node.style.setProperty(name, value); } })()")
+
+private fun jsRemoveStyleProperty(node: Node, name: String): Unit =
+    js("(function() { if (node && node.style) { node.style.removeProperty(name); } })()")
+
+private fun jsShowModal(node: Node): Unit =
+    js("(function() { if (node && typeof node.showModal === 'function' && !node.open) { try { node.showModal(); } catch (e) {} } })()")
+
+private fun jsCloseDialog(node: Node): Unit =
+    js("(function() { if (node && typeof node.close === 'function' && node.open) { try { node.close(); } catch (e) {} } })()")
+
+private fun jsAttachOpenShadowRoot(host: Node, adoptedCss: String?): Node = js(
+    """(function() {
+        var sr = host.shadowRoot || host.attachShadow({ mode: 'open' });
+        if (adoptedCss !== null && adoptedCss !== undefined && adoptedCss !== '') {
+            var applied = false;
+            try {
+                if (typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in sr) {
+                    var sheet = new CSSStyleSheet();
+                    if (typeof sheet.replaceSync === 'function') {
+                        sheet.replaceSync(adoptedCss);
+                        sheet.__blokAdopted = true;
+                        var prev = sr.adoptedStyleSheets
+                            ? Array.prototype.slice.call(sr.adoptedStyleSheets).filter(function(s) { return !s.__blokAdopted; })
+                            : [];
+                        prev.push(sheet);
+                        sr.adoptedStyleSheets = prev;
+                        applied = true;
+                    }
+                }
+            } catch (e) {
+                applied = false;
+            }
+            if (!applied) {
+                var styleEl = sr.querySelector('style[data-blok-adopted]');
+                if (!styleEl) {
+                    styleEl = document.createElement('style');
+                    styleEl.setAttribute('data-blok-adopted', 'true');
+                    sr.insertBefore(styleEl, sr.firstChild);
+                }
+                styleEl.textContent = adoptedCss;
+            }
+        }
+        return sr;
+    })()""",
+)
+
+private fun jsSetCustomState(internals: JsAny?, name: String, active: Boolean): Unit = js(
+    """(function() {
+        if (!internals || !internals.states) return;
+        try {
+            if (active) { internals.states.add(name); }
+            else { internals.states.delete(name); }
+        } catch (e) {}
+    })()""",
+)
+
+private fun jsSetFormValue(internals: JsAny?, value: String?): Unit = js(
+    """(function() {
+        if (!internals || typeof internals.setFormValue !== 'function') return;
+        try { internals.setFormValue(value); } catch (e) {}
+    })()""",
+)
+
+private fun jsDefineCustomElement(
+    tagName: String,
+    formAssociated: Boolean,
+    nextId: () -> Int,
+    onConnect: (Node, JsAny?, Int) -> Unit,
+    onDisconnect: (Int) -> Unit,
+): Unit = js(
+    """(function() {
+        if (typeof customElements === 'undefined' || typeof HTMLElement === 'undefined') return;
+        if (!tagName || tagName.indexOf('-') === -1) return;
+        if (customElements.get(tagName)) return;
+        class BlokAutonomousElement extends HTMLElement {
+            static get formAssociated() { return formAssociated; }
+            constructor() {
+                super();
+                this.__blokInternals = null;
+                if (typeof this.attachInternals === 'function') {
+                    try {
+                        this.__blokInternals = this.attachInternals();
+                    } catch (e) {
+                        this.__blokInternals = null;
+                    }
+                }
+            }
+            connectedCallback() {
+                if (this.__blokInstanceId !== undefined && this.__blokInstanceId !== null) {
+                    onDisconnect(this.__blokInstanceId);
+                }
+                var id = nextId();
+                this.__blokInstanceId = id;
+                onConnect(this, this.__blokInternals, id);
+            }
+            disconnectedCallback() {
+                if (this.__blokInstanceId !== undefined && this.__blokInstanceId !== null) {
+                    var id = this.__blokInstanceId;
+                    this.__blokInstanceId = null;
+                    onDisconnect(id);
+                }
+            }
+        }
+        customElements.define(tagName, BlokAutonomousElement);
+    })()""",
+)
+
+private class WasmCustomElementHandle(
+    private val internals: JsAny?,
+) : CustomElementHandle {
+    override fun setCustomState(name: String, active: Boolean) {
+        jsSetCustomState(internals, name, active)
+    }
+
+    override fun setFormValue(value: String?) {
+        jsSetFormValue(internals, value)
+    }
 }
 
 private fun jsInstallWindowAgentApi(
@@ -195,7 +322,73 @@ object WasmDomAdapter : AbstractWebDomAdapter() {
 
     override fun encodeUriComponent(value: String): String = jsEncodeUriComponent(value)
 
+    private var nextCustomElementInstanceId: Int = 0
+    private val customElementDisposers = mutableMapOf<Int, () -> Unit>()
+
     override fun scheduleTimeout(delayMs: Int, callback: () -> Unit) {
         jsSetTimeout(callback, delayMs)
+    }
+
+    override fun createSvgElement(tag: String): DomElement =
+        WebDomElement(document.createElementNS("http://www.w3.org/2000/svg", tag))
+
+    override fun setInnerHtml(el: DomElement, html: String) {
+        val node = el.asNode() ?: return
+        jsSetInnerHtml(node, html)
+    }
+
+    override fun querySelectorAll(root: DomElement, selector: String): List<DomElement> {
+        val node = root.asNode() ?: return emptyList()
+        val list = (node as? ParentNode)?.querySelectorAll(selector) ?: return emptyList()
+        return buildList(list.length) {
+            for (i in 0 until list.length) {
+                val item = list.item(i) ?: continue
+                add(WebDomElement(item))
+            }
+        }
+    }
+
+    override fun setStyleProperty(el: DomElement, name: String, value: String) {
+        val node = el.asNode() ?: return
+        jsSetStyleProperty(node, name, value)
+    }
+
+    override fun removeStyleProperty(el: DomElement, name: String) {
+        val node = el.asNode() ?: return
+        jsRemoveStyleProperty(node, name)
+    }
+
+    override fun showModal(dialog: DomElement) {
+        val node = dialog.asNode() ?: return
+        jsShowModal(node)
+    }
+
+    override fun closeDialog(dialog: DomElement) {
+        val node = dialog.asNode() ?: return
+        jsCloseDialog(node)
+    }
+
+    override fun attachOpenShadowRoot(host: DomElement, adoptedCss: String?): DomElement {
+        val hostNode = host.asNode() ?: error("DomElement is not a DOM Node")
+        return WebDomElement(jsAttachOpenShadowRoot(hostNode, adoptedCss))
+    }
+
+    override fun defineCustomElement(
+        tagName: String,
+        formAssociated: Boolean,
+        onConnect: (DomElement, CustomElementHandle) -> (() -> Unit),
+    ) {
+        jsDefineCustomElement(
+            tagName = tagName,
+            formAssociated = formAssociated,
+            nextId = { ++nextCustomElementInstanceId },
+            onConnect = { el, internals, id ->
+                val disposer = onConnect(WebDomElement(el), WasmCustomElementHandle(internals))
+                customElementDisposers[id] = disposer
+            },
+            onDisconnect = { id ->
+                customElementDisposers.remove(id)?.invoke()
+            },
+        )
     }
 }

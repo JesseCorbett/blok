@@ -1,5 +1,7 @@
 package dev.blok.runtime.browser
 
+import dev.blok.runtime.dom.CustomElementHandle
+import dev.blok.runtime.dom.DomElement
 import dev.blok.runtime.dom.WindowAgentApiCallbacks
 import kotlinx.browser.document
 import kotlinx.browser.window
@@ -7,6 +9,7 @@ import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.MessageEvent
 import org.w3c.dom.Node
+import org.w3c.dom.ParentNode
 import kotlin.random.Random
 
 actual fun platformDomAdapter(): BrowserDomAdapter = JsDomAdapter
@@ -118,5 +121,189 @@ object JsDomAdapter : AbstractWebDomAdapter() {
             callback()
             null
         }, delayMs)
+    }
+
+    private var nextCustomElementInstanceId: Int = 0
+    private val customElementDisposers = mutableMapOf<Int, () -> Unit>()
+
+    override fun createSvgElement(tag: String): DomElement =
+        WebDomElement(document.createElementNS("http://www.w3.org/2000/svg", tag))
+
+    override fun setInnerHtml(el: DomElement, html: String) {
+        val dyn: dynamic = el.asNode() ?: return
+        dyn.innerHTML = html
+    }
+
+    override fun querySelectorAll(root: DomElement, selector: String): List<DomElement> {
+        val node = root.asNode() ?: return emptyList()
+        val list = (node as? ParentNode)?.querySelectorAll(selector) ?: return emptyList()
+        return buildList(list.length) {
+            for (i in 0 until list.length) {
+                val item = list.item(i) ?: continue
+                add(WebDomElement(item))
+            }
+        }
+    }
+
+    override fun setStyleProperty(el: DomElement, name: String, value: String) {
+        val dyn: dynamic = el.asNode() ?: return
+        if (dyn.style != null) {
+            dyn.style.setProperty(name, value)
+        }
+    }
+
+    override fun removeStyleProperty(el: DomElement, name: String) {
+        val dyn: dynamic = el.asNode() ?: return
+        if (dyn.style != null) {
+            dyn.style.removeProperty(name)
+        }
+    }
+
+    override fun showModal(dialog: DomElement) {
+        val dyn: dynamic = dialog.asNode() ?: return
+        if (jsTypeOf(dyn.showModal) == "function" && dyn.open != true) {
+            try {
+                dyn.showModal()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    override fun closeDialog(dialog: DomElement) {
+        val dyn: dynamic = dialog.asNode() ?: return
+        if (jsTypeOf(dyn.close) == "function" && dyn.open == true) {
+            try {
+                dyn.close()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    override fun attachOpenShadowRoot(host: DomElement, adoptedCss: String?): DomElement {
+        val hostNode = host.asNode() ?: error("DomElement is not a DOM Node")
+        val sr: Node = jsAttachShadowRoot(hostNode, adoptedCss) as Node
+        return WebDomElement(sr)
+    }
+
+    override fun defineCustomElement(
+        tagName: String,
+        formAssociated: Boolean,
+        onConnect: (DomElement, CustomElementHandle) -> (() -> Unit),
+    ) {
+        val nextId: () -> Int = { ++nextCustomElementInstanceId }
+        val connectBridge: (Node, dynamic, Int) -> Unit = { el, internals, id ->
+            val handle = object : CustomElementHandle {
+                override fun setCustomState(name: String, active: Boolean) {
+                    if (internals != null && internals.states != null) {
+                        try {
+                            if (active) internals.states.add(name) else internals.states.delete(name)
+                        } catch (_: Throwable) {
+                        }
+                    }
+                }
+
+                override fun setFormValue(value: String?) {
+                    if (internals != null && jsTypeOf(internals.setFormValue) == "function") {
+                        try {
+                            internals.setFormValue(value)
+                        } catch (_: Throwable) {
+                        }
+                    }
+                }
+            }
+            customElementDisposers[id] = onConnect(WebDomElement(el), handle)
+        }
+        val disconnectBridge: (Int) -> Unit = { id ->
+            customElementDisposers.remove(id)?.invoke()
+        }
+        jsRegisterCustomElement(tagName, formAssociated, nextId, connectBridge, disconnectBridge)
+    }
+
+    private fun jsAttachShadowRoot(hostNode: dynamic, adoptedCss: String?): dynamic {
+        return js(
+            """
+            (function() {
+                var sr = hostNode.shadowRoot || hostNode.attachShadow({ mode: 'open' });
+                if (adoptedCss !== null && adoptedCss !== undefined && adoptedCss !== '') {
+                    var applied = false;
+                    try {
+                        if (typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in sr) {
+                            var sheet = new CSSStyleSheet();
+                            if (typeof sheet.replaceSync === 'function') {
+                                sheet.replaceSync(adoptedCss);
+                                sheet.__blokAdopted = true;
+                                var prev = sr.adoptedStyleSheets
+                                    ? Array.prototype.slice.call(sr.adoptedStyleSheets).filter(function(s) { return !s.__blokAdopted; })
+                                    : [];
+                                prev.push(sheet);
+                                sr.adoptedStyleSheets = prev;
+                                applied = true;
+                            }
+                        }
+                    } catch (e) {
+                        applied = false;
+                    }
+                    if (!applied) {
+                        var styleEl = sr.querySelector('style[data-blok-adopted]');
+                        if (!styleEl) {
+                            styleEl = document.createElement('style');
+                            styleEl.setAttribute('data-blok-adopted', 'true');
+                            sr.insertBefore(styleEl, sr.firstChild);
+                        }
+                        styleEl.textContent = adoptedCss;
+                    }
+                }
+                return sr;
+            })()
+            """,
+        )
+    }
+
+    private fun jsRegisterCustomElement(
+        tagName: String,
+        formAssociated: Boolean,
+        nextId: () -> Int,
+        onConnect: (Node, dynamic, Int) -> Unit,
+        onDisconnect: (Int) -> Unit,
+    ) {
+        js(
+            """
+            (function() {
+                if (typeof customElements === 'undefined' || typeof HTMLElement === 'undefined') return;
+                if (!tagName || tagName.indexOf('-') === -1) return;
+                if (customElements.get(tagName)) return;
+                class BlokAutonomousElement extends HTMLElement {
+                    static get formAssociated() { return formAssociated; }
+                    constructor() {
+                        super();
+                        this.__blokInternals = null;
+                        if (typeof this.attachInternals === 'function') {
+                            try {
+                                this.__blokInternals = this.attachInternals();
+                            } catch (e) {
+                                this.__blokInternals = null;
+                            }
+                        }
+                    }
+                    connectedCallback() {
+                        if (this.__blokInstanceId !== undefined && this.__blokInstanceId !== null) {
+                            onDisconnect(this.__blokInstanceId);
+                        }
+                        var id = nextId();
+                        this.__blokInstanceId = id;
+                        onConnect(this, this.__blokInternals, id);
+                    }
+                    disconnectedCallback() {
+                        if (this.__blokInstanceId !== undefined && this.__blokInstanceId !== null) {
+                            var id = this.__blokInstanceId;
+                            this.__blokInstanceId = null;
+                            onDisconnect(id);
+                        }
+                    }
+                }
+                customElements.define(tagName, BlokAutonomousElement);
+            })()
+            """,
+        )
     }
 }

@@ -6,9 +6,11 @@ import dev.blok.chronicle.KeyedSignal
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.dom.DomAdapter
+import dev.blok.runtime.dom.DomElement
 import dev.blok.runtime.flight.RuntimeMode
 import dev.blok.style.CssSynthesizer
 import dev.blok.style.StyleModifier
+import dev.blok.style.SurfaceContext
 import dev.blok.style.ThemeMode
 import dev.blok.topology.ActionTriggerNode
 import dev.blok.topology.BadgeNode
@@ -16,6 +18,7 @@ import dev.blok.topology.CodeSnippetNode
 import dev.blok.topology.ConditionalNode
 import dev.blok.topology.DialogInvokerNode
 import dev.blok.topology.DocumentRootNode
+import dev.blok.topology.IslandIsolation
 import dev.blok.topology.IslandMountHandle
 import dev.blok.topology.KeyedListNode
 import dev.blok.topology.LayoutContainerNode
@@ -24,26 +27,47 @@ import dev.blok.topology.MetricCardNode
 import dev.blok.topology.ModalDialogNode
 import dev.blok.topology.PopoverInvokerNode
 import dev.blok.topology.PopoverNode
+import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.ProgressMeterNode
 import dev.blok.topology.RangeFieldNode
+import dev.blok.topology.RawHtmlBinding
+import dev.blok.topology.RawHtmlNode
 import dev.blok.topology.SectionNode
 import dev.blok.topology.SegmentedChoiceNode
 import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SemanticNode
 import dev.blok.topology.SubgridCardNode
+import dev.blok.topology.SvgNode
+import dev.blok.topology.SvgShapeNode
 import dev.blok.topology.TextFieldNode
 import dev.blok.topology.TextNode
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLButtonElement
+import org.w3c.dom.HTMLDetailsElement
 import org.w3c.dom.HTMLDialogElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.HTMLProgressElement
+import org.w3c.dom.HTMLSelectElement
+import org.w3c.dom.HTMLTextAreaElement
 import org.w3c.dom.MessageEvent
 import org.w3c.dom.Node
+import org.w3c.dom.ParentNode
+import org.w3c.dom.events.Event
 import org.w3c.dom.events.MouseEvent
+
+/**
+ * Browser-DOM wrapper implementing [DomElement] around a W3C [Node] (such as an [Element]
+ * or `ShadowRoot`).
+ */
+class WebDomElement(val node: Node) : DomElement
+
+fun Node.asDomElement(): DomElement = WebDomElement(this)
+fun DomElement.asNode(): Node? = (this as? WebDomElement)?.node
+fun DomElement.asElement(): Element? = (this as? WebDomElement)?.node as? Element
+fun DomElement.asHtmlElement(): HTMLElement? = (this as? WebDomElement)?.node as? HTMLElement
 
 /**
  * Browser-DOM extension of [DomAdapter] adding W3C DOM node operations shared across `jsMain` and `wasmJsMain`.
@@ -106,15 +130,15 @@ abstract class AbstractWebDomAdapter : BrowserDomAdapter {
         button.setAttribute("command", command)
         if (!hasNativeInvokers()) {
             button.addEventListener("click", {
-                val target = document.getElementById(targetId) as? HTMLElement ?: return@addEventListener
+                val target = findElementByIdInTree(button, targetId) as? HTMLElement ?: return@addEventListener
                 when (command) {
                     "show-modal" -> {
                         val dlg = target as? HTMLDialogElement
-                        if (dlg != null && !dlg.open) dlg.showModal()
+                        if (dlg != null && !dlg.open) showModal(dlg.asDomElement())
                     }
                     "close" -> {
                         val dlg = target as? HTMLDialogElement
-                        if (dlg != null && dlg.open) dlg.close()
+                        if (dlg != null && dlg.open) closeDialog(dlg.asDomElement())
                     }
                     "toggle-popover" -> togglePopoverFallback(target, button)
                     "show-popover" -> showPopoverFallback(target, button)
@@ -122,6 +146,16 @@ abstract class AbstractWebDomAdapter : BrowserDomAdapter {
                 }
             })
         }
+    }
+
+    private fun findElementByIdInTree(origin: Node, targetId: String): Element? {
+        var rootNode: Node = origin
+        while (rootNode.parentNode != null) {
+            rootNode = rootNode.parentNode!!
+        }
+        val escaped = targetId.replace("\\", "\\\\").replace("\"", "\\\"")
+        val fromRoot = (rootNode as? ParentNode)?.querySelector("[id=\"$escaped\"]")
+        return fromRoot ?: document.getElementById(targetId)
     }
 
     private fun togglePopoverFallback(target: HTMLElement, invoker: HTMLButtonElement) {
@@ -271,14 +305,51 @@ class IslandRegistry private constructor(
  * Zero-VDOM surgical browser DOM applier.
  * Creates real semantic HTML elements ONCE and subscribes individual reactive
  * [Chronicle] bindings directly to textContent, attributes, CSS custom properties,
- * native `<dialog>`/`[popover]`, and keyed lists using atomic `Element.moveBefore()`.
+ * native `<dialog>`/`[popover]`, SVG namespaces, raw HTML slots, Shadow DOM islands,
+ * projection switching, and keyed lists using atomic `Element.moveBefore()`.
  */
-class SurgicalDomMount<Store, I : Any, E : Any>(
+class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     private val session: BlokSession<Store, I, E>,
-    private val host: Element,
-    private val dom: BrowserDomAdapter = platformDomAdapter(),
-    private val islands: IslandRegistry = IslandRegistry.Empty,
+    private val hostNode: Node,
+    private val dom: BrowserDomAdapter,
+    private val islands: IslandRegistry,
+    private val manageDocumentGlobals: Boolean,
+    private val themeHostElement: Element?,
 ) {
+    constructor(
+        session: BlokSession<Store, I, E>,
+        host: Element,
+        dom: BrowserDomAdapter = platformDomAdapter(),
+        islands: IslandRegistry = IslandRegistry.Empty,
+    ) : this(
+        session = session,
+        hostNode = host,
+        dom = dom,
+        islands = islands,
+        manageDocumentGlobals = true,
+        themeHostElement = null,
+    )
+
+    /**
+     * Constructs a [SurgicalDomMount] targeting an arbitrary [DomElement] (such as an Open
+     * Shadow Root or custom element host) with configurable document-global side effects.
+     */
+    constructor(
+        session: BlokSession<Store, I, E>,
+        host: DomElement,
+        dom: BrowserDomAdapter = platformDomAdapter(),
+        islands: IslandRegistry = IslandRegistry.Empty,
+        manageDocumentGlobals: Boolean = false,
+        themeHostElement: DomElement? = null,
+    ) : this(
+        session = session,
+        hostNode = host.asNode() ?: error("DomElement is not a browser DOM Node"),
+        dom = dom,
+        islands = islands,
+        manageDocumentGlobals = manageDocumentGlobals,
+        themeHostElement = themeHostElement?.asElement(),
+    )
+
     private class HandleScope(
         val handles: MutableList<BindingHandle> = mutableListOf(),
         val cleanups: MutableList<() -> Unit> = mutableListOf(),
@@ -300,24 +371,72 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     }
 
     private val chronicle: Chronicle = session.chronicle
-    private val root: DocumentRootNode = session.root
+    private var root: DocumentRootNode = session.root
     private val handles = HandleScope()
     private var politeRegion: HTMLElement? = null
     private var assertiveRegion: HTMLElement? = null
     private var cortexToggleCallback: (() -> Unit)? = null
+    private var lastRuntimeMode: RuntimeMode = RuntimeMode.Development
+    private var projectionUnsub: (() -> Unit)? = null
     private var seq = 0
 
+    private val VOID_HTML_TAGS: Set<String> = setOf(
+        "area", "base", "br", "col", "embed", "hr", "img",
+        "input", "link", "meta", "param", "source", "track", "wbr",
+    )
+
     private fun nextBindingId(prefix: String): String = "$prefix#${++seq}"
+
+    private fun ensureProjectionListener() {
+        if (projectionUnsub == null) {
+            projectionUnsub = session.instance.onProjectionChanged { _, newDoc ->
+                remountProjection(newDoc)
+            }
+        }
+    }
+
+    /**
+     * Disposes all active reactive DOM bindings, event listeners, and projection subscriptions.
+     */
+    fun dispose() {
+        handles.disposeAll()
+        projectionUnsub?.invoke()
+        projectionUnsub = null
+    }
+
+    /**
+     * Disposes existing DOM bindings cleanly, clears the container, and mounts [newDocument]
+     * using the exact same live [BlokSession] and [Chronicle] without losing state.
+     */
+    fun remountProjection(newDocument: DocumentRootNode) {
+        this.root = newDocument
+        mountInternal(
+            onToggleCortex = cortexToggleCallback,
+            runtimeMode = lastRuntimeMode,
+        )
+    }
 
     fun mount(
         onToggleCortex: (() -> Unit)? = null,
         runtimeMode: RuntimeMode = RuntimeMode.Development,
     ) {
-        handles.disposeAll()
+        root = session.root
         cortexToggleCallback = onToggleCortex
-        injectSynthesizedStyles()
-        document.documentElement?.setAttribute("lang", "en")
-        host.innerHTML = ""
+        lastRuntimeMode = runtimeMode
+        ensureProjectionListener()
+        mountInternal(onToggleCortex = onToggleCortex, runtimeMode = runtimeMode)
+    }
+
+    private fun mountInternal(
+        onToggleCortex: (() -> Unit)?,
+        runtimeMode: RuntimeMode,
+    ) {
+        handles.disposeAll()
+        if (manageDocumentGlobals) {
+            injectSynthesizedStyles()
+            document.documentElement?.setAttribute("lang", "en")
+        }
+        dom.setInnerHtml(hostNode.asDomElement(), "")
 
         val shell = document.createElement("div") as HTMLElement
         shell.className = "blok-shell"
@@ -331,7 +450,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         shell.appendChild(skipLink)
 
         // Sync document title & theme mode surgically
-        bindDocumentSignals()
+        bindDocumentSignals(shell)
 
         // Header landmark
         root.header?.let { h ->
@@ -392,46 +511,53 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
             shell.appendChild(footerEl)
         }
 
-        host.appendChild(shell)
+        hostNode.appendChild(shell)
 
         // Mount native <dialog closedby="any"> modals outside <main>
         for (dlg in root.dialogs) {
-            host.appendChild(mountDialog(dlg, handles))
+            hostNode.appendChild(mountDialog(dlg, handles))
         }
 
         // Mount native [popover="auto"] surfaces
         for (pop in root.popovers) {
-            host.appendChild(mountPopover(pop, handles))
+            hostNode.appendChild(mountPopover(pop, handles))
         }
 
         // Centralized live announcer regions (Modern Web Guidance Accessibility §8)
-        politeRegion = createLiveRegion("blok-live-polite", "polite").also { host.appendChild(it) }
-        assertiveRegion = createLiveRegion("blok-live-assertive", "assertive").also { host.appendChild(it) }
+        politeRegion = createLiveRegion("blok-live-polite", "polite").also { hostNode.appendChild(it) }
+        assertiveRegion = createLiveRegion("blok-live-assertive", "assertive").also { hostNode.appendChild(it) }
     }
 
     /**
      * Zero-VDOM surgical SSR hydration: attaches reactive [Chronicle] bindings and event listeners
-     * directly to pre-rendered SSR DOM elements in [host] without clearing `host.innerHTML`.
+     * directly to pre-rendered SSR DOM elements in [hostNode] without clearing `innerHTML`.
      * Falls back seamlessly to [mount] when no SSR DOM (`[data-blok-root]`) is present.
      */
     fun hydrate(
         onToggleCortex: (() -> Unit)? = null,
         runtimeMode: RuntimeMode = RuntimeMode.Development,
     ) {
-        if (host.querySelector("[data-blok-root]") == null) {
-            mount(onToggleCortex = onToggleCortex, runtimeMode = runtimeMode)
+        root = session.root
+        cortexToggleCallback = onToggleCortex
+        lastRuntimeMode = runtimeMode
+        ensureProjectionListener()
+
+        val shellEl = findInHost("[data-blok-root]") as? HTMLElement
+        if (shellEl == null) {
+            mountInternal(onToggleCortex = onToggleCortex, runtimeMode = runtimeMode)
             return
         }
 
         handles.disposeAll()
-        cortexToggleCallback = onToggleCortex
-        ensureSynthesizedStyles()
-        document.documentElement?.setAttribute("lang", "en")
+        if (manageDocumentGlobals) {
+            ensureSynthesizedStyles()
+            document.documentElement?.setAttribute("lang", "en")
+        }
 
-        val nodeIndex = indexExistingNodes(host)
+        val nodeIndex = indexExistingNodes(hostNode)
 
         // Sync document title & theme mode surgically
-        bindDocumentSignals()
+        bindDocumentSignals(shellEl)
 
         // Hydrate Header landmark
         root.header?.let { h ->
@@ -441,7 +567,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
                 hydrateOrMountInto(child, nodeIndex, row, handles)
             }
             if (runtimeMode == RuntimeMode.Development && onToggleCortex != null && row != null) {
-                if (document.getElementById("blok-cortex-toggle") == null) {
+                if (findInHostById("blok-cortex-toggle") == null) {
                     row.appendChild(createCortexToggleButton(onToggleCortex))
                 }
             }
@@ -450,7 +576,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         // Hydrate single mandatory <main> landmark + <h1> + subtitle
         val mainEl = nodeIndex[root.main.id.value]
         if (mainEl != null) {
-            val h1 = (document.getElementById(root.main.headingId) as? HTMLElement)
+            val h1 = (findInHostById(root.main.headingId) as? HTMLElement)
                 ?: (mainEl.querySelector("h1.blok-h1") as? HTMLElement)
             if (h1 != null) {
                 handles += chronicle.subscribeBinding(nextBindingId("main.h1")) {
@@ -483,40 +609,56 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         // Hydrate native <dialog closedby="any"> modals
         for (dlg in root.dialogs) {
             val existingDlg = (nodeIndex[dlg.id.value] as? HTMLDialogElement)
-                ?: (document.getElementById(dlg.id.value) as? HTMLDialogElement)
+                ?: (findInHostById(dlg.id.value) as? HTMLDialogElement)
             if (existingDlg != null) {
                 hydrateDialog(dlg, existingDlg, nodeIndex, handles)
             } else {
-                host.appendChild(mountDialog(dlg, handles))
+                hostNode.appendChild(mountDialog(dlg, handles))
             }
         }
 
         // Hydrate native [popover="auto"] surfaces
         for (pop in root.popovers) {
             val existingPop = nodeIndex[pop.id.value]
-                ?: (document.getElementById(pop.id.value) as? HTMLElement)
+                ?: (findInHostById(pop.id.value) as? HTMLElement)
             if (existingPop != null) {
                 hydratePopover(pop, existingPop, nodeIndex, handles)
             } else {
-                host.appendChild(mountPopover(pop, handles))
+                hostNode.appendChild(mountPopover(pop, handles))
             }
         }
 
         // Resolve centralized live announcer regions by ID
-        politeRegion = (document.getElementById("blok-live-polite") as? HTMLElement)
-            ?: createLiveRegion("blok-live-polite", "polite").also { host.appendChild(it) }
-        assertiveRegion = (document.getElementById("blok-live-assertive") as? HTMLElement)
-            ?: createLiveRegion("blok-live-assertive", "assertive").also { host.appendChild(it) }
+        politeRegion = (findInHostById("blok-live-polite") as? HTMLElement)
+            ?: createLiveRegion("blok-live-polite", "polite").also { hostNode.appendChild(it) }
+        assertiveRegion = (findInHostById("blok-live-assertive") as? HTMLElement)
+            ?: createLiveRegion("blok-live-assertive", "assertive").also { hostNode.appendChild(it) }
     }
 
-    private fun bindDocumentSignals() {
-        handles += chronicle.subscribeBinding(nextBindingId("doc.title")) {
-            document.title = root.title.value
+    private fun findInHost(selector: String): Element? =
+        (hostNode as? ParentNode)?.querySelector(selector)
+
+    private fun findInHostById(id: String): Element? {
+        val escaped = id.replace("\\", "\\\\").replace("\"", "\\\"")
+        return (hostNode as? ParentNode)?.querySelector("[id=\"$escaped\"]")
+            ?: if (manageDocumentGlobals) document.getElementById(id) else null
+    }
+
+    private fun bindDocumentSignals(shellEl: Element) {
+        if (manageDocumentGlobals) {
+            handles += chronicle.subscribeBinding(nextBindingId("doc.title")) {
+                document.title = root.title.value
+            }
         }
         handles += chronicle.subscribeBinding(nextBindingId("doc.theme")) {
             val mode = root.themeMode.value
             val attrVal = if (mode == ThemeMode.Dark) "dark" else "light"
-            document.documentElement?.setAttribute("data-blok-theme", attrVal)
+            if (manageDocumentGlobals) {
+                document.documentElement?.setAttribute("data-blok-theme", attrVal)
+            } else {
+                shellEl.setAttribute("data-blok-theme", attrVal)
+                themeHostElement?.setAttribute("data-blok-theme", attrVal)
+            }
         }
     }
 
@@ -542,15 +684,18 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         }
     }
 
-    private fun indexExistingNodes(rootEl: Element): Map<String, HTMLElement> {
-        val map = linkedMapOf<String, HTMLElement>()
-        val rootNodeId = rootEl.getAttribute("data-blok-node")?.takeIf { it.isNotBlank() }
-        if (rootNodeId != null && rootEl is HTMLElement) {
-            map[rootNodeId] = rootEl
+    private fun indexExistingNodes(rootNode: Node): Map<String, Element> {
+        val map = linkedMapOf<String, Element>()
+        if (rootNode is Element) {
+            val rootNodeId = rootNode.getAttribute("data-blok-node")?.takeIf { it.isNotBlank() }
+            if (rootNodeId != null) {
+                map[rootNodeId] = rootNode
+            }
         }
-        val elements = rootEl.querySelectorAll("[data-blok-node]")
+        val parentNode = rootNode as? ParentNode ?: return map
+        val elements = parentNode.querySelectorAll("[data-blok-node]")
         for (i in 0 until elements.length) {
-            val el = elements.item(i) as? HTMLElement ?: continue
+            val el = elements.item(i) as? Element ?: continue
             val id = el.getAttribute("data-blok-node")?.takeIf { it.isNotBlank() } ?: continue
             map[id] = el
         }
@@ -668,12 +813,12 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     private fun hydrateDialog(
         dlg: ModalDialogNode,
         el: HTMLDialogElement,
-        nodeIndex: Map<String, HTMLElement>,
+        nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
         val inner = findChildByClass(el, "blok-stack") ?: el
         val headRow = findChildByClass(inner, "blok-row")
-        val heading = (document.getElementById("${dlg.id.value}-title") as? HTMLElement)
+        val heading = (findInHostById("${dlg.id.value}-title") as? HTMLElement)
             ?: (headRow?.querySelector("h2.blok-h2") as? HTMLElement)
             ?: (el.querySelector("h2.blok-h2") as? HTMLElement)
         val closeBtn = (headRow?.querySelector("button[command='close']") as? HTMLButtonElement)
@@ -699,8 +844,8 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
 
     private fun hydratePopover(
         pop: PopoverNode,
-        el: HTMLElement,
-        nodeIndex: Map<String, HTMLElement>,
+        el: Element,
+        nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
         for (child in pop.children) {
@@ -710,8 +855,8 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
 
     private fun hydrateOrMountInto(
         node: SemanticNode,
-        nodeIndex: Map<String, HTMLElement>,
-        parent: HTMLElement?,
+        nodeIndex: Map<String, Element>,
+        parent: Element?,
         scopeHandles: HandleScope,
     ) {
         if (nodeIndex.containsKey(node.id.value)) {
@@ -742,7 +887,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     }
 
     private fun bindSubgridCard(
-        article: HTMLElement,
+        article: Element,
         titleEl: HTMLElement?,
         node: SubgridCardNode,
         scopeHandles: HandleScope,
@@ -757,13 +902,13 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         }
     }
 
-    private fun bindTextNode(p: HTMLElement, node: TextNode, scopeHandles: HandleScope) {
+    private fun bindTextNode(p: Element, node: TextNode, scopeHandles: HandleScope) {
         scopeHandles += chronicle.subscribeBinding(nextBindingId("txt.${node.id.value}")) {
             p.textContent = node.text.value
         }
     }
 
-    private fun bindBadgeNode(span: HTMLElement, node: BadgeNode, scopeHandles: HandleScope) {
+    private fun bindBadgeNode(span: Element, node: BadgeNode, scopeHandles: HandleScope) {
         scopeHandles += chronicle.subscribeBinding(nextBindingId("badge.${node.id.value}")) {
             span.textContent = node.text.value
             span.setAttribute("data-tone", node.tone.value.name.lowercase())
@@ -771,7 +916,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     }
 
     private fun bindMetricCard(
-        card: HTMLElement,
+        card: Element,
         valEl: HTMLElement?,
         dEl: HTMLElement?,
         node: MetricCardNode,
@@ -791,7 +936,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     }
 
     private fun bindProgressMeter(
-        wrap: HTMLElement,
+        wrap: Element,
         valTxt: HTMLElement?,
         prog: HTMLProgressElement?,
         node: ProgressMeterNode,
@@ -852,7 +997,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
 
     private fun hydrateNode(
         node: SemanticNode,
-        nodeIndex: Map<String, HTMLElement>,
+        nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
         when (node) {
@@ -900,7 +1045,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
             }
 
             is KeyedListNode<*> -> {
-                val container = nodeIndex[node.id.value] ?: return
+                val container = nodeIndex[node.id.value] as? HTMLElement ?: return
                 hydrateKeyedList(node, container, nodeIndex, scopeHandles)
             }
 
@@ -938,7 +1083,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
             is ActionTriggerNode<*> -> {
                 val btn = nodeIndex[node.id.value] as? HTMLButtonElement ?: return
                 val hintEl = ((btn.parentNode as? Element)?.querySelector(".blok-guard-hint") as? HTMLElement)
-                    ?: (document.getElementById("${node.id.value}-guard-hint") as? HTMLElement)
+                    ?: (findInHostById("${node.id.value}-guard-hint") as? HTMLElement)
                 bindActionTrigger(btn, hintEl, node, scopeHandles)
             }
 
@@ -957,7 +1102,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
                 val input = wrap.querySelector("input") as? HTMLInputElement ?: return
                 val errId = "input-${node.id.value}-err"
                 val errEl = findChildByClass(wrap, "blok-field-error")
-                    ?: (document.getElementById(errId) as? HTMLElement)
+                    ?: (findInHostById(errId) as? HTMLElement)
                     ?: return
                 val describedBy = if (node.hint != null) listOf("input-${node.id.value}-hint") else emptyList()
                 bindTextField(input, errEl, describedBy, errId, node, scopeHandles)
@@ -984,20 +1129,35 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
             }
 
             is ConditionalNode -> {
-                val wrap = nodeIndex[node.id.value] ?: return
+                val wrap = nodeIndex[node.id.value] as? HTMLElement ?: return
                 hydrateConditional(node, wrap, nodeIndex, scopeHandles)
             }
 
             is SemanticIslandNode<*> -> {
-                val hostEl = nodeIndex[node.id.value] ?: return
+                val hostEl = nodeIndex[node.id.value] as? HTMLElement ?: return
                 hydrateSemanticIsland(node, hostEl, nodeIndex, scopeHandles)
+            }
+
+            is PrimitiveElementNode -> {
+                val el = nodeIndex[node.id.value] ?: return
+                hydratePrimitiveElement(node, el, nodeIndex, scopeHandles)
+            }
+
+            is SvgNode -> {
+                val svgEl = nodeIndex[node.id.value] ?: return
+                hydrateSvgNode(node, svgEl, nodeIndex, scopeHandles)
+            }
+
+            is RawHtmlNode -> {
+                val wrapper = nodeIndex[node.id.value] ?: return
+                hydrateRawHtmlNode(node, wrapper, nodeIndex, scopeHandles)
             }
 
             else -> Unit
         }
     }
 
-    private fun mountNode(node: SemanticNode, scopeHandles: HandleScope): HTMLElement {
+    private fun mountNode(node: SemanticNode, scopeHandles: HandleScope): Element {
         return when (node) {
             is SectionNode -> {
                 val sec = document.createElement("section") as HTMLElement
@@ -1192,6 +1352,9 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
             is SegmentedChoiceNode<*, *> -> mountSegmentedChoice(node, scopeHandles)
             is ConditionalNode -> mountConditional(node, scopeHandles)
             is SemanticIslandNode<*> -> mountSemanticIsland(node, scopeHandles)
+            is PrimitiveElementNode -> mountPrimitiveElement(node, scopeHandles)
+            is SvgNode -> mountSvgNode(node, scopeHandles)
+            is RawHtmlNode -> mountRawHtmlNode(node, scopeHandles)
 
             else -> (document.createElement("div") as HTMLElement).apply {
                 setAttribute("data-blok-node", node.id.value)
@@ -1199,32 +1362,587 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         }
     }
 
-    private fun applyStyleModifier(el: HTMLElement, modifier: StyleModifier) {
+    private fun applyStyleModifier(el: Element, modifier: StyleModifier) {
         if (modifier.isEmpty) return
+        val domEl = el.asDomElement()
         modifier.padding?.let { pad ->
             el.setAttribute("data-blok-pad", pad.name.lowercase())
-            el.style.setProperty("--blok-pad", pad.cssVar)
+            dom.setStyleProperty(domEl, "--blok-pad", pad.cssVar)
         }
         modifier.gap?.let { gap ->
             el.setAttribute("data-blok-gap", gap.name.lowercase())
-            el.style.setProperty("--blok-gap", gap.cssVar)
+            dom.setStyleProperty(domEl, "--blok-gap", gap.cssVar)
         }
         modifier.elevation?.let { elev ->
             el.setAttribute("data-blok-elev", elev.attrValue)
         }
         modifier.colSpan?.let { span ->
             el.setAttribute("data-blok-col-span", span.toString())
-            el.style.setProperty("--blok-col-span", span.toString())
+            dom.setStyleProperty(domEl, "--blok-col-span", span.toString())
         }
         modifier.density?.let { density ->
             el.setAttribute("data-blok-density", density.name.lowercase())
         }
         modifier.containerName?.let { name ->
             el.setAttribute("data-blok-container", name)
-            el.style.setProperty("container-name", name)
-            el.style.setProperty("container-type", "inline-size")
+            dom.setStyleProperty(domEl, "container-name", name)
+            dom.setStyleProperty(domEl, "container-type", "inline-size")
         }
     }
+
+    private fun applySurfaceContext(el: Element, surfaceContext: SurfaceContext?) {
+        if (surfaceContext == null) return
+        val domEl = el.asDomElement()
+        el.setAttribute("data-blok-surface", surfaceContext.tone.name.lowercase())
+        dom.setStyleProperty(domEl, "--blok-surface-bg", surfaceContext.background.toCss())
+        dom.setStyleProperty(domEl, "--blok-surface-fg", surfaceContext.foreground.toCss())
+        dom.setStyleProperty(domEl, "--blok-surface-accent", surfaceContext.accent.toCss())
+    }
+
+    private fun addManagedListener(
+        target: Element,
+        eventType: String,
+        scopeHandles: HandleScope,
+        handler: (Event) -> Unit,
+    ) {
+        var disposed = false
+        val wrapped: (Event) -> Unit = { ev ->
+            if (!disposed) {
+                handler(ev)
+            }
+        }
+        target.addEventListener(eventType, wrapped)
+        scopeHandles.onDispose {
+            disposed = true
+            target.removeEventListener(eventType, wrapped)
+        }
+    }
+
+    private fun dispatchCallbackResult(result: Any?) {
+        @Suppress("UNCHECKED_CAST")
+        val intent = result as? I
+        if (intent != null) {
+            session.dispatch(intent)
+        }
+    }
+
+    private fun readElementInputValue(el: Element): String = when (el) {
+        is HTMLInputElement -> {
+            if (el.type == "checkbox" && !el.hasAttribute("value")) el.checked.toString()
+            else el.value
+        }
+        is HTMLTextAreaElement -> el.value
+        is HTMLSelectElement -> el.value
+        else -> el.getAttribute("value") ?: ""
+    }
+
+    private fun updateElementDisabled(el: Element, isDisabled: Boolean) {
+        when (el) {
+            is HTMLButtonElement -> el.disabled = isDisabled
+            is HTMLInputElement -> el.disabled = isDisabled
+            is HTMLSelectElement -> el.disabled = isDisabled
+            is HTMLTextAreaElement -> el.disabled = isDisabled
+        }
+        if (isDisabled) {
+            el.setAttribute("disabled", "")
+            el.setAttribute("aria-disabled", "true")
+        } else {
+            el.removeAttribute("disabled")
+            el.removeAttribute("aria-disabled")
+        }
+    }
+
+    private fun mountPrimitiveElement(
+        node: PrimitiveElementNode,
+        scopeHandles: HandleScope,
+    ): Element {
+        val tag = node.tag.trim().ifBlank { "div" }
+        val lowerTag = tag.lowercase()
+        val el = document.createElement(tag)
+        el.setAttribute("data-blok-node", node.id.value)
+        el.setAttribute("data-blok-id", node.id.value)
+        node.boundHandleId?.let { el.setAttribute("data-blok-handle", it.value) }
+        node.role?.takeIf { it.isNotBlank() }?.let { el.setAttribute("role", it) }
+        node.accessibleLabel?.takeIf { it.isNotBlank() }?.let { el.setAttribute("aria-label", it) }
+
+        if (node.classes.isNotEmpty()) {
+            el.setAttribute("class", node.classes.joinToString(" "))
+        }
+        for ((k, v) in node.staticAttrs) {
+            if (k == "class" && node.classes.isNotEmpty()) {
+                val merged = (v.split(" ") + node.classes).filter { it.isNotBlank() }.distinct().joinToString(" ")
+                el.setAttribute("class", merged)
+            } else {
+                el.setAttribute(k, v)
+            }
+        }
+        applyStyleModifier(el, node.modifier)
+        applySurfaceContext(el, node.surfaceContext)
+        val domEl = el.asDomElement()
+        for ((k, v) in node.inlineStyles) {
+            dom.setStyleProperty(domEl, k, v)
+        }
+
+        val isVoid = lowerTag in VOID_HTML_TAGS
+        val textTargetNode: Node? = if (!isVoid && node.text != null && node.children.isNotEmpty()) {
+            document.createTextNode("").also { el.appendChild(it) }
+        } else {
+            null
+        }
+        if (!isVoid) {
+            for (child in node.children) {
+                el.appendChild(mountNode(child, scopeHandles))
+            }
+        }
+        bindPrimitiveElement(el, textTargetNode, node, scopeHandles)
+        return el
+    }
+
+    private fun hydratePrimitiveElement(
+        node: PrimitiveElementNode,
+        el: Element,
+        nodeIndex: Map<String, Element>,
+        scopeHandles: HandleScope,
+    ) {
+        val lowerTag = node.tag.trim().lowercase()
+        val isVoid = lowerTag in VOID_HTML_TAGS
+        val textTargetNode: Node? = if (!isVoid && node.text != null && node.children.isNotEmpty()) {
+            val first = el.firstChild
+            if (first != null && first.nodeType == Node.TEXT_NODE) {
+                first
+            } else {
+                document.createTextNode("").also { el.insertBefore(it, el.firstChild) }
+            }
+        } else {
+            null
+        }
+        bindPrimitiveElement(el, textTargetNode, node, scopeHandles)
+        if (!isVoid) {
+            for (child in node.children) {
+                hydrateOrMountInto(child, nodeIndex, el, scopeHandles)
+            }
+        }
+    }
+
+    private fun bindPrimitiveElement(
+        el: Element,
+        textTargetNode: Node?,
+        node: PrimitiveElementNode,
+        scopeHandles: HandleScope,
+    ) {
+        val domEl = el.asDomElement()
+        val lowerTag = node.tag.trim().lowercase()
+        val isVoid = lowerTag in VOID_HTML_TAGS
+        val isDialog = lowerTag == "dialog"
+        val isDetails = lowerTag == "details"
+
+        for ((attrName, sig) in node.dynamicAttrs) {
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.attr.${node.id.value}.$attrName")) {
+                val v = sig.value
+                if (v != null) el.setAttribute(attrName, v) else el.removeAttribute(attrName)
+            }
+        }
+
+        for ((styleName, sig) in node.dynamicStyles) {
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.style.${node.id.value}.$styleName")) {
+                val v = sig.value
+                if (v != null) dom.setStyleProperty(domEl, styleName, v)
+                else dom.removeStyleProperty(domEl, styleName)
+            }
+        }
+
+        if (!isVoid) {
+            node.text?.let { txtSig ->
+                scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.txt.${node.id.value}")) {
+                    val value = txtSig.value
+                    if (textTargetNode != null) {
+                        textTargetNode.textContent = value
+                    } else {
+                        el.textContent = value
+                    }
+                }
+            }
+        }
+
+        node.inputValue?.let { valSig ->
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.val.${node.id.value}")) {
+                val next = valSig.value
+                when (el) {
+                    is HTMLInputElement -> if (el.value != next) el.value = next
+                    is HTMLTextAreaElement -> if (el.value != next) el.value = next
+                    is HTMLSelectElement -> if (el.value != next) el.value = next
+                    else -> el.setAttribute("value", next)
+                }
+            }
+        }
+
+        node.checked?.let { chkSig ->
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.chk.${node.id.value}")) {
+                val isChecked = chkSig.value
+                if (el is HTMLInputElement) el.checked = isChecked
+                if (isChecked) el.setAttribute("checked", "") else el.removeAttribute("checked")
+            }
+        }
+
+        node.disabled?.let { disSig ->
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.dis.${node.id.value}")) {
+                updateElementDisabled(el, disSig.value)
+            }
+        }
+
+        node.open?.let { openSig ->
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.open.${node.id.value}")) {
+                val shouldOpen = openSig.value
+                if (isDialog) {
+                    if (shouldOpen) dom.showModal(domEl) else dom.closeDialog(domEl)
+                } else if (el is HTMLDetailsElement) {
+                    el.open = shouldOpen
+                } else {
+                    if (shouldOpen) el.setAttribute("open", "") else el.removeAttribute("open")
+                }
+            }
+        }
+
+        node.onClick?.let { onClick ->
+            addManagedListener(el, "click", scopeHandles) {
+                if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") == "true") {
+                    return@addManagedListener
+                }
+                dispatchCallbackResult(onClick())
+            }
+        }
+
+        node.onInput?.let { onInput ->
+            addManagedListener(el, "input", scopeHandles) {
+                dispatchCallbackResult(onInput(readElementInputValue(el)))
+            }
+        }
+
+        node.onChange?.let { onChange ->
+            addManagedListener(el, "change", scopeHandles) {
+                dispatchCallbackResult(onChange(readElementInputValue(el)))
+            }
+        }
+
+        node.onClose?.let { onClose ->
+            if (isDetails) {
+                addManagedListener(el, "toggle", scopeHandles) {
+                    val details = el as? HTMLDetailsElement
+                    if (details != null && !details.open) {
+                        dispatchCallbackResult(onClose())
+                    }
+                }
+            } else {
+                addManagedListener(el, "close", scopeHandles) {
+                    dispatchCallbackResult(onClose())
+                }
+            }
+        }
+    }
+
+    private fun mountSvgNode(
+        node: SvgNode,
+        scopeHandles: HandleScope,
+    ): Element {
+        val svgEl = dom.createSvgElement("svg").asElement()!!
+        svgEl.setAttribute("viewBox", node.viewBox)
+        svgEl.setAttribute("data-blok-node", node.id.value)
+        svgEl.setAttribute("data-blok-id", node.id.value)
+        val label = node.accessibleLabel
+        if (label.isNullOrBlank()) {
+            svgEl.setAttribute("role", "presentation")
+            svgEl.setAttribute("aria-hidden", "true")
+        } else {
+            svgEl.setAttribute("role", "img")
+            svgEl.setAttribute("aria-label", label)
+        }
+        if (node.classes.isNotEmpty()) {
+            svgEl.setAttribute("class", node.classes.joinToString(" "))
+        }
+        applyStyleModifier(svgEl, node.modifier)
+        applySurfaceContext(svgEl, node.surfaceContext)
+        val domEl = svgEl.asDomElement()
+        for ((k, v) in node.inlineStyles) {
+            dom.setStyleProperty(domEl, k, v)
+        }
+        node.shapes.forEachIndexed { idx, shape ->
+            svgEl.appendChild(mountSvgShape(shape, "${node.id.value}.s$idx", scopeHandles))
+        }
+        for (child in node.children) {
+            svgEl.appendChild(mountNode(child, scopeHandles))
+        }
+        return svgEl
+    }
+
+    private fun hydrateSvgNode(
+        node: SvgNode,
+        svgEl: Element,
+        nodeIndex: Map<String, Element>,
+        scopeHandles: HandleScope,
+    ) {
+        val existingShapeEls = mutableListOf<Element>()
+        for (i in 0 until svgEl.children.length) {
+            val childEl = svgEl.children.item(i) ?: continue
+            if (!childEl.hasAttribute("data-blok-node")) {
+                existingShapeEls.add(childEl)
+            }
+        }
+        node.shapes.forEachIndexed { idx, shape ->
+            val pathKey = "${node.id.value}.s$idx"
+            val candidate = existingShapeEls.getOrNull(idx)
+            if (candidate != null && candidate.tagName.equals(shape.tag, ignoreCase = true)) {
+                hydrateSvgShape(shape, candidate, pathKey, scopeHandles)
+            } else {
+                svgEl.appendChild(mountSvgShape(shape, pathKey, scopeHandles))
+            }
+        }
+        for (child in node.children) {
+            hydrateOrMountInto(child, nodeIndex, svgEl, scopeHandles)
+        }
+    }
+
+    private fun mountSvgShape(
+        shape: SvgShapeNode,
+        pathKey: String,
+        scopeHandles: HandleScope,
+    ): Element {
+        val shapeEl = dom.createSvgElement(shape.tag).asElement()!!
+        for ((k, v) in shape.staticAttrs) {
+            shapeEl.setAttribute(k, v)
+        }
+        bindSvgShape(shape, shapeEl, pathKey, scopeHandles)
+        shape.children.forEachIndexed { idx, childShape ->
+            shapeEl.appendChild(mountSvgShape(childShape, "$pathKey.$idx", scopeHandles))
+        }
+        return shapeEl
+    }
+
+    private fun hydrateSvgShape(
+        shape: SvgShapeNode,
+        shapeEl: Element,
+        pathKey: String,
+        scopeHandles: HandleScope,
+    ) {
+        bindSvgShape(shape, shapeEl, pathKey, scopeHandles)
+        shape.children.forEachIndexed { idx, childShape ->
+            val candidate = shapeEl.children.item(idx)
+            if (candidate != null && candidate.tagName.equals(childShape.tag, ignoreCase = true)) {
+                hydrateSvgShape(childShape, candidate, "$pathKey.$idx", scopeHandles)
+            } else {
+                shapeEl.appendChild(mountSvgShape(childShape, "$pathKey.$idx", scopeHandles))
+            }
+        }
+    }
+
+    private fun bindSvgShape(
+        shape: SvgShapeNode,
+        shapeEl: Element,
+        pathKey: String,
+        scopeHandles: HandleScope,
+    ) {
+        for ((attrName, sig) in shape.dynamicAttrs) {
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("svg.attr.$pathKey.$attrName")) {
+                val v = sig.value
+                if (v != null) shapeEl.setAttribute(attrName, v) else shapeEl.removeAttribute(attrName)
+            }
+        }
+        shape.text?.let { txtSig ->
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("svg.txt.$pathKey")) {
+                shapeEl.textContent = txtSig.value
+            }
+        }
+    }
+
+    private fun mountRawHtmlNode(
+        node: RawHtmlNode,
+        scopeHandles: HandleScope,
+    ): Element {
+        val wrapper = document.createElement("div") as HTMLElement
+        wrapper.setAttribute("data-blok-node", node.id.value)
+        wrapper.setAttribute("data-blok-id", node.id.value)
+        wrapper.setAttribute("data-blok-raw-html", "true")
+        if (node.boundHandleIds.isNotEmpty()) {
+            wrapper.setAttribute("data-blok-handles", node.boundHandleIds.joinToString(",") { it.value })
+        }
+        if (node.classes.isNotEmpty()) {
+            wrapper.className = node.classes.joinToString(" ")
+        }
+        applyStyleModifier(wrapper, node.modifier)
+        applySurfaceContext(wrapper, node.surfaceContext)
+        val domEl = wrapper.asDomElement()
+        for ((k, v) in node.inlineStyles) {
+            dom.setStyleProperty(domEl, k, v)
+        }
+        dom.setInnerHtml(domEl, node.html)
+        bindRawHtmlSlots(domEl, node, scopeHandles)
+        for (child in node.children) {
+            wrapper.appendChild(mountNode(child, scopeHandles))
+        }
+        return wrapper
+    }
+
+    private fun hydrateRawHtmlNode(
+        node: RawHtmlNode,
+        wrapper: Element,
+        nodeIndex: Map<String, Element>,
+        scopeHandles: HandleScope,
+    ) {
+        val domEl = wrapper.asDomElement()
+        if (wrapper.childElementCount == 0 && node.html.isNotBlank()) {
+            dom.setInnerHtml(domEl, node.html)
+        }
+        bindRawHtmlSlots(domEl, node, scopeHandles)
+        for (child in node.children) {
+            hydrateOrMountInto(child, nodeIndex, wrapper, scopeHandles)
+        }
+    }
+
+    private fun bindRawHtmlSlots(
+        rootDom: DomElement,
+        node: RawHtmlNode,
+        scopeHandles: HandleScope,
+    ) {
+        for ((idx, binding) in node.bindings.withIndex()) {
+            val escapedKey = binding.slotKey.replace("\\", "\\\\").replace("\"", "\\\"")
+            val matches = dom.querySelectorAll(rootDom, "[data-blok-slot=\"$escapedKey\"]")
+            for (slotDom in matches) {
+                val target = slotDom.asElement() ?: continue
+                when (binding) {
+                    is RawHtmlBinding.TextBinding -> {
+                        scopeHandles += chronicle.subscribeBinding(
+                            nextBindingId("raw.txt.${node.id.value}.$idx.${binding.slotKey}"),
+                        ) {
+                            target.textContent = binding.text.value
+                        }
+                    }
+                    is RawHtmlBinding.AttrBinding -> {
+                        scopeHandles += chronicle.subscribeBinding(
+                            nextBindingId("raw.attr.${node.id.value}.$idx.${binding.slotKey}.${binding.attrName}"),
+                        ) {
+                            val v = binding.value.value
+                            if (v != null) target.setAttribute(binding.attrName, v)
+                            else target.removeAttribute(binding.attrName)
+                        }
+                    }
+                    is RawHtmlBinding.ClassToggleBinding -> {
+                        scopeHandles += chronicle.subscribeBinding(
+                            nextBindingId("raw.cls.${node.id.value}.$idx.${binding.slotKey}.${binding.className}"),
+                        ) {
+                            if (binding.active.value) target.classList.add(binding.className)
+                            else target.classList.remove(binding.className)
+                        }
+                    }
+                    is RawHtmlBinding.ActionBinding -> {
+                        binding.enabled?.let { enSig ->
+                            scopeHandles += chronicle.subscribeBinding(
+                                nextBindingId("raw.act.en.${node.id.value}.$idx.${binding.slotKey}"),
+                            ) {
+                                updateElementDisabled(target, !enSig.value)
+                            }
+                        }
+                        addManagedListener(target, "click", scopeHandles) {
+                            if (target.hasAttribute("disabled") || target.getAttribute("aria-disabled") == "true") {
+                                return@addManagedListener
+                            }
+                            dispatchCallbackResult(binding.onTrigger())
+                        }
+                    }
+                    is RawHtmlBinding.InputBinding -> {
+                        binding.enabled?.let { enSig ->
+                            scopeHandles += chronicle.subscribeBinding(
+                                nextBindingId("raw.inp.en.${node.id.value}.$idx.${binding.slotKey}"),
+                            ) {
+                                updateElementDisabled(target, !enSig.value)
+                            }
+                        }
+                        scopeHandles += chronicle.subscribeBinding(
+                            nextBindingId("raw.inp.val.${node.id.value}.$idx.${binding.slotKey}"),
+                        ) {
+                            val next = binding.value.value
+                            when (target) {
+                                is HTMLInputElement -> if (target.value != next) target.value = next
+                                is HTMLTextAreaElement -> if (target.value != next) target.value = next
+                                is HTMLSelectElement -> if (target.value != next) target.value = next
+                                else -> target.setAttribute("value", next)
+                            }
+                        }
+                        addManagedListener(target, "input", scopeHandles) {
+                            dispatchCallbackResult(binding.onInput(readElementInputValue(target)))
+                        }
+                    }
+                    is RawHtmlBinding.ChoiceBinding<*> -> {
+                        @Suppress("UNCHECKED_CAST")
+                        val typed = binding as RawHtmlBinding.ChoiceBinding<Any?>
+                        typed.enabled?.let { enSig ->
+                            scopeHandles += chronicle.subscribeBinding(
+                                nextBindingId("raw.ch.en.${node.id.value}.$idx.${typed.slotKey}"),
+                            ) {
+                                updateElementDisabled(target, !enSig.value)
+                            }
+                        }
+                        scopeHandles += chronicle.subscribeBinding(
+                            nextBindingId("raw.ch.sel.${node.id.value}.$idx.${typed.slotKey}"),
+                        ) {
+                            val isSelected = typed.selected.value == typed.value
+                            if (target is HTMLInputElement && (target.type == "radio" || target.type == "checkbox")) {
+                                target.checked = isSelected
+                            } else {
+                                val role = target.getAttribute("role")?.lowercase()
+                                if (role == "option" || role == "tab") {
+                                    target.setAttribute("aria-selected", isSelected.toString())
+                                } else if (role == "radio" || role == "menuitemradio") {
+                                    target.setAttribute("aria-checked", isSelected.toString())
+                                } else {
+                                    target.setAttribute("aria-pressed", isSelected.toString())
+                                }
+                            }
+                        }
+                        val eventName = if (target is HTMLInputElement || target is HTMLSelectElement) "change" else "click"
+                        addManagedListener(target, eventName, scopeHandles) {
+                            if (target.hasAttribute("disabled") || target.getAttribute("aria-disabled") == "true") {
+                                return@addManagedListener
+                            }
+                            dispatchCallbackResult(typed.onSelect(typed.value))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun buildIslandShadowCss(): String = """
+        :host {
+          display: flex;
+          flex-direction: column;
+          gap: var(--blok-gap, var(--blok-space-3, 0.75rem));
+          min-inline-size: 0;
+        }
+        *, *::before, *::after {
+          box-sizing: border-box;
+        }
+        [data-blok-surface] {
+          background-color: var(--blok-surface-bg, var(--blok-canvas));
+          color: var(--blok-surface-fg, var(--blok-ink-primary));
+          accent-color: var(--blok-surface-accent, var(--blok-focus-ring));
+        }
+        .blok-island-shadow-surface {
+          display: flex;
+          flex-direction: column;
+          gap: var(--blok-gap, var(--blok-space-3, 0.75rem));
+          min-inline-size: 0;
+        }
+        .blok-subtitle {
+          color: var(--blok-ink-secondary);
+          font-size: 0.92rem;
+          margin: 0;
+        }
+        .blok-stack {
+          display: flex;
+          flex-direction: column;
+          gap: var(--blok-gap, var(--blok-space-4, 1rem));
+          min-inline-size: 0;
+        }
+    """.trimIndent()
 
     private fun mountSemanticIsland(
         node: SemanticIslandNode<*>,
@@ -1236,6 +1954,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         hostEl.className = "blok-island"
         hostEl.setAttribute("data-blok-node", typedNode.id.value)
         hostEl.setAttribute("data-blok-island", typedNode.manifest.islandType)
+        hostEl.setAttribute("data-blok-isolation", typedNode.isolation.name.lowercase())
         hostEl.setAttribute("data-blok-keyboard-model", typedNode.manifest.keyboardModel.name.lowercase())
         if (typedNode.manifest.role.isNotBlank()) {
             hostEl.setAttribute("role", typedNode.manifest.role)
@@ -1248,18 +1967,19 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     private fun hydrateSemanticIsland(
         node: SemanticIslandNode<*>,
         hostEl: HTMLElement,
-        nodeIndex: Map<String, HTMLElement>,
+        nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
         @Suppress("UNCHECKED_CAST")
         val typedNode = node as SemanticIslandNode<Any?>
+        hostEl.setAttribute("data-blok-isolation", typedNode.isolation.name.lowercase())
         bindSemanticIsland(typedNode, hostEl, nodeIndex = nodeIndex, scopeHandles = scopeHandles, isHydrate = true)
     }
 
     private fun bindSemanticIsland(
         typedNode: SemanticIslandNode<Any?>,
         hostEl: HTMLElement,
-        nodeIndex: Map<String, HTMLElement>,
+        nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
         isHydrate: Boolean,
     ) {
@@ -1269,6 +1989,65 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         }
 
         val renderer = islands.rendererFor<Any?>(typedNode.manifest.islandType)
+        if (typedNode.isolation == IslandIsolation.Shadow) {
+            if (isHydrate) {
+                val existingLightFallback = hostEl.querySelector("[data-blok-island-fallback]") as? HTMLElement
+                existingLightFallback?.parentNode?.removeChild(existingLightFallback)
+            }
+            val shadowDom = dom.attachOpenShadowRoot(hostEl.asDomElement(), adoptedCss = buildIslandShadowCss())
+            val shadowRootNode = shadowDom.asNode()!!
+            val existingSurface = (shadowRootNode as? ParentNode)?.querySelector(".blok-island-shadow-surface") as? HTMLElement
+            val surfaceEl = existingSurface ?: (document.createElement("div") as HTMLElement).also {
+                it.className = "blok-island-shadow-surface"
+                it.setAttribute("data-blok-surface", "island")
+                shadowRootNode.appendChild(it)
+            }
+            surfaceEl.innerHTML = ""
+
+            if (renderer != null) {
+                val mountHandle = renderer.mount(surfaceEl, typedNode, chronicle) { rawIntent ->
+                    @Suppress("UNCHECKED_CAST")
+                    val intent = rawIntent as? I
+                    if (intent != null) {
+                        session.dispatch(intent)
+                    }
+                }
+                scopeHandles.onDispose {
+                    mountHandle.dispose()
+                }
+                scopeHandles += chronicle.subscribeBinding(nextBindingId("island.patch.${typedNode.id.value}")) {
+                    mountHandle.patch(this)
+                }
+            } else {
+                val fallbackSummary = document.createElement("p") as HTMLElement
+                fallbackSummary.className = "blok-subtitle"
+                fallbackSummary.setAttribute("data-blok-island-fallback", typedNode.manifest.islandType)
+                scopeHandles += chronicle.subscribeBinding(nextBindingId("island.summary.${typedNode.id.value}")) {
+                    fallbackSummary.textContent = typedNode.summaryText.value
+                }
+                surfaceEl.appendChild(fallbackSummary)
+            }
+
+            if (typedNode.children.isNotEmpty()) {
+                if (isHydrate) {
+                    for (child in typedNode.children) {
+                        hydrateOrMountInto(child, nodeIndex, hostEl, scopeHandles)
+                    }
+                    surfaceEl.appendChild(document.createElement("slot"))
+                } else {
+                    val slotsEl = document.createElement("div") as HTMLElement
+                    slotsEl.className = "blok-stack"
+                    slotsEl.setAttribute("data-blok-island-slots", typedNode.id.value)
+                    for (child in typedNode.children) {
+                        slotsEl.appendChild(mountNode(child, scopeHandles))
+                    }
+                    surfaceEl.appendChild(slotsEl)
+                }
+            }
+            return
+        }
+
+        // Light DOM isolation path
         if (renderer != null) {
             val existingFallback = if (isHydrate) {
                 hostEl.querySelector("[data-blok-island-fallback]") as? HTMLElement
@@ -1643,7 +2422,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     private fun hydrateConditional(
         node: ConditionalNode,
         wrap: HTMLElement,
-        nodeIndex: Map<String, HTMLElement>,
+        nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
         bindConditional(node, wrap, nodeIndex = nodeIndex, scopeHandles = scopeHandles, isHydrate = true)
@@ -1652,7 +2431,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     private fun bindConditional(
         node: ConditionalNode,
         wrap: HTMLElement,
-        nodeIndex: Map<String, HTMLElement>,
+        nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
         isHydrate: Boolean,
     ) {
@@ -1741,7 +2520,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     private fun hydrateKeyedList(
         node: KeyedListNode<*>,
         container: HTMLElement,
-        nodeIndex: Map<String, HTMLElement>,
+        nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
         @Suppress("UNCHECKED_CAST")
@@ -1754,9 +2533,9 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
                 container.insertBefore(this, container.firstChild)
             }
 
-        val ssrItemsByKey = linkedMapOf<String, HTMLElement>()
+        val ssrItemsByKey = linkedMapOf<String, Element>()
         for (i in 0 until container.children.length) {
-            val child = container.children.item(i) as? HTMLElement ?: continue
+            val child = container.children.item(i) ?: continue
             val key = child.getAttribute("data-blok-key")?.takeIf { it.isNotBlank() } ?: continue
             ssrItemsByKey[key] = child
         }
@@ -1768,13 +2547,13 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         typed: KeyedListNode<Any?>,
         container: HTMLElement,
         emptyEl: HTMLElement,
-        ssrItemsByKey: Map<String, HTMLElement>,
-        nodeIndex: Map<String, HTMLElement>,
+        ssrItemsByKey: Map<String, Element>,
+        nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
         class MountedKeyedItem(
             val signal: KeyedSignal<Any?>,
-            val element: HTMLElement,
+            val element: Element,
             val itemScope: HandleScope,
         )
 

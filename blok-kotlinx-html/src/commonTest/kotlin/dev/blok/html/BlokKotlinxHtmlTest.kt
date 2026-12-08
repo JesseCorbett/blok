@@ -1,0 +1,281 @@
+package dev.blok.html
+
+import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.constSignal
+import dev.blok.contract.ActionHandle
+import dev.blok.contract.BlokContract
+import dev.blok.contract.Bound
+import dev.blok.contract.ChoiceHandle
+import dev.blok.contract.ChoiceHandleOption
+import dev.blok.contract.HandleId
+import dev.blok.contract.ProjectionId
+import dev.blok.contract.RangeFieldHandle
+import dev.blok.contract.ReadoutHandle
+import dev.blok.contract.TextFieldHandle
+import dev.blok.spec.BlokStore
+import dev.blok.spec.SemanticAuditor
+import dev.blok.style.Oklch
+import dev.blok.style.SpaceToken
+import dev.blok.style.StyleModifier
+import dev.blok.style.SurfaceContext
+import dev.blok.style.SurfaceTone
+import dev.blok.style.ThemeMode
+import dev.blok.style.ThemeSpec
+import dev.blok.style.contextFor
+import dev.blok.topology.RawHtmlBinding
+import dev.blok.topology.RawHtmlNode
+import dev.blok.topology.TopologyScope
+import kotlinx.html.button
+import kotlinx.html.div
+import kotlinx.html.input
+import kotlinx.html.p
+import kotlinx.html.span
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private sealed interface HtmlTestIntent {
+    data object Deploy : HtmlTestIntent
+    data class Rename(val name: String) : HtmlTestIntent
+    data class SetReplicas(val count: Int) : HtmlTestIntent
+    data class SetEnv(val env: String) : HtmlTestIntent
+}
+
+private class HtmlTestStore(chronicle: Chronicle) : BlokStore(chronicle, "html-test") {
+    val serviceName by cell("gateway")
+    val replicas by cell(3)
+    val env by cell("staging")
+    val active by cell(true)
+    val badgeAttr by cell<String?>("live")
+    val canDeploy by cell(true)
+}
+
+private class HtmlTestContract(store: HtmlTestStore) : BlokContract() {
+    val deploy = action<HtmlTestIntent>("deploy", enabled = store.canDeploy, description = "Deploy service") {
+        HtmlTestIntent.Deploy
+    }
+    val serviceInput = textField<HtmlTestIntent>("serviceName", store.serviceName, description = "Service name") {
+        HtmlTestIntent.Rename(it)
+    }
+    val replicasRange = rangeField<HtmlTestIntent>("replicas", store.replicas, min = 1, max = 10, step = 1) {
+        HtmlTestIntent.SetReplicas(it)
+    }
+    val envChoice = choice<String, HtmlTestIntent>(
+        id = "env",
+        selected = store.env,
+        options = listOf(
+            ChoiceHandleOption("staging", "Staging"),
+            ChoiceHandleOption("prod", "Production"),
+        ),
+    ) { HtmlTestIntent.SetEnv(it) }
+    val summary = readout("summary", store.replicas) { "$it pods" }
+}
+
+class BlokKotlinxHtmlTest {
+
+    @Test
+    fun rawHtmlRendersSsrMarkersBindingsAndPassesSemanticAuditor() {
+        val chronicle = Chronicle()
+        val store = HtmlTestStore(chronicle)
+        val contract = HtmlTestContract(store)
+        val theme = ThemeSpec.synthesize()
+
+        var deployReceipt: Bound<ActionHandle<HtmlTestIntent>>? = null
+        var inputReceipt: Bound<TextFieldHandle<HtmlTestIntent>>? = null
+        var rangeReceipt: Bound<RangeFieldHandle<HtmlTestIntent>>? = null
+        var choiceReceipt: Bound<ChoiceHandle<String, HtmlTestIntent>>? = null
+        var readoutReceipt: Bound<ReadoutHandle<Int>>? = null
+
+        val scope = TopologyScope(
+            id = "doc.html",
+            theme = theme,
+            contract = contract,
+            projectionId = ProjectionId.Markup,
+        )
+
+        scope.withSurface(theme.contextFor(SurfaceTone.Surface1)) {
+            rawHtml(
+                id = "deploy.panel",
+                classes = listOf("panel"),
+                modifier = StyleModifier.Empty.padding(SpaceToken.Md),
+            ) {
+                div("card") {
+                    span {
+                        bindClass("is-active", store.active)
+                        bindAttr("data-status", store.badgeAttr)
+                        bindText(store.serviceName)
+                    }
+                    p {
+                        readoutReceipt = bindReadout(contract.summary)
+                    }
+                    input {
+                        inputReceipt = bindInput(contract.serviceInput)
+                    }
+                    input {
+                        rangeReceipt = bindRange(contract.replicasRange)
+                    }
+                    div {
+                        choiceReceipt = bindChoice(contract.envChoice)
+                    }
+                    with(bindingContext) {
+                        button {
+                            deployReceipt = bindAction(contract.deploy)
+                            +"Deploy"
+                        }
+                    }
+                }
+            }
+        }
+
+        val doc = scope.buildDocument()
+        assertEquals(1, doc.main.children.size)
+        val rawNode = doc.main.children.single() as RawHtmlNode
+        assertEquals(NodeId("deploy.panel"), rawNode.id)
+        assertEquals(listOf("panel"), rawNode.classes)
+        assertEquals(SpaceToken.Md, rawNode.modifier.padding)
+        assertEquals(theme.contextFor(SurfaceTone.Surface1), rawNode.surfaceContext)
+
+        // Receipts & bound handle tracking on DocumentRootNode
+        assertEquals(contract.deploy.id, deployReceipt?.handleId)
+        assertEquals(contract.serviceInput.id, inputReceipt?.handleId)
+        assertEquals(contract.replicasRange.id, rangeReceipt?.handleId)
+        assertEquals(contract.envChoice.id, choiceReceipt?.handleId)
+        assertEquals(contract.summary.id, readoutReceipt?.handleId)
+
+        assertEquals(
+            setOf(
+                contract.deploy.id,
+                contract.serviceInput.id,
+                contract.replicasRange.id,
+                contract.envChoice.id,
+                contract.summary.id,
+            ),
+            doc.boundHandles.keys,
+        )
+        assertEquals(listOf(NodeId("deploy.panel")), doc.boundHandles[contract.deploy.id])
+
+        // SSR HTML output contains deterministic slot markers and initial values
+        val html = rawNode.html
+        assertTrue(html.contains("data-blok-slot=\"slot-0\""), "Expected slot-0 in $html")
+        assertTrue(html.contains("class=\"is-active\""), "Expected initial active class in $html")
+        assertTrue(html.contains("data-status=\"live\""), "Expected initial attr in $html")
+        assertTrue(html.contains(">gateway</span>"), "Expected initial text in $html")
+        assertTrue(html.contains("data-blok-slot=\"slot-1\""), "Expected slot-1 in $html")
+        assertTrue(html.contains(">3 pods</p>"), "Expected formatted readout in $html")
+        assertTrue(html.contains("value=\"gateway\""), "Expected initial input value in $html")
+        assertTrue(html.contains("type=\"range\""), "Expected range type in $html")
+        assertTrue(html.contains("min=\"1\""), "Expected min=1 in $html")
+        assertTrue(html.contains("max=\"10\""), "Expected max=10 in $html")
+        assertTrue(html.contains("step=\"1\""), "Expected step=1 in $html")
+        assertTrue(html.contains("value=\"3\""), "Expected initial range value in $html")
+        assertTrue(html.contains("data-blok-selected=\"staging\""), "Expected initial choice attr in $html")
+        assertTrue(html.contains(">Deploy</button>"), "Expected action button in $html")
+
+        // Verify reactive bindings reflect Chronicle mutations
+        val textBinding = rawNode.bindings.filterIsInstance<RawHtmlBinding.TextBinding>()
+            .first { it.slotKey == "slot-0" }
+        val readoutBinding = rawNode.bindings.filterIsInstance<RawHtmlBinding.TextBinding>()
+            .first { it.slotKey == "slot-1" }
+        val classBinding = rawNode.bindings.filterIsInstance<RawHtmlBinding.ClassToggleBinding>().single()
+        val attrBinding = rawNode.bindings.filterIsInstance<RawHtmlBinding.AttrBinding>().single()
+        val inputBindings = rawNode.bindings.filterIsInstance<RawHtmlBinding.InputBinding>()
+        val actionBinding = rawNode.bindings.filterIsInstance<RawHtmlBinding.ActionBinding>().single()
+        val choiceBindings = rawNode.bindings.filterIsInstance<RawHtmlBinding.ChoiceBinding<*>>()
+
+        assertEquals(2, choiceBindings.size)
+        assertEquals(HtmlTestIntent.Deploy, actionBinding.onTrigger())
+
+        val textInputBinding = inputBindings.first { it.handleId == contract.serviceInput.id }
+        val rangeInputBinding = inputBindings.first { it.handleId == contract.replicasRange.id }
+        assertEquals(HtmlTestIntent.Rename("api"), textInputBinding.onInput("api"))
+        assertEquals(HtmlTestIntent.SetReplicas(10), rangeInputBinding.onInput("99")) // clamped to max=10
+        assertEquals(HtmlTestIntent.SetReplicas(1), rangeInputBinding.onInput("-5")) // clamped to min=1
+
+        chronicle.transact("update-all") {
+            store.serviceName.set("edge-proxy")
+            store.replicas.set(7)
+            store.active.set(false)
+            store.badgeAttr.set(null)
+            store.canDeploy.set(false)
+        }
+
+        chronicle.readNow {
+            assertEquals("edge-proxy", textBinding.text.value)
+            assertEquals("7 pods", readoutBinding.text.value)
+            assertFalse(classBinding.active.value)
+            assertNull(attrBinding.value.value)
+            assertFalse(assertNotNull(actionBinding.enabled).value)
+            assertEquals("7", rangeInputBinding.value.value)
+        }
+
+        val auditReport = SemanticAuditor.audit(doc, chronicle, theme)
+        assertTrue(auditReport.passed, "Expected audit pass, got ${auditReport.violations}")
+    }
+
+    @Test
+    fun explicitScopeExtensionHelpersAndChoiceOptionsWorkAndAuditFailuresAreDetected() {
+        val chronicle = Chronicle()
+        val store = HtmlTestStore(chronicle)
+        val contract = HtmlTestContract(store)
+        val theme = ThemeSpec.synthesize()
+
+        // Valid multi-option choice via explicit scope functions
+        val validScope = TopologyScope(
+            id = "doc.explicit",
+            theme = theme,
+            contract = contract,
+            projectionId = ProjectionId.Markup,
+        )
+        validScope.rawHtml("controls") {
+            span { bindReadout(bindingScope, contract.summary) }
+            input { bindInput(bindingScope, contract.serviceInput) }
+            input { bindRange(bindingScope, contract.replicasRange) }
+            button {
+                bindAction(bindingScope, contract.deploy)
+                +"Ship"
+            }
+            for (opt in contract.envChoice.options) {
+                button {
+                    bindChoiceOption(bindingScope, contract.envChoice, opt)
+                    +opt.label
+                }
+            }
+        }
+        val validDoc = validScope.buildDocument()
+        val validReport = SemanticAuditor.audit(validDoc, chronicle, theme)
+        assertTrue(validReport.passed, "Expected valid audit, got ${validReport.violations}")
+        val rawHtml = (validDoc.main.children.single() as RawHtmlNode).html
+        assertTrue(rawHtml.contains("aria-pressed=\"true\""))
+        assertTrue(rawHtml.contains("aria-pressed=\"false\""))
+
+        // Low-contrast SurfaceContext + missing required handles fail SemanticAuditor
+        val badSurface = SurfaceContext(
+            tone = SurfaceTone.Surface1,
+            background = Oklch(0.45, 0.0, 0.0),
+            foreground = Oklch(0.47, 0.0, 0.0),
+            accent = Oklch(0.6, 0.1, 250.0),
+        )
+        val badScope = TopologyScope(
+            id = "doc.bad",
+            theme = theme,
+            contract = contract,
+            projectionId = ProjectionId.Markup,
+        )
+        badScope.withSurface(badSurface) {
+            rawHtml("bad.panel") {
+                button {
+                    bindAction(contract.deploy)
+                    +"Deploy"
+                }
+            }
+        }
+        val badReport = SemanticAuditor.audit(badScope.buildDocument(), chronicle, theme)
+        assertFalse(badReport.passed)
+        assertTrue(badReport.violations.any { it.ruleId == "primitive.contrast" && it.nodeId == "bad.panel" })
+        assertTrue(badReport.violations.any { it.ruleId == "contract.unbound" && it.nodeId == "serviceName" })
+    }
+}

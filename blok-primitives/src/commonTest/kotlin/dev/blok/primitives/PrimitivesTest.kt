@@ -1,0 +1,635 @@
+package dev.blok.primitives
+
+import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.constSignal
+import dev.blok.contract.ActionHandle
+import dev.blok.contract.BlokContract
+import dev.blok.contract.Bound
+import dev.blok.contract.ChoiceHandle
+import dev.blok.contract.ChoiceHandleOption
+import dev.blok.contract.HandleId
+import dev.blok.contract.ListHandle
+import dev.blok.contract.OverlayHandle
+import dev.blok.contract.ProjectionId
+import dev.blok.contract.RangeFieldHandle
+import dev.blok.contract.ReadoutHandle
+import dev.blok.contract.TextFieldHandle
+import dev.blok.spec.BlokDefinition
+import dev.blok.spec.BlokStore
+import dev.blok.spec.IntentCodec
+import dev.blok.spec.SemanticAuditor
+import dev.blok.style.AltText
+import dev.blok.style.Ch
+import dev.blok.style.FlexAlign
+import dev.blok.style.FlexDirection
+import dev.blok.style.FlexJustify
+import dev.blok.style.Fr
+import dev.blok.style.MediaFit
+import dev.blok.style.Px
+import dev.blok.style.Radii
+import dev.blok.style.Rem
+import dev.blok.style.RepeatAutoFit
+import dev.blok.style.Space
+import dev.blok.style.SurfaceLayer
+import dev.blok.style.SurfaceTone
+import dev.blok.style.ThemeMode
+import dev.blok.style.ThemeSpec
+import dev.blok.topology.KeyedListNode
+import dev.blok.topology.PrimitiveElementNode
+import dev.blok.topology.SemanticNode
+import dev.blok.topology.SvgNode
+import dev.blok.topology.TopologyScope
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private enum class DensityChoice {
+    Compact,
+    Standard,
+}
+
+private sealed interface PrimTestIntent {
+    data object Deploy : PrimTestIntent
+    data class UpdateQuery(val query: String) : PrimTestIntent
+    data class SetThreshold(val value: Int) : PrimTestIntent
+    data class SelectDensity(val density: DensityChoice) : PrimTestIntent
+    data object CloseOverlay : PrimTestIntent
+    data class ToggleItem(val itemId: String) : PrimTestIntent
+}
+
+private object PrimTestIntentCodec : IntentCodec<PrimTestIntent> {
+    override fun intentName(intent: PrimTestIntent): String = when (intent) {
+        PrimTestIntent.Deploy -> "Deploy"
+        is PrimTestIntent.UpdateQuery -> "UpdateQuery"
+        is PrimTestIntent.SetThreshold -> "SetThreshold"
+        is PrimTestIntent.SelectDensity -> "SelectDensity"
+        PrimTestIntent.CloseOverlay -> "CloseOverlay"
+        is PrimTestIntent.ToggleItem -> "ToggleItem"
+    }
+
+    override fun encodePayload(intent: PrimTestIntent): String = "{}"
+
+    override fun decode(intentName: String, payloadJson: String): PrimTestIntent =
+        PrimTestIntent.Deploy
+}
+
+private class PrimItemContract(
+    itemId: String,
+    labelText: String,
+) : BlokContract() {
+    val label = readout("item.label.$itemId", constSignal(labelText))
+    val toggle = action("item.toggle.$itemId") { PrimTestIntent.ToggleItem(itemId) }
+}
+
+private class PrimTestStore(chronicle: Chronicle) : BlokStore(chronicle, "prim") {
+    val query by cell("")
+    val threshold by cell(42)
+    val density by cell(DensityChoice.Standard)
+    val dialogOpen by cell(true)
+    val popoverOpen by cell(false)
+    val deployEnabled by cell(true)
+    val deployPending by cell(false)
+    val themeMode by cell(ThemeMode.Dark)
+    val items by cell(listOf("alpha", "beta"))
+}
+
+private class PrimTestContract(store: PrimTestStore) : BlokContract() {
+    val deploy = action<PrimTestIntent>(
+        id = "deploy",
+        enabled = store.deployEnabled,
+        pending = store.deployPending,
+        description = "Deploy cluster",
+    ) { PrimTestIntent.Deploy }
+
+    val queryInput = textField<PrimTestIntent>(
+        id = "query",
+        value = store.query,
+        description = "Filter query",
+    ) { PrimTestIntent.UpdateQuery(it) }
+
+    val thresholdSlider = rangeField<PrimTestIntent>(
+        id = "threshold",
+        value = store.threshold,
+        min = 0,
+        max = 100,
+        step = 5,
+        description = "Alert threshold",
+    ) { PrimTestIntent.SetThreshold(it) }
+
+    val densityChoice = choice<DensityChoice, PrimTestIntent>(
+        id = "density",
+        selected = store.density,
+        options = listOf(
+            ChoiceHandleOption(DensityChoice.Compact, "Compact", "compact"),
+            ChoiceHandleOption(DensityChoice.Standard, "Standard", "standard"),
+        ),
+        description = "Layout density",
+    ) { PrimTestIntent.SelectDensity(it) }
+
+    val confirmDialog = overlay<PrimTestIntent>(
+        id = "confirm.dialog",
+        isOpen = store.dialogOpen,
+        modal = true,
+        required = true,
+    ) { PrimTestIntent.CloseOverlay }
+
+    val helpPopover = overlay<PrimTestIntent>(
+        id = "help.popover",
+        isOpen = store.popoverOpen,
+        modal = false,
+        required = true,
+    ) { PrimTestIntent.CloseOverlay }
+
+    val thresholdReadout = readout(
+        id = "threshold.readout",
+        value = store.threshold,
+        required = true,
+    ) { "$it%" }
+
+    val itemList = list(
+        id = "items",
+        items = store.items,
+        keyOf = { it },
+    ) { item -> PrimItemContract(item, item.uppercase()) }
+}
+
+class PrimitivesTest {
+
+    @Test
+    fun layoutPrimitivesPropagateSurfaceContextAndAvoidCssFootguns() {
+        val theme = ThemeSpec.synthesize()
+        val scope = TopologyScope(id = "doc.layout", theme = theme)
+
+        scope.surface(
+            id = "surf.outer",
+            tone = SurfaceTone.Surface2,
+            layer = SurfaceLayer.Raised,
+            padding = Space.Lg,
+            radius = Radii.Lg,
+            ariaLabel = "Outer Panel",
+        ) {
+            row(
+                id = "row.main",
+                gap = Space.Md,
+                align = FlexAlign.Center,
+                justify = FlexJustify.Between,
+                wrap = true,
+                padding = Space.Sm,
+            ) {
+                column(id = "col.left", gap = Space.Xs, padding = Space.Xs) {
+                    text("col.label", "Nested")
+                }
+                divider("div.vert", vertical = true)
+                spacer("sp.1", Space.Sm)
+            }
+
+            grid(
+                id = "grid.tracks",
+                columns = listOf(Fr(1.0), Fr(2.0)),
+                gap = Space.Md,
+                rowGap = Space.Sm,
+            ) {
+                subgrid(id = "sub.1", spanColumns = 2, gap = Space.Xs) {
+                    text("sub.text", "Aligned")
+                }
+            }
+
+            grid(id = "grid.autofit", columns = RepeatAutoFit(Rem(16.0))) {
+                text("autofit.item", "Card")
+            }
+
+            scrollBox(id = "scroll.panel", maxBlockSize = Rem(20.0), axis = ScrollAxis.Block) {
+                text("scroll.body", "Scrollable content")
+            }
+
+            containerBox(
+                id = "container.main",
+                containerName = "card-shell",
+                maxInlineSize = Ch(65.0),
+                center = true,
+                padding = Space.Md,
+            ) {
+                divider("div.horiz", vertical = false)
+            }
+        }
+
+        val doc = scope.buildDocument()
+        val outer = doc.main.children.single() as PrimitiveElementNode
+        assertEquals("section", outer.tag)
+        assertEquals("surface2", outer.staticAttrs["data-blok-surface"])
+        assertEquals("raised", outer.staticAttrs["data-blok-layer"])
+        assertEquals("Outer Panel", outer.staticAttrs["aria-label"])
+        assertEquals(SurfaceTone.Surface2, outer.surfaceContext?.tone)
+        assertEquals(SurfaceLayer.Raised, outer.surfaceContext?.layer)
+        assertNotNull(outer.inlineStyles["padding-block"])
+        assertNotNull(outer.inlineStyles["padding-inline"])
+        assertNotNull(outer.inlineStyles["border-radius"])
+        assertNotNull(outer.inlineStyles["background"])
+        assertNotNull(outer.inlineStyles["color"])
+
+        val rowNode = outer.children[0] as PrimitiveElementNode
+        assertEquals("flex", rowNode.inlineStyles["display"])
+        assertEquals("row", rowNode.inlineStyles["flex-direction"])
+        assertEquals("wrap", rowNode.inlineStyles["flex-wrap"])
+        assertEquals("0", rowNode.inlineStyles["min-inline-size"])
+
+        val colNode = rowNode.children[0] as PrimitiveElementNode
+        assertEquals("flex", colNode.inlineStyles["display"])
+        assertEquals("column", colNode.inlineStyles["flex-direction"])
+        assertEquals("0", colNode.inlineStyles["min-inline-size"])
+        assertEquals(SurfaceTone.Surface2, colNode.surfaceContext?.tone)
+
+        val vertDivider = rowNode.children[1] as PrimitiveElementNode
+        assertEquals("separator", vertDivider.role)
+        assertEquals("vertical", vertDivider.staticAttrs["aria-orientation"])
+
+        val spacerNode = rowNode.children[2] as PrimitiveElementNode
+        assertEquals("true", spacerNode.staticAttrs["aria-hidden"])
+
+        val tracksGrid = outer.children[1] as PrimitiveElementNode
+        assertEquals("grid", tracksGrid.inlineStyles["display"])
+        assertEquals("1fr 2fr", tracksGrid.inlineStyles["grid-template-columns"])
+        assertEquals("0", tracksGrid.inlineStyles["min-inline-size"])
+
+        val subgridNode = tracksGrid.children[0] as PrimitiveElementNode
+        assertEquals("subgrid", subgridNode.inlineStyles["grid-template-columns"])
+        assertEquals("span 2", subgridNode.inlineStyles["grid-column"])
+
+        val autoFitGrid = outer.children[2] as PrimitiveElementNode
+        assertEquals("repeat(auto-fit, minmax(min(100%, 16rem), 1fr))", autoFitGrid.inlineStyles["grid-template-columns"])
+
+        val scrollNode = outer.children[3] as PrimitiveElementNode
+        assertEquals("auto", scrollNode.inlineStyles["overflow-block"])
+        assertEquals("contain", scrollNode.inlineStyles["overscroll-behavior"])
+        assertFalse(scrollNode.inlineStyles.values.any { it.contains("hidden") })
+
+        val containerNode = outer.children[4] as PrimitiveElementNode
+        assertEquals("inline-size", containerNode.inlineStyles["container-type"])
+        assertEquals("card-shell", containerNode.inlineStyles["container-name"])
+        assertEquals("65ch", containerNode.inlineStyles["max-inline-size"])
+        assertEquals("auto", containerNode.inlineStyles["margin-inline"])
+
+        val horizDivider = containerNode.children[0] as PrimitiveElementNode
+        assertEquals("hr", horizDivider.tag)
+
+        assertNoCssFootguns(doc.main.children)
+    }
+
+    @Test
+    fun contentMediaAndReactiveSvgPrimitivesRenderAndAuditCleanly() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.synthesize()
+        val progressPath = chronicle.cell("svg.path", "M 0 10 L 50 10")
+        val progressWidth = chronicle.cell<String?>("svg.width", "50")
+        val labelSig = chronicle.cell("svg.label", "50%")
+        val imgSrc = chronicle.cell("img.src", "/hero-1.png")
+
+        val scope = TopologyScope(id = "doc.media", theme = theme)
+        scope.heading(id = "h.low", level = 0, text = "Clamped Low")
+        scope.heading(id = "h.high", level = 9, text = "Clamped High", tone = TextTone.Accent)
+        scope.text(id = "t.body", content = "Details", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+        scope.codeBlock(id = "code.1", code = constSignal("val x = 1"), language = "kotlin")
+        scope.img(
+            id = "img.hero",
+            src = imgSrc,
+            alt = AltText.Description("Cluster topology diagram"),
+            fit = MediaFit.Contain,
+            aspectRatio = "16 / 9",
+        )
+        scope.img(
+            id = "img.deco",
+            src = "/divider.png",
+            alt = AltText.Decorative,
+            lazy = false,
+        )
+        scope.video(
+            id = "vid.demo",
+            src = constSignal("/demo.mp4"),
+            poster = "/poster.jpg",
+            accessibleLabel = "Product walkthrough video",
+            muted = true,
+        )
+        scope.svg(
+            id = "svg.gauge",
+            viewBox = "0 0 100 20",
+            accessibleLabel = "Progress gauge",
+            inlineSize = Px(200),
+            blockSize = Px(40),
+        ) {
+            defs {
+                linearGradient(id = "grad", x1 = "0%", y1 = "0%", x2 = "100%", y2 = "0%") {
+                    stop(offset = "0%", stopColor = "var(--blok-tone-accent-surface)")
+                    stop(offset = "100%", stopColor = "var(--blok-tone-success-surface)")
+                }
+            }
+            group(id = "gauge-group") {
+                rect(x = "0", y = "0", height = "20", fill = "url(#grad)") {
+                    attr("width", progressWidth)
+                }
+                path(stroke = "var(--blok-ink-primary)", strokeWidth = "2") {
+                    attr("d", progressPath.mapSignal { it })
+                }
+                circle(cx = "50", cy = "10", r = "4", fill = "currentColor")
+                line(x1 = "0", y1 = "19", x2 = "100", y2 = "19", stroke = "currentColor")
+                polyline(points = "0,10 50,5 100,10", stroke = "currentColor")
+                polygon(points = "0,0 10,0 5,5", fill = "currentColor")
+                svgText(x = "50", y = "14", text = labelSig, textAnchor = "middle")
+            }
+        }
+
+        val doc = scope.buildDocument()
+        val report = SemanticAuditor.audit(doc, chronicle, theme)
+        assertTrue(report.passed, "Expected media & svg tree to pass audit: ${report.violations}")
+
+        val hLow = doc.main.children[0] as PrimitiveElementNode
+        val hHigh = doc.main.children[1] as PrimitiveElementNode
+        assertEquals("h1", hLow.tag)
+        assertEquals("h6", hHigh.tag)
+
+        val codeNode = doc.main.children[3] as PrimitiveElementNode
+        assertEquals("pre", codeNode.tag)
+        assertEquals("kotlin", codeNode.staticAttrs["data-language"])
+        assertEquals("auto", codeNode.inlineStyles["overflow-inline"])
+        assertEquals("code", (codeNode.children.single() as PrimitiveElementNode).tag)
+
+        val heroImg = doc.main.children[4] as PrimitiveElementNode
+        assertEquals("Cluster topology diagram", heroImg.staticAttrs["alt"])
+        assertEquals("lazy", heroImg.staticAttrs["loading"])
+        assertEquals("block", heroImg.inlineStyles["display"])
+        assertEquals("100%", heroImg.inlineStyles["max-inline-size"])
+
+        val decoImg = doc.main.children[5] as PrimitiveElementNode
+        assertEquals("", decoImg.staticAttrs["alt"])
+        assertEquals("true", decoImg.staticAttrs["aria-hidden"])
+        assertNull(decoImg.staticAttrs["loading"])
+
+        val svgNode = doc.main.children[7] as SvgNode
+        assertEquals("0 0 100 20", svgNode.viewBox)
+        assertEquals("Progress gauge", svgNode.accessibleLabel)
+        assertEquals(2, svgNode.shapes.size)
+
+        val group = svgNode.shapes[1]
+        assertEquals("g", group.tag)
+        val rect = group.children[0]
+        assertEquals("50", chronicle.readNow { rect.dynamicAttrs.getValue("width").value })
+
+        chronicle.transact("ResizeGauge") {
+            progressWidth.set("80")
+            labelSig.set("80%")
+        }
+        assertEquals("80", chronicle.readNow { rect.dynamicAttrs.getValue("width").value })
+        assertEquals("80%", chronicle.readNow { group.children[6].text!!.value })
+
+        assertNoCssFootguns(doc.main.children)
+    }
+
+    @Test
+    fun handleFirstControlsBindContractReturnReceiptsAndPassSemanticAuditor() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.synthesize()
+        val capturedReceipts = mutableListOf<Any>()
+
+        val def = BlokDefinition<PrimTestStore, PrimTestIntent, Unit>(
+            id = "blok.prim.test",
+            description = "Handle-First primitives test",
+            theme = theme,
+            intentCodec = PrimTestIntentCodec,
+            createStore = { PrimTestStore(it) },
+            intentDescriptors = emptyList(),
+            registerInvariants = { _, _ -> },
+            transition = { store, intent ->
+                when (intent) {
+                    PrimTestIntent.Deploy -> store.deployPending.set(true)
+                    is PrimTestIntent.UpdateQuery -> store.query.set(intent.query)
+                    is PrimTestIntent.SetThreshold -> store.threshold.set(intent.value)
+                    is PrimTestIntent.SelectDensity -> store.density.set(intent.density)
+                    PrimTestIntent.CloseOverlay -> {
+                        store.dialogOpen.set(false)
+                        store.popoverOpen.set(false)
+                    }
+                    is PrimTestIntent.ToggleItem -> Unit
+                }
+                emptyList()
+            },
+            titleSignal = { constSignal("Primitives Console") },
+            themeModeSignal = { it.themeMode },
+            contractFactory = { PrimTestContract(it) },
+            projections = mapOf(
+                ProjectionId.Default to { _ ->
+                    val c = contract as PrimTestContract
+                    surface("surf.root", tone = SurfaceTone.Surface1) {
+                        val bDeploy: Bound<ActionHandle<PrimTestIntent>> =
+                            button("btn.deploy", c.deploy, "Deploy", variant = ButtonVariant.Primary)
+                        val bQuery: Bound<TextFieldHandle<PrimTestIntent>> =
+                            textInput("inp.query", c.queryInput, label = "Filter", placeholder = "Search...")
+                        val bRange: Bound<RangeFieldHandle<PrimTestIntent>> =
+                            rangeInput("rng.threshold", c.thresholdSlider, label = "Threshold", valueSuffix = "%")
+                        val bChoice: Bound<ChoiceHandle<DensityChoice, PrimTestIntent>> =
+                            choiceGroup("grp.density", c.densityChoice, label = "Density", layout = FlexDirection.Row)
+                        val bReadout1: Bound<ReadoutHandle<Int>> =
+                            text("txt.threshold.1", c.thresholdReadout, tone = TextTone.Accent, emphasis = TextEmphasis.Label)
+                        val bReadout2: Bound<ReadoutHandle<Int>> =
+                            text("txt.threshold.2", c.thresholdReadout, tone = TextTone.Primary)
+                        val bDialog: Bound<OverlayHandle<PrimTestIntent>> =
+                            dialog("dlg.confirm", c.confirmDialog, title = "Confirm Deploy") {
+                                text("dlg.msg", "Ready to deploy?")
+                            }
+                        val bPopover: Bound<OverlayHandle<PrimTestIntent>> =
+                            popover("pop.help", c.helpPopover, label = "Threshold Help") {
+                                text("pop.msg", "Sets alert percentage.")
+                            }
+                        disclosure("disc.advanced", summary = "Advanced Options", initiallyOpen = true) {
+                            text("disc.body", "More settings")
+                        }
+                        val bKeyed: Bound<ListHandle<String, PrimItemContract>> =
+                            keyed("list.items", c.itemList, emptyText = "Empty") { item, itemContract ->
+                                row("item.row.$item") {
+                                    text("item.lbl.$item", itemContract.label)
+                                    button("item.btn.$item", itemContract.toggle, "Toggle $item")
+                                }
+                            }
+                        capturedReceipts.addAll(
+                            listOf(
+                                bDeploy,
+                                bQuery,
+                                bRange,
+                                bChoice,
+                                bReadout1,
+                                bReadout2,
+                                bDialog,
+                                bPopover,
+                                bKeyed,
+                            ),
+                        )
+                    }
+                },
+            ),
+        )
+
+        val instance = def.instantiate(chronicle)
+        val doc = instance.document
+        val report = SemanticAuditor.audit(doc, chronicle, theme)
+        assertTrue(report.passed, "Expected full Handle-First primitives doc to pass audit: ${report.violations}")
+        assertEquals(9, capturedReceipts.size)
+
+        // Verify bound handle receipts & registrations
+        val c = instance.contract as PrimTestContract
+        assertEquals(listOf(NodeId("btn.deploy")), doc.boundHandles[c.deploy.id])
+        assertEquals(listOf(NodeId("inp.query")), doc.boundHandles[c.queryInput.id])
+        assertEquals(listOf(NodeId("rng.threshold")), doc.boundHandles[c.thresholdSlider.id])
+        assertEquals(listOf(NodeId("grp.density")), doc.boundHandles[c.densityChoice.id])
+        assertEquals(listOf(NodeId("txt.threshold.1"), NodeId("txt.threshold.2")), doc.boundHandles[c.thresholdReadout.id])
+        assertEquals(listOf(NodeId("dlg.confirm")), doc.boundHandles[c.confirmDialog.id])
+        assertEquals(listOf(NodeId("pop.help")), doc.boundHandles[c.helpPopover.id])
+        assertEquals(listOf(NodeId("list.items")), doc.boundHandles[c.itemList.id])
+
+        // Verify button disabled derivation (enabled = true, pending = false -> not disabled; pending = true -> disabled)
+        val rootSurface = doc.main.children.single() as PrimitiveElementNode
+        val deployBtn = rootSurface.children[0] as PrimitiveElementNode
+        assertEquals(false, chronicle.readNow { deployBtn.disabled!!.value })
+        assertEquals(PrimTestIntent.Deploy, deployBtn.onClick!!.invoke())
+
+        chronicle.transact("MarkPending") {
+            instance.store.deployPending.set(true)
+        }
+        assertEquals(true, chronicle.readNow { deployBtn.disabled!!.value })
+        assertEquals("true", chronicle.readNow { deployBtn.dynamicAttrs.getValue("aria-busy").value })
+
+        // Verify rangeInput & choiceGroup reactivity
+        val rangeField = (rootSurface.children[2] as PrimitiveElementNode).children[1] as PrimitiveElementNode
+        assertEquals("0", rangeField.staticAttrs["min"])
+        assertEquals("100", rangeField.staticAttrs["max"])
+        assertEquals("5", rangeField.staticAttrs["step"])
+        assertEquals(PrimTestIntent.SetThreshold(85), rangeField.onChange!!.invoke("85"))
+
+        val choiceFieldset = rootSurface.children[3] as PrimitiveElementNode
+        assertEquals("fieldset", choiceFieldset.tag)
+        val compactBtn = choiceFieldset.children[1] as PrimitiveElementNode
+        val standardBtn = choiceFieldset.children[2] as PrimitiveElementNode
+        assertEquals("false", chronicle.readNow { compactBtn.dynamicAttrs.getValue("aria-pressed").value })
+        assertEquals("true", chronicle.readNow { standardBtn.dynamicAttrs.getValue("aria-pressed").value })
+        assertEquals(PrimTestIntent.SelectDensity(DensityChoice.Compact), compactBtn.onClick!!.invoke())
+
+        // Verify dialog & popover surface layers
+        val dialogNode = rootSurface.children[6] as PrimitiveElementNode
+        assertEquals("dialog", dialogNode.tag)
+        assertEquals("any", dialogNode.staticAttrs["closedby"])
+        assertEquals(SurfaceLayer.Modal, dialogNode.surfaceContext?.layer)
+
+        val popoverNode = rootSurface.children[7] as PrimitiveElementNode
+        assertEquals("auto", popoverNode.staticAttrs["popover"])
+        assertEquals(SurfaceLayer.Popover, popoverNode.surfaceContext?.layer)
+
+        // Verify disclosure
+        val disclosureNode = rootSurface.children[8] as PrimitiveElementNode
+        assertEquals("details", disclosureNode.tag)
+        assertEquals("", disclosureNode.staticAttrs["open"])
+        assertEquals("summary", (disclosureNode.children[0] as PrimitiveElementNode).tag)
+
+        // Verify keyed list passes itemContract to renderItem
+        val keyedNode = rootSurface.children[9] as KeyedListNode<*>
+        @Suppress("UNCHECKED_CAST")
+        val typedKeyed = keyedNode as KeyedListNode<String>
+        val renderedAlpha = typedKeyed.renderItem("alpha", constSignal("alpha")) as PrimitiveElementNode
+        assertEquals("item.row.alpha", renderedAlpha.id.value)
+        val alphaLabel = renderedAlpha.children[0] as PrimitiveElementNode
+        assertEquals("ALPHA", chronicle.readNow { alphaLabel.text!!.value })
+
+        assertNoCssFootguns(doc.main.children)
+    }
+
+    @Test
+    fun semanticAuditorDetectsMissingOrDuplicateHandleBindings() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.synthesize()
+        val store = PrimTestStore(chronicle)
+        val contract = PrimTestContract(store)
+
+        // Missing required handles -> contract.unbound
+        val missingScope = TopologyScope(
+            id = "doc.missing",
+            theme = theme,
+            contract = contract,
+        )
+        missingScope.button("btn.only", contract.deploy, "Deploy")
+        val missingReport = SemanticAuditor.audit(missingScope.buildDocument(), chronicle, theme)
+        assertFalse(missingReport.passed)
+        assertTrue(missingReport.violations.any { it.ruleId == "contract.unbound" && it.nodeId == "query" })
+
+        // Duplicate binding on ActionHandle -> contract.duplicate
+        val dupScope = TopologyScope(
+            id = "doc.dup",
+            theme = theme,
+            contract = contract,
+        )
+        dupScope.button("btn.1", contract.deploy, "Deploy 1")
+        dupScope.button("btn.2", contract.deploy, "Deploy 2")
+        val dupReport = SemanticAuditor.audit(dupScope.buildDocument(), chronicle, theme)
+        assertFalse(dupReport.passed)
+        assertTrue(dupReport.violations.any { it.ruleId == "contract.duplicate" && it.nodeId == "deploy" })
+
+        // Modifier validation & blank label guard
+        assertFailsWith<IllegalArgumentException> {
+            dupScope.textInput("inp.bad", contract.queryInput, label = "   ")
+        }
+        assertFailsWith<IllegalArgumentException> {
+            dupScope.grid("grid.empty", emptyList()) {}
+        }
+    }
+
+    private fun assertNoCssFootguns(nodes: List<SemanticNode>) {
+        val rawHexRegex = Regex("#[0-9a-fA-F]{3,8}")
+        val viewportUnitRegex = Regex("(?<![a-zA-Z])(vw|vh)(?![a-zA-Z])", RegexOption.IGNORE_CASE)
+        val physicalMarginPadding = setOf(
+            "margin-left",
+            "margin-right",
+            "padding-left",
+            "padding-right",
+            "border-left",
+            "border-right",
+            "left",
+            "right",
+        )
+
+        fun walk(node: SemanticNode) {
+            when (node) {
+                is PrimitiveElementNode -> {
+                    for ((prop, value) in node.inlineStyles) {
+                        val lowerProp = prop.lowercase()
+                        val lowerVal = value.lowercase()
+                        assertFalse(lowerProp == "z-index", "Numeric z-index forbidden on ${node.id.value}")
+                        assertFalse(lowerProp == "float", "CSS float forbidden on ${node.id.value}")
+                        assertFalse(lowerProp in physicalMarginPadding, "Physical property '$prop' forbidden on ${node.id.value}")
+                        assertFalse(
+                            lowerProp == "overflow" && lowerVal == "hidden",
+                            "overflow: hidden forbidden on ${node.id.value}",
+                        )
+                        assertFalse(
+                            viewportUnitRegex.containsMatchIn(value),
+                            "Raw vw/vh forbidden on ${node.id.value}: $prop=$value",
+                        )
+                        assertFalse(
+                            rawHexRegex.containsMatchIn(value),
+                            "Raw hex color forbidden on ${node.id.value}: $prop=$value",
+                        )
+                    }
+                    node.children.forEach(::walk)
+                }
+                is SvgNode -> {
+                    for ((prop, value) in node.inlineStyles) {
+                        assertFalse(rawHexRegex.containsMatchIn(value), "Raw hex forbidden in svg style: $prop=$value")
+                        assertFalse(viewportUnitRegex.containsMatchIn(value), "Raw vw/vh forbidden in svg style: $prop=$value")
+                    }
+                }
+                else -> Unit
+            }
+        }
+
+        nodes.forEach(::walk)
+    }
+}
