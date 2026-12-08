@@ -34,6 +34,8 @@ kotlin {
         binaries.executable()
     }
 
+    applyDefaultHierarchyTemplate()
+
     sourceSets {
         commonMain.dependencies {
             implementation(project(":blok-core"))
@@ -45,8 +47,10 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
         }
-        wasmJsMain.dependencies {
-            implementation("org.jetbrains.kotlinx:kotlinx-browser:0.5.0")
+        val webMain by getting {
+            dependencies {
+                implementation("org.jetbrains.kotlinx:kotlinx-browser:0.5.0")
+            }
         }
         jvmMain.dependencies {
             implementation("io.ktor:ktor-server-core-jvm:3.6.1")

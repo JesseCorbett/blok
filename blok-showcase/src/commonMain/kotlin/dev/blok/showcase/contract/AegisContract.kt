@@ -1,4 +1,4 @@
-package dev.blok.showcase
+package dev.blok.showcase.contract
 
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.constSignal
@@ -10,6 +10,13 @@ import dev.blok.contract.ListHandle
 import dev.blok.contract.RangeFieldHandle
 import dev.blok.contract.ReadoutHandle
 import dev.blok.contract.TextFieldHandle
+import dev.blok.showcase.model.AegisIntent
+import dev.blok.showcase.model.AegisRoute
+import dev.blok.showcase.model.AgentWorkstream
+import dev.blok.showcase.model.ClusterPolicyIntent
+import dev.blok.showcase.model.ReleaseEnvironment
+import dev.blok.showcase.model.WorkstreamStatus
+import dev.blok.showcase.state.AegisStore
 
 /**
  * Per-item [BlokContract] for a single [AgentWorkstream] row in keyed projections.
@@ -58,6 +65,8 @@ class AegisWorkstreamItemContract(
 class AegisContract(val store: AegisStore) : BlokContract() {
     private val chronicle = store.chronicle
 
+    // --- Navigation & filtering handles ---
+
     val navRoute: ChoiceHandle<AegisRoute, AegisIntent> = choice<AegisRoute, AegisIntent>(
         id = "aegis.nav-route",
         selected = store.router.route,
@@ -78,6 +87,8 @@ class AegisContract(val store: AegisStore) : BlokContract() {
         required = true,
         description = "Filter workstreams by title, module, or agent",
     ) { query -> AegisIntent.SetSearchQuery(query) }
+
+    // --- Policy, async scan & release action handles ---
 
     val rollbackThreshold: RangeFieldHandle<AegisIntent> = rangeField<AegisIntent>(
         id = "aegis.rollback-threshold",
@@ -116,6 +127,8 @@ class AegisContract(val store: AegisStore) : BlokContract() {
         description = "Emergency rollback to Staging environment",
     ) { AegisIntent.EmergencyRollback }
 
+    // --- Telemetry readout handles ---
+
     val statusReadout: ReadoutHandle<String> = readout(
         id = "aegis.status-readout",
         value = chronicle.computed("contract.statusReadout") {
@@ -153,6 +166,8 @@ class AegisContract(val store: AegisStore) : BlokContract() {
         description = "Latest async security audit scan status",
     )
 
+    // --- Route visibility signals & readouts ---
+
     val showQuorumSignal: Signal<Boolean> = chronicle.computed("contract.showQuorum") {
         val route = store.router.route.value
         route == AegisRoute.Overview || route == AegisRoute.Quorum
@@ -176,6 +191,8 @@ class AegisContract(val store: AegisStore) : BlokContract() {
         required = false,
         description = "Whether the Workstreams panel is visible for the active route",
     )
+
+    // --- Keyed workstreams list ---
 
     val workstreamsList: ListHandle<AgentWorkstream, AegisWorkstreamItemContract> = list(
         id = "aegis.workstreams-list",

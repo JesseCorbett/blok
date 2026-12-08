@@ -1,8 +1,11 @@
-package dev.blok.showcase
+package dev.blok.showcase.browser
 
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.ReadScope
 import dev.blok.runtime.browser.WebIslandRenderer
+import dev.blok.showcase.model.AegisIntent
+import dev.blok.showcase.model.TokenChartProps
+import dev.blok.showcase.model.WorkstreamStatus
 import dev.blok.topology.IslandMountHandle
 import dev.blok.topology.SemanticIslandNode
 import kotlinx.browser.document
@@ -11,7 +14,9 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.KeyboardEvent
 
 /**
- * Browser [WebIslandRenderer] for the `token-allocation-chart` [SemanticIslandNode].
+ * Shared browser [WebIslandRenderer] (Kotlin/JS & Kotlin/WasmJs) for the
+ * `token-allocation-chart` [SemanticIslandNode].
+ *
  * Renders an interactive, WCAG-accessible SVG bar breakdown of cluster token usage
  * where clicking or activating any bar filters workstreams by that module.
  */

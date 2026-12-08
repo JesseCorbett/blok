@@ -4,6 +4,8 @@ import dev.blok.runtime.AgentSnapshot
 import dev.blok.runtime.DispatchResponseDto
 import dev.blok.runtime.NodeExplanationDto
 import dev.blok.runtime.SimulateResponseDto
+import dev.blok.showcase.model.AegisIntent
+import dev.blok.showcase.model.SafetyGate
 import dev.blok.showcase.server.configureBlokServer
 import io.ktor.client.request.get
 import io.ktor.client.request.header

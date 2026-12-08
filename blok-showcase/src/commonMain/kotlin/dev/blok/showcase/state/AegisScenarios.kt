@@ -1,5 +1,8 @@
-package dev.blok.showcase
+package dev.blok.showcase.state
 
+import dev.blok.showcase.model.AegisIntent
+import dev.blok.showcase.model.ReleaseEnvironment
+import dev.blok.showcase.model.SafetyGate
 import dev.blok.spec.BlokScenario
 import dev.blok.spec.ScenarioStep
 

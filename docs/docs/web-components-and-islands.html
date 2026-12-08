@@ -284,7 +284,7 @@ defineBlokElement(
 
         <div class="code-block">
           <div class="code-block__header">
-            <span class="code-block__label">AegisTopology.kt &amp; TokenAllocationChartRenderer.kt</span>
+            <span class="code-block__label">TelemetrySection.kt &amp; TokenAllocationChartRenderer.kt</span>
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
@@ -304,7 +304,7 @@ island(
     isolation = IslandIsolation.Shadow,
 )
 
-// 2. Register WebIslandRenderer&lt;Props&gt; on IslandRegistry in jsMain / wasmJsMain
+// 2. Register WebIslandRenderer&lt;Props&gt; on IslandRegistry in webMain (jsMain + wasmJsMain)
 val islands = IslandRegistry()
     .withRenderer("token-allocation-chart", TokenAllocationChartRenderer)
 

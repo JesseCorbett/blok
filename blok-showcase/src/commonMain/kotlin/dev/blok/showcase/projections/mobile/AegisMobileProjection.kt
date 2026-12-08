@@ -1,5 +1,6 @@
-package dev.blok.showcase
+package dev.blok.showcase.projections.mobile
 
+import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.constSignal
 import dev.blok.components.AccordionItem
 import dev.blok.components.BadgeTone
@@ -21,6 +22,10 @@ import dev.blok.primitives.row
 import dev.blok.primitives.surface
 import dev.blok.primitives.text
 import dev.blok.primitives.textInput
+import dev.blok.showcase.contract.AegisContract
+import dev.blok.showcase.model.AegisIntent
+import dev.blok.showcase.model.WorkstreamStatus
+import dev.blok.showcase.state.AegisStore
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexDirection
 import dev.blok.style.FlexJustify
@@ -29,7 +34,6 @@ import dev.blok.style.Rem
 import dev.blok.style.Space
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceTone
-import dev.blok.chronicle.NodeId
 import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeMode
 import dev.blok.topology.PrimitiveElementNode

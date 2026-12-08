@@ -12,7 +12,7 @@ import kotlin.reflect.KProperty
  * Base class for declarative, MVCC-backed state stores using Kotlin property delegation.
  *
  * Subclasses declare reactive [Cell]s and memoized [Computed] signals via `by cell(...)`,
- * `by serializedCell(...)`, and `by computed { ... }`. Stable [CellId]s / [ComputedId]s and
+ * `by serializedCell(...)`, and `by computed { ... }`. Stable [CellI]s / [ComputedId]s and
  * human-readable labels are derived automatically from each [KProperty.name], eliminating
  * duplicate string IDs while remaining 100% pure `commonMain` (JVM, JS, and WasmJS).
  */

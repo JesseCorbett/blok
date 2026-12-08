@@ -1,7 +1,18 @@
-package dev.blok.showcase
+package dev.blok.showcase.state
 
 import dev.blok.chronicle.Chronicle
 import dev.blok.routing.BlokRouter
+import dev.blok.showcase.model.AegisRoute
+import dev.blok.showcase.model.AegisRouteCodec
+import dev.blok.showcase.model.AgentWorkstream
+import dev.blok.showcase.model.Priority
+import dev.blok.showcase.model.ReleaseEnvironment
+import dev.blok.showcase.model.StatusFilter
+import dev.blok.showcase.model.TokenChartBar
+import dev.blok.showcase.model.TokenChartProps
+import dev.blok.showcase.model.WorkstreamSort
+import dev.blok.showcase.model.WorkstreamStatus
+import dev.blok.showcase.subblok.ClusterPolicyStore
 import dev.blok.spec.BlokStore
 import dev.blok.style.ThemeMode
 
@@ -9,10 +20,10 @@ import dev.blok.style.ThemeMode
  * Reactive MVCC state store for Aegis Mission Control using [BlokStore] property delegation.
  *
  * Notice there is zero component-local state (`useState`) anywhere in the UI:
- * every piece of state is a named, serializable [Cell] owned by [Chronicle].
+ * every piece of state is a named, serializable [dev.blok.chronicle.Cell] owned by [Chronicle].
  * Splitting state into fine-grained cells lets Blok:
  * 1. Surgically patch only the exact DOM bindings reading a changed cell.
- * 2. Track exact dependencies for [SimulatedGuard] dry-runs.
+ * 2. Track exact dependencies for [dev.blok.chronicle.SimulatedGuard] dry-runs.
  * 3. Stamp every cell with the exact Intent & RevisionId that last mutated it.
  */
 class AegisStore(chronicle: Chronicle) : BlokStore(chronicle, namespace = "aegis") {
@@ -76,7 +87,7 @@ class AegisStore(chronicle: Chronicle) : BlokStore(chronicle, namespace = "aegis
     }
 
     /**
-     * Reactive props payload powering the `token-allocation-chart` [SemanticIsland].
+     * Reactive props payload powering the `token-allocation-chart` [dev.blok.topology.SemanticIslandNode].
      */
     val tokenChartProps by computed("Token Allocation Chart Props") {
         TokenChartProps(

@@ -1,4 +1,4 @@
-package dev.blok.showcase
+package dev.blok.showcase.projections.markup
 
 import dev.blok.chronicle.NodeId
 import dev.blok.components.BadgeTone
@@ -8,9 +8,13 @@ import dev.blok.primitives.TextEmphasis
 import dev.blok.primitives.TextTone
 import dev.blok.primitives.row
 import dev.blok.primitives.text
+import dev.blok.showcase.contract.AegisContract
+import dev.blok.showcase.model.AegisIntent
+import dev.blok.showcase.state.AegisStore
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexJustify
 import dev.blok.style.Space
+import dev.blok.style.ThemeMode
 import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.TopologyScope
 
@@ -19,8 +23,8 @@ import dev.blok.topology.TopologyScope
  * directly against [AegisContract].
  *
  * Demonstrates a compact, high-density ops console sharing the exact same live [dev.blok.chronicle.Chronicle]
- * state and handles as [dev.blok.contract.ProjectionId.Desktop] and [dev.blok.contract.ProjectionId.Mobile] with zero state loss
- * across projection swaps.
+ * state and handles as [dev.blok.contract.ProjectionId.Desktop] and [dev.blok.contract.ProjectionId.Mobile]
+ * with zero state loss across projection swaps.
  */
 internal fun TopologyScope.buildAegisMarkupProjection(
     store: AegisStore,
@@ -39,7 +43,7 @@ internal fun TopologyScope.buildAegisMarkupProjection(
                 classes = listOf("blok-prim-button", "blok-prim-button-secondary"),
                 staticAttrs = mapOf("type" to "button"),
                 text = store.chronicle.computed("markup.themeBtn") {
-                    if (store.themeMode.value == dev.blok.style.ThemeMode.Dark) "Light Theme" else "Dark Theme"
+                    if (store.themeMode.value == ThemeMode.Dark) "Light Theme" else "Dark Theme"
                 },
                 accessibleLabel = "Toggle markup theme mode",
                 interactive = true,
