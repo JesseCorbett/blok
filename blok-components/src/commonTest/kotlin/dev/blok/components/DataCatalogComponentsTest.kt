@@ -836,14 +836,22 @@ class DataCatalogComponentsTest {
         assertEquals("dt", dtNode.tag)
         assertEquals("dd", ddNode.tag)
 
-        // Verify stepper / wizardHeader ordered <ol> and reactive StepStatus
+        // Verify stepper / wizardHeader ordered <ol>, aria-current="step" on active <li>, and reactive StepStatus
         val wizardList = nodes.getValue("wiz.release.stepper.list") as PrimitiveElementNode
         assertEquals("ol", wizardList.tag)
+        val configureLi = nodes.getValue("wiz.release.stepper.list.configure") as PrimitiveElementNode
+        val verifyLi = nodes.getValue("wiz.release.stepper.list.verify") as PrimitiveElementNode
+        val promoteLi = nodes.getValue("wiz.release.stepper.list.promote") as PrimitiveElementNode
+        assertEquals(null, chronicle.readNow { configureLi.dynamicAttrs["aria-current"]?.value })
+        assertEquals("step", chronicle.readNow { verifyLi.dynamicAttrs["aria-current"]?.value })
+        assertEquals(null, chronicle.readNow { promoteLi.dynamicAttrs["aria-current"]?.value })
         val verifyStatusLabel = nodes.getValue("wiz.release.stepper.list.verify.status.label") as PrimitiveElementNode
         val promoteStatusLabel = nodes.getValue("wiz.release.stepper.list.promote.status.label") as PrimitiveElementNode
         assertEquals("Current", chronicle.readNow { verifyStatusLabel.text!!.value })
         assertEquals("Upcoming", chronicle.readNow { promoteStatusLabel.text!!.value })
         instance.dispatch(CatalogIntent.SelectStep(ReleaseStep.Configure))
+        assertEquals("step", chronicle.readNow { configureLi.dynamicAttrs["aria-current"]?.value })
+        assertEquals(null, chronicle.readNow { verifyLi.dynamicAttrs["aria-current"]?.value })
         assertEquals("Blocked", chronicle.readNow { promoteStatusLabel.text!!.value })
 
         // Verify timelineFeed / activityLog emits <ol>, <time>, and <pre><code> diff

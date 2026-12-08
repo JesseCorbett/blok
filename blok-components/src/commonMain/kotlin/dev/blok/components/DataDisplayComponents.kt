@@ -1,8 +1,7 @@
 package dev.blok.components
 
-import dev.blok.BlokInternal
-import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
+import dev.blok.chronicle.combine
 import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.map
 import dev.blok.contract.BlokContract
@@ -572,7 +571,7 @@ fun <T, ItemC : BlokContract, SortCol, I : Any> TopologyScope.dataTable(
                 col.sortKey != null ||
                 sortHandle.options.any { it.key.equals(targetKey, ignoreCase = true) }
             if (matchesOption) {
-                combineTableSignals(sortHandle.selected, sortDirection) { activeSort, dir ->
+                combine(sortHandle.selected, sortDirection) { activeSort, dir ->
                     val activeKey = sortHandle.options
                         .firstOrNull { it.value == activeSort }
                         ?.key
@@ -801,29 +800,4 @@ private fun <T, ItemC : BlokContract> TopologyScope.renderSemanticDataTable(
     }
 
     return checkNotNull(listReceipt) { "dataTable '$id' failed to bind ListHandle" }
-}
-
-private fun <A, B, R> combineTableSignals(
-    first: Signal<A>,
-    second: Signal<B>,
-    transform: (A, B) -> R,
-): Signal<R> = CombinedTableSignal(first, second, transform)
-
-@OptIn(BlokInternal::class)
-private class CombinedTableSignal<A, B, R>(
-    private val first: Signal<A>,
-    private val second: Signal<B>,
-    private val transform: (A, B) -> R,
-) : Signal<R> {
-    @BlokInternal
-    override val signalId: String get() = "table-combined:${first.signalId}:${second.signalId}"
-
-    override val label: String get() = "${first.label}+${second.label}"
-
-    override fun currentUntracked(): R = transform(first.currentUntracked(), second.currentUntracked())
-
-    @BlokInternal
-    override fun readTracked(scope: ReadScope): R = with(scope) {
-        transform(first.value, second.value)
-    }
 }

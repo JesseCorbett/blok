@@ -1,10 +1,7 @@
 package dev.blok.components
 
-import dev.blok.BlokInternal
-import dev.blok.chronicle.ConstantSignal
-import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
-import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.map
 import dev.blok.contract.BlokContract
 import dev.blok.primitives.TextTone
 import dev.blok.style.SurfaceTone
@@ -68,36 +65,13 @@ internal fun secondaryTextToneFor(surfaceTone: SurfaceTone): TextTone = when (su
  * Derives a mapped [Signal] inside zero-privilege `:blok-components` widgets without
  * requiring a [dev.blok.chronicle.Chronicle] instance during topology assembly.
  *
- * Constant signals are folded eagerly into a new constant signal via [constSignal].
- *
  * @param A Source signal value type.
  * @param B Derived signal value type.
  * @param transform Pure projection applied whenever the derived signal is read.
  * @return Derived [Signal] forwarding tracked reads to `this`.
  */
-@OptIn(BlokInternal::class)
 internal fun <A, B> Signal<A>.mapComponentSignal(transform: (A) -> B): Signal<B> =
-    if (this is ConstantSignal<A>) {
-        constSignal(transform(currentUntracked()))
-    } else {
-        DerivedComponentSignal(this, transform)
-    }
-
-@OptIn(BlokInternal::class)
-private class DerivedComponentSignal<A, B>(
-    private val source: Signal<A>,
-    private val transform: (A) -> B,
-) : Signal<B> {
-    @BlokInternal
-    override val signalId: String get() = "component-mapped:${source.signalId}"
-
-    override val label: String get() = source.label
-
-    override fun currentUntracked(): B = transform(source.currentUntracked())
-
-    @BlokInternal
-    override fun readTracked(scope: ReadScope): B = with(scope) { transform(source.value) }
-}
+    map(transform = transform)
 
 /**
  * Empty [BlokContract] supplied to [dev.blok.contract.ListHandle] by read-only tabular widgets

@@ -117,6 +117,47 @@ fun <S, T> Signal<S>.map(
     transform: (S) -> T,
 ): Signal<T> = MappedSignal(this, label, transform)
 
+@OptIn(BlokInternal::class)
+private class CombinedSignal<A, B, R>(
+    private val first: Signal<A>,
+    private val second: Signal<B>,
+    override val label: String,
+    private val transform: (A, B) -> R,
+) : Signal<R> {
+    @BlokInternal
+    override val signalId: String
+        get() = "combined:${first.signalId}:${second.signalId}"
+
+    override fun currentUntracked(): R = transform(first.currentUntracked(), second.currentUntracked())
+
+    @BlokInternal
+    override fun readTracked(scope: ReadScope): R = with(scope) {
+        transform(first.value, second.value)
+    }
+}
+
+/**
+ * Combines two reactive [Signal]s into a derived [Signal] by applying [transform] to their latest
+ * values, preserving fine-grained dependency tracking across [Chronicle] bindings, [Computed]
+ * signals, MVCC overlays, and [KeyedSignal] updates.
+ *
+ * @param A Value type of the first signal [a].
+ * @param B Value type of the second signal [b].
+ * @param R Combined result type.
+ * @param a First input [Signal].
+ * @param b Second input [Signal].
+ * @param label Optional human-readable diagnostic label (defaults to `"${a.label}+${b.label}"`).
+ * @param transform Pure function combining the values of [a] and [b].
+ * @return A derived [Signal] emitting `transform(a.value, b.value)`.
+ */
+@OptIn(BlokInternal::class)
+fun <A, B, R> combine(
+    a: Signal<A>,
+    b: Signal<B>,
+    label: String = "${a.label}+${b.label}",
+    transform: (A, B) -> R,
+): Signal<R> = CombinedSignal(a, b, label, transform)
+
 /**
  * Wraps an immutable [value] in a [Signal] that introduces zero reactive dependencies.
  *

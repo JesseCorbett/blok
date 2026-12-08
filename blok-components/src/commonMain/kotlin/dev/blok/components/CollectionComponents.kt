@@ -1024,8 +1024,8 @@ fun <Step, I : Any> TopologyScope.stepper(
 
 /**
  * Read-only multi-step progress indicator bound to a [ReadoutHandle], rendering a semantic
- * ordered `<ol>` ([list]) with reactive step statuses (`Complete`, `Current`, `Upcoming`,
- * `Blocked`) and a screen-reader `"Current step"` indicator on the active step.
+ * ordered `<ol>` ([list]) with `aria-current="step"` on the active `<li>`, reactive step statuses
+ * (`Complete`, `Current`, `Upcoming`, `Blocked`), and a screen-reader `"Current step"` indicator.
  *
  * @param Step Domain step identifier type.
  * @param id Stable node identifier.
@@ -1269,7 +1269,10 @@ private fun <Step> TopologyScope.renderOrderedStepList(
             }
             val initialTone = resolvedStatus.currentUntracked().toBadgeTone()
 
-            item(id = "$id.${stepItem.id}") {
+            item(
+                id = "$id.${stepItem.id}",
+                ariaCurrent = resolvedStatus.map { if (it == StepStatus.Current) "step" else null },
+            ) {
                 surface(
                     id = "$id.${stepItem.id}.card",
                     tone = SurfaceTone.Surface1,

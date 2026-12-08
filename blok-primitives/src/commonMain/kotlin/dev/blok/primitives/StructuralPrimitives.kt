@@ -373,15 +373,22 @@ class ListScope internal constructor(
      * Emits a semantic `<li>` list item inside the enclosing `<ul>` or `<ol>`.
      *
      * @param id Stable node identifier for this `<li>` element.
+     * @param ariaCurrent Optional reactive `aria-current` attribute token (for example `"step"`
+     *   or `"page"`); when the signal emits `null`, the attribute is omitted.
      * @param modifier Token-governed [StyleModifier] overrides applied to the `<li>`.
      * @param content Child topology builder inheriting the ambient [SurfaceContext].
      */
     fun item(
         id: String,
+        ariaCurrent: Signal<String?>? = null,
         modifier: StyleModifier = StyleModifier.Empty,
         content: TopologyScope.() -> Unit,
     ) {
         val attrs = linkedMapOf<String, String>()
+        val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
+        if (ariaCurrent != null) {
+            dynamicAttrs["aria-current"] = ariaCurrent
+        }
         val styles = linkedMapOf(
             "min-inline-size" to "0",
         )
@@ -391,6 +398,7 @@ class ListScope internal constructor(
                 id = NodeId(id),
                 tag = "li",
                 staticAttrs = attrs,
+                dynamicAttrs = dynamicAttrs,
                 inlineStyles = styles,
                 surfaceContext = parentScope.surfaceContext,
                 modifier = modifier,
