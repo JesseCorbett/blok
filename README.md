@@ -58,7 +58,7 @@ export BLOK_AGENT_TOKEN="dev-local-token"
 ```bash
 ./gradlew buildDocsSite
 ```
-This assembles `docs-site/`, the compiled `:blok-docs-applets` JS bundle, and aggregated Dokka HTML KDoc into `site/`:
+This assembles `docs`, the compiled `:blok-docs-applets` JS bundle, and aggregated Dokka HTML KDoc into `site/`:
 - **[`site/index.html`](site/index.html)** — Landing page with live Quota Allocator applet & framework overview
 - **[`site/blog/index.html`](site/blog/index.html)** — Engineering manifesto & architectural rationale
 - **[`site/api/index.html`](site/api/index.html)** — Aggregated Dokka HTML API reference across all library modules
@@ -92,7 +92,7 @@ Or launch the native **`stdio` MCP server** directly for Claude Code / Cursor / 
 
 ## Documentation
 
-- **Docs Site Sources (`docs-site/`)**: Full 11-page interactive documentation site built via `./gradlew buildDocsSite` into `site/`
+- **Docs Site Sources (`docs`)**: Full 11-page interactive documentation site built via `./gradlew buildDocsSite` into `site/`
 - **[Markdown Documentation Index](docs/README.md)** — Repository markdown guides and cookbooks
 - **[Getting Started](docs/getting-started.md)** — Run the showcase (JS, Wasm, MCP) & build your first `Blok`
 - **[Introduction to Concepts](docs/concepts.md)** — Deep dive into `Chronicle`, `BlokStore`, `SimulatedGuard`, Phantom Topology, OKLCH/APCA, `EffectRuntime`, SSR, Dual-Mode MVCC Sync, and MCP
