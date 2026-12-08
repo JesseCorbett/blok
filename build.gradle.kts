@@ -31,7 +31,7 @@ tasks.register<Sync>("buildDocsSite") {
     dependsOn(":dokkaGeneratePublicationHtml", ":blok-docs-applets:jsBrowserDistribution")
 
     val siteDir = layout.projectDirectory.dir("site")
-    val docsSiteDir = layout.projectDirectory.dir("docs-site")
+    val docsSiteDir = layout.projectDirectory.dir("docs")
     val dokkaHtmlDir = layout.buildDirectory.dir("dokka/html")
     val appletsDistDir = project(":blok-docs-applets").layout.buildDirectory.dir("dist/js/productionExecutable")
 
