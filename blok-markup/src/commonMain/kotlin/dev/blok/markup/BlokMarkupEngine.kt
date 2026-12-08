@@ -1,6 +1,7 @@
 package dev.blok.markup
 
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.constSignal
 import dev.blok.contract.ActionHandle
@@ -1151,6 +1152,8 @@ object BlokMarkupCompiler {
             get() = "markup:${source.signalId}"
 
         override fun currentUntracked(): T = transform(source.currentUntracked())
+
+        override fun readTracked(scope: ReadScope): T = with(scope) { transform(source.value) }
     }
 
     private class InterpolatedMarkupSignal(
@@ -1159,11 +1162,17 @@ object BlokMarkupCompiler {
         override val signalId: String = "markup:interpolated"
         override val label: String = "interpolated"
 
-        override fun currentUntracked(): String = buildString {
+        override fun currentUntracked(): String = renderSegments { formatReadout(it) }
+
+        override fun readTracked(scope: ReadScope): String = with(scope) {
+            renderSegments { formatReadoutTracked(it) }
+        }
+
+        private inline fun renderSegments(formatSegment: (ReadoutHandle<*>) -> String): String = buildString {
             for (segment in segments) {
                 when (segment) {
                     is TextSegment.Literal -> append(segment.text)
-                    is TextSegment.Readout -> append(formatReadout(segment.handle))
+                    is TextSegment.Readout -> append(formatSegment(segment.handle))
                 }
             }
         }
@@ -1174,6 +1183,9 @@ object BlokMarkupCompiler {
 
     private fun <T> formatReadout(handle: ReadoutHandle<T>): String =
         handle.formatter(handle.value.currentUntracked())
+
+    private fun <T> ReadScope.formatReadoutTracked(handle: ReadoutHandle<T>): String =
+        handle.formatter(handle.value.value)
 
     private fun invertSignal(source: Signal<Boolean>): Signal<Boolean> =
         MappedMarkupSignal(source, "${source.label}:inverted") { !it }

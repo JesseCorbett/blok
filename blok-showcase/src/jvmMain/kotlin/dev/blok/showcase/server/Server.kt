@@ -1,6 +1,7 @@
 package dev.blok.showcase.server
 
 import dev.blok.chronicle.InvariantViolation
+import dev.blok.contract.ProjectionId
 import dev.blok.runtime.AgentSnapshot
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.BrowserSessionInfoDto
@@ -517,12 +518,37 @@ fun Application.configureBlokServer(
 
         // JVM SSR HTML routes for surgical DOM hydration by the Kotlin/JS bundle.
         suspend fun ApplicationCall.respondSsrDocument() {
-            val html = HtmlRenderer.renderDocument(
-                session = jvmTwin,
-                scriptSrc = "/blok-showcase.js",
-                includeSnapshotScript = true,
-                runtimeMode = runtimeMode,
-            )
+            val requestedProjection = request.queryParameters["projection"]?.trim()?.lowercase()?.let { raw ->
+                when (raw) {
+                    "desktop" -> ProjectionId.Desktop
+                    "mobile" -> ProjectionId.Mobile
+                    "markup" -> ProjectionId.Markup
+                    else -> null
+                }
+            }
+            val html = if (requestedProjection != null &&
+                requestedProjection in jvmTwin.availableProjections &&
+                requestedProjection != jvmTwin.activeProjectionId
+            ) {
+                val renderSession = BlokSession(
+                    definition = jvmTwin.definition,
+                    instance = jvmTwin.instance.fork("ssr-${requestedProjection.value}"),
+                )
+                renderSession.switchProjection(requestedProjection)
+                HtmlRenderer.renderDocument(
+                    session = renderSession,
+                    scriptSrc = "/blok-showcase.js",
+                    includeSnapshotScript = true,
+                    runtimeMode = runtimeMode,
+                )
+            } else {
+                HtmlRenderer.renderDocument(
+                    session = jvmTwin,
+                    scriptSrc = "/blok-showcase.js",
+                    includeSnapshotScript = true,
+                    runtimeMode = runtimeMode,
+                )
+            }
             respondText(html, ContentType.Text.Html, HttpStatusCode.OK)
         }
 

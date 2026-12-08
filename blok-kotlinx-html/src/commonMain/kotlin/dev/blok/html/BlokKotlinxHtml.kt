@@ -1,6 +1,7 @@
 package dev.blok.html
 
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.Bound
@@ -33,6 +34,8 @@ internal class MappedHtmlSignal<S, T>(
         get() = "mapped:${source.signalId}"
 
     override fun currentUntracked(): T = transform(source.currentUntracked())
+
+    override fun readTracked(scope: ReadScope): T = with(scope) { transform(source.value) }
 }
 
 /**

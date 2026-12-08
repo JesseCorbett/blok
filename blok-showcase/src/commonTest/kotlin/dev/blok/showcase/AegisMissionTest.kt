@@ -1,6 +1,7 @@
 package dev.blok.showcase
 
 import dev.blok.chronicle.TransactionOutcome
+import dev.blok.contract.ProjectionId
 import dev.blok.effects.AsyncChaosDriver
 import dev.blok.effects.EffectRuntime
 import dev.blok.runtime.BlokSession
@@ -336,6 +337,83 @@ class AegisMissionTest {
         assertEquals(IntentAuthority.Authoritative, aegisIntentAuthority(AegisIntent.PromoteEnvironment(ReleaseEnvironment.Production)))
         assertEquals(IntentAuthority.Authoritative, aegisIntentAuthority(AegisIntent.StartAsyncSecurityScan))
         assertEquals(IntentAuthority.Authoritative, aegisIntentAuthority(AegisIntent.ClusterPolicy(ClusterPolicyIntent.ToggleStrictCanary)))
+    }
+
+    @Test
+    fun allThreeProjectionsPassSemanticAuditorWithZeroErrors() {
+        val session = BlokSession(AegisMissionBlok.definition)
+        assertEquals(ProjectionId.Desktop, session.activeProjectionId)
+        assertEquals(
+            setOf(ProjectionId.Desktop, ProjectionId.Mobile, ProjectionId.Markup),
+            session.availableProjections,
+        )
+
+        val darkReports = SemanticAuditor.auditAllProjections(session.instance)
+        assertEquals(3, darkReports.size)
+        for ((projId, report) in darkReports) {
+            assertTrue(report.passed, "Dark projection '${projId.value}' failed audit: ${report.violations}")
+        }
+
+        assertTrue(session.dispatch(AegisIntent.ToggleTheme).accepted)
+        val lightReports = SemanticAuditor.auditAllProjections(session.instance)
+        assertEquals(3, lightReports.size)
+        for ((projId, report) in lightReports) {
+            assertTrue(report.passed, "Light projection '${projId.value}' failed audit: ${report.violations}")
+        }
+    }
+
+    @Test
+    fun liveProjectionSwappingPreservesChronicleCellsAndRevisionWithZeroStateLoss() {
+        val session = BlokSession(AegisMissionBlok.definition)
+        assertEquals(ProjectionId.Desktop, session.activeProjectionId)
+
+        // Mutate state in Desktop
+        assertTrue(session.dispatch(AegisIntent.SetSearchQuery("oklch")).accepted)
+        assertTrue(session.dispatch(AegisIntent.NavigateTo(AegisRoute.Quorum)).accepted)
+        assertTrue(session.dispatch(AegisIntent.ClusterPolicy(ClusterPolicyIntent.SetAutoRollbackThreshold(75))).accepted)
+        assertTrue(session.dispatch(AegisIntent.ToggleSafetyGate(SafetyGate.SpecFuzzer)).accepted)
+
+        val revAfterDesktop = session.chronicle.currentRevision.value
+        val cellsAfterDesktop = session.chronicle.inspectCells().associate { it.cellId.value to it.valueRepr }
+
+        // Swap to Mobile — Chronicle revision & every cell must remain identical
+        session.switchProjection(ProjectionId.Mobile)
+        assertEquals(ProjectionId.Mobile, session.activeProjectionId)
+        assertEquals(revAfterDesktop, session.chronicle.currentRevision.value)
+        assertEquals(cellsAfterDesktop, session.chronicle.inspectCells().associate { it.cellId.value to it.valueRepr })
+        val mobileAudit = SemanticAuditor.audit(session.root, session.chronicle, AegisMissionBlok.definition.theme)
+        assertTrue(mobileAudit.passed, "Mobile projection audit failed: ${mobileAudit.violations}")
+
+        // Mutate state in Mobile
+        assertTrue(session.dispatch(AegisIntent.SetSearchQuery("mvcc")).accepted)
+        assertTrue(session.dispatch(AegisIntent.ClusterPolicy(ClusterPolicyIntent.SetAutoRollbackThreshold(90))).accepted)
+        assertTrue(session.dispatch(AegisIntent.PromoteEnvironment(ReleaseEnvironment.Canary)).accepted)
+
+        val revAfterMobile = session.chronicle.currentRevision.value
+        val cellsAfterMobile = session.chronicle.inspectCells().associate { it.cellId.value to it.valueRepr }
+
+        // Swap to Markup (Option D) — Chronicle revision & every cell must remain identical
+        session.switchProjection(ProjectionId.Markup)
+        assertEquals(ProjectionId.Markup, session.activeProjectionId)
+        assertEquals(revAfterMobile, session.chronicle.currentRevision.value)
+        assertEquals(cellsAfterMobile, session.chronicle.inspectCells().associate { it.cellId.value to it.valueRepr })
+        val markupAudit = SemanticAuditor.audit(session.root, session.chronicle, AegisMissionBlok.definition.theme)
+        assertTrue(markupAudit.passed, "Markup projection audit failed: ${markupAudit.violations}")
+
+        // Verify typed store cells directly
+        session.chronicle.readNow {
+            assertEquals("mvcc", session.store.searchQuery.value)
+            assertEquals(90, session.store.clusterPolicy.autoRollbackThresholdPct.value)
+            assertEquals(ReleaseEnvironment.Canary, session.store.environment.value)
+            assertEquals(AegisRoute.Quorum, session.store.router.route.value)
+            assertTrue(session.store.specFuzzerPassed.value)
+        }
+
+        // Swap back to Desktop and verify SimulatedGuard still works on the preserved state
+        session.switchProjection(ProjectionId.Desktop)
+        assertEquals(ProjectionId.Desktop, session.activeProjectionId)
+        assertEquals(revAfterMobile, session.chronicle.currentRevision.value)
+        assertTrue(session.explain("action.promote-production").disabled)
     }
 
     private fun findEvaluatedNode(node: EvaluatedSemanticNode, targetId: String): EvaluatedSemanticNode? {

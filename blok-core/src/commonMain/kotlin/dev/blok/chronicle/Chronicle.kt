@@ -13,6 +13,7 @@ interface Signal<out T> {
     val signalId: String
     val label: String
     fun currentUntracked(): T
+    fun readTracked(scope: ReadScope): T = currentUntracked()
 }
 
 /**
@@ -839,7 +840,7 @@ class Chronicle(
                 is Cell<T> -> this.rawValue
                 is Computed<T> -> evaluateComputedUntracked(this)
                 is KeyedSignal<T> -> this.rawValue
-                else -> this.currentUntracked()
+                else -> this.readTracked(this@DirectReadScope)
             }
     }
 
@@ -869,7 +870,7 @@ class Chronicle(
                     onSignalIdRead(this.signalId)
                     this.rawValue
                 }
-                else -> this.currentUntracked()
+                else -> this.readTracked(this@TrackingReadScope)
             }
     }
 
@@ -899,7 +900,7 @@ class Chronicle(
                     // Always re-evaluate computed inside overlay so tentative writes propagate cleanly!
                     this.compute.invoke(this@OverlayReadScope)
                 }
-                else -> this.currentUntracked()
+                else -> this.readTracked(this@OverlayReadScope)
             }
     }
 

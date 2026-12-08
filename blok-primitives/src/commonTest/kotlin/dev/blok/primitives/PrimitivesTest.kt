@@ -582,6 +582,72 @@ class PrimitivesTest {
         }
     }
 
+    @Test
+    fun derivedPrimitiveSignalsFireSubscribeBindingOnCellTransaction() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.synthesize()
+        val store = PrimTestStore(chronicle)
+        val contract = PrimTestContract(store)
+        val scope = TopologyScope(id = "doc.reactive", theme = theme, contract = contract)
+
+        scope.surface("surf.reactive", tone = SurfaceTone.Surface1) {
+            button("btn.deploy", contract.deploy, "Deploy")
+            rangeInput("rng.threshold", contract.thresholdSlider, label = "Threshold", valueSuffix = "%")
+            choiceGroup("grp.density", contract.densityChoice, label = "Density")
+            text("txt.threshold", contract.thresholdReadout)
+        }
+
+        val doc = scope.buildDocument()
+        val rootSurface = doc.main.children.single() as PrimitiveElementNode
+        val deployBtn = rootSurface.children[0] as PrimitiveElementNode
+        val rangeField = (rootSurface.children[1] as PrimitiveElementNode).children[1] as PrimitiveElementNode
+        val compactBtn = (rootSurface.children[2] as PrimitiveElementNode).children[1] as PrimitiveElementNode
+        val thresholdText = rootSurface.children[3] as PrimitiveElementNode
+
+        val disabledLog = mutableListOf<Boolean>()
+        val rangeValueLog = mutableListOf<String>()
+        val choicePressedLog = mutableListOf<String?>()
+        val readoutLog = mutableListOf<String>()
+
+        val h1 = chronicle.subscribeBinding("bind.disabled") { disabledLog.add(deployBtn.disabled!!.value) }
+        val h2 = chronicle.subscribeBinding("bind.range") { rangeValueLog.add(rangeField.inputValue!!.value) }
+        val h3 = chronicle.subscribeBinding("bind.choice") {
+            choicePressedLog.add(compactBtn.dynamicAttrs.getValue("aria-pressed").value)
+        }
+        val h4 = chronicle.subscribeBinding("bind.readout") { readoutLog.add(thresholdText.text!!.value) }
+
+        assertEquals(listOf(false), disabledLog)
+        assertEquals(listOf("42"), rangeValueLog)
+        assertEquals(listOf<String?>("false"), choicePressedLog)
+        assertEquals(listOf("42%"), readoutLog)
+
+        chronicle.transact("UpdateControls") {
+            store.deployPending.set(true)
+            store.threshold.set(75)
+            store.density.set(DensityChoice.Compact)
+        }
+
+        assertEquals(listOf(false, true), disabledLog)
+        assertEquals(listOf("42", "75"), rangeValueLog)
+        assertEquals(listOf<String?>("false", "true"), choicePressedLog)
+        assertEquals(listOf("42%", "75%"), readoutLog)
+
+        chronicle.transact("ClearPending") {
+            store.deployPending.set(false)
+        }
+        assertEquals(listOf(false, true, false), disabledLog)
+
+        chronicle.transact("DisableDeploy") {
+            store.deployEnabled.set(false)
+        }
+        assertEquals(listOf(false, true, false, true), disabledLog)
+
+        h1.dispose()
+        h2.dispose()
+        h3.dispose()
+        h4.dispose()
+    }
+
     private fun assertNoCssFootguns(nodes: List<SemanticNode>) {
         val rawHexRegex = Regex("#[0-9a-fA-F]{3,8}")
         val viewportUnitRegex = Regex("(?<![a-zA-Z])(vw|vh)(?![a-zA-Z])", RegexOption.IGNORE_CASE)

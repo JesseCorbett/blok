@@ -1,5 +1,6 @@
 package dev.blok.showcase
 
+import dev.blok.contract.ProjectionId
 import dev.blok.effects.EffectRuntime
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.browser.AgentCortexHud
@@ -13,14 +14,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import org.w3c.dom.COMPLETE
 import org.w3c.dom.DocumentReadyState
+import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.INTERACTIVE
 
 /**
  * Browser (Kotlin/WasmJs) entrypoint for Aegis Mission Control.
  * Boots once the DOM is ready and wires the identical [SurgicalDomMount.hydrate],
- * [BlokRouter], [EffectRuntime], [IslandRegistry], [AgentCortexHud], and [WindowAgentBridge]
- * layers used by Kotlin/JS (on static `wasm.html`, `hydrate(...)` falls back cleanly to `mount(...)`).
+ * live Projection Switcher bar, [BlokRouter], [EffectRuntime], [IslandRegistry],
+ * [AgentCortexHud], and [WindowAgentBridge] layers used by Kotlin/JS.
  */
 fun main() {
     window.addEventListener("DOMContentLoaded", {
@@ -41,6 +43,13 @@ private fun bootAegis() {
 
     val dom = platformDomAdapter()
     val session = BlokSession(AegisMissionBlok.definition)
+
+    resolveInitialProjectionFromUrl(window.location.search)?.let { target ->
+        if (target in session.availableProjections && target != session.activeProjectionId) {
+            session.switchProjection(target)
+        }
+    }
+
     val islands = IslandRegistry()
         .withRenderer("token-allocation-chart", TokenAllocationChartRenderer)
 
@@ -54,6 +63,7 @@ private fun bootAegis() {
 
     mount.hydrate(onToggleCortex = { hud.toggle() })
     hud.mount()
+    mountProjectionSwitcherBar(host, session)
 
     session.store.router.bindBrowserHistory(
         readPath = { dom.currentPathname() },
@@ -83,4 +93,87 @@ private fun bootAegis() {
         authorityClassifier = ::aegisIntentAuthority,
     )
     bridge.install()
+}
+
+private fun resolveInitialProjectionFromUrl(search: String): ProjectionId? {
+    if (search.isBlank()) return null
+    val query = search.removePrefix("?")
+    for (pair in query.split("&")) {
+        val parts = pair.split("=", limit = 2)
+        if (parts.size == 2 && parts[0] == "projection") {
+            return when (parts[1].trim().lowercase()) {
+                "desktop" -> ProjectionId.Desktop
+                "mobile" -> ProjectionId.Mobile
+                "markup" -> ProjectionId.Markup
+                else -> null
+            }
+        }
+    }
+    return null
+}
+
+private fun mountProjectionSwitcherBar(
+    appHost: HTMLElement,
+    session: BlokSession<AegisStore, AegisIntent, AegisEffect>,
+) {
+    val parent = appHost.parentNode ?: return
+    val existing = document.getElementById("aegis-projection-bar")
+    existing?.parentNode?.removeChild(existing)
+
+    val bar = document.createElement("nav") as HTMLElement
+    bar.id = "aegis-projection-bar"
+    bar.className = "blok-row"
+    bar.setAttribute("aria-label", "Live UI Projection Switcher")
+    bar.setAttribute(
+        "style",
+        "background:var(--blok-surface-1);border-block-end:1px solid var(--blok-border-subtle);padding-inline:var(--blok-space-4);padding-block:var(--blok-space-2);font-size:0.875rem;",
+    )
+
+    val titleSpan = document.createElement("span") as HTMLElement
+    titleSpan.className = "blok-subtitle"
+    titleSpan.textContent = "Projection:"
+    bar.appendChild(titleSpan)
+
+    val options = listOf(
+        ProjectionId.Desktop to "Desktop",
+        ProjectionId.Mobile to "Mobile",
+        ProjectionId.Markup to "Markup (Option D)",
+    )
+    val buttons = mutableMapOf<ProjectionId, HTMLButtonElement>()
+    for ((projId, label) in options) {
+        val btn = document.createElement("button") as HTMLButtonElement
+        btn.type = "button"
+        btn.className = "blok-btn"
+        btn.setAttribute("data-projection", projId.value)
+        btn.textContent = label
+        btn.addEventListener("click", {
+            if (session.activeProjectionId != projId) {
+                session.switchProjection(projId)
+            }
+        })
+        buttons[projId] = btn
+        bar.appendChild(btn)
+    }
+
+    val revBadge = document.createElement("span") as HTMLElement
+    revBadge.id = "aegis-projection-rev"
+    revBadge.className = "blok-badge blok-row-end blok-text-mono"
+    revBadge.setAttribute("data-tone", "cortex")
+    bar.appendChild(revBadge)
+
+    fun refresh() {
+        val active = session.activeProjectionId
+        for ((projId, btn) in buttons) {
+            val isActive = projId == active
+            btn.setAttribute("aria-pressed", isActive.toString())
+            btn.setAttribute("data-tone", if (isActive) "cortex" else "neutral")
+        }
+        revBadge.textContent = "Chronicle Rev #${session.chronicle.currentRevision.value} • ${active.value}"
+    }
+
+    refresh()
+    session.chronicle.onRevisionChanged { refresh() }
+    session.instance.onProjectionChanged { _, _ -> refresh() }
+
+    parent.insertBefore(bar, appHost)
 }

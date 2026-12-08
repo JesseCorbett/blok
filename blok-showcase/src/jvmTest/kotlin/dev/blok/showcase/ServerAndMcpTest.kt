@@ -51,6 +51,29 @@ class ServerAndMcpTest {
     }
 
     @Test
+    fun ssrSupportsProjectionQueryParameterWithoutMutatingTwin() = testApplication {
+        val token = "proj-test-token"
+        application {
+            configureBlokServer(agentToken = token)
+        }
+
+        for (proj in listOf("desktop", "mobile", "markup")) {
+            val response = client.get("/?projection=$proj")
+            assertEquals(HttpStatusCode.OK, response.status, "Expected 200 OK for /?projection=$proj")
+            val html = response.bodyAsText()
+            assertTrue(html.contains("<h1"), "Projection $proj SSR HTML must contain <h1")
+            assertTrue(html.contains("\"activeProjection\":\"$proj\""), "Expected activeProjection=$proj in snapshot")
+        }
+
+        val snapRes = client.get("/agent/snapshot") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        assertEquals(HttpStatusCode.OK, snapRes.status)
+        val snapshot = json.decodeFromString(AgentSnapshot.serializer(), snapRes.bodyAsText())
+        assertEquals("desktop", snapshot.activeProjection)
+    }
+
+    @Test
     fun agentSnapshotAndMcpEnforceBearerTokenAuth() = testApplication {
         val token = "blok-test-secret-token"
         application {

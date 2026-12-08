@@ -1,7 +1,10 @@
 package dev.blok
 
 import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.ReadScope
+import dev.blok.chronicle.Signal
 import dev.blok.chronicle.TransactionOutcome
 import dev.blok.chronicle.constSignal
 import dev.blok.contract.ActionHandle
@@ -445,6 +448,56 @@ class ContractAndTokensTest {
         assertTrue(css.contains(".blok-prim-dialog::backdrop"))
         assertTrue(css.contains("--blok-surface-bg"))
         assertTrue(css.contains("--blok-surface-fg"))
+    }
+
+    @Test
+    fun customDerivedSignalTracksDependenciesAndReadsOverlayWrites() {
+        val chronicle = Chronicle()
+        val count = chronicle.cell("derived.count", 1)
+        val suffix = chronicle.cell("derived.suffix", "x")
+        val derived = object : Signal<String> {
+            override val signalId: String = "custom:derived"
+            override val label: String = "customDerived"
+            override fun currentUntracked(): String =
+                "${count.currentUntracked()}:${suffix.currentUntracked()}"
+            override fun readTracked(scope: ReadScope): String = with(scope) {
+                "${count.value}:${suffix.value}"
+            }
+        }
+
+        chronicle.registerInvariant("derived.non-bad", "Derived signal must not end with :bad") {
+            if (derived.value.endsWith(":bad")) {
+                InvariantVerdict.Fail("bad suffix")
+            } else {
+                InvariantVerdict.Pass
+            }
+        }
+
+        val observed = mutableListOf<String>()
+        val handle = chronicle.subscribeBinding("binding.derived") {
+            observed.add(derived.value)
+        }
+        assertEquals(listOf("1:x"), observed)
+
+        val okOutcome = chronicle.transact("Increment") {
+            count.set(2)
+        }
+        assertTrue(okOutcome is TransactionOutcome.Committed)
+        assertEquals(listOf("1:x", "2:x"), observed)
+
+        val rejectedOutcome = chronicle.transact("BadSuffix") {
+            suffix.set("bad")
+        }
+        assertTrue(rejectedOutcome is TransactionOutcome.Rejected)
+        assertEquals(listOf("1:x", "2:x"), observed)
+
+        val suffixOutcome = chronicle.transact("GoodSuffix") {
+            suffix.set("y")
+        }
+        assertTrue(suffixOutcome is TransactionOutcome.Committed)
+        assertEquals(listOf("1:x", "2:x", "2:y"), observed)
+
+        handle.dispose()
     }
 
     private fun buildMultiProjectionCounterDef(

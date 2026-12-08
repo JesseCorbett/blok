@@ -2,10 +2,41 @@ package dev.blok.showcase
 
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.constSignal
+import dev.blok.components.AccordionItem
+import dev.blok.components.BadgeTone
+import dev.blok.components.StatItem
+import dev.blok.components.accordionGroup
+import dev.blok.components.alertBanner
+import dev.blok.components.commandBar
+import dev.blok.components.metricCard
+import dev.blok.components.progressBar
+import dev.blok.components.statStrip
+import dev.blok.components.statusBadge
+import dev.blok.html.rawHtml
+import dev.blok.primitives.ButtonVariant
+import dev.blok.primitives.TextEmphasis
+import dev.blok.primitives.TextTone
+import dev.blok.primitives.button
+import dev.blok.primitives.choiceGroup
+import dev.blok.primitives.codeBlock
+import dev.blok.primitives.column
+import dev.blok.primitives.containerBox
+import dev.blok.primitives.grid
+import dev.blok.primitives.rangeInput
+import dev.blok.primitives.surface
+import dev.blok.primitives.svg
+import dev.blok.primitives.text
 import dev.blok.spec.mountSubBlok
+import dev.blok.style.Percent
+import dev.blok.style.Px
+import dev.blok.style.Radii
+import dev.blok.style.Rem
+import dev.blok.style.RepeatAutoFit
+import dev.blok.style.Space
 import dev.blok.style.SpaceToken
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceElevation
+import dev.blok.style.SurfaceTone
 import dev.blok.style.ThemeMode
 import dev.blok.style.Tone
 import dev.blok.topology.AutocompleteToken
@@ -14,50 +45,49 @@ import dev.blok.topology.DocumentBuilder
 import dev.blok.topology.FlowScope
 import dev.blok.topology.H2
 import dev.blok.topology.H3
+import dev.blok.topology.IslandIsolation
 import dev.blok.topology.KeyboardModel
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.SegmentedOption
 import dev.blok.topology.SemanticIslandManifest
 import dev.blok.topology.section
+import kotlinx.html.div
+import kotlinx.html.span
 
 /**
- * Phantom-typed Semantic Topology for Aegis Mission Control.
+ * Desktop projection (`ProjectionId.Desktop`) for **Aegis Mission Control**.
  *
- * Notice what is completely absent:
- * - Zero raw HTML tags (`<div>`, `<span>`) or CSS class strings.
- * - Zero `disabled = ...` booleans (every `actionTrigger` is governed by [SimulatedGuard]).
- * - Compile-time heading hierarchy: `main` opens `FlowScope<H2>` and `section` advances
- *   to `FlowScope<H3>`, making skipped headings (`<h1>` -> `<h4>`) a Kotlin compile error.
+ * Built with:
+ * - Handle-First [AegisContract] bindings (`choiceGroup`, `commandBar`, `button`, `rangeInput`, `rawHtml`)
+ * - `:blok-primitives` (`surface`, `column`, `grid`, `containerBox`, `text`, `codeBlock`, `svg`)
+ * - `:blok-components` (`statusBadge`, `metricCard`, `progressBar`, `statStrip`, `alertBanner`, `commandBar`, `accordionGroup`)
+ * - `:blok-kotlinx-html` (`rawHtml` telemetry ribbon with `bindReadout`)
+ * - `SimulatedGuard`-governed `actionTrigger`s, fractal `ClusterPolicySubBlok`, and Open Shadow DOM `SemanticIsland`.
  */
-internal fun DocumentBuilder<AegisIntent>.buildAegisTopology(store: AegisStore) {
-    val chronicle = store.chronicle
-    buildHeader(store)
+internal fun DocumentBuilder<AegisIntent>.buildAegisDesktopProjection(
+    store: AegisStore,
+    contract: AegisContract,
+) {
+    buildHeader(store, contract)
 
-    // Single mandatory <main> landmark + <h1> + automatic skip-link.
     main(
         title = constSignal("Aegis Agent Fleet & Release Orchestrator"),
-        subtitle = constSignal("Every trigger below is governed directly by MVCC SimulatedGuard invariants — zero manual disabled= booleans, zero Virtual DOM, 100% WCAG OKLCH contrast verified."),
+        subtitle = constSignal("Handle-First AegisContract • Primitives & Components • MVCC SimulatedGuard • Multi-Projection Chronicle."),
     ) {
-        buildTelemetrySection(store)
+        buildTelemetrySection(store, contract)
 
         showWhen(
             id = "route.quorum-view",
-            condition = chronicle.computed("ui.showQuorum") {
-                val route = store.router.route.value
-                route == AegisRoute.Overview || route == AegisRoute.Quorum
-            },
+            condition = contract.showQuorumSignal,
         ) {
-            buildQuorumSection(store)
+            buildQuorumSection(store, contract)
         }
 
         showWhen(
             id = "route.workstreams-view",
-            condition = chronicle.computed("ui.showWorkstreams") {
-                val route = store.router.route.value
-                route == AegisRoute.Overview || route == AegisRoute.Workstreams
-            },
+            condition = contract.showWorkstreamsSignal,
         ) {
-            buildWorkstreamMatrixSection(store)
+            buildWorkstreamMatrixSection(store, contract)
         }
     }
 
@@ -65,38 +95,32 @@ internal fun DocumentBuilder<AegisIntent>.buildAegisTopology(store: AegisStore) 
     buildSpawnWorkstreamDialog(store)
 }
 
-/** Sticky top bar with framework status pills, route switcher, OKLCH theme toggle, and native modal invoker. */
-private fun DocumentBuilder<AegisIntent>.buildHeader(store: AegisStore) {
+/** Sticky top bar with framework status pills, Handle-First route choiceGroup, OKLCH theme toggle, and native modal invoker. */
+private fun DocumentBuilder<AegisIntent>.buildHeader(
+    store: AegisStore,
+    contract: AegisContract,
+) {
     val chronicle = store.chronicle
     header {
         row("header.brand") {
-            badge(
+            statusBadge(
                 id = "badge.framework",
-                text = constSignal("BLOK v0.1 • ZERO-VDOM MVCC"),
-                tone = constSignal(Tone.Cortex),
+                label = "BLOK • MULTI-PROJECTION MVCC",
+                tone = BadgeTone.Info,
             )
-            badge(
+            statusBadge(
                 id = "badge.active-env",
-                text = chronicle.computed("ui.envBadge") { "ENV: ${store.environment.value.name.uppercase()}" },
-                tone = chronicle.computed("ui.envTone") {
-                    when (store.environment.value) {
-                        ReleaseEnvironment.Staging -> Tone.Neutral
-                        ReleaseEnvironment.Canary -> Tone.Warning
-                        ReleaseEnvironment.Production -> Tone.Success
-                    }
+                label = chronicle.computed("ui.envBadge") { "ENV: ${store.environment.value.name.uppercase()}" },
+                tone = when (store.environment.currentUntracked()) {
+                    ReleaseEnvironment.Staging -> BadgeTone.Neutral
+                    ReleaseEnvironment.Canary -> BadgeTone.Warning
+                    ReleaseEnvironment.Production -> BadgeTone.Success
                 },
             )
-            segmentedChoice(
+            choiceGroup(
                 id = "nav.routes",
-                groupLabel = "Mission Control Views",
-                selected = store.router.route,
-                options = listOf(
-                    SegmentedOption(AegisRoute.Overview, "Overview", "Navigate to Overview route"),
-                    SegmentedOption(AegisRoute.Workstreams, "Workstreams", "Navigate to Workstreams route"),
-                    SegmentedOption(AegisRoute.Quorum, "Quorum", "Navigate to Quorum route"),
-                ),
-                useViewTransition = false,
-                onSelect = { AegisIntent.NavigateTo(it) },
+                handle = contract.navRoute,
+                label = "Mission Control Views",
             )
         }
         row("header.controls", pushToEnd = true) {
@@ -112,7 +136,6 @@ private fun DocumentBuilder<AegisIntent>.buildHeader(store: AegisStore) {
                 showGuardHint = false,
             ) { AegisIntent.ToggleTheme }
 
-            // Native Invoker Command button (`commandfor` + `command="show-modal"`).
             dialogInvoker(
                 id = "action.open-spawn-modal",
                 label = "Spawn Workstream",
@@ -126,75 +149,202 @@ private fun DocumentBuilder<AegisIntent>.buildHeader(store: AegisStore) {
     }
 }
 
-/** Section 1 (H2): Live cluster telemetry cards, native `<progress>` bar, budget presets, and SemanticIsland SVG chart. */
-private fun FlowScope<H2, AegisIntent>.buildTelemetrySection(store: AegisStore) {
+/** Section 1 (H2): Live cluster telemetry, `:blok-components` KPIs, `:blok-kotlinx-html` ribbon, reactive SVG sparkline, and Open Shadow DOM SemanticIsland. */
+private fun FlowScope<H2, AegisIntent>.buildTelemetrySection(
+    store: AegisStore,
+    contract: AegisContract,
+) {
     val chronicle = store.chronicle
     section(
         id = "sec.telemetry",
         heading = "Cluster Economics & Telemetry",
-        subtitle = "Fine-grained Chronicle cells, StyleModifiers, and contract-verified SemanticIsland visualizations.",
+        subtitle = "Fine-grained Chronicle cells, Handle-First components, reactive commonMain SVG sparkline, and Open Shadow DOM SemanticIsland.",
     ) {
-        splitGrid("grid.metrics") {
-            metricReadout(
+        // :blok-kotlinx-html compact telemetry ribbon bound directly to AegisContract ReadoutHandles
+        rawHtml(
+            id = "raw.telemetry-ribbon",
+            classes = listOf("blok-panel"),
+        ) {
+            div(classes = "blok-row") {
+                span(classes = "blok-badge") {
+                    attributes["data-tone"] = "cortex"
+                    bindReadout(contract.statusReadout)
+                }
+                span(classes = "blok-text-mono") {
+                    bindReadout(contract.budgetReadout)
+                }
+                span(classes = "blok-subtitle") {
+                    bindReadout(contract.activeWorkstreamsReadout)
+                }
+                span(classes = "blok-text-mono") {
+                    bindReadout(contract.scanStatusReadout)
+                }
+            }
+        }
+
+        grid(
+            id = "grid.metrics",
+            columns = RepeatAutoFit(Rem(14.0)),
+            gap = Space.Md,
+        ) {
+            metricCard(
                 id = "metric.active-agents",
                 label = "Synthesizing Agents",
                 value = chronicle.computed("ui.activeAgentsVal") { "${store.activeSynthesizingCount.value} / 3" },
-                tone = chronicle.computed("ui.activeAgentsTone") {
-                    if (store.activeSynthesizingCount.value >= 3) Tone.Warning else Tone.Accent
-                },
-                deltaHint = constSignal("Invariant [wip.concurrency] cap = 3"),
+                detail = constSignal("Invariant [wip.concurrency] cap = 3"),
+                tone = SurfaceTone.Surface1,
+                badgeText = constSignal("WIP LIMIT"),
+                badgeTone = BadgeTone.Info,
             )
-            metricReadout(
+            metricCard(
                 id = "metric.allocated-tokens",
                 label = "Allocated Token Budget",
                 value = chronicle.computed("ui.allocVal") { "${store.allocatedTokens.value / 1000}k / ${store.maxTokenBudget.value / 1000}k" },
-                tone = chronicle.computed("ui.allocTone") {
-                    val pct = store.allocatedTokens.value.toDouble() / store.maxTokenBudget.value.coerceAtLeast(1)
-                    if (pct >= 0.85) Tone.Warning else Tone.Success
-                },
-                deltaHint = chronicle.computed("ui.allocDelta") { "${store.remainingTokens.value} tokens remaining" },
+                detail = chronicle.computed("ui.allocDelta") { "${store.remainingTokens.value} tokens remaining" },
+                tone = SurfaceTone.Surface1,
+                badgeText = constSignal("BUDGET"),
+                badgeTone = BadgeTone.Success,
             )
-            metricReadout(
+            metricCard(
                 id = "metric.safety-quorum",
                 label = "Safety Quorum Gates",
                 value = chronicle.computed("ui.gatesVal") { "${store.passedGatesCount.value} / 3 Passing" },
-                tone = chronicle.computed("ui.gatesTone") {
-                    if (store.passedGatesCount.value == 3) Tone.Success else Tone.Warning
-                },
-                deltaHint = chronicle.computed("ui.gatesDelta") { "${store.inReleaseCount.value} workstream(s) InRelease" },
+                detail = chronicle.computed("ui.gatesDelta") { "${store.inReleaseCount.value} workstream(s) InRelease" },
+                tone = SurfaceTone.Surface1,
+                badgeText = constSignal("QUORUM"),
+                badgeTone = BadgeTone.Warning,
             )
-            metricReadout(
+            metricCard(
                 id = "metric.environment",
                 label = "Target Environment",
                 value = chronicle.computed("ui.envVal") { store.environment.value.name },
-                tone = chronicle.computed("ui.envMetricTone") {
-                    when (store.environment.value) {
-                        ReleaseEnvironment.Staging -> Tone.Neutral
-                        ReleaseEnvironment.Canary -> Tone.Warning
-                        ReleaseEnvironment.Production -> Tone.Success
-                    }
-                },
-                deltaHint = constSignal("Governed by [canary.gate] & [production.quorum]"),
+                detail = constSignal("Governed by [canary.gate] & [production.quorum]"),
+                tone = SurfaceTone.Elevated,
+                badgeText = constSignal("RELEASE"),
+                badgeTone = BadgeTone.Neutral,
             )
         }
 
-        panel("panel.budget-bar") {
-            progressMeter(
-                id = "meter.token-budget",
-                label = "Cluster Token Utilization",
-                current = chronicle.computed("ui.progCur") { store.allocatedTokens.value.toDouble() },
-                max = chronicle.computed("ui.progMax") { store.maxTokenBudget.value.toDouble() },
-                valueText = chronicle.computed("ui.progText") {
-                    val pct = (store.allocatedTokens.value * 100) / store.maxTokenBudget.value.coerceAtLeast(1)
-                    "${store.allocatedTokens.value} / ${store.maxTokenBudget.value} tokens ($pct%)"
-                },
-                tone = chronicle.computed("ui.progTone") {
-                    if (store.allocatedTokens.value > store.maxTokenBudget.value * 0.85) Tone.Warning else Tone.Accent
-                },
-            )
-            // Notice: Cap 60k automatically disables itself via SimulatedGuard when allocatedTokens > 60k.
+        statStrip(
+            id = "strip.cluster-kpis",
+            items = listOf(
+                StatItem(
+                    id = "rev",
+                    label = "Rollback Threshold",
+                    value = chronicle.computed("ui.stripRollback") { "${store.clusterPolicy.autoRollbackThresholdPct.value}%" },
+                    detail = constSignal("Auto-rollback saturation"),
+                    tone = BadgeTone.Info,
+                ),
+                StatItem(
+                    id = "verify-cap",
+                    label = "Parallel Verify Cap",
+                    value = chronicle.computed("ui.stripVerifyCap") { "${store.clusterPolicy.maxParallelVerify.value}x" },
+                    detail = constSignal("SubBlok policy cap"),
+                    tone = BadgeTone.Neutral,
+                ),
+                StatItem(
+                    id = "in-release",
+                    label = "Release Train",
+                    value = chronicle.computed("ui.stripInRel") { "${store.inReleaseCount.value} staged" },
+                    detail = constSignal("Ready for Canary/Prod"),
+                    tone = BadgeTone.Success,
+                ),
+            ),
+        )
+
+        containerBox(
+            id = "panel.budget-bar",
+            containerName = "aegis-budget-panel",
+        ) {
+            surface(
+                id = "panel.budget-bar.surface",
+                tone = SurfaceTone.Surface1,
+                padding = Space.Md,
+                radius = Radii.Md,
+                ariaLabel = "Cluster Token Utilization and Telemetry",
+            ) {
+                column(id = "panel.budget-bar.col", gap = Space.Md) {
+                    progressBar(
+                        id = "meter.token-budget",
+                        label = "Cluster Token Utilization",
+                        value = chronicle.computed("ui.progPct") {
+                            ((store.allocatedTokens.value * 100) / store.maxTokenBudget.value.coerceAtLeast(1)).coerceIn(0, 100)
+                        },
+                        max = 100,
+                        suffix = "%",
+                        tone = BadgeTone.Info,
+                    )
+
+                    // Reactive commonMain SVG telemetry sparkline
+                    svg(
+                        id = "svg.telemetry-sparkline",
+                        viewBox = "0 0 320 56",
+                        accessibleLabel = "Cluster token utilization telemetry sparkline",
+                        inlineSize = Percent(100.0),
+                        blockSize = Px(56),
+                    ) {
+                        defs {
+                            linearGradient(id = "aegis-spark-grad", x1 = "0%", y1 = "0%", x2 = "100%", y2 = "0%") {
+                                stop(offset = "0%", stopColor = "var(--blok-tone-accent-border)")
+                                stop(offset = "100%", stopColor = "var(--blok-tone-cortex-border)")
+                            }
+                        }
+                        rect(
+                            x = "0",
+                            y = "0",
+                            width = "320",
+                            height = "56",
+                            rx = "6",
+                            fill = "var(--blok-surface-2)",
+                        )
+                        polyline(
+                            points = "12,44 72,38 132,28 192,24 252,20 308,20",
+                            fill = "none",
+                            stroke = "url(#aegis-spark-grad)",
+                            strokeWidth = "2.5",
+                            dynamicAttrs = mapOf(
+                                "points" to chronicle.computed("ui.sparklinePts") {
+                                    val pct = ((store.allocatedTokens.value.toDouble() / store.maxTokenBudget.value.coerceAtLeast(1)) * 100.0).coerceIn(0.0, 100.0)
+                                    val yEnd = (46.0 - (pct * 0.34)).toInt().coerceIn(10, 48)
+                                    val yMid = (46 - (store.passedGatesCount.value * 9)).coerceIn(12, 46)
+                                    "12,44 72,38 132,$yMid 192,${(yMid + yEnd) / 2} 252,$yEnd 308,$yEnd"
+                                },
+                            ),
+                        )
+                        circle(
+                            cx = "308",
+                            cy = "20",
+                            r = "4",
+                            fill = "var(--blok-tone-cortex-border)",
+                            dynamicAttrs = mapOf(
+                                "cy" to chronicle.computed("ui.sparklineDotY") {
+                                    val pct = ((store.allocatedTokens.value.toDouble() / store.maxTokenBudget.value.coerceAtLeast(1)) * 100.0).coerceIn(0.0, 100.0)
+                                    (46.0 - (pct * 0.34)).toInt().coerceIn(10, 48).toString()
+                                },
+                            ),
+                        )
+                        svgText(
+                            x = "12",
+                            y = "16",
+                            text = chronicle.computed("ui.sparklineLabel") {
+                                "LIVE TELEMETRY • ${store.allocatedTokens.value / 1000}k/${store.maxTokenBudget.value / 1000}k"
+                            },
+                            fill = "var(--blok-ink-secondary)",
+                            fontSize = "10",
+                        )
+                    }
+                }
+            }
+        }
+
+        // Cap 60k automatically disables itself via SimulatedGuard when allocatedTokens > 60k.
+        panel("panel.budget-presets") {
             row("row.budget-presets") {
-                text("txt.budget-label", "Token Ceiling Presets (SimulatedGuard auto-blocks ceilings below active allocation):", subtle = true)
+                text(
+                    id = "txt.budget-label",
+                    literal = "Token Ceiling Presets (SimulatedGuard auto-blocks ceilings below active allocation):",
+                    subtle = true,
+                )
                 actionTrigger(
                     id = "action.cap-60k",
                     label = "Cap 60k",
@@ -216,8 +366,7 @@ private fun FlowScope<H2, AegisIntent>.buildTelemetrySection(store: AegisStore) 
             }
         }
 
-        // Contract-verified SemanticIsland: renders an interactive SVG allocation breakdown in browser DOM
-        // and an accessible summary fallback in SSR / headless audits.
+        // Contract-verified SemanticIsland (defaults to Open Shadow DOM)
         semanticIsland(
             id = "island.token-allocation",
             manifest = SemanticIslandManifest(
@@ -235,18 +384,59 @@ private fun FlowScope<H2, AegisIntent>.buildTelemetrySection(store: AegisStore) 
             modifier = StyleModifier.Empty
                 .padding(SpaceToken.Md)
                 .elevation(SurfaceElevation.Surface1),
+            isolation = IslandIsolation.Shadow,
+        )
+
+        accordionGroup(
+            id = "accordion.telemetry-notes",
+            items = listOf(
+                AccordionItem(
+                    id = "architecture",
+                    title = "Multi-Projection & MVCC Architecture Notes",
+                    initiallyOpen = false,
+                ) {
+                    text(
+                        id = "txt.arch-note",
+                        content = "Desktop, Mobile, and Markup projections all bind the same AegisContract handles against one Chronicle instance.",
+                        tone = TextTone.Secondary,
+                    )
+                    codeBlock(
+                        id = "code.arch-endpoints",
+                        code = "GET /?projection=desktop|mobile|markup • /agent/snapshot • POST /mcp",
+                        language = "http",
+                    )
+                },
+            ),
         )
     }
 }
 
-/** Section 2 (H2): Safety quorum gate toggles, async audit effect pipeline, environment promotions, and Policy Sub-Blok. */
-private fun FlowScope<H2, AegisIntent>.buildQuorumSection(store: AegisStore) {
+/** Section 2 (H2): Safety quorum gate toggles, Handle-First async scan & release controls, SimulatedGuard Production trigger, and Policy Sub-Blok. */
+private fun FlowScope<H2, AegisIntent>.buildQuorumSection(
+    store: AegisStore,
+    contract: AegisContract,
+) {
     val chronicle = store.chronicle
     section(
         id = "sec.quorum",
         heading = "Safety Quorum & Release Promotion",
-        subtitle = "Toggle gates, run async EffectRuntime security scans, configure ClusterPolicySubBlok, and watch SimulatedGuard unlock Production.",
+        subtitle = "Toggle gates, run Handle-First async EffectRuntime scans, configure ClusterPolicySubBlok, and watch SimulatedGuard unlock Production.",
     ) {
+        alertBanner(
+            id = "banner.quorum-readiness",
+            title = "Production Quorum Gate Status",
+            message = chronicle.computed("ui.quorumBanner") {
+                val passed = store.passedGatesCount.value
+                val active = store.activeSynthesizingCount.value
+                if (passed == 3 && active == 0) {
+                    "All 3 safety gates pass and 0 agents are synthesizing — Promote to Production is unlocked."
+                } else {
+                    "Quorum requires 3/3 gates (currently $passed/3) and 0 synthesizing agents (currently $active)."
+                }
+            },
+            tone = BadgeTone.Info,
+        )
+
         panel("panel.quorum") {
             row("row.gates") {
                 actionTrigger(
@@ -289,38 +479,42 @@ private fun FlowScope<H2, AegisIntent>.buildQuorumSection(store: AegisStore) {
                 ) { AegisIntent.ToggleSafetyGate(SafetyGate.CanarySlo) }
             }
 
-            // Deterministic post-commit EffectRuntime trigger (launchLatest("security-scan"))
+            // Handle-First async scan & threshold controls
             row("row.async-scan") {
-                actionTrigger(
+                button(
                     id = "action.run-async-scan",
+                    handle = contract.runAsyncScan,
                     label = chronicle.computed("ui.scanBtnLbl") {
                         val active = store.activeScanId.value
                         if (active != null) "Re-Run Async Security Scan (#$active active)" else "Run Async Security Scan"
                     },
-                    accessibleName = chronicle.computed("ui.scanBtnAcc") {
-                        val active = store.activeScanId.value
-                        if (active != null) "Re-Run Async Security Scan (#$active active) pipeline" else "Run Async Security Scan pipeline"
-                    },
-                    tone = constSignal(Tone.Cortex),
-                    useViewTransition = false,
-                ) { AegisIntent.StartAsyncSecurityScan }
+                    variant = ButtonVariant.Primary,
+                )
 
                 text(
                     id = "txt.async-scan-status",
-                    text = store.lastScanStatus,
-                    subtle = true,
-                    mono = true,
+                    handle = contract.scanStatusReadout,
+                    tone = TextTone.Secondary,
+                    emphasis = TextEmphasis.Code,
+                    tag = "span",
                 )
             }
 
-            // Promote to Production has NO manual `disabled` condition — [production.quorum] drives it directly.
+            rangeInput(
+                id = "field.rollback-threshold-slider",
+                handle = contract.rollbackThreshold,
+                label = "Contract Auto-Rollback Threshold (%)",
+                valueSuffix = "%",
+            )
+
+            // Handle-First Canary & Rollback + SimulatedGuard Production promotion
             row("row.promotion") {
-                actionTrigger(
+                button(
                     id = "action.promote-canary",
+                    handle = contract.approveRelease,
                     label = "Promote to Canary",
-                    accessibleName = "Promote to Canary environment",
-                    tone = Tone.Warning,
-                ) { AegisIntent.PromoteEnvironment(ReleaseEnvironment.Canary) }
+                    variant = ButtonVariant.Secondary,
+                )
 
                 actionTrigger(
                     id = "action.promote-production",
@@ -329,12 +523,12 @@ private fun FlowScope<H2, AegisIntent>.buildQuorumSection(store: AegisStore) {
                     tone = Tone.Success,
                 ) { AegisIntent.PromoteEnvironment(ReleaseEnvironment.Production) }
 
-                actionTrigger(
+                button(
                     id = "action.emergency-rollback",
+                    handle = contract.resetIncident,
                     label = "Rollback to Staging",
-                    accessibleName = "Rollback to Staging environment",
-                    tone = Tone.Danger,
-                ) { AegisIntent.EmergencyRollback }
+                    variant = ButtonVariant.Danger,
+                )
             }
         }
 
@@ -350,24 +544,25 @@ private fun FlowScope<H2, AegisIntent>.buildQuorumSection(store: AegisStore) {
     }
 }
 
-/** Section 3 (H2): Native `<search>` toolbar + keyed CSS Subgrid card matrix. */
-private fun FlowScope<H2, AegisIntent>.buildWorkstreamMatrixSection(store: AegisStore) {
+/** Section 3 (H2): Handle-First commandBar + filter/sort controls + keyed CSS Subgrid card matrix. */
+private fun FlowScope<H2, AegisIntent>.buildWorkstreamMatrixSection(
+    store: AegisStore,
+    contract: AegisContract,
+) {
     section(
         id = "sec.workstreams",
         heading = "Agent Workstream Matrix",
-        subtitle = "CSS Subgrid cards reordered atomically via Element.moveBefore() + View Transitions.",
+        subtitle = "Handle-First commandBar search + CSS Subgrid cards reordered atomically via Element.moveBefore().",
     ) {
-        searchRegion("search.workstreams") {
-            textField(
-                id = "field.search-workstreams",
-                label = "Search workstreams",
-                value = store.searchQuery,
-                autocomplete = AutocompleteToken.Off,
-                placeholder = "Filter by title, module, or agent...",
-                isSearch = true,
-                onInput = { AegisIntent.SetSearchQuery(it) },
-            )
+        commandBar(
+            id = "field.search-workstreams",
+            searchHandle = contract.searchQuery,
+            searchLabel = "Search workstreams",
+            searchPlaceholder = "Filter by title, module, or agent...",
+            actions = emptyList(),
+        )
 
+        row("row.workstream-filters") {
             segmentedChoice(
                 id = "choice.status-filter",
                 groupLabel = "Filter workstreams by status",
@@ -394,7 +589,6 @@ private fun FlowScope<H2, AegisIntent>.buildWorkstreamMatrixSection(store: Aegis
             )
         }
 
-        // Reorders existing DOM nodes in place via `Element.moveBefore()` without recreating cards.
         keyedEach(
             id = "list.workstreams",
             items = store.visibleWorkstreams,
@@ -409,8 +603,7 @@ private fun FlowScope<H2, AegisIntent>.buildWorkstreamMatrixSection(store: Aegis
 
 /**
  * Renders a single CSS Subgrid card for an [AgentWorkstream].
- * Each action supplies a disambiguated `accessibleName` (e.g. "Dispatch Agent for OKLCH Contrast Solver")
- * verified automatically by [SemanticAuditor] for WCAG 4.1.2 & 2.5.3 compliance.
+ * Each action supplies a disambiguated `accessibleName` verified by [dev.blok.spec.SemanticAuditor].
  */
 private fun FlowScope<H3, AegisIntent>.buildWorkstreamCard(
     store: AegisStore,
@@ -522,7 +715,6 @@ private fun FlowScope<H3, AegisIntent>.buildWorkstreamCard(
                 ) { AegisIntent.DeallocateWorkstream(key) }
             }
 
-            // Native `[popover="auto"]` + Invoker Command button for quick workstream metadata.
             inlinePopover(
                 invokerId = "action.inspect.$key",
                 popoverId = "popover.inspect.$key",
@@ -550,7 +742,7 @@ private fun DocumentBuilder<AegisIntent>.buildFooter() {
         row("footer.row") {
             text(
                 id = "footer.credit",
-                literal = "Blok Experimental Kotlin Web Framework • MVCC Chronicle + SimulatedGuard + SubBlok + SemanticIsland + OKLCH",
+                literal = "Blok Experimental Kotlin Web Framework • Handle-First Contract + Multi-Projection Chronicle + OKLCH",
                 subtle = true,
             )
             text(
@@ -563,11 +755,7 @@ private fun DocumentBuilder<AegisIntent>.buildFooter() {
     }
 }
 
-/**
- * Native `<dialog closedby="any">` modal for creating a new workstream.
- * Includes compile-time labeled form controls, hints positioned above inputs (`aria-describedby`),
- * a live speculative pre-flight box, and a `SimulatedGuard`-governed submit trigger.
- */
+/** Native `<dialog closedby="any">` modal for creating a new workstream. */
 private fun DocumentBuilder<AegisIntent>.buildSpawnWorkstreamDialog(store: AegisStore) {
     modalDialog(
         id = "dialog.spawn-workstream",

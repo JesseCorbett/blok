@@ -2,6 +2,7 @@ package dev.blok.primitives
 
 import dev.blok.chronicle.ConstantSignal
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.constSignal
 import dev.blok.contract.Bound
@@ -849,6 +850,7 @@ private class MappedSignal<A, B>(
     override val signalId: String get() = "mapped:${source.signalId}"
     override val label: String get() = source.label
     override fun currentUntracked(): B = transform(source.currentUntracked())
+    override fun readTracked(scope: ReadScope): B = with(scope) { transform(source.value) }
 }
 
 private fun applyTextEmphasis(emphasis: TextEmphasis, styles: MutableMap<String, String>) {

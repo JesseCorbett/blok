@@ -1,6 +1,7 @@
 package dev.blok.primitives
 
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.constSignal
 import dev.blok.contract.ActionHandle
@@ -660,4 +661,7 @@ private class CombinedDisabledSignal(
     override val signalId: String get() = "disabled:${enabled.signalId}:${pending.signalId}"
     override val label: String get() = "${enabled.label}/${pending.label}"
     override fun currentUntracked(): Boolean = !enabled.currentUntracked() || pending.currentUntracked()
+    override fun readTracked(scope: ReadScope): Boolean = with(scope) {
+        !enabled.value || pending.value
+    }
 }
