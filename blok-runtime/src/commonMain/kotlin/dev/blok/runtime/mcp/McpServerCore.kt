@@ -28,7 +28,24 @@ import kotlinx.serialization.json.putJsonObject
 
 /**
  * Pure multiplatform Model Context Protocol (MCP) JSON-RPC 2.0 server core.
- * Powers both Ktor HTTP (`POST /mcp`) and local `McpStdioMain` stdio transports.
+ *
+ * Powers both Ktor HTTP (`POST /mcp`) and local `McpStdioMain` stdio transports, exposing
+ * 8 structured tools (`blok_snapshot`, `blok_explain_node`, `blok_simulate_intents`,
+ * `blok_dispatch`, `blok_time_travel`, `blok_run_chaos`, `blok_list_sessions`, and
+ * `blok_export_flight_recorder`).
+ *
+ * @param Store Domain store type of the backing [BlokSession].
+ * @param I Typed intent union of the backing [BlokSession].
+ * @param E Typed async effect union of the backing [BlokSession].
+ * @param session Default local [BlokSession] used when provider lambdas are not overridden.
+ * @param listSessions Returns metadata for currently connected live browser tab sessions.
+ * @param snapshotProvider Resolves an [AgentSnapshot] for an optional target browser `sessionId`.
+ * @param explainProvider Computes a [NodeExplanationDto] for a `nodeId` and optional `sessionId`.
+ * @param simulateProvider Runs a speculative [SimulateRequestDto] against an optional `sessionId`.
+ * @param dispatchProvider Dispatches a live [DispatchRequestDto] against an optional `sessionId`.
+ * @param timeTravelProvider Time-travels an optional `sessionId` to a historical revision and returns the new snapshot.
+ * @param chaosProvider Runs a [ChaosRequestDto] fuzzing burst against an optional `sessionId`.
+ * @param flightProvider Exports a Flight Recorder JSON trace for an optional `sessionId`.
  */
 class McpServerCore<Store, I : Any, E : Any>(
     private val session: BlokSession<Store, I, E>,
@@ -46,6 +63,15 @@ class McpServerCore<Store, I : Any, E : Any>(
         ignoreUnknownKeys = true
     }
 
+    /**
+     * Parses and handles a single raw MCP JSON-RPC 2.0 request or notification payload.
+     *
+     * Supports `initialize`, `ping`, `tools/list`, `tools/call`, and silently acknowledges
+     * `notifications/` messages by returning `null`.
+     *
+     * @param rawJson Raw JSON-RPC 2.0 request text received from HTTP or stdio transport.
+     * @return JSON-RPC 2.0 response string to send back to the client, or `null` for blank input or notifications.
+     */
     suspend fun handleJsonRpc(rawJson: String): String? {
         if (rawJson.isBlank()) return null
 

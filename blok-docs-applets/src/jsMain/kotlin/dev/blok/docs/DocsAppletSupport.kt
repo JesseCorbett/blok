@@ -1,5 +1,6 @@
 package dev.blok.docs
 
+import dev.blok.BlokInternal
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.browser.SurgicalDomMount
 import dev.blok.runtime.browser.asDomElement
@@ -55,6 +56,7 @@ internal fun <Store, I : Any, E : Any> mountAppletSession(
     }
 }
 
+@OptIn(BlokInternal::class)
 internal fun buildEmbeddedAppletCss(theme: ThemeSpec, activeMode: ThemeMode): String {
     val baseCss = CssSynthesizer.synthesize(theme)
     val darkVars = emitScopedPaletteVars(theme.dark)

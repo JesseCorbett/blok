@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.runtime
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.CausalProofNode
 import dev.blok.chronicle.CellDelta
 import dev.blok.chronicle.RevisionId
@@ -23,15 +26,33 @@ import dev.blok.topology.SvgNode
 
 /**
  * Unified headless and browser-backing session for a mounted [BlokDefinition].
+ *
  * Powers JVM sub-millisecond verification, `window.__BLOK_AGENT__`, the in-browser
  * Agent Cortex HUD, and the Ktor Agent Control Plane identically.
+ *
+ * @param Store Domain store type holding reactive state cells and computed signals.
+ * @param I Typed intent union accepted by the [BlokDefinition]'s transition function.
+ * @param E Typed async effect union emitted by transitions.
+ * @property definition Blueprint definition describing state, invariants, theme, and UI projections.
+ * @property instance Live instantiated runtime pairing the store, [dev.blok.chronicle.Chronicle], and active topology.
  */
 class BlokSession<Store, I : Any, E : Any>(
     val definition: BlokDefinition<Store, I, E>,
     val instance: BlokInstance<Store, I, E> = definition.instantiate(),
 ) {
+    /**
+     * Underlying MVCC [dev.blok.chronicle.Chronicle] managing atomic transactions, invariants, and revision history.
+     */
     val chronicle get() = instance.chronicle
+
+    /**
+     * Domain store instance bound to [chronicle].
+     */
     val store: Store get() = instance.store
+
+    /**
+     * Active [DocumentRootNode] representing the currently selected UI projection.
+     */
     val root: DocumentRootNode get() = instance.root
 
     /**
@@ -45,12 +66,24 @@ class BlokSession<Store, I : Any, E : Any>(
     val availableProjections: Set<ProjectionId> get() = instance.availableProjections
 
     /**
-     * Switches the active UI projection without mutating [Chronicle] state or revision history,
+     * Switches the active UI projection without mutating [dev.blok.chronicle.Chronicle] state or revision history,
      * returning the newly constructed [DocumentRootNode] and notifying live mounts.
+     *
+     * @param projectionId Identifier of the target projection declared on [definition].
+     * @return The newly built [DocumentRootNode] for [projectionId].
      */
     fun switchProjection(projectionId: ProjectionId): DocumentRootNode =
         instance.switchProjection(projectionId)
 
+    /**
+     * Captures a full serializable [AgentSnapshot] of the session's current state, invariants,
+     * accessibility/OKLCH audit report, intent catalog, revision history, and evaluated semantic tree.
+     *
+     * @param source Label identifying the snapshot caller (e.g., `"headless"`, `"jvm-ssr"`, `"browser-live"`, `"mcp"`).
+     * @param sessionId Identifier of the logical or browser tab session.
+     * @param measuredTargets Optional live browser bounding-box measurements keyed by semantic node ID.
+     * @return Complete [AgentSnapshot] at the current MVCC revision.
+     */
     fun snapshot(
         source: String = "headless",
         sessionId: String = "default",
@@ -102,6 +135,12 @@ class BlokSession<Store, I : Any, E : Any>(
         )
     }
 
+    /**
+     * Dispatches a typed domain [intent] through the session's MVCC transaction pipeline.
+     *
+     * @param intent Typed domain intent to execute.
+     * @return [DispatchResponseDto] detailing commit acceptance, resulting revision, cell deltas, or invariant violations.
+     */
     fun dispatch(intent: I): DispatchResponseDto {
         val intentName = definition.intentCodec.intentName(intent)
         return when (val outcome = instance.dispatch(intent)) {
@@ -121,11 +160,24 @@ class BlokSession<Store, I : Any, E : Any>(
         }
     }
 
+    /**
+     * Decodes a serialized [DispatchRequestDto] using the definition's `IntentCodec` and dispatches it.
+     *
+     * @param request Serialized intent name and JSON payload envelope.
+     * @return [DispatchResponseDto] describing the transaction outcome.
+     */
     fun dispatchEnvelope(request: DispatchRequestDto): DispatchResponseDto {
         val decoded = definition.intentCodec.decode(request.intentName, request.payloadJson)
         return dispatch(decoded)
     }
 
+    /**
+     * Simulates activating (clicking) the semantic node identified by [nodeId] by invoking its
+     * bound `onClick` handler and dispatching any resulting intent.
+     *
+     * @param nodeId Semantic node identifier to trigger.
+     * @return [DispatchResponseDto] for the resulting intent, or a rejected/synthetic response if no matching clickable node exists.
+     */
     fun triggerNode(nodeId: String): DispatchResponseDto {
         val found = findSemanticNode(nodeId)
         return when (found) {
@@ -147,6 +199,14 @@ class BlokSession<Store, I : Any, E : Any>(
         }
     }
 
+    /**
+     * Simulates entering [rawValue] into the semantic input node identified by [nodeId] by invoking
+     * its `onInput` (or fallback `onChange`) handler and dispatching any resulting intent.
+     *
+     * @param nodeId Semantic node identifier of the target input control.
+     * @param rawValue Raw string value to supply to the input handler.
+     * @return [DispatchResponseDto] for the resulting intent, or a rejected/synthetic response if no matching input node exists.
+     */
     fun inputNode(nodeId: String, rawValue: String): DispatchResponseDto {
         val found = findSemanticNode(nodeId)
         return when (found) {
@@ -170,7 +230,13 @@ class BlokSession<Store, I : Any, E : Any>(
     }
 
     /**
-     * Backward causal provenance proof answering "Why is nodeId in its current state?"
+     * Computes a backward causal provenance proof answering "Why is [nodeId] in its current state?"
+     *
+     * Inspects the node's `SimulatedGuard`, text, input value, disabled signals, or island summary
+     * and traces their reactive dependency DAGs back to originating Chronicle cells and revisions.
+     *
+     * @param nodeId Target semantic node identifier to explain.
+     * @return [NodeExplanationDto] containing guard diagnostics, predicted impact, and causal proof trees.
      */
     fun explain(nodeId: String): NodeExplanationDto {
         val evalTree = SemanticAuditor.evaluateTree(root, chronicle)
@@ -224,8 +290,13 @@ class BlokSession<Store, I : Any, E : Any>(
     }
 
     /**
-     * Speculative multi-step MVCC simulation on a forked branch.
-     * Mutates ZERO live state and returns exact cell & semantic UI diffs!
+     * Executes a speculative multi-step MVCC simulation on a forked branch.
+     *
+     * Mutates zero live state and returns exact cell deltas, semantic UI diffs (newly unlocked or
+     * blocked actions and changed nodes), and a post-simulation audit verdict.
+     *
+     * @param request Ordered list of serialized intents to simulate.
+     * @return [SimulateResponseDto] summarizing per-step outcomes, net state deltas, and semantic UI diffs.
      */
     fun simulate(request: SimulateRequestDto): SimulateResponseDto {
         val baseRev = chronicle.currentRevision.value
@@ -292,6 +363,16 @@ class BlokSession<Store, I : Any, E : Any>(
         )
     }
 
+    /**
+     * Rewinds or jumps the session's [dev.blok.chronicle.Chronicle] to a retained historical MVCC
+     * [revision] and returns a fresh [AgentSnapshot] of the restored state.
+     *
+     * @param revision Target MVCC revision number to restore.
+     * @param source Snapshot origin label.
+     * @param sessionId Identifier of the logical or browser tab session.
+     * @param measuredTargets Optional live browser target measurements to include in the snapshot audit.
+     * @return [AgentSnapshot] captured immediately after time-traveling.
+     */
     fun timeTravel(
         revision: Long,
         source: String = "headless",
@@ -302,6 +383,13 @@ class BlokSession<Store, I : Any, E : Any>(
         return snapshot(source = source, sessionId = sessionId, measuredTargets = measuredTargets)
     }
 
+    /**
+     * Runs a deterministic multi-timeline [ChaosExplorer] fuzzing burst against [definition]
+     * to verify domain invariants and accessibility compliance across randomized intent sequences.
+     *
+     * @param request Exploration parameters specifying timeline count, steps per timeline, and PRNG seed.
+     * @return [ChaosReport] detailing explored timelines, step counts, throughput, and any detected violations.
+     */
     fun runChaos(request: ChaosRequestDto = ChaosRequestDto()): ChaosReport {
         return ChaosExplorer.explore(
             definition = definition,
@@ -311,6 +399,12 @@ class BlokSession<Store, I : Any, E : Any>(
         )
     }
 
+    /**
+     * Lists the semantic node IDs of all currently rendered interactive action controls
+     * (roles `"button"`, `"slider"`, and `"textbox"`) in the active topology.
+     *
+     * @return Ordered list of interactive semantic node IDs.
+     */
     fun listActionNodeIds(): List<String> {
         val tree = SemanticAuditor.evaluateTree(root, chronicle)
         return flattenNodes(tree)

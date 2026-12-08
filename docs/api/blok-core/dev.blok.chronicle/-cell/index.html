@@ -93,7 +93,7 @@
   <div class="breadcrumbs"><a href="../../index.html">blok-core</a><span class="delimiter">/</span><a href="../index.html">dev.blok.chronicle</a><span class="delimiter">/</span><span class="current">Cell</span></div>
   <div class="cover ">
     <h1 class="cover"><span><span>Cell</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="index.html">Cell</a><span class="token operator">&lt;</span><a href="index.html">T</a><span class="token operator">&gt;</span> : <a href="../-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="index.html">T</a><span class="token operator">&gt; </span></div><p class="paragraph">Addressable, MVCC-versioned state cell inside a <a href="../-chronicle/index.html">Chronicle</a>.</p></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="index.html">Cell</a><span class="token operator">&lt;</span><a href="index.html">T</a><span class="token operator">&gt;</span> : <a href="../-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="index.html">T</a><span class="token operator">&gt; </span></div><p class="paragraph">Addressable, MVCC-versioned state cell inside a <a href="../-chronicle/index.html">Chronicle</a>.</p><p class="paragraph">Cells can only be mutated inside <a href="../-chronicle/transact.html">Chronicle.transact</a> (or speculatively inside <a href="../-chronicle/dry-run.html">Chronicle.dryRun</a>) through a <a href="../-write-scope/index.html">WriteScope</a>, guaranteeing atomic invariant enforcement, causal provenance, and instant time-travel.</p><h4 class="tableheader">Type Parameters</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span><span>T</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Value type stored in this cell.</p></div></div></div></div></div></div></div>
   </div>
   <div class="tabbedcontent">
     <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
@@ -110,7 +110,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="id.html">id</a><span class="token operator">: </span><a href="../-cell-id/index.html">CellId</a></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="id.html">id</a><span class="token operator">: </span><a href="../-cell-id/index.html">CellId</a></div><div class="brief "><p class="paragraph">Unique <a href="../-cell-id/index.html">CellId</a> within the owning <a href="../-chronicle/index.html">Chronicle</a>.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -125,7 +125,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="label.html">label</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="label.html">label</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></div><div class="brief "><p class="paragraph">Human-readable label shown in snapshots, causal proofs, and diagnostics.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -140,7 +140,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">var </span><a href="last-origin.html">lastOrigin</a><span class="token operator">: </span><a href="../-causal-origin/index.html">CausalOrigin</a><span class="token operator">?</span></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">var </span><a href="last-origin.html">lastOrigin</a><span class="token operator">: </span><a href="../-causal-origin/index.html">CausalOrigin</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Provenance record of the most recent committed transaction that modified this cell, or <code class="lang-kotlin">null</code> if the cell has never been mutated since creation.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -155,7 +155,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="signal-id.html">signalId</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="signal-id.html">signalId</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></div><div class="brief "><p class="paragraph">Internal namespaced dependency-graph identifier (for example, <code class="lang-kotlin">"cell:quota"</code> or <code class="lang-kotlin">"computed:total"</code>). Used by <a href="../-chronicle/index.html">Chronicle</a> to invalidate dependent computations and reactive bindings.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -174,7 +174,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="current-untracked.html"><span class="token function">currentUntracked</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">T</a></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="current-untracked.html"><span class="token function">currentUntracked</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">T</a></div><div class="brief "><p class="paragraph">Returns the cell's current committed value without dependency tracking or overlay lookup.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -189,7 +189,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="../-signal/read-tracked.html"><span class="token function">readTracked</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">scope<span class="token operator">: </span><a href="../-read-scope/index.html">ReadScope</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">T</a></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="../-signal/read-tracked.html"><span class="token function">readTracked</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">scope<span class="token operator">: </span><a href="../-read-scope/index.html">ReadScope</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">T</a></div><div class="brief "><p class="paragraph">Internal hook allowing custom <a href="../-signal/index.html">Signal</a> implementations to participate in tracked reads within a <a href="../-read-scope/index.html">ReadScope</a> (including <a href="../-chronicle/dry-run.html">Chronicle.dryRun</a> and <a href="../-chronicle/transact.html">Chronicle.transact</a> overlays).</p></div></div></div>
                 </div>
               </div>
             </div>

@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.primitives
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
@@ -48,11 +51,16 @@ enum class ButtonVariant {
  * [ActionHandle.pending], enforces `min-block-size: var(--blok-target-min, 36px)`,
  * records the handle binding on [TopologyScope], and returns a [Bound] receipt.
  *
+ * @param I Intent type produced by [handle].
  * @param id Stable node identifier.
  * @param handle Contract [ActionHandle] bound by this button.
  * @param label Reactive button label signal.
  * @param variant Visual button variant.
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param guarded When `true`, attaches a [dev.blok.spec.SimulatedGuard] derived from the enclosing
+ *   store's transition and domain invariants so disabled state stays automatically synchronized with
+ *   domain rules.
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
 fun <I : Any> TopologyScope.button(
     id: String,
@@ -127,6 +135,16 @@ fun <I : Any> TopologyScope.button(
 
 /**
  * Convenience [button] overload for a static [String] label.
+ *
+ * @param I Intent type produced by [handle].
+ * @param id Stable node identifier.
+ * @param handle Contract [ActionHandle] bound by this button.
+ * @param label Static button label text.
+ * @param variant Visual button variant.
+ * @param modifier Token-governed [StyleModifier] overrides.
+ * @param guarded When `true`, attaches a [dev.blok.spec.SimulatedGuard] derived from the enclosing
+ *   store's transition and domain invariants.
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
 fun <I : Any> TopologyScope.button(
     id: String,
@@ -148,12 +166,15 @@ fun <I : Any> TopologyScope.button(
  * Handle-First semantic `<label>` + `<input>` field bound to a [TextFieldHandle].
  * Records the binding on [TopologyScope] and returns a [Bound] receipt.
  *
+ * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<input>` ID and `for` association.
  * @param handle Contract [TextFieldHandle] bound by this input.
  * @param label Non-blank human-readable field label.
  * @param placeholder Optional placeholder hint.
  * @param inputType HTML input type (`text`, `search`, `email`, `url`, etc.).
  * @param modifier Token-governed [StyleModifier] overrides applied to the field container.
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [label] is blank.
  */
 fun <I : Any> TopologyScope.textInput(
     id: String,
@@ -231,11 +252,14 @@ fun <I : Any> TopologyScope.textInput(
  * Handle-First semantic `<label>` + `<input type="range">` slider bound to a [RangeFieldHandle].
  * Records the binding on [TopologyScope] and returns a [Bound] receipt.
  *
+ * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<input>` ID and `for` association.
  * @param handle Contract [RangeFieldHandle] providing `min`, `max`, `step`, `value`, and `onChange`.
  * @param label Non-blank human-readable field label.
  * @param valueSuffix Optional unit suffix displayed next to the current numeric readout.
  * @param modifier Token-governed [StyleModifier] overrides applied to the field container.
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [label] is blank.
  */
 fun <I : Any> TopologyScope.rangeInput(
     id: String,
@@ -291,6 +315,15 @@ fun <I : Any> TopologyScope.rangeInput(
         ),
     )
 
+    val handleRangeValue: (String) -> Any = { raw ->
+        val parsed = raw.toIntOrNull() ?: raw.toDoubleOrNull()?.roundToInt()
+        if (parsed != null) {
+            handle.onChange(parsed.coerceIn(handle.min, handle.max))
+        } else {
+            Unit
+        }
+    }
+
     val rangeNode = PrimitiveElementNode(
         id = inputNodeId,
         tag = "input",
@@ -311,14 +344,8 @@ fun <I : Any> TopologyScope.rangeInput(
         ),
         inputValue = handle.value.mapSignal { it.toString() },
         disabled = handle.enabled?.mapSignal { !it },
-        onChange = { raw ->
-            val parsed = raw.toIntOrNull() ?: raw.toDoubleOrNull()?.roundToInt()
-            if (parsed != null) {
-                handle.onChange(parsed.coerceIn(handle.min, handle.max))
-            } else {
-                Unit
-            }
-        },
+        onInput = handleRangeValue,
+        onChange = handleRangeValue,
         surfaceContext = surfaceContext,
         boundHandleId = handle.id,
         interactive = true,
@@ -346,11 +373,15 @@ fun <I : Any> TopologyScope.rangeInput(
  * wired to a [ChoiceHandle]. Records the binding once on the `<fieldset>` container and
  * returns a [Bound] receipt.
  *
+ * @param T Option value type.
+ * @param I Intent type produced by [handle].
  * @param id Stable node identifier for the `<fieldset>`.
  * @param handle Contract [ChoiceHandle] providing `options`, `selected`, and `onSelect`.
  * @param label Non-blank `<legend>` label describing the choice group.
  * @param layout Flex direction for the option buttons (`Row` or `Column`).
  * @param modifier Token-governed [StyleModifier] overrides applied to the `<fieldset>`.
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [label] is blank.
  */
 fun <T, I : Any> TopologyScope.choiceGroup(
     id: String,
@@ -431,11 +462,14 @@ fun <T, I : Any> TopologyScope.choiceGroup(
  * surface context, sets `closedby="any"` when modal, wires `open` and `onClose`, records
  * the binding on [TopologyScope], and returns a [Bound] receipt.
  *
+ * @param I Intent type produced by [handle].
  * @param id Stable node identifier.
  * @param handle Contract [OverlayHandle] controlling open/close state.
  * @param title Non-blank accessible dialog title.
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder executing in the modal [dev.blok.style.SurfaceContext].
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [title] is blank.
  */
 fun <I : Any> TopologyScope.dialog(
     id: String,
@@ -494,11 +528,14 @@ fun <I : Any> TopologyScope.dialog(
  * Applies [SurfaceLayer.Popover] surface context, wires `open` and `onClose`, records
  * the binding on [TopologyScope], and returns a [Bound] receipt.
  *
+ * @param I Intent type produced by [handle].
  * @param id Stable node identifier.
  * @param handle Contract [OverlayHandle] controlling open/close state.
  * @param label Non-blank accessible popover region label.
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder executing in the popover [dev.blok.style.SurfaceContext].
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [label] is blank.
  */
 fun <I : Any> TopologyScope.popover(
     id: String,
@@ -557,6 +594,7 @@ fun <I : Any> TopologyScope.popover(
  * @param initiallyOpen Whether the `<details>` element starts expanded.
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder rendered inside the expanded disclosure body.
+ * @throws IllegalArgumentException if [summary] is blank.
  */
 fun TopologyScope.disclosure(
     id: String,
@@ -605,10 +643,13 @@ fun TopologyScope.disclosure(
  * Handle-First keyed list primitive wrapping [KeyedListNode] while recording [ListHandle.id]
  * on [TopologyScope] and passing `handle.itemContract(item)` into [renderItem].
  *
+ * @param T List item model type.
+ * @param ItemC Per-item [BlokContract] type exposed to [renderItem].
  * @param id Stable node identifier.
  * @param handle Contract [ListHandle] supplying `items`, `keyOf`, and `itemContract`.
  * @param emptyText Message displayed when the list is empty.
  * @param renderItem Child topology builder invoked per item with the item value and its typed contract.
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
 fun <T, ItemC : BlokContract> TopologyScope.keyed(
     id: String,
@@ -663,9 +704,14 @@ private class CombinedDisabledSignal(
     private val enabled: Signal<Boolean>,
     private val pending: Signal<Boolean>,
 ) : Signal<Boolean> {
+    @BlokInternal
     override val signalId: String get() = "disabled:${enabled.signalId}:${pending.signalId}"
+
     override val label: String get() = "${enabled.label}/${pending.label}"
+
     override fun currentUntracked(): Boolean = !enabled.currentUntracked() || pending.currentUntracked()
+
+    @BlokInternal
     override fun readTracked(scope: ReadScope): Boolean = with(scope) {
         !enabled.value || pending.value
     }

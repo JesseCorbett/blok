@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.runtime.ssr
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.chronicle.constSignal
@@ -45,7 +48,11 @@ object HtmlRenderer {
     /**
      * Scopes a synthesized Blok stylesheet for safe usage inside an Open Shadow Root
      * without relying on `:host-context(...)`.
+     *
+     * @param synthesizedCss Raw stylesheet emitted by [CssSynthesizer.synthesize].
+     * @return Shadow-DOM-compatible stylesheet targeting `:host` and `.blok-shell` theme attributes.
      */
+    @BlokInternal
     fun scopeCssForShadowRoot(synthesizedCss: String): String {
         val scoped = synthesizedCss
             .replace(":root,", ":root, :host,")
@@ -61,6 +68,15 @@ object HtmlRenderer {
      * Renders an exported standalone embed custom element (default `<blok-embed>`) using
      * Open Declarative Shadow DOM (`<template shadowrootmode="open">`) with scoped styles
      * and full semantic Blok markup inside.
+     *
+     * @param Store Domain store type of [session].
+     * @param I Intent type of [session].
+     * @param E Async effect type of [session].
+     * @param session Live [BlokSession] whose semantic topology will be rendered.
+     * @param tagName Hyphenated custom element tag name (defaults to `"blok-embed"` if invalid).
+     * @param projectionId Optional projection to render; defaults to [BlokSession.activeProjectionId].
+     * @param includeStyles `true` to inline shadow-scoped synthesized CSS inside `<style>`.
+     * @return Standalone HTML fragment containing the custom element and Declarative Shadow DOM template.
      */
     fun <Store, I : Any, E : Any> renderEmbed(
         session: BlokSession<Store, I, E>,
@@ -103,6 +119,20 @@ object HtmlRenderer {
         }
     }
 
+    /**
+     * Renders a complete HTML5 document (`<!DOCTYPE html>...`) for [session], including the
+     * synthesized OKLCH `@layer` stylesheet, accessible shell markup stamped for in-place
+     * hydration, optional serialized `#blok-snapshot` JSON script, and client bundle `<script>`.
+     *
+     * @param Store Domain store type of [session].
+     * @param I Intent type of [session].
+     * @param E Async effect type of [session].
+     * @param session Live [BlokSession] to render.
+     * @param scriptSrc URL path for the client JS or WasmJS bootstrap script tag.
+     * @param includeSnapshotScript `true` to embed an initial `<script id="blok-snapshot" type="application/json">` payload.
+     * @param runtimeMode Execution mode emitted into `<meta name="blok-runtime-mode">`.
+     * @return Complete HTML5 document string ready to serve over HTTP.
+     */
     fun <Store, I : Any, E : Any> renderDocument(
         session: BlokSession<Store, I, E>,
         scriptSrc: String = "/blok-showcase.js",

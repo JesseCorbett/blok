@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.runtime.browser
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.RevisionId
 import dev.blok.runtime.AgentSnapshot
 import dev.blok.runtime.BlokSession
@@ -23,10 +26,20 @@ import kotlinx.serialization.json.put
 import org.w3c.dom.WebSocket
 
 /**
- * Exposes `window.__BLOK_AGENT__` inside the browser runtime AND connects over WebSocket
- * to `/agent/ws` so external coding agents & Ktor HTTP endpoints can inspect, explain,
+ * Exposes `window.__BLOK_AGENT__` inside the browser runtime and connects over WebSocket
+ * to `/agent/ws` so external coding agents and Ktor HTTP endpoints can inspect, explain,
  * speculatively fork, time-travel, synchronize authoritative MVCC commits, and dispatch
  * intents directly against the live browser tab.
+ *
+ * @param Store Domain store type of [session].
+ * @param I Typed intent union of [session].
+ * @param E Typed async effect union of [session].
+ * @param session Live [BlokSession] backed by this browser tab.
+ * @param hud Optional docked [AgentCortexHud] notified of sync state changes and toggled via `window.__BLOK_AGENT__.toggleHud()`.
+ * @param json JSON serializer used for agent protocol envelopes and MVCC sync messages.
+ * @param dom Platform [BrowserDomAdapter] providing window API installation, target measurement, and timers.
+ * @param authorityClassifier Classifies each dispatched intent as [IntentAuthority.Local] or [IntentAuthority.Authoritative].
+ * @param runtimeMode Controls whether mutating agent RPCs are permitted ([RuntimeMode.Development]) or rejected ([RuntimeMode.Production]).
  */
 class WindowAgentBridge<Store, I : Any, E : Any>(
     private val session: BlokSession<Store, I, E>,
@@ -43,11 +56,22 @@ class WindowAgentBridge<Store, I : Any, E : Any>(
     private var txSeq: Long = 0L
     private val _pendingCommits: MutableList<PendingServerCommit> = mutableListOf()
 
+    /**
+     * Snapshot list of optimistic authoritative client transactions currently awaiting a
+     * [SyncEnvelope.ServerCommit] or [SyncEnvelope.ServerRollback] from `/agent/ws`.
+     */
     val pendingCommits: List<PendingServerCommit>
         get() = _pendingCommits.toList()
 
+    /**
+     * Current synchronization status label (`"Local"`, `"Synced"`, or `"Pending"`).
+     */
     var syncStatus: String = "Local"
 
+    /**
+     * Installs the `window.__BLOK_AGENT__` JavaScript API on the host window, updates the HUD sync
+     * state, and opens the auto-reconnecting WebSocket connection to `/agent/ws`.
+     */
     fun install() {
         hud?.updateSyncState(syncStatus, _pendingCommits.size, sessionId)
         dom.installWindowAgentApi(
@@ -113,9 +137,12 @@ class WindowAgentBridge<Store, I : Any, E : Any>(
     /**
      * Dispatches [intent] with full-stack MVCC authority routing:
      * - [IntentAuthority.Local] intents execute locally at 0ms.
-     * - [IntentAuthority.Authoritative] intents apply optimistically on the local [Chronicle] at 0ms,
+     * - [IntentAuthority.Authoritative] intents apply optimistically on the local [dev.blok.chronicle.Chronicle] at 0ms,
      *   enqueue a [PendingServerCommit], and forward [SyncEnvelope.ClientIntent] over `/agent/ws`
      *   when connected for canonical server commit or rollback.
+     *
+     * @param intent Typed domain intent to dispatch.
+     * @return Immediate local [DispatchResponseDto] resulting from the local or optimistic commit.
      */
     fun dispatchWithSync(intent: I): DispatchResponseDto {
         if (authorityClassifier(intent) == IntentAuthority.Local) {
@@ -158,8 +185,11 @@ class WindowAgentBridge<Store, I : Any, E : Any>(
     }
 
     /**
-     * Exports the session's MVCC revision log as a deterministic FlightRecorder JSON trace.
+     * Exports the session's MVCC revision log as a deterministic [FlightRecorder] JSON trace.
+     *
      * Permitted in both [RuntimeMode.Development] and [RuntimeMode.Production].
+     *
+     * @return Pretty-printed JSON representation of the exported [dev.blok.runtime.flight.FlightTrace].
      */
     fun exportFlightRecorderJson(): String = FlightRecorder.exportJson(session)
 

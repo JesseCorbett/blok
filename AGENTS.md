@@ -64,6 +64,7 @@ Violating any of these undermines Blok's core thesis. Treat them as non-negotiab
   - Preserve OKLCH + WCAG/APCA contrast checks (`SurfaceContext` / `TokenAlgebra`), mandatory `AltText` on media, and `TargetDensity` touch-target sizing.
 - **Zero-VDOM Hydration & DOM Identity:** Keep SSR (`HtmlRenderer`) and client hydration (`SurgicalDomMount`) structurally aligned, preserving DOM identity via `keyed` and `Element.moveBefore()`.
 - **Deterministic Async & KMP Purity:** Route async side effects through `EffectRuntime` (e.g., `launchLatest`) so `AsyncChaosDriver` can fuzz ordering deterministically. Keep `commonMain` free of JVM-only or JS-only APIs; verify across `jvm`, `js`, and `wasmJs`.
+- **Explicit `@BlokInternal` Boundary:** Mark cross-module framework plumbing (low-level Semantic IR builders, `CssSynthesizer`, `TokenAlgebra` CSS serialization helpers, internal `Chronicle` hooks, `DomAdapter` plumbing) with `@BlokInternal` (`@RequiresOptIn(level = ERROR)` in `dev.blok.BlokInternal`) and still document important internal APIs with KDoc. Keep public application APIs free of `@BlokInternal` opt-in leakage.
 - **Retire Legacy V1 IR Nodes, Do Not Expand Them:** Build new work on the V2 Handle-First Semantic IR (`PrimitiveElementNode`, `SvgNode`, `RawHtmlNode`, `DocumentRootNode`, `KeyedListNode`, `ConditionalNode`, `SemanticIslandNode`). Do not add features to deprecated V1 node types.
 
 ---
@@ -100,7 +101,7 @@ For runtime or visual changes in `:blok-showcase`, verify both SSR projections (
 
 Documentation drift is treated as a broken build. Before wrapping up a change, run through this checklist:
 
-1. **KDoc on Public APIs:** Add or update KDoc on every new or changed public class, DSL function, parameter, and invariant in `commonMain`.
+1. **KDoc on Public & Important Internal APIs:** Add or update KDoc on every new or changed public class, enum, DSL function, property, parameter, and invariant across library modules, and document `@BlokInternal` / architecturally significant `internal` helpers as well.
 2. **Root Markdown Docs:** Update `README.md` and `ARCHITECTURE.md` if modules, DSL signatures, Gradle tasks, or architectural invariants changed.
 3. **Static Docs Site (`docs/`):** Update the relevant guide pages under `docs/docs/` (`getting-started.html`, `concepts.html`, `primitives.html`, `components.html`, `contracts-and-projections.html`, `kotlinx-html-and-markup.html`, `router-and-effects.html`, `web-components-and-islands.html`, `ssr-mvcc-and-mcp.html`, `testing-and-chaos.html`, `examples.html`), `docs/index.html`, and `docs/blog/index.html`.
 4. **Interactive Applets (`:blok-docs-applets`):** Update affected applets if the DSL or theme/primitive APIs they demonstrate changed.

@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.markup
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.constSignal

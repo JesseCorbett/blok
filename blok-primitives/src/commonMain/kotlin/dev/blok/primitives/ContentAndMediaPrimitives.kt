@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.primitives
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.ConstantSignal
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.ReadScope
@@ -22,14 +25,29 @@ import dev.blok.topology.TopologyScope
 
 /**
  * Semantic text foreground tone resolved via theme CSS custom properties.
+ *
+ * @property cssVar CSS `var(...)` expression bound to the element's `color` style property.
  */
 enum class TextTone(internal val cssVar: String) {
+    /** Default high-contrast ink adapting to the ambient surface (`--blok-surface-fg`). */
     Primary("var(--blok-surface-fg, var(--blok-ink-primary))"),
+
+    /** Muted supporting ink for metadata, captions, and secondary labels. */
     Secondary("var(--blok-ink-secondary)"),
+
+    /** Accent-tinted ink for interactive highlights and informational callouts. */
     Accent("var(--blok-tone-accent-ink)"),
+
+    /** Positive semantic ink for healthy, verified, or completed states. */
     Success("var(--blok-tone-success-ink)"),
+
+    /** Caution semantic ink for degraded or attention-required states. */
     Warning("var(--blok-tone-warning-ink)"),
+
+    /** Critical semantic ink for errors, failures, or destructive states. */
     Danger("var(--blok-tone-danger-ink)"),
+
+    /** Agent/Cortex telemetry ink for automated diagnostic readouts. */
     Cortex("var(--blok-tone-cortex-ink)"),
 }
 
@@ -37,10 +55,19 @@ enum class TextTone(internal val cssVar: String) {
  * Typographic role and scale preset for [text].
  */
 enum class TextEmphasis {
+    /** Standard body copy (`1rem`, line-height `1.5`). */
     Body,
+
+    /** Emphasized introductory or KPI text (`1.125rem`, weight `500`, line-height `1.55`). */
     Lead,
+
+    /** Compact supporting metadata or footnote copy (`0.85rem`, line-height `1.4`). */
     Caption,
+
+    /** Semibold compact label for form controls, badges, and headers (`0.85rem`, weight `600`). */
     Label,
+
+    /** Monospace inline code or tabular numeric readout (`var(--blok-font-mono)`, `0.875rem`). */
     Code,
 }
 
@@ -81,6 +108,12 @@ fun TopologyScope.heading(
 
 /**
  * Convenience [heading] overload for static [String] headings.
+ *
+ * @param id Stable node identifier.
+ * @param level Heading rank clamped to `1..6`.
+ * @param text Static heading text.
+ * @param tone Foreground color tone token.
+ * @param modifier Token-governed [StyleModifier] overrides.
  */
 fun TopologyScope.heading(
     id: String,
@@ -135,6 +168,13 @@ fun TopologyScope.text(
 
 /**
  * Convenience [text] overload for static [String] content.
+ *
+ * @param id Stable node identifier.
+ * @param content Static text content.
+ * @param tone Foreground color tone token.
+ * @param emphasis Typographic scale/weight preset.
+ * @param tag HTML element tag (defaults to `p`).
+ * @param modifier Token-governed [StyleModifier] overrides.
  */
 fun TopologyScope.text(
     id: String,
@@ -155,6 +195,15 @@ fun TopologyScope.text(
 /**
  * Handle-First [text] overload that binds a [ReadoutHandle], formats its signal using
  * [ReadoutHandle.formatter], records the binding on [TopologyScope], and returns a [Bound] receipt.
+ *
+ * @param T Value type carried by [handle].
+ * @param id Stable node identifier.
+ * @param handle Contract [ReadoutHandle] bound by this text element.
+ * @param tone Foreground color tone token.
+ * @param emphasis Typographic scale/weight preset.
+ * @param tag HTML element tag (defaults to `p`).
+ * @param modifier Token-governed [StyleModifier] overrides.
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
 fun <T> TopologyScope.text(
     id: String,
@@ -250,6 +299,11 @@ fun TopologyScope.codeBlock(
 
 /**
  * Convenience [codeBlock] overload for static [String] code snippets.
+ *
+ * @param id Stable node identifier.
+ * @param code Static code snippet text.
+ * @param language Optional language hint recorded on `data-language` and `language-*` class.
+ * @param modifier Token-governed [StyleModifier] overrides.
  */
 fun TopologyScope.codeBlock(
     id: String,
@@ -276,6 +330,7 @@ fun TopologyScope.codeBlock(
  * @param radius Corner radius token.
  * @param lazy Whether to set `loading="lazy"`.
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @throws IllegalArgumentException if [alt] is [AltText.Description] with blank text.
  */
 fun TopologyScope.img(
     id: String,
@@ -340,6 +395,16 @@ fun TopologyScope.img(
 
 /**
  * Convenience [img] overload for a static `src` URL string.
+ *
+ * @param id Stable node identifier.
+ * @param src Static image URL.
+ * @param alt Explicit accessibility text contract ([AltText.Description] or [AltText.Decorative]).
+ * @param fit CSS `object-fit` scaling behavior.
+ * @param aspectRatio Optional CSS `aspect-ratio` expression (e.g. `"16 / 9"`).
+ * @param radius Corner radius token.
+ * @param lazy Whether to set `loading="lazy"`.
+ * @param modifier Token-governed [StyleModifier] overrides.
+ * @throws IllegalArgumentException if [alt] is [AltText.Description] with blank text.
  */
 fun TopologyScope.img(
     id: String,
@@ -376,6 +441,7 @@ fun TopologyScope.img(
  * @param aspectRatio Optional CSS `aspect-ratio` expression.
  * @param radius Corner radius token.
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @throws IllegalArgumentException if [accessibleLabel] is blank.
  */
 fun TopologyScope.video(
     id: String,
@@ -430,12 +496,22 @@ class SvgAttrScope internal constructor(
     private val staticAttrs: MutableMap<String, String>,
     private val dynamicAttrs: MutableMap<String, Signal<String?>>,
 ) {
-    /** Sets a static SVG attribute on this element. */
+    /**
+     * Sets a static SVG attribute on this element.
+     *
+     * @param name SVG attribute name (for example `"aria-valuenow"` or `"stroke-dasharray"`).
+     * @param value Static attribute value.
+     */
     fun attr(name: String, value: String) {
         staticAttrs[name] = value
     }
 
-    /** Binds a reactive [Signal] to an SVG attribute (`null` removes the attribute). */
+    /**
+     * Binds a reactive [Signal] to an SVG attribute (`null` removes the attribute).
+     *
+     * @param name SVG attribute name to keep synchronized with [value].
+     * @param value Reactive attribute signal; emitting `null` removes the attribute.
+     */
     fun attr(name: String, value: Signal<String?>) {
         dynamicAttrs[name] = value
     }
@@ -449,9 +525,27 @@ class SvgAttrScope internal constructor(
 class SvgBuilder internal constructor() {
     private val shapes: MutableList<SvgShapeNode> = mutableListOf()
 
+    /**
+     * Returns an immutable snapshot of the accumulated [SvgShapeNode] children built in this scope.
+     *
+     * @return Immutable list of child [SvgShapeNode]s in declaration order.
+     */
     internal fun build(): List<SvgShapeNode> = shapes.toList()
 
-    /** Emits an SVG `<path>` element. */
+    /**
+     * Emits an SVG `<path>` element.
+     *
+     * @param d Optional SVG path data (`d`) string.
+     * @param fill Optional `fill` paint value.
+     * @param stroke Optional `stroke` paint value.
+     * @param strokeWidth Optional `stroke-width` value.
+     * @param strokeLinecap Optional `stroke-linecap` value (`butt`, `round`, `square`).
+     * @param strokeLinejoin Optional `stroke-linejoin` value (`miter`, `round`, `bevel`).
+     * @param opacity Optional `opacity` value.
+     * @param transform Optional SVG `transform` expression.
+     * @param dynamicAttrs Optional map of reactive SVG attributes (`null` removes the attribute).
+     * @param block Optional [SvgAttrScope] block for additional static or reactive attributes.
+     */
     fun path(
         d: String? = null,
         fill: String? = null,
@@ -479,7 +573,23 @@ class SvgBuilder internal constructor() {
         block = block,
     )
 
-    /** Emits an SVG `<rect>` element. */
+    /**
+     * Emits an SVG `<rect>` element.
+     *
+     * @param x Optional horizontal origin coordinate (`x`).
+     * @param y Optional vertical origin coordinate (`y`).
+     * @param width Optional rectangle width (`width`).
+     * @param height Optional rectangle height (`height`).
+     * @param rx Optional horizontal corner radius (`rx`).
+     * @param ry Optional vertical corner radius (`ry`).
+     * @param fill Optional `fill` paint value.
+     * @param stroke Optional `stroke` paint value.
+     * @param strokeWidth Optional `stroke-width` value.
+     * @param opacity Optional `opacity` value.
+     * @param transform Optional SVG `transform` expression.
+     * @param dynamicAttrs Optional map of reactive SVG attributes (`null` removes the attribute).
+     * @param block Optional [SvgAttrScope] block for additional static or reactive attributes.
+     */
     fun rect(
         x: String? = null,
         y: String? = null,
@@ -513,7 +623,20 @@ class SvgBuilder internal constructor() {
         block = block,
     )
 
-    /** Emits an SVG `<circle>` element. */
+    /**
+     * Emits an SVG `<circle>` element.
+     *
+     * @param cx Optional center X coordinate (`cx`).
+     * @param cy Optional center Y coordinate (`cy`).
+     * @param r Optional circle radius (`r`).
+     * @param fill Optional `fill` paint value.
+     * @param stroke Optional `stroke` paint value.
+     * @param strokeWidth Optional `stroke-width` value.
+     * @param opacity Optional `opacity` value.
+     * @param transform Optional SVG `transform` expression.
+     * @param dynamicAttrs Optional map of reactive SVG attributes (`null` removes the attribute).
+     * @param block Optional [SvgAttrScope] block for additional static or reactive attributes.
+     */
     fun circle(
         cx: String? = null,
         cy: String? = null,
@@ -541,7 +664,21 @@ class SvgBuilder internal constructor() {
         block = block,
     )
 
-    /** Emits an SVG `<line>` element. */
+    /**
+     * Emits an SVG `<line>` element.
+     *
+     * @param x1 Optional start X coordinate (`x1`).
+     * @param y1 Optional start Y coordinate (`y1`).
+     * @param x2 Optional end X coordinate (`x2`).
+     * @param y2 Optional end Y coordinate (`y2`).
+     * @param stroke Optional `stroke` paint value.
+     * @param strokeWidth Optional `stroke-width` value.
+     * @param strokeDasharray Optional `stroke-dasharray` pattern.
+     * @param opacity Optional `opacity` value.
+     * @param transform Optional SVG `transform` expression.
+     * @param dynamicAttrs Optional map of reactive SVG attributes (`null` removes the attribute).
+     * @param block Optional [SvgAttrScope] block for additional static or reactive attributes.
+     */
     fun line(
         x1: String? = null,
         y1: String? = null,
@@ -571,7 +708,18 @@ class SvgBuilder internal constructor() {
         block = block,
     )
 
-    /** Emits an SVG `<polyline>` element. */
+    /**
+     * Emits an SVG `<polyline>` element.
+     *
+     * @param points Optional space-separated coordinate list (`points`).
+     * @param fill Optional `fill` paint value (defaults to `"none"`).
+     * @param stroke Optional `stroke` paint value.
+     * @param strokeWidth Optional `stroke-width` value.
+     * @param opacity Optional `opacity` value.
+     * @param transform Optional SVG `transform` expression.
+     * @param dynamicAttrs Optional map of reactive SVG attributes (`null` removes the attribute).
+     * @param block Optional [SvgAttrScope] block for additional static or reactive attributes.
+     */
     fun polyline(
         points: String? = null,
         fill: String? = "none",
@@ -595,7 +743,18 @@ class SvgBuilder internal constructor() {
         block = block,
     )
 
-    /** Emits an SVG `<polygon>` element. */
+    /**
+     * Emits an SVG `<polygon>` element.
+     *
+     * @param points Optional space-separated vertex coordinate list (`points`).
+     * @param fill Optional `fill` paint value.
+     * @param stroke Optional `stroke` paint value.
+     * @param strokeWidth Optional `stroke-width` value.
+     * @param opacity Optional `opacity` value.
+     * @param transform Optional SVG `transform` expression.
+     * @param dynamicAttrs Optional map of reactive SVG attributes (`null` removes the attribute).
+     * @param block Optional [SvgAttrScope] block for additional static or reactive attributes.
+     */
     fun polygon(
         points: String? = null,
         fill: String? = null,
@@ -619,7 +778,20 @@ class SvgBuilder internal constructor() {
         block = block,
     )
 
-    /** Emits an SVG `<text>` element with reactive [text] content. */
+    /**
+     * Emits an SVG `<text>` element with reactive [text] content.
+     *
+     * @param x Optional horizontal text anchor coordinate (`x`).
+     * @param y Optional vertical baseline coordinate (`y`).
+     * @param text Reactive text content signal.
+     * @param fill Optional `fill` paint value.
+     * @param fontSize Optional `font-size` value.
+     * @param textAnchor Optional `text-anchor` value (`start`, `middle`, `end`).
+     * @param dominantBaseline Optional `dominant-baseline` alignment value.
+     * @param transform Optional SVG `transform` expression.
+     * @param dynamicAttrs Optional map of reactive SVG attributes (`null` removes the attribute).
+     * @param block Optional [SvgAttrScope] block for additional static or reactive attributes.
+     */
     fun svgText(
         x: String? = null,
         y: String? = null,
@@ -647,7 +819,20 @@ class SvgBuilder internal constructor() {
         block = block,
     )
 
-    /** Convenience [svgText] overload for static label strings. */
+    /**
+     * Convenience [svgText] overload for static label strings.
+     *
+     * @param x Optional horizontal text anchor coordinate (`x`).
+     * @param y Optional vertical baseline coordinate (`y`).
+     * @param text Static text label string.
+     * @param fill Optional `fill` paint value.
+     * @param fontSize Optional `font-size` value.
+     * @param textAnchor Optional `text-anchor` value (`start`, `middle`, `end`).
+     * @param dominantBaseline Optional `dominant-baseline` alignment value.
+     * @param transform Optional SVG `transform` expression.
+     * @param dynamicAttrs Optional map of reactive SVG attributes (`null` removes the attribute).
+     * @param block Optional [SvgAttrScope] block for additional static or reactive attributes.
+     */
     fun svgText(
         x: String? = null,
         y: String? = null,
@@ -672,7 +857,17 @@ class SvgBuilder internal constructor() {
         block = block,
     )
 
-    /** Emits an SVG `<g>` group container with nested shapes. */
+    /**
+     * Emits an SVG `<g>` group container with nested shapes.
+     *
+     * @param id Optional SVG `id` attribute for the group.
+     * @param transform Optional SVG `transform` applied to all grouped shapes.
+     * @param opacity Optional `opacity` applied to the group.
+     * @param fill Optional inherited `fill` paint value.
+     * @param stroke Optional inherited `stroke` paint value.
+     * @param dynamicAttrs Optional map of reactive SVG attributes (`null` removes the attribute).
+     * @param block Child [SvgBuilder] DSL block populating nested SVG elements.
+     */
     fun group(
         id: String? = null,
         transform: String? = null,
@@ -699,7 +894,11 @@ class SvgBuilder internal constructor() {
         )
     }
 
-    /** Emits an SVG `<defs>` container for reusable gradients, clip paths, or symbols. */
+    /**
+     * Emits an SVG `<defs>` container for reusable gradients, clip paths, or symbols.
+     *
+     * @param block Child [SvgBuilder] DSL block populating reusable SVG definitions.
+     */
     fun defs(block: SvgBuilder.() -> Unit) {
         val childBuilder = SvgBuilder().apply(block)
         shapes.add(
@@ -710,7 +909,19 @@ class SvgBuilder internal constructor() {
         )
     }
 
-    /** Emits an SVG `<linearGradient>` inside `<defs>`. */
+    /**
+     * Emits an SVG `<linearGradient>` inside `<defs>`.
+     *
+     * @param id Non-blank SVG `id` referenced via `url(#id)` in paint attributes.
+     * @param x1 Optional gradient vector start X coordinate (`x1`).
+     * @param y1 Optional gradient vector start Y coordinate (`y1`).
+     * @param x2 Optional gradient vector end X coordinate (`x2`).
+     * @param y2 Optional gradient vector end Y coordinate (`y2`).
+     * @param gradientUnits Optional coordinate system (`userSpaceOnUse` or `objectBoundingBox`).
+     * @param dynamicAttrs Optional map of reactive SVG attributes (`null` removes the attribute).
+     * @param block Child [SvgBuilder] DSL block declaring `<stop>` elements.
+     * @throws IllegalArgumentException if [id] is blank.
+     */
     fun linearGradient(
         id: String,
         x1: String? = null,
@@ -740,7 +951,15 @@ class SvgBuilder internal constructor() {
         )
     }
 
-    /** Emits an SVG gradient `<stop>` element. */
+    /**
+     * Emits an SVG gradient `<stop>` element.
+     *
+     * @param offset Gradient stop position (for example `"0%"` or `"100%"`).
+     * @param stopColor Color value at this stop (`stop-color`).
+     * @param stopOpacity Optional opacity at this stop (`stop-opacity`).
+     * @param dynamicAttrs Optional map of reactive SVG attributes (`null` removes the attribute).
+     * @param block Optional [SvgAttrScope] block for additional static or reactive attributes.
+     */
     fun stop(
         offset: String,
         stopColor: String,
@@ -800,6 +1019,7 @@ class SvgBuilder internal constructor() {
  * @param blockSize Optional logical block height token.
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param builder DSL block populating child SVG shapes and gradients.
+ * @throws IllegalArgumentException if [viewBox] is blank.
  */
 fun TopologyScope.svg(
     id: String,
@@ -836,6 +1056,18 @@ fun TopologyScope.svg(
     )
 }
 
+/**
+ * Maps a [Signal] lazily through [transform] without requiring a [dev.blok.chronicle.Chronicle]
+ * instance during declarative topology construction.
+ *
+ * Constant signals ([ConstantSignal]) are folded eagerly into a new constant signal to avoid
+ * unnecessary wrapper allocations during SSR and hydration.
+ *
+ * @param A Source signal value type.
+ * @param B Derived signal value type.
+ * @param transform Pure mapping function applied whenever the derived signal is read.
+ * @return Derived [Signal] producing transformed values while forwarding tracked reads to `this`.
+ */
 internal fun <A, B> Signal<A>.mapSignal(transform: (A) -> B): Signal<B> =
     if (this is ConstantSignal<A>) {
         constSignal(transform(currentUntracked()))
@@ -847,9 +1079,14 @@ private class MappedSignal<A, B>(
     private val source: Signal<A>,
     private val transform: (A) -> B,
 ) : Signal<B> {
+    @BlokInternal
     override val signalId: String get() = "mapped:${source.signalId}"
+
     override val label: String get() = source.label
+
     override fun currentUntracked(): B = transform(source.currentUntracked())
+
+    @BlokInternal
     override fun readTracked(scope: ReadScope): B = with(scope) { transform(source.value) }
 }
 

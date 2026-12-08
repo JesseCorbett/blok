@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.runtime.browser
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.BindingHandle
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.KeyedSignal
@@ -45,41 +48,184 @@ import org.w3c.dom.events.MouseEvent
 /**
  * Browser-DOM wrapper implementing [DomElement] around a W3C [Node] (such as an [Element]
  * or `ShadowRoot`).
+ *
+ * @property node Underlying browser W3C DOM [Node].
  */
+@BlokInternal
 class WebDomElement(val node: Node) : DomElement
 
+/**
+ * Wraps this W3C DOM [Node] (such as an [Element] or `ShadowRoot`) as a platform-agnostic
+ * [DomElement] suitable for passing to [SurgicalDomMount] or [DomAdapter].
+ *
+ * @return Opaque [DomElement] wrapping this [Node].
+ */
 fun Node.asDomElement(): DomElement = WebDomElement(this)
+
+/**
+ * Unwraps the underlying W3C DOM [Node] from this [DomElement], or returns `null` if it is not a
+ * [WebDomElement].
+ *
+ * @return Underlying W3C [Node], or `null`.
+ */
+@BlokInternal
 fun DomElement.asNode(): Node? = (this as? WebDomElement)?.node
+
+/**
+ * Unwraps the underlying W3C [Element] from this [DomElement], or returns `null` if it is not a
+ * [WebDomElement] wrapping an [Element].
+ *
+ * @return Underlying W3C [Element], or `null`.
+ */
+@BlokInternal
 fun DomElement.asElement(): Element? = (this as? WebDomElement)?.node as? Element
+
+/**
+ * Unwraps the underlying W3C [HTMLElement] from this [DomElement], or returns `null` if it is not
+ * a [WebDomElement] wrapping an [HTMLElement].
+ *
+ * @return Underlying W3C [HTMLElement], or `null`.
+ */
+@BlokInternal
 fun DomElement.asHtmlElement(): HTMLElement? = (this as? WebDomElement)?.node as? HTMLElement
 
 /**
- * Browser-DOM extension of [DomAdapter] adding W3C DOM node operations shared across `jsMain` and `wasmJsMain`.
+ * Browser-DOM extension of [DomAdapter] adding W3C DOM node operations shared across `jsMain`
+ * and `wasmJsMain`.
+ *
+ * Inherited history navigation methods from [DomAdapter] remain public for application routing,
+ * while low-level DOM reconciliation and fallback methods declared here are [BlokInternal].
  */
 interface BrowserDomAdapter : DomAdapter {
+    /**
+     * Atomically moves [child] before [reference] within [parent] using `Element.moveBefore()`
+     * when supported and already connected to [parent], preserving focus, selection, and CSS
+     * animations; otherwise falls back to `parent.insertBefore(child, reference)`.
+     *
+     * @param parent Destination parent [Element].
+     * @param child Child [Node] to move or insert.
+     * @param reference Sibling [Node] before which [child] should be placed, or `null` to append.
+     */
+    @BlokInternal
     fun atomicMoveOrInsert(parent: Element, child: Node, reference: Node?)
+
+    /**
+     * Configures `<dialog closedby="any">` light-dismiss behavior on [dialog], installing a
+     * backdrop click listener fallback when the browser lacks native `closedBy` support.
+     *
+     * @param dialog Target `<dialog>` element.
+     */
+    @BlokInternal
     fun wireDialogLightDismissFallback(dialog: HTMLDialogElement)
+
+    /**
+     * Configures declarative Invoker Command attributes (`commandfor` and `command`) on [button],
+     * attaching a click listener fallback when the browser lacks native Invoker Commands support.
+     *
+     * @param button Invoking `<button>` element.
+     * @param targetId DOM `id` of the controlled `<dialog>` or `[popover]` element.
+     * @param command Invoker command string (`"show-modal"`, `"close"`, `"toggle-popover"`, `"show-popover"`, or `"hide-popover"`).
+     */
+    @BlokInternal
     fun wireInvokerCommandFallback(button: HTMLButtonElement, targetId: String, command: String)
+
+    /**
+     * Extracts a UTF-8 text payload from a WebSocket [MessageEvent], returning `null` if the
+     * message frame is not a string.
+     *
+     * @param event Incoming WebSocket [MessageEvent].
+     * @return String payload, or `null` if non-text.
+     */
+    @BlokInternal
     fun extractMessageText(event: MessageEvent): String?
 }
 
+/**
+ * Returns the platform-specific [BrowserDomAdapter] implementation for the active browser target
+ * (`JsDomAdapter` on Kotlin/JS, `WasmDomAdapter` on Kotlin/WasmJs).
+ *
+ * @return Singleton [BrowserDomAdapter] for the current browser environment.
+ */
 expect fun platformDomAdapter(): BrowserDomAdapter
 
 /**
  * Shared `webMain` DOM/Browser logic factored out from `JsDomAdapter` and `WasmDomAdapter` so only
  * platform-specific JS interop hooks live in `jsMain` / `wasmJsMain`.
  */
+@BlokInternal
 abstract class AbstractWebDomAdapter : BrowserDomAdapter {
+    /**
+     * Detects whether the browser natively supports the `<dialog closedby>` property.
+     *
+     * @return `true` if `HTMLDialogElement.prototype` defines `closedBy`.
+     */
     protected abstract fun hasNativeClosedBy(): Boolean
+
+    /**
+     * Detects whether the browser natively supports Invoker Commands (`commandForElement`).
+     *
+     * @return `true` if `HTMLButtonElement.prototype` defines `commandForElement`.
+     */
     protected abstract fun hasNativeInvokers(): Boolean
+
+    /**
+     * Detects whether the browser natively supports the Popover API (`HTMLElement.prototype.popover`).
+     *
+     * @return `true` if native popover methods are available.
+     */
     protected abstract fun hasNativePopover(): Boolean
+
+    /**
+     * Invokes the native `target.togglePopover()` method on [target].
+     *
+     * @param target Popover host [HTMLElement].
+     */
     protected abstract fun nativeTogglePopover(target: HTMLElement)
+
+    /**
+     * Invokes the native `target.showPopover()` method on [target].
+     *
+     * @param target Popover host [HTMLElement].
+     */
     protected abstract fun nativeShowPopover(target: HTMLElement)
+
+    /**
+     * Invokes the native `target.hidePopover()` method on [target].
+     *
+     * @param target Popover host [HTMLElement].
+     */
     protected abstract fun nativeHidePopover(target: HTMLElement)
+
+    /**
+     * Generates a unique browser tab session identifier (preferring `crypto.randomUUID()` when available).
+     *
+     * @return Generated tab session identifier string.
+     */
     protected abstract fun generateSessionId(): String
+
+    /**
+     * Extracts a single URL query parameter named [name] from the raw [search] query string.
+     *
+     * @param search Raw `window.location.search` query string.
+     * @param name Query parameter name to look up.
+     * @return Parameter value if present, or `null`.
+     */
     protected abstract fun getQueryParam(search: String, name: String): String?
+
+    /**
+     * Percent-encodes [value] for safe inclusion in a URL query component via `encodeURIComponent`.
+     *
+     * @param value Raw string value to encode.
+     * @return URI-component-encoded string.
+     */
     protected abstract fun encodeUriComponent(value: String): String
 
+    /**
+     * Moves keyboard focus to the [HTMLElement] with DOM ID [focusAfterId] if non-null and present
+     * in the active document.
+     *
+     * @param focusAfterId Optional DOM element ID to focus after a view transition or DOM update.
+     */
     protected fun routeFocus(focusAfterId: String?) {
         if (focusAfterId == null) return
         val el = document.getElementById(focusAfterId) as? HTMLElement ?: return
@@ -250,8 +396,20 @@ abstract class AbstractWebDomAdapter : BrowserDomAdapter {
 
 /**
  * Browser-DOM renderer contract for an open [SemanticIslandNode].
+ *
+ * @param Props Typed reactive props payload declared by the island node.
  */
 fun interface WebIslandRenderer<Props> {
+    /**
+     * Mounts imperative DOM or third-party widget content into [host] for [node] and returns an
+     * [IslandMountHandle] used by [SurgicalDomMount] to apply reactive patches and dispose resources.
+     *
+     * @param host Target [HTMLElement] (inside an Open Shadow Root or Light DOM depending on island isolation).
+     * @param node Semantic island descriptor containing manifest metadata and reactive props.
+     * @param chronicle Live MVCC [Chronicle] backing the host session.
+     * @param dispatchIntent Callback accepting typed domain intents to dispatch back into the session.
+     * @return [IslandMountHandle] controlling reactive patching and teardown.
+     */
     fun mount(
         host: HTMLElement,
         node: SemanticIslandNode<Props>,
@@ -261,13 +419,25 @@ fun interface WebIslandRenderer<Props> {
 }
 
 /**
- * Registry mapping `islandType` identifiers to browser [WebIslandRenderer] implementations.
+ * Immutable registry mapping `islandType` identifiers to browser [WebIslandRenderer] implementations.
  */
 class IslandRegistry private constructor(
     private val renderers: Map<String, WebIslandRenderer<Any?>>,
 ) {
+    /**
+     * Creates an empty [IslandRegistry] with no registered island renderers.
+     */
     constructor() : this(emptyMap())
 
+    /**
+     * Returns a new [IslandRegistry] containing all existing entries plus [renderer] registered
+     * under [islandType].
+     *
+     * @param Props Typed props payload expected by [renderer].
+     * @param islandType Unique `SemanticIslandManifest.islandType` string key.
+     * @param renderer Browser renderer implementation for islands of type [islandType].
+     * @return Updated [IslandRegistry] instance.
+     */
     @Suppress("UNCHECKED_CAST")
     fun <Props> withRenderer(
         islandType: String,
@@ -276,21 +446,37 @@ class IslandRegistry private constructor(
         renderers + (islandType to renderer as WebIslandRenderer<Any?>),
     )
 
+    /**
+     * Looks up the registered [WebIslandRenderer] for [islandType], or returns `null` if none is registered.
+     *
+     * @param Props Expected props payload type for the island.
+     * @param islandType Target `SemanticIslandManifest.islandType` identifier.
+     * @return Matching [WebIslandRenderer], or `null` when unregistered (triggering fallback summary rendering).
+     */
+    @BlokInternal
     @Suppress("UNCHECKED_CAST")
     fun <Props> rendererFor(islandType: String): WebIslandRenderer<Props>? =
         renderers[islandType] as? WebIslandRenderer<Props>
 
     companion object {
+        /**
+         * Shared empty [IslandRegistry] instance with no registered renderers.
+         */
         val Empty: IslandRegistry = IslandRegistry()
     }
 }
 
 /**
  * Zero-VDOM surgical browser DOM applier.
- * Creates real semantic HTML elements ONCE and subscribes individual reactive
- * [Chronicle] bindings directly to textContent, attributes, CSS custom properties,
- * native `<dialog>`/`[popover]`, SVG namespaces, raw HTML slots, Shadow DOM islands,
- * projection switching, and keyed lists using atomic `Element.moveBefore()`.
+ *
+ * Creates real semantic HTML elements once and subscribes individual reactive [Chronicle] bindings
+ * directly to `textContent`, attributes, CSS custom properties, native `<dialog>`/`[popover]`,
+ * SVG namespaces, raw HTML slots, Shadow DOM islands, projection switching, and keyed lists using
+ * atomic `Element.moveBefore()`.
+ *
+ * @param Store Domain store type of the mounted [BlokSession].
+ * @param I Typed intent union of the mounted [BlokSession].
+ * @param E Typed async effect union of the mounted [BlokSession].
  */
 class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     private val session: BlokSession<Store, I, E>,
@@ -300,6 +486,16 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     private val manageDocumentGlobals: Boolean,
     private val themeHostElement: Element?,
 ) {
+    /**
+     * Constructs a full-document [SurgicalDomMount] rooted at [host], managing document-global
+     * `<title>`, `document.documentElement[data-blok-theme]`, `<html lang="en">`, and synthesized
+     * `<style id="blok-synthesized-css">` injection.
+     *
+     * @param session Live [BlokSession] to render or hydrate.
+     * @param host Target host [Element] (typically `#blok-app`).
+     * @param dom Platform [BrowserDomAdapter] (defaults to [platformDomAdapter]).
+     * @param islands Registry of [WebIslandRenderer] implementations for `SemanticIsland` nodes.
+     */
     constructor(
         session: BlokSession<Store, I, E>,
         host: Element,
@@ -317,6 +513,13 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     /**
      * Constructs a [SurgicalDomMount] targeting an arbitrary [DomElement] (such as an Open
      * Shadow Root or custom element host) with configurable document-global side effects.
+     *
+     * @param session Live [BlokSession] to render or hydrate.
+     * @param host Opaque [DomElement] wrapping the target container node or `ShadowRoot`.
+     * @param dom Platform [BrowserDomAdapter] (defaults to [platformDomAdapter]).
+     * @param islands Registry of [WebIslandRenderer] implementations for `SemanticIsland` nodes.
+     * @param manageDocumentGlobals `true` to synchronize global `document.title`, `<html>` attributes, and `<head>` styles; `false` for embedded or Shadow DOM hosts.
+     * @param themeHostElement Optional outer host element whose `data-blok-theme` attribute should stay synchronized when [manageDocumentGlobals] is `false`.
      */
     constructor(
         session: BlokSession<Store, I, E>,
@@ -380,7 +583,8 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     }
 
     /**
-     * Disposes all active reactive DOM bindings, event listeners, and projection subscriptions.
+     * Disposes all active reactive DOM bindings, event listeners, island mount handles, and
+     * projection change subscriptions.
      */
     fun dispose() {
         handles.disposeAll()
@@ -391,6 +595,8 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     /**
      * Disposes existing DOM bindings cleanly, clears the container, and mounts [newDocument]
      * using the exact same live [BlokSession] and [Chronicle] without losing state.
+     *
+     * @param newDocument Newly built [DocumentRootNode] produced by a projection switch.
      */
     fun remountProjection(newDocument: DocumentRootNode) {
         this.root = newDocument
@@ -400,6 +606,13 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         )
     }
 
+    /**
+     * Performs a clean client-side mount of [session]'s active semantic topology into the host
+     * container, replacing any existing child markup and subscribing surgical [Chronicle] bindings.
+     *
+     * @param onToggleCortex Optional callback wired to the "Agent Cortex" toggle button in [RuntimeMode.Development].
+     * @param runtimeMode Execution mode controlling whether development inspector chrome is rendered.
+     */
     fun mount(
         onToggleCortex: (() -> Unit)? = null,
         runtimeMode: RuntimeMode = RuntimeMode.Development,
@@ -471,7 +684,11 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     /**
      * Zero-VDOM surgical SSR hydration: attaches reactive [Chronicle] bindings and event listeners
      * directly to pre-rendered SSR DOM elements in [hostNode] without clearing `innerHTML`.
+     *
      * Falls back seamlessly to [mount] when no SSR DOM (`[data-blok-root]`) is present.
+     *
+     * @param onToggleCortex Optional callback wired to the "Agent Cortex" toggle button in [RuntimeMode.Development].
+     * @param runtimeMode Execution mode controlling whether development inspector chrome is rendered.
      */
     fun hydrate(
         onToggleCortex: (() -> Unit)? = null,
@@ -615,6 +832,13 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         }
     }
 
+    /**
+     * Publishes an accessible screen-reader announcement to the centralized `aria-live` region
+     * mounted for this [SurgicalDomMount].
+     *
+     * @param message Announcement text to speak.
+     * @param assertive `true` to use the `aria-live="assertive"` region; `false` for `aria-live="polite"`.
+     */
     fun announce(message: String, assertive: Boolean = false) {
         val target = if (assertive) assertiveRegion else politeRegion
         target?.textContent = ""

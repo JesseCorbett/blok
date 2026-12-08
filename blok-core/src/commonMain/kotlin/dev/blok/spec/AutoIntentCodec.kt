@@ -1,5 +1,6 @@
 package dev.blok.spec
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.ReadScope
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PolymorphicKind
@@ -39,6 +40,10 @@ private fun collectSealedSubtypes(descriptor: SerialDescriptor): List<SerialDesc
  * Eliminates handwritten `when (intent)` name tables and accepts payloads whose `"type"`
  * discriminator is omitted, short (e.g. `"ToggleTheme"`), or fully qualified
  * (e.g. `"dev.blok.showcase.AegisIntent.ToggleTheme"`).
+ *
+ * @param I The `@Serializable` intent type (typically a sealed interface or sealed class).
+ * @param serializer The `kotlinx.serialization` serializer for [I].
+ * @param json The [Json] configuration used for encoding and decoding intent payloads.
  */
 class AutoIntentCodec<I : Any>(
     private val serializer: KSerializer<I>,
@@ -49,8 +54,22 @@ class AutoIntentCodec<I : Any>(
     private val byFullName: Map<String, SerialDescriptor> = subtypes.associateBy { it.serialName }
     private val byShortName: Map<String, SerialDescriptor> = subtypes.associateBy { it.serialName.substringAfterLast('.') }
 
+    /**
+     * Short serial names of every concrete sealed subtype discovered from [serializer]'s
+     * [SerialDescriptor].
+     *
+     * Exposed internally for framework diagnostics, error messages, and introspection tooling.
+     */
+    @BlokInternal
     val subtypeNames: List<String> = subtypes.map { it.serialName.substringAfterLast('.') }
 
+    /**
+     * Resolves the short canonical name of [intent] by inspecting its serialized discriminator
+     * (or falling back to [serializer]'s serial name for non-sealed intents).
+     *
+     * @param intent The intent instance to inspect.
+     * @return The short intent name (substring after the last `'.'`).
+     */
     override fun intentName(intent: I): String {
         val element = json.encodeToJsonElement(serializer, intent)
         val discriminator = json.configuration.classDiscriminator
@@ -60,8 +79,25 @@ class AutoIntentCodec<I : Any>(
         return (typeValue ?: serializer.descriptor.serialName).substringAfterLast('.')
     }
 
+    /**
+     * Serializes [intent] to a JSON string using [serializer] and [json].
+     *
+     * @param intent The intent instance to encode.
+     * @return JSON payload string representing [intent].
+     */
     override fun encodePayload(intent: I): String = json.encodeToString(serializer, intent)
 
+    /**
+     * Decodes [payloadJson] into a typed intent [I], normalizing missing or short class
+     * discriminators against the sealed subtypes discovered from [serializer].
+     *
+     * @param intentName Short or fully qualified subtype name used when [payloadJson] omits
+     *   the class discriminator.
+     * @param payloadJson JSON object string (or blank string for empty-payload intents).
+     * @return The decoded intent instance.
+     * @throws IllegalArgumentException if [intentName] does not match any known sealed subtype.
+     */
+    @OptIn(BlokInternal::class)
     override fun decode(intentName: String, payloadJson: String): I {
         val discriminator = json.configuration.classDiscriminator
         val trimmed = payloadJson.trim()
@@ -110,6 +146,9 @@ class AutoIntentCodec<I : Any>(
  * Thrown by [AutoIntentCatalogBuilder.buildAndVerifyComplete] when one or more sealed Intent
  * variants lack both auto-synthesis and an explicit [AutoIntentCatalogBuilder.provide] or
  * [AutoIntentCatalogBuilder.ignore] entry.
+ *
+ * @property missingSubtypes Short serial names of every sealed subtype that was neither
+ *   auto-synthesized, explicitly provided, nor ignored.
  */
 class IncompleteIntentCoverageException(
     val missingSubtypes: List<String>,
@@ -118,13 +157,19 @@ class IncompleteIntentCoverageException(
 )
 
 /**
- * Exhaustive, `SerialDescriptor`-verified builder for [IntentDescriptor] catalogs.
+ * Exhaustive, [SerialDescriptor]-verified builder for [IntentDescriptor] catalogs.
  *
  * Automatically synthesizes descriptors for `data object` (`StructureKind.OBJECT`),
  * single-field `Boolean` and `SerialKind.ENUM` variants, and simple bounded combinations of
  * `Boolean`/`Enum` fields. Any remaining variants (e.g. `Int`, `String`, or state-dependent
  * payloads) must be registered via [provide] or excluded via [ignore], otherwise
  * [buildAndVerifyComplete] throws [IncompleteIntentCoverageException].
+ *
+ * @param Store The [BlokStore] type inspected when generating state-dependent sample intents.
+ * @param I The `@Serializable` sealed intent hierarchy.
+ * @param serializer The `kotlinx.serialization` serializer for the sealed intent hierarchy [I].
+ * @param json The [Json] instance used when synthesizing finite-domain intent instances.
+ * @throws IllegalArgumentException if [serializer]'s descriptor is not [PolymorphicKind.SEALED].
  */
 class AutoIntentCatalogBuilder<Store, I : Any>(
     private val serializer: KSerializer<I>,
@@ -144,6 +189,15 @@ class AutoIntentCatalogBuilder<Store, I : Any>(
     private val explicitDescriptors: MutableMap<String, IntentDescriptor<Store, I>> = linkedMapOf()
     private val ignoredSubtypes: MutableSet<String> = linkedSetOf()
 
+    /**
+     * Checks whether [shortName] matches a known sealed subtype in [serializer]'s descriptor.
+     *
+     * Marked `@PublishedApi internal` so the reified inline overloads of [provide] and [ignore]
+     * can validate `Sub::class.simpleName` before falling back to `serializer<Sub>()`.
+     *
+     * @param shortName Unqualified subtype name to look up.
+     * @return `true` if a concrete sealed subtype with [shortName] exists.
+     */
     @PublishedApi
     internal fun hasSubtype(shortName: String): Boolean = shortName in byShortName
 
@@ -159,6 +213,14 @@ class AutoIntentCatalogBuilder<Store, I : Any>(
 
     /**
      * Registers an explicit [IntentDescriptor] generator for [subtypeName] (short or qualified name).
+     *
+     * Replaces any prior [ignore] or [provide] entry for the resolved subtype.
+     *
+     * @param subtypeName Short or fully qualified serial name of the sealed subtype.
+     * @param summary Human-readable summary describing this intent variant.
+     * @param generator Reactive generator producing sample intents for the current store state.
+     * @return This builder for fluent chaining.
+     * @throws IllegalArgumentException if [subtypeName] is not a known subtype of [I].
      */
     fun provide(
         subtypeName: String,
@@ -178,6 +240,15 @@ class AutoIntentCatalogBuilder<Store, I : Any>(
 
     /**
      * Type-safe inline overload of [provide] keyed by sealed subtype [Sub].
+     *
+     * Resolves the subtype name from `Sub::class.simpleName` or `serializer<Sub>().descriptor`.
+     *
+     * @param Sub Concrete sealed subtype of [I].
+     * @param summary Optional human-readable summary; defaults to a title-cased label derived from [Sub].
+     * @param generator Reactive generator producing sample [Sub] instances for the current store state.
+     * @return This builder for fluent chaining.
+     * @throws IllegalArgumentException if [Sub] is not a known subtype of [I].
+     * @throws IllegalStateException if the subtype name cannot be determined for [Sub].
      */
     inline fun <reified Sub : I> provide(
         summary: String? = null,
@@ -201,6 +272,13 @@ class AutoIntentCatalogBuilder<Store, I : Any>(
 
     /**
      * Explicitly excludes [subtypeName] (e.g. UI-only draft mutations) from coverage enforcement.
+     *
+     * Removes any previously registered [provide] entry for the resolved subtype.
+     *
+     * @param subtypeName Short or fully qualified serial name of the sealed subtype to ignore.
+     * @param reason Human-readable explanation recorded at the call site for reviewability.
+     * @return This builder for fluent chaining.
+     * @throws IllegalArgumentException if [subtypeName] is not a known subtype of [I].
      */
     fun ignore(
         subtypeName: String,
@@ -215,6 +293,12 @@ class AutoIntentCatalogBuilder<Store, I : Any>(
 
     /**
      * Type-safe inline overload of [ignore] keyed by sealed subtype [Sub].
+     *
+     * @param Sub Concrete sealed subtype of [I] to exclude from coverage enforcement.
+     * @param reason Human-readable explanation recorded at the call site for reviewability.
+     * @return This builder for fluent chaining.
+     * @throws IllegalArgumentException if [Sub] is not a known subtype of [I].
+     * @throws IllegalStateException if the subtype name cannot be determined for [Sub].
      */
     inline fun <reified Sub : I> ignore(
         reason: String = "Explicitly ignored",
@@ -235,6 +319,7 @@ class AutoIntentCatalogBuilder<Store, I : Any>(
      * Builds the complete [IntentDescriptor] list and verifies that every sealed subtype in
      * [serializer]'s [SerialDescriptor] is either explicitly provided, ignored, or auto-synthesized.
      *
+     * @return Ordered list of [IntentDescriptor]s covering all non-ignored sealed subtypes of [I].
      * @throws IncompleteIntentCoverageException listing every uncovered subtype short name.
      */
     fun buildAndVerifyComplete(): List<IntentDescriptor<Store, I>> {

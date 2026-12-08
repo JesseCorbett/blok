@@ -1,5 +1,6 @@
 package dev.blok.showcase.projections.mobile
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.constSignal
 import dev.blok.components.AccordionItem
@@ -47,6 +48,7 @@ import dev.blok.topology.TopologyScope
  * native `<details>` disclosures via [accordionGroup], a compact [statStrip], and a sticky
  * [bottomActionBar] bound to the exact same [AegisContract] handles as Desktop and Markup.
  */
+@OptIn(BlokInternal::class)
 internal fun TopologyScope.buildAegisMobileProjection(
     store: AegisStore,
     contract: AegisContract,

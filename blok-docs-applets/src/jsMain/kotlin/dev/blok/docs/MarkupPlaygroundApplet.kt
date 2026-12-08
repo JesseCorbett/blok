@@ -1,5 +1,6 @@
 package dev.blok.docs
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.Cell
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.Computed
@@ -296,6 +297,7 @@ internal fun mountMarkupPlaygroundApplet(hostEl: HTMLElement, initialThemeMode: 
     )
 
     var lastCompiledTemplate: String? = null
+    @OptIn(BlokInternal::class)
     fun compileAndRenderPreview(force: Boolean = false) {
         val currentTemplate = session.chronicle.readNow { session.store.templateText.value }
         if (!force && currentTemplate == lastCompiledTemplate) {

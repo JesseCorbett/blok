@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.runtime.browser
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.BindingHandle
 import dev.blok.chronicle.Signal
 import dev.blok.runtime.BlokSession
@@ -13,6 +16,12 @@ import org.w3c.dom.HTMLElement
 /**
  * Reactive `ElementInternals` signal hooks for an autonomous Blok custom element registered via
  * [defineBlokElement].
+ *
+ * @property pendingOptimisticCount Optional reactive count of pending optimistic server commits;
+ *   when greater than `0`, toggles the `:state(optimistic-pending)` custom state.
+ * @property offline Optional reactive flag toggling the `:state(offline)` custom state.
+ * @property formValueSignal Optional reactive string submitted via `ElementInternals.setFormValue`
+ *   when `formAssociated` is enabled.
  */
 data class BlokElementInternalsConfig(
     val pendingOptimisticCount: Signal<Int>? = null,
@@ -26,6 +35,22 @@ data class BlokElementInternalsConfig(
  * `<style>` fallback) or Light DOM, synchronizes `ElementInternals` `:state(hydrating)`,
  * `:state(optimistic-pending)`, `:state(offline)`, and optional `formAssociated` values, and
  * disposes all reactive subscriptions deterministically in `disconnectedCallback`.
+ *
+ * @param Store Domain store type of the mounted session.
+ * @param I Typed intent union of the mounted session.
+ * @param E Typed async effect union of the mounted session.
+ * @param tagName Valid hyphenated custom element tag name (e.g., `"aegis-widget"`).
+ * @param sessionFactory Factory invoked on each `connectedCallback` to create or resolve the element's [BlokSession].
+ * @param theme [ThemeSpec] synthesized and scoped into the Shadow Root (or Light DOM `<style>`).
+ * @param useShadowDom `true` to render inside an Open Shadow Root; `false` to mount directly into Light DOM.
+ * @param formAssociated `true` to expose static `formAssociated = true` and participate in HTML `<form>` submission.
+ * @param pendingOptimisticCount Optional shared signal driving `:state(optimistic-pending)` if [bindInternals] does not override it.
+ * @param offline Optional shared signal driving `:state(offline)` if [bindInternals] does not override it.
+ * @param formValueSignal Optional shared signal driving `ElementInternals.setFormValue` if [bindInternals] does not override it.
+ * @param bindInternals Optional per-instance factory deriving [BlokElementInternalsConfig] from the newly created [BlokSession].
+ * @param dom Browser DOM adapter used to register the custom element and attach Shadow Roots.
+ * @param islands Registry of [WebIslandRenderer]s for any `SemanticIsland` nodes inside the element.
+ * @param runtimeMode Execution mode passed to [SurgicalDomMount.hydrate] (defaults to [RuntimeMode.Production]).
  */
 fun <Store, I : Any, E : Any> defineBlokElement(
     tagName: String,

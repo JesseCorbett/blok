@@ -1,5 +1,6 @@
 package dev.blok.topology
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.Signal
 import dev.blok.contract.BlokContract
@@ -10,13 +11,21 @@ import dev.blok.style.ThemeMode
 import kotlinx.serialization.Serializable
 
 /**
- * Container layout hint for [KeyedListNode] reconciliation containers.
+ * Container layout hint for keyed collection reconciliation containers (`TopologyScope.keyedList`
+ * and `:blok-primitives` `keyed`).
  */
 @Serializable
 enum class LayoutKind {
+    /** Vertical single-column flex stack (`.blok-stack`). */
     Stack,
+
+    /** Wrapping horizontal flex row (`.blok-row`). */
     Row,
+
+    /** Responsive auto-fit CSS Grid (`.blok-split-grid`). */
     SplitGrid,
+
+    /** Auto-fill card grid with CSS `subgrid` row alignment (`.blok-card-subgrid-host`). */
     AutoCardSubgrid,
 }
 
@@ -28,13 +37,28 @@ enum class LayoutKind {
  * `HtmlRenderer`, and `SemanticAuditor` operate uniformly across all projections and targets.
  */
 sealed interface SemanticNode {
+    /**
+     * Stable hierarchical identifier uniquely addressing this node within a rendered topology.
+     */
     val id: NodeId
 }
 
 /**
  * Root document node produced by a projection on [TopologyScope].
+ *
+ * Holds the top-level document metadata, rendered child tree, optional [BlokContract],
+ * [ProjectionId], and the map of bound contract handles audited for bijective completeness by
+ * [dev.blok.spec.SemanticAuditor].
+ *
+ * @property id Stable root [NodeId] for this document.
+ * @property title Reactive document `<title>` signal.
+ * @property themeMode Reactive [ThemeMode] controlling `data-blok-theme` (`dark` / `light`).
+ * @property children Top-level [SemanticNode]s rendered inside the document body/root.
+ * @property contract Optional [BlokContract] governing this projection's interactive handles.
+ * @property projectionId Identifier of the projection that produced this document (e.g., desktop vs. mobile).
+ * @property boundHandles Map from each bound [HandleId] to the list of [NodeId]s wired to it.
  */
-data class DocumentRootNode(
+data class DocumentRootNode @BlokInternal constructor(
     override val id: NodeId,
     val title: Signal<String>,
     val themeMode: Signal<ThemeMode>,
@@ -45,8 +69,19 @@ data class DocumentRootNode(
 ) : SemanticNode
 
 /**
- * Keyed reactive collection node reconciled in O(1) per item using `Element.moveBefore()`.
+ * Keyed reactive collection IR node reconciled in O(1) per item using `Element.moveBefore()` to
+ * preserve DOM identity, focus, scroll state, and CSS transitions across reorders.
+ *
+ * @param T Element type contained in [items].
+ * @property id Stable [NodeId] for the keyed collection container.
+ * @property items Reactive signal emitting the ordered list of domain items.
+ * @property keyOf Pure key extractor producing a unique, stable string key per item.
+ * @property layout [LayoutKind] CSS container layout applied to the list wrapper.
+ * @property emptyMessage Accessible fallback text displayed when [items] is empty.
+ * @property renderItem Factory building a single child [SemanticNode] for a stable item key and
+ *   its reactive per-item [Signal].
  */
+@BlokInternal
 data class KeyedListNode<T>(
     override val id: NodeId,
     val items: Signal<List<T>>,
@@ -57,9 +92,16 @@ data class KeyedListNode<T>(
 ) : SemanticNode
 
 /**
- * Reactive conditional branch node. When [keepAlive] is `false` (default), child bindings are
- * lazily mounted only while [condition] is `true` and disposed when it flips to `false`.
+ * Reactive conditional branch IR node. When [keepAlive] is `false` (default), child bindings are
+ * lazily mounted only while [condition] is `true` and disposed when it flips to `false`; when
+ * `true`, the subtree stays mounted and is toggled via the HTML `hidden` attribute.
+ *
+ * @property id Stable [NodeId] for the conditional host container.
+ * @property condition Reactive boolean signal controlling branch visibility/lifecycle.
+ * @property content Child [SemanticNode]s rendered while [condition] is `true`.
+ * @property keepAlive Whether to keep child DOM nodes and subscriptions alive while hidden.
  */
+@BlokInternal
 data class ConditionalNode(
     override val id: NodeId,
     val condition: Signal<Boolean>,
@@ -68,10 +110,21 @@ data class ConditionalNode(
 ) : SemanticNode
 
 /**
- * Escape hatch for custom visualizations, canvases, or third-party widgets adhering to an
+ * Escape hatch IR node for custom visualizations, canvases, or third-party widgets adhering to an
  * auditable [SemanticIslandManifest] accessibility contract and configurable [IslandIsolation].
+ *
+ * Construct instances via [TopologyScope.island].
+ *
+ * @param Props Typed reactive payload passed to the platform island renderer.
+ * @property id Stable [NodeId] for the island host element.
+ * @property manifest Auditable [SemanticIslandManifest] declaring role, name, keyboard model, and target size.
+ * @property props Reactive [Signal] delivering typed props to the island's [IslandMountHandle.patch].
+ * @property summaryText Reactive accessible/SSR fallback text describing the island's current state.
+ * @property children Optional semantic slot children projected into the island host.
+ * @property modifier Token-governed [StyleModifier] applied to the island host container.
+ * @property isolation [IslandIsolation] mode selecting Shadow DOM or Light DOM encapsulation.
  */
-data class SemanticIslandNode<Props>(
+data class SemanticIslandNode<Props> @BlokInternal constructor(
     override val id: NodeId,
     val manifest: SemanticIslandManifest,
     val props: Signal<Props>,

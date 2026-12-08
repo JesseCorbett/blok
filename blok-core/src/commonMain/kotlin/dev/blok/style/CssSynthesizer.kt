@@ -1,12 +1,27 @@
 package dev.blok.style
 
+import dev.blok.BlokInternal
+
 /**
- * Compiles a verified [ThemeSpec] and semantic layout primitives into a structured
- * `@layer` stylesheet obeying Modern Web Guidance (logical properties, container queries,
- * CSS subgrid, dynamic viewport units, safe alignment, accessible focus indicators,
- * native dialog/popover styling, and reduced-motion support).
+ * Internal stylesheet compiler that transforms a verified [ThemeSpec] and semantic layout
+ * primitives into a structured `@layer` stylesheet (`blok.reset`, `blok.tokens`, `blok.layout`,
+ * `blok.primitives`, `blok.surfaces`, `blok.overlays`, `blok.cortex`).
+ *
+ * Emits CSS logical properties, container queries, CSS subgrid, dynamic viewport units,
+ * safe alignment, accessible `:focus-visible` indicators, native dialog/popover styling, and
+ * `prefers-reduced-motion` support. Used internally by `:blok-runtime` SSR and Web Component
+ * renderers.
  */
+@BlokInternal
 object CssSynthesizer {
+    /**
+     * Synthesizes the complete `@layer`-scoped CSS stylesheet for both dark and light modes of
+     * [theme].
+     *
+     * @param theme Verified [ThemeSpec] whose OKLCH palettes and target density drive the emitted
+     *   `--blok-*` custom properties.
+     * @return Complete CSS text suitable for `<style>` injection or adopted stylesheets.
+     */
     fun synthesize(theme: ThemeSpec): String {
         val darkVars = emitTokenBlock(theme.dark)
         val lightVars = emitTokenBlock(theme.light)

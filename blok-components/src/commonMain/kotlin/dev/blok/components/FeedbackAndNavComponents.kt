@@ -46,6 +46,7 @@ data class AccordionItem(
  * @param message Reactive message body signal.
  * @param tone Semantic [BadgeTone] controlling banner surface, ink, and border tokens.
  * @param modifier Token-governed [StyleModifier] overrides applied to the banner surface.
+ * @throws IllegalArgumentException if [title] is blank.
  */
 fun TopologyScope.alertBanner(
     id: String,
@@ -93,6 +94,7 @@ fun TopologyScope.alertBanner(
  * @param message Static banner body text.
  * @param tone Semantic [BadgeTone] controlling banner surface, ink, and border tokens.
  * @param modifier Token-governed [StyleModifier] overrides applied to the banner surface.
+ * @throws IllegalArgumentException if [title] is blank.
  */
 fun TopologyScope.alertBanner(
     id: String,
@@ -117,6 +119,7 @@ fun TopologyScope.alertBanner(
  * @param id Stable node identifier.
  * @param actions Non-empty list of `(handle, label)` pairs bound inside the bar.
  * @param modifier Token-governed [StyleModifier] overrides composed over comfortable density.
+ * @throws IllegalArgumentException if [actions] is empty.
  */
 fun <I : Any> TopologyScope.bottomActionBar(
     id: String,
@@ -167,6 +170,7 @@ fun <I : Any> TopologyScope.bottomActionBar(
  * @param id Stable node identifier.
  * @param items Non-empty list of [AccordionItem] sections to render.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer column.
+ * @throws IllegalArgumentException if [items] is empty or any [AccordionItem.title] is blank.
  */
 fun TopologyScope.accordionGroup(
     id: String,

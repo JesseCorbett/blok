@@ -1,5 +1,6 @@
 package dev.blok.showcase.projections.markup
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
 import dev.blok.components.BadgeTone
 import dev.blok.components.statusBadge
@@ -26,6 +27,7 @@ import dev.blok.topology.TopologyScope
  * state and handles as [dev.blok.contract.ProjectionId.Desktop] and [dev.blok.contract.ProjectionId.Mobile]
  * with zero state loss across projection swaps.
  */
+@OptIn(BlokInternal::class)
 internal fun TopologyScope.buildAegisMarkupProjection(
     store: AegisStore,
     contract: AegisContract,

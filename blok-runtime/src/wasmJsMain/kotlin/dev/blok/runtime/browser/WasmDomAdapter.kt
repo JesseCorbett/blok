@@ -1,7 +1,8 @@
-@file:OptIn(ExperimentalWasmJsInterop::class)
+@file:OptIn(ExperimentalWasmJsInterop::class, BlokInternal::class)
 
 package dev.blok.runtime.browser
 
+import dev.blok.BlokInternal
 import dev.blok.runtime.dom.CustomElementHandle
 import dev.blok.runtime.dom.DomElement
 import dev.blok.runtime.dom.WindowAgentApiCallbacks
@@ -16,6 +17,9 @@ import kotlin.js.JsAny
 import kotlin.js.js
 import kotlin.random.Random
 
+/**
+ * Returns the Kotlin/WasmJs [BrowserDomAdapter] singleton backed by [WasmDomAdapter].
+ */
 actual fun platformDomAdapter(): BrowserDomAdapter = WasmDomAdapter
 
 private fun jsHasMoveBefore(): Boolean =
@@ -243,6 +247,7 @@ private fun jsInstallWindowAgentApi(
  * Kotlin/WasmJs implementation of [BrowserDomAdapter] using strictly top-level `js(...)`
  * interop functions and zero `dynamic` types.
  */
+@BlokInternal
 object WasmDomAdapter : AbstractWebDomAdapter() {
 
     override fun atomicMoveOrInsert(parent: Element, child: Node, reference: Node?) {

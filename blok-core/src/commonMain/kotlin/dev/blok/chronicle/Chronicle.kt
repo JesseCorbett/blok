@@ -1,5 +1,6 @@
 package dev.blok.chronicle
 
+import dev.blok.BlokInternal
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
@@ -8,39 +9,117 @@ import kotlin.time.TimeSource
 
 /**
  * A reactive value source tracked by [Chronicle].
+ *
+ * Signals form a directed acyclic graph of mutable [Cell]s, memoized [Computed] derivations,
+ * constant values ([constSignal]), and internal high-frequency [KeyedSignal]s.
+ *
+ * @param T Covariant value type emitted by this signal.
  */
 interface Signal<out T> {
+    /**
+     * Internal namespaced dependency-graph identifier (for example, `"cell:quota"` or `"computed:total"`).
+     * Used by [Chronicle] to invalidate dependent computations and reactive bindings.
+     */
+    @BlokInternal
     val signalId: String
+
+    /** Human-readable display label used in provenance proofs, audits, and developer HUDs. */
     val label: String
+
+    /**
+     * Reads the current committed value of this signal **without** recording a reactive dependency
+     * or consulting any in-flight MVCC transaction overlay.
+     *
+     * Prefer reading via [ReadScope] (`signal.value`) inside [Computed] definitions, [DomainInvariant]
+     * predicates, transitions, and bindings so dependency tracking and dry-run overlays stay accurate.
+     *
+     * @return The signal's current committed value.
+     */
     fun currentUntracked(): T
+
+    /**
+     * Internal hook allowing custom [Signal] implementations to participate in tracked reads
+     * within a [ReadScope] (including [Chronicle.dryRun] and [Chronicle.transact] overlays).
+     *
+     * @param scope Active [ReadScope] evaluating this signal.
+     * @return The signal's value within [scope].
+     */
+    @BlokInternal
     fun readTracked(scope: ReadScope): T = currentUntracked()
 }
 
 /**
  * Immutable constant signal that introduces zero reactive dependencies.
+ *
+ * Application code should construct constant signals via [constSignal] rather than instantiating
+ * this class directly.
+ *
+ * @param T Value type held by the constant signal.
+ * @param constant Immutable value always returned by this signal.
+ * @property signalId Internal signal identifier (defaults to `"const"`).
+ * @property label Human-readable label for diagnostics (defaults to `"constant"`).
  */
+@BlokInternal
 class ConstantSignal<out T>(
     private val constant: T,
-    override val signalId: String = "const",
+    @BlokInternal override val signalId: String = "const",
     override val label: String = "constant",
 ) : Signal<T> {
+    /** Returns the fixed constant value without recording any dependencies. */
     override fun currentUntracked(): T = constant
 }
 
+/**
+ * Wraps an immutable [value] in a [Signal] that introduces zero reactive dependencies.
+ *
+ * Useful when supplying static values to [dev.blok.contract.ContractHandle] or primitive parameters
+ * that accept a [Signal].
+ *
+ * @param T Type of the constant value.
+ * @param value Fixed value exposed by the returned signal.
+ * @return A [Signal] that always yields [value].
+ */
+@OptIn(BlokInternal::class)
 fun <T> constSignal(value: T): Signal<T> = ConstantSignal(value)
 
 /**
  * Read context that records exact fine-grained dependency edges when signals are accessed.
+ *
+ * Inside a [ReadScope] (such as [Chronicle.computed], [Chronicle.registerInvariant], [Chronicle.readNow],
+ * or [WriteScope]), reading `signal.value` both returns the appropriate committed or overlay value
+ * and registers the dependency automatically.
  */
 interface ReadScope {
+    /**
+     * Reads the value of the receiver [Signal] within this [ReadScope], tracking dependencies
+     * and honoring any active MVCC transaction overlay.
+     */
     val <T> Signal<T>.value: T
 }
 
 /**
  * Write context scoped exclusively to atomic [Chronicle.transact] and [Chronicle.dryRun] calls.
+ *
+ * Writes made via [set] or [update] are staged into an isolated MVCC overlay and become visible
+ * to subsequent reads within the same scope, while remaining invisible outside until all
+ * [DomainInvariant] checks pass and the transaction commits.
  */
 interface WriteScope : ReadScope {
+    /**
+     * Stages [newValue] for the receiver [Cell] in the current transaction or dry-run overlay.
+     *
+     * @param T Cell value type.
+     * @param newValue Tentative value to assign to the cell.
+     */
     fun <T> Cell<T>.set(newValue: T)
+
+    /**
+     * Atomically computes and stages a replacement value for the receiver [Cell] based on its
+     * current value within this [WriteScope].
+     *
+     * @param T Cell value type.
+     * @param transform Pure function mapping the cell's current value to its next value.
+     */
     fun <T> Cell<T>.update(transform: (T) -> T) {
         set(transform(this.value))
     }
@@ -48,6 +127,14 @@ interface WriteScope : ReadScope {
 
 /**
  * Addressable, MVCC-versioned state cell inside a [Chronicle].
+ *
+ * Cells can only be mutated inside [Chronicle.transact] (or speculatively inside [Chronicle.dryRun])
+ * through a [WriteScope], guaranteeing atomic invariant enforcement, causal provenance, and
+ * instant time-travel.
+ *
+ * @param T Value type stored in this cell.
+ * @property id Unique [CellId] within the owning [Chronicle].
+ * @property label Human-readable label shown in snapshots, causal proofs, and diagnostics.
  */
 class Cell<T> internal constructor(
     internal val chronicle: Chronicle,
@@ -56,11 +143,22 @@ class Cell<T> internal constructor(
     initialValue: T,
     internal val formatter: (T) -> String,
 ) : Signal<T> {
+    @BlokInternal
     override val signalId: String get() = "cell:${id.value}"
     internal var rawValue: T = initialValue
+
+    /**
+     * Provenance record of the most recent committed transaction that modified this cell,
+     * or `null` if the cell has never been mutated since creation.
+     */
     var lastOrigin: CausalOrigin? = null
         internal set
 
+    /**
+     * Returns the cell's current committed value without dependency tracking or overlay lookup.
+     *
+     * Prefer `cell.value` inside a [ReadScope] when writing computations, invariants, or transitions.
+     */
     override fun currentUntracked(): T = rawValue
 
     internal fun formatAny(v: Any?): String {
@@ -71,6 +169,14 @@ class Cell<T> internal constructor(
 
 /**
  * Memoized derived signal with automatic dynamic dependency tracking and causal provenance.
+ *
+ * A [Computed] lazily evaluates its computation on read, caches the result until any tracked
+ * upstream signal changes, and automatically re-evaluates against tentative overlays during
+ * [Chronicle.transact] and [Chronicle.dryRun].
+ *
+ * @param T Derived value type produced by this computation.
+ * @property id Unique [ComputedId] within the owning [Chronicle].
+ * @property label Human-readable label shown in causal proofs and diagnostics.
  */
 class Computed<T> internal constructor(
     internal val chronicle: Chronicle,
@@ -79,6 +185,7 @@ class Computed<T> internal constructor(
     internal val compute: ReadScope.() -> T,
     internal val formatter: (T) -> String = { it.toString() },
 ) : Signal<T> {
+    @BlokInternal
     override val signalId: String get() = "computed:${id.value}"
     internal var cachedValue: T? = null
     internal var hasValue: Boolean = false
@@ -87,14 +194,25 @@ class Computed<T> internal constructor(
     internal val upstreamCellIds: MutableSet<CellId> = linkedSetOf()
     internal val upstreamSignalIds: MutableSet<String> = linkedSetOf()
 
+    /**
+     * Evaluates (or returns the memoized value of) this computation without registering a
+     * downstream dependency in any outer [ReadScope].
+     *
+     * Prefer `computed.value` inside a [ReadScope] when composing computations or bindings.
+     */
     override fun currentUntracked(): T = chronicle.evaluateComputedUntracked(this)
 
     internal fun formatCurrent(): String = formatter(currentUntracked())
 }
 
 /**
- * Lightweight O(1) reactive signal for high-frequency or keyed UI state (e.g. list item props)
- * that updates dependent [Computed]s and bindings without creating an MVCC [RevisionEntry].
+ * Lightweight O(1) reactive signal for high-frequency or ephemeral UI state (e.g. list item props,
+ * live badges, telemetry overlays) that updates dependent [Computed]s and bindings without
+ * creating an MVCC [RevisionEntry].
+ *
+ * @param T Value type held by this keyed signal.
+ * @property id Unique keyed-signal identifier within the owning [Chronicle].
+ * @property label Human-readable label for provenance diagnostics.
  */
 class KeyedSignal<T> internal constructor(
     internal val chronicle: Chronicle,
@@ -102,19 +220,33 @@ class KeyedSignal<T> internal constructor(
     override val label: String,
     initialValue: T,
 ) : Signal<T> {
+    @BlokInternal
     override val signalId: String get() = "keyed:$id"
     internal var rawValue: T = initialValue
     internal var disposed: Boolean = false
 
+    /** Returns the current value without recording a reactive dependency. */
     override fun currentUntracked(): T = rawValue
 
+    /**
+     * Updates this keyed signal to [newValue] and surgically notifies dependent computations
+     * and bindings if the value changed and the signal has not been disposed.
+     *
+     * @param newValue Replacement value.
+     * @return Number of reactive bindings patched by this update (`0` if disposed or unchanged).
+     */
     fun updateValue(newValue: T): Int {
         if (disposed) return 0
         if (rawValue == newValue) return 0
         rawValue = newValue
+        @OptIn(BlokInternal::class)
         return chronicle.notifySignalChanged(signalId)
     }
 
+    /**
+     * Marks this keyed signal as disposed and removes it from its owning [Chronicle].
+     * Subsequent calls to [updateValue] or [dispose] are no-ops.
+     */
     fun dispose() {
         if (disposed) return
         disposed = true
@@ -124,21 +256,39 @@ class KeyedSignal<T> internal constructor(
 
 /**
  * Formal domain invariant evaluated atomically before any MVCC transaction commits.
+ *
+ * Invariants are pure predicates over a [ReadScope] that return [InvariantVerdict.Pass] or
+ * [InvariantVerdict.Fail]. [Chronicle] tracks which cells each invariant reads so unaffected
+ * transactions can skip irrelevant checks while preserving soundness.
+ *
+ * @property id Unique identifier for this invariant (used in [InvariantViolation.invariantId]).
+ * @property description Human-readable statement of the business rule enforced by this invariant.
+ * @property check Pure predicate evaluated against committed or tentative state.
+ * @property trackedCells Internal dependency set of [CellId]s read during prior evaluations,
+ *   maintained automatically by [Chronicle] for incremental invariant filtering.
  */
 data class DomainInvariant(
     val id: String,
     val description: String,
     val check: ReadScope.() -> InvariantVerdict,
+    @property:BlokInternal
     val trackedCells: MutableSet<CellId> = linkedSetOf(),
 )
 
 /**
- * Surgical binding subscription (DOM attribute, text node, CSS custom property, keyed list, etc.).
+ * Surgical binding subscription handle returned by [Chronicle.subscribeBinding] (DOM attribute,
+ * text node, CSS custom property, keyed list, etc.).
+ *
+ * @property id Unique binding identifier within the owning [Chronicle].
  */
+@BlokInternal
 class BindingHandle internal constructor(
     val id: String,
     private val disposeFn: () -> Unit,
 ) {
+    /**
+     * Unsubscribes this binding from its owning [Chronicle] so future mutations no longer invoke it.
+     */
     fun dispose() = disposeFn()
 }
 
@@ -150,6 +300,16 @@ private class BindingEntry(
     var active: Boolean = true,
 )
 
+/**
+ * Internal untyped MVCC delta stored per committed revision for O(1) sparse history storage
+ * and exact [Chronicle.timeTravel] replay from checkpoints.
+ *
+ * @property cellId Identifier of the mutated [Cell].
+ * @property beforeRaw Raw value prior to the revision.
+ * @property afterRaw Raw value after the revision.
+ * @property beforeOrigin Previous [CausalOrigin] prior to the revision.
+ * @property afterOrigin New [CausalOrigin] recorded by the revision.
+ */
 internal data class RawCellChange(
     val cellId: CellId,
     val beforeRaw: Any?,
@@ -167,6 +327,10 @@ private data class RevisionSnapshot(
  * Blok Chronicle: Multi-Version Concurrency Control (MVCC) transactional reactive graph
  * with causal provenance, O(1) snapshot branching, zero-allocation dry-run simulation,
  * and instant time-travel.
+ *
+ * @property timelineId Identifier for this Chronicle timeline (defaults to `"main"`).
+ * @property json JSON serializer used by [serializedCell] for structured cell formatting.
+ * @property config History retention and checkpoint cadence configuration.
  */
 class Chronicle(
     val timelineId: TimelineId = TimelineId("main"),
@@ -191,23 +355,80 @@ class Chronicle(
     private var lastCoalesceKey: String? = null
     private var lastCoalesceMark: TimeMark? = null
 
+    /**
+     * Currently active [RevisionId] of this Chronicle (starts at `rev#0` and updates on
+     * commits, time-travel, or snapshot import).
+     */
     var currentRevision: RevisionId = RevisionId(0L)
         private set
+
+    /**
+     * Read-only counter tracking cumulative reactive binding executions across all commits
+     * and keyed-signal updates.
+     */
     var totalBindingPatches: Long = 0L
         private set
+
+    /**
+     * Read-only counter tracking the total number of [transact] calls rejected by
+     * [DomainInvariant] violations.
+     */
     var rejectedTransactionCount: Long = 0L
         private set
+
+    /**
+     * Read-only counter tracking the cumulative number of individual [DomainInvariant]
+     * predicate evaluations across transactions, dry-runs, and audits.
+     */
     var invariantEvaluationsCount: Long = 0L
         private set
 
+    /**
+     * Snapshot list of retained [RevisionEntry] records in chronological order, bounded by
+     * [ChronicleConfig.maxHistoryEntries].
+     */
     val history: List<RevisionEntry> get() = historyLog.toList()
+
+    /**
+     * Internal snapshot list of all [DomainInvariant]s currently registered on this Chronicle.
+     */
+    @BlokInternal
     val registeredInvariants: List<DomainInvariant> get() = invariants.toList()
 
+    /**
+     * Returns the number of [RevisionEntry] records currently retained in the history ring buffer.
+     */
+    @BlokInternal
     fun historySize(): Int = historyLog.size
+
+    /**
+     * Returns the number of full MVCC checkpoints currently retained for time-travel replay.
+     */
+    @BlokInternal
     fun checkpointCount(): Int = checkpoints.size
+
+    /**
+     * Returns the number of [Computed] nodes currently registered in this Chronicle.
+     */
+    @BlokInternal
     fun activeComputedCount(): Int = computeds.size
+
+    /**
+     * Returns the number of live (undisposed) [KeyedSignal]s currently tracked by this Chronicle.
+     */
+    @BlokInternal
     fun activeKeyedSignalCount(): Int = keyedSignals.size
 
+    /**
+     * Creates and registers a new MVCC-versioned [Cell] in this Chronicle.
+     *
+     * @param T Value type stored in the cell.
+     * @param id Unique cell identifier string.
+     * @param initial Initial value stored at baseline revision `rev#0`.
+     * @param label Human-readable label for diagnostics (defaults to [id]).
+     * @param formatter Function formatting cell values for [CellDelta]s, snapshots, and provenance.
+     * @return The newly registered [Cell].
+     */
     fun <T> cell(
         id: String,
         initial: T,
@@ -222,6 +443,16 @@ class Chronicle(
         return cell
     }
 
+    /**
+     * Creates and registers a [Cell] whose values are formatted as JSON using [json] and [serializer].
+     *
+     * @param T Serializable value type stored in the cell.
+     * @param id Unique cell identifier string.
+     * @param initial Initial value stored at baseline revision `rev#0`.
+     * @param label Human-readable label for diagnostics (defaults to [id]).
+     * @param serializer Explicit `kotlinx.serialization` serializer (defaults to reified `serializer()`).
+     * @return The newly registered [Cell].
+     */
     inline fun <reified T> serializedCell(
         id: String,
         initial: T,
@@ -234,6 +465,17 @@ class Chronicle(
         formatter = { value -> json.encodeToString(serializer, value) },
     )
 
+    /**
+     * Creates and registers a memoized [Computed] derived signal whose dependencies are tracked
+     * automatically whenever [compute] reads signals through [ReadScope].
+     *
+     * @param T Derived value type.
+     * @param id Unique computed-signal identifier string.
+     * @param label Human-readable label for provenance proofs (defaults to [id]).
+     * @param formatter Function formatting derived values for [explainSignal].
+     * @param compute Pure derivation evaluated lazily inside a [ReadScope].
+     * @return The newly registered [Computed] signal.
+     */
     fun <T> computed(
         id: String,
         label: String = id,
@@ -247,6 +489,13 @@ class Chronicle(
         return node
     }
 
+    /**
+     * Unregisters a [Computed] node by [id] and clears its cached value and upstream dependency edges.
+     *
+     * @param id Identifier of the [Computed] node to dispose.
+     * @return `true` if a node with [id] existed and was removed; `false` otherwise.
+     */
+    @BlokInternal
     fun disposeComputed(id: ComputedId): Boolean {
         val removed = computeds.remove(id) ?: return false
         removed.upstreamSignals.clear()
@@ -258,6 +507,16 @@ class Chronicle(
         return true
     }
 
+    /**
+     * Creates and registers a [KeyedSignal] for fine-grained, non-MVCC UI updates
+     * (such as keyed list items or ephemeral HUD/telemetry state).
+     *
+     * @param T Value type held by the keyed signal.
+     * @param id Unique keyed-signal identifier.
+     * @param initial Initial value.
+     * @param label Human-readable label for diagnostics (defaults to [id]).
+     * @return The newly registered [KeyedSignal].
+     */
     fun <T> keyedSignal(
         id: String,
         initial: T,
@@ -269,14 +528,35 @@ class Chronicle(
         return signal
     }
 
+    /**
+     * Removes a disposed [KeyedSignal] from the Chronicle's live registry.
+     *
+     * @param id Identifier of the keyed signal to remove.
+     * @return `true` if the signal was present and removed; `false` otherwise.
+     */
     internal fun disposeKeyedSignal(id: String): Boolean {
         return keyedSignals.remove(id) != null
     }
 
+    /**
+     * Invalidates dependent [Computed] nodes and runs subscribed bindings for a single changed
+     * signal identifier (used by [KeyedSignal.updateValue]).
+     *
+     * @param signalId Namespaced [Signal.signalId] that changed.
+     * @return Number of reactive bindings re-evaluated.
+     */
     internal fun notifySignalChanged(signalId: String): Int {
         return invalidateAndNotifySignals(setOf(signalId))
     }
 
+    /**
+     * Registers (or replaces by [id]) a [DomainInvariant] enforced before every [transact] commit
+     * and evaluated during [dryRun] and [auditCurrentInvariants].
+     *
+     * @param id Unique identifier for the invariant.
+     * @param description Human-readable description of the invariant rule.
+     * @param check Pure predicate returning [InvariantVerdict.Pass] or [InvariantVerdict.Fail].
+     */
     fun registerInvariant(
         id: String,
         description: String,
@@ -286,11 +566,25 @@ class Chronicle(
         invariants.add(DomainInvariant(id, description, check))
     }
 
+    /**
+     * Subscribes a listener invoked whenever [currentRevision] changes (on commit, coalesced commit,
+     * or [timeTravel]).
+     *
+     * @param listener Callback receiving the active [RevisionId].
+     * @return Unsubscribe callback that removes [listener].
+     */
     fun onRevisionChanged(listener: (RevisionId) -> Unit): () -> Unit {
         revisionListeners.add(listener)
         return { revisionListeners.remove(listener) }
     }
 
+    /**
+     * Executes [block] inside an immediate [ReadScope] against the current committed state.
+     *
+     * @param T Result type returned by [block].
+     * @param block Read-only computation accessing signals via `signal.value`.
+     * @return Value produced by [block].
+     */
     fun <T> readNow(block: ReadScope.() -> T): T {
         val scope = DirectReadScope()
         return scope.block()
@@ -298,8 +592,13 @@ class Chronicle(
 
     /**
      * Subscribes a surgical reactive binding. Runs immediately once to establish initial DOM/state
-     * and record exact cell dependencies, then re-runs ONLY when one of those cells changes.
+     * and record exact cell dependencies, then re-runs ONLY when one of those dependencies changes.
+     *
+     * @param id Unique binding identifier; registering with an existing [id] replaces the previous entry.
+     * @param block Reactive effect reading signals through [ReadScope].
+     * @return [BindingHandle] whose [BindingHandle.dispose] unsubscribes the binding.
      */
+    @BlokInternal
     fun subscribeBinding(id: String, block: ReadScope.() -> Unit): BindingHandle {
         val entry = BindingEntry(id = id, run = block)
         bindings[id] = entry
@@ -326,6 +625,14 @@ class Chronicle(
         entry.subscribedSignalIds.addAll(trackedSignalIds)
     }
 
+    /**
+     * Evaluates a [Computed] node if dirty (or uninitialized), refreshing its memoized cache
+     * and upstream signal/cell dependency sets without attaching to an outer [ReadScope].
+     *
+     * @param T Computed value type.
+     * @param node The [Computed] node to evaluate or read from cache.
+     * @return Up-to-date computed value.
+     */
     internal fun <T> evaluateComputedUntracked(node: Computed<T>): T {
         if (!node.dirty && node.hasValue) {
             @Suppress("UNCHECKED_CAST")
@@ -355,7 +662,19 @@ class Chronicle(
     /**
      * Executes an atomic MVCC transaction. Evaluates relevant domain invariants against the tentative
      * overlay BEFORE committing; rolls back cleanly with zero DOM patches on any violation.
+     *
+     * If the Chronicle was previously rewound via [timeTravel], committing a new transaction
+     * truncates any future revisions ahead of [currentRevision].
+     *
+     * @param intentName Name of the triggering intent recorded in [RevisionEntry] and [CausalOrigin].
+     * @param intentPayloadJson JSON-serialized intent payload for auditability and replay.
+     * @param coalescePolicy Optional [CoalescePolicy] allowing rapid consecutive commits with the
+     *   same key to merge into the current head revision.
+     * @param mutate Mutation block writing tentative cell changes through [WriteScope].
+     * @return [TransactionOutcome.Committed] if all invariants passed, or [TransactionOutcome.Rejected]
+     *   with the failing [InvariantViolation]s.
      */
+    @OptIn(BlokInternal::class)
     fun transact(
         intentName: String,
         intentPayloadJson: String = "{}",
@@ -517,11 +836,16 @@ class Chronicle(
     }
 
     /**
-     * Zero-mutation MVCC dry-run used by [SimulatedGuard] and speculative previews.
+     * Zero-mutation MVCC dry-run used for simulated guards and speculative previews.
      *
      * CRITICAL: When [parentReadScope] is provided (e.g. inside a `Computed<SimulationVerdict>`),
-     * every read of an unmodified cell delegates to [parentReadScope], so the caller's reactive
-     * graph subscribes to every cell inspected by both [mutate] and all [DomainInvariant]s.
+     * every read of an unmodified or mutated cell delegates to [parentReadScope], so the caller's
+     * reactive graph subscribes to every cell inspected by both [mutate] and all [DomainInvariant]s.
+     *
+     * @param intentName Label included in [SimulationVerdict.Allowed.summary].
+     * @param parentReadScope Optional outer [ReadScope] to propagate dependency tracking into.
+     * @param mutate Tentative mutation block evaluated against an isolated overlay.
+     * @return [SimulationVerdict.Allowed] with predicted deltas, or [SimulationVerdict.Blocked] with violations.
      */
     fun dryRun(
         intentName: String,
@@ -556,7 +880,9 @@ class Chronicle(
     }
 
     /**
-     * Evaluates all current domain invariants against the committed state.
+     * Evaluates all registered [DomainInvariant]s against the current committed state.
+     *
+     * @return List of any [InvariantViolation]s detected (empty if state is valid).
      */
     fun auditCurrentInvariants(): List<InvariantViolation> {
         return evaluateInvariantsAgainstOverlay(
@@ -570,6 +896,9 @@ class Chronicle(
     /**
      * Restores the Chronicle to any retained historical revision from the nearest prior checkpoint
      * plus forward sparse deltas, and surgically updates affected bindings.
+     *
+     * @param targetRevision Retained [RevisionId] to seek to.
+     * @return `true` if the revision was retained and restored; `false` if out of range or evicted.
      */
     fun timeTravel(targetRevision: RevisionId): Boolean {
         if (targetRevision.value < minRetainedRevision || targetRevision > latestKnownRevision) {
@@ -606,15 +935,23 @@ class Chronicle(
     }
 
     /**
-     * Exports raw cell values & origins so a forked Chronicle / Store can initialize in O(N_cells).
+     * Exports raw cell values and origins so a forked Chronicle / Store can initialize in O(N_cells).
+     *
+     * @return Map of [CellId] to `(rawValue, lastOrigin)` pairs.
      */
+    @BlokInternal
     fun exportRawSnapshot(): Map<CellId, Pair<Any?, CausalOrigin?>> {
         return cells.mapValues { (_, cell) -> cell.rawValue to cell.lastOrigin }
     }
 
     /**
-     * Hydrates raw cell values & origins from another Chronicle snapshot (used for `fork()`).
+     * Hydrates raw cell values and origins from another Chronicle snapshot (used for `fork()`),
+     * resetting retained history and checkpoints to [baseRevision].
+     *
+     * @param snapshot Map exported by [exportRawSnapshot].
+     * @param baseRevision Starting [RevisionId] for the hydrated timeline.
      */
+    @BlokInternal
     fun importRawSnapshot(snapshot: Map<CellId, Pair<Any?, CausalOrigin?>>, baseRevision: RevisionId = RevisionId(0L)) {
         for ((cellId, pair) in snapshot) {
             val cell = cells[cellId] ?: continue
@@ -634,7 +971,9 @@ class Chronicle(
     }
 
     /**
-     * Returns structured snapshots of all registered cells and their causal origins.
+     * Returns structured read-only snapshots of all registered cells and their causal origins.
+     *
+     * @return Insertion-ordered list of [CellSnapshotInfo] entries.
      */
     fun inspectCells(): List<CellSnapshotInfo> = cells.values.map { cell ->
         CellSnapshotInfo(
@@ -646,8 +985,14 @@ class Chronicle(
     }
 
     /**
-     * Backward causal DAG traversal explaining why any Signal (Cell, Computed, or KeyedSignal) holds its value.
+     * Backward causal DAG traversal explaining why any [Signal] ([Cell], [Computed], or internal
+     * signal) holds its current value.
+     *
+     * @param signal Root signal to explain.
+     * @param maxDepth Maximum recursive depth for expanding upstream [Computed] dependencies.
+     * @return Root [CausalProofNode] containing formatted values, origins, and upstream proof trees.
      */
+    @OptIn(BlokInternal::class)
     fun explainSignal(signal: Signal<*>, maxDepth: Int = 5): CausalProofNode {
         return when (signal) {
             is Cell<*> -> CausalProofNode(
@@ -687,6 +1032,7 @@ class Chronicle(
         }
     }
 
+    @OptIn(BlokInternal::class)
     private fun evaluateInvariantsAgainstOverlay(
         parentReadScope: ReadScope?,
         overlay: Map<CellId, Any?>,
@@ -759,6 +1105,7 @@ class Chronicle(
         return invalidateAndNotifySignals(signalIds)
     }
 
+    @OptIn(BlokInternal::class)
     private fun invalidateAndNotifySignals(changedSignalIds: Set<String>): Int {
         if (changedSignalIds.isEmpty()) return 0
         for (computed in computeds.values) {
@@ -834,6 +1181,7 @@ class Chronicle(
         }
     }
 
+    @OptIn(BlokInternal::class)
     private inner class DirectReadScope : ReadScope {
         override val <T> Signal<T>.value: T
             get() = when (this) {
@@ -844,6 +1192,7 @@ class Chronicle(
             }
     }
 
+    @OptIn(BlokInternal::class)
     private inner class TrackingReadScope(
         private val onCellRead: (CellId) -> Unit,
         private val onSignalIdRead: (String) -> Unit,
@@ -874,6 +1223,7 @@ class Chronicle(
             }
     }
 
+    @OptIn(BlokInternal::class)
     private open inner class OverlayReadScope(
         protected val parentReadScope: ReadScope?,
         protected val overlay: Map<CellId, Any?>,

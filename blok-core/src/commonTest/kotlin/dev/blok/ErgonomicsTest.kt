@@ -1,3 +1,5 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok
 
 import dev.blok.chronicle.Chronicle

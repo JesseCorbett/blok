@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.runtime.browser
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.CausalProofNode
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.ChaosRequestDto
@@ -13,10 +16,17 @@ import org.w3c.dom.HTMLSelectElement
 
 /**
  * Interactive built-in "Agent Cortex HUD" docked drawer inside the live browser UI.
- * Lets professional engineers inspect MVCC revisions, Time-Travel, trace backward
- * causal provenance ("Why?"), verify formal invariants + OKLCH contrast proofs,
- * monitor MVCC sync status, export Flight Recorder traces, and fire live in-browser
- * speculative Chaos Proofs!
+ *
+ * Lets engineers inspect MVCC revisions, Time-Travel, trace backward causal provenance ("Why?"),
+ * switch UI projections, verify formal invariants and OKLCH contrast proofs, monitor MVCC sync
+ * status, export Flight Recorder traces, and run live in-browser speculative Chaos Proofs.
+ *
+ * @param Store Domain store type of [session].
+ * @param I Typed intent union of [session].
+ * @param E Typed async effect union of [session].
+ * @param session Live [BlokSession] inspected and controlled by this HUD.
+ * @param host Container [HTMLElement] into which the docked `<aside>` drawer is appended.
+ * @param dom Platform [DomAdapter] used for route inspection and View Transitions during time-travel.
  */
 class AgentCortexHud<Store, I : Any, E : Any>(
     private val session: BlokSession<Store, I, E>,
@@ -33,6 +43,15 @@ class AgentCortexHud<Store, I : Any, E : Any>(
     private var pendingCommitCount: Int = 0
     private var activeSessionId: String = "default"
 
+    /**
+     * Updates the displayed full-stack MVCC synchronization badge and active browser tab session ID,
+     * re-rendering the HUD immediately if the drawer is currently open.
+     *
+     * @param status Human-readable sync state label (e.g., `"Local"`, `"Synced"`, `"Pending"`).
+     * @param pendingCount Number of optimistic transactions awaiting canonical server confirmation.
+     * @param sessionId Optional updated browser tab session identifier.
+     */
+    @BlokInternal
     fun updateSyncState(status: String, pendingCount: Int = 0, sessionId: String? = null) {
         syncStatus = status
         pendingCommitCount = pendingCount
@@ -42,6 +61,10 @@ class AgentCortexHud<Store, I : Any, E : Any>(
         if (isOpen) render()
     }
 
+    /**
+     * Creates and appends the hidden Agent Cortex `<aside>` drawer into [host] and subscribes to
+     * Chronicle revision and projection changes so the drawer stays live while open.
+     */
     fun mount() {
         val aside = document.createElement("aside") as HTMLElement
         aside.id = "blok-agent-cortex-hud"
@@ -82,14 +105,29 @@ class AgentCortexHud<Store, I : Any, E : Any>(
         }
     }
 
+    /**
+     * Toggles the docked Agent Cortex drawer between open and closed states.
+     */
     fun toggle() = setOpen(!isOpen)
 
+    /**
+     * Sets whether the docked Agent Cortex drawer is visible, re-rendering its inspector panels
+     * whenever opened.
+     *
+     * @param open `true` to show and render the drawer; `false` to hide it.
+     */
     fun setOpen(open: Boolean) {
         isOpen = open
         drawer?.hidden = !open
         if (open) render()
     }
 
+    /**
+     * Rebuilds the HUD drawer body from a fresh [BlokSession.snapshot], rendering runtime telemetry,
+     * projection switcher, causal provenance explorer, chaos runner, flight recorder export,
+     * formal invariant/contrast proofs, and the MVCC time-travel timeline.
+     */
+    @BlokInternal
     fun render() {
         val container = body ?: return
         container.innerHTML = ""

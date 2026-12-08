@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.showcase
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.TransactionOutcome
 import dev.blok.contract.ProjectionId
 import dev.blok.effects.AsyncChaosDriver

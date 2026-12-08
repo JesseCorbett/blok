@@ -40,6 +40,8 @@ import dev.blok.topology.TopologyScope
  * @param secondaryLabel Label for [secondaryAction] (must be non-blank when [secondaryAction] is non-null).
  * @param modifier Token-governed [StyleModifier] overrides applied to the card surface.
  * @return [Bound] receipt confirming [primaryAction] was bound to the topology.
+ * @throws IllegalArgumentException if [title] or [primaryLabel] is blank, or if [secondaryAction]
+ *   is provided with a null or blank [secondaryLabel].
  */
 fun <I : Any> TopologyScope.workstreamCard(
     id: String,
@@ -156,6 +158,7 @@ fun <I : Any> TopologyScope.workstreamCard(
  * @param actions Optional `(handle, label)` action buttons rendered alongside the search input.
  * @param modifier Token-governed [StyleModifier] overrides applied to the search bar surface.
  * @return [Bound] receipt confirming [searchHandle] was bound to the topology.
+ * @throws IllegalArgumentException if [searchLabel] is blank.
  */
 fun <I : Any> TopologyScope.commandBar(
     id: String,

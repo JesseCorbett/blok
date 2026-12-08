@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.markup
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
@@ -30,6 +33,10 @@ import kotlin.math.roundToInt
 /**
  * Exception thrown when a Blok declarative markup template fails lexical parsing,
  * security allowlist validation, or [BlokContract] handle binding verification.
+ *
+ * @param message Human-readable diagnostic describing the parse or validation failure.
+ * @property line Optional 1-based line number in the template where the error occurred.
+ * @property column Optional 1-based column number in the template where the error occurred.
  */
 class BlokMarkupException(
     message: String,
@@ -42,6 +49,9 @@ class BlokMarkupException(
 /**
  * Parsed AST node produced by [BlokMarkupCompiler.parse] prior to contract validation and
  * [SemanticNode] compilation.
+ *
+ * @property line 1-based line number where this AST node starts in the source template.
+ * @property column 1-based column number where this AST node starts in the source template.
  */
 sealed interface MarkupAstNode {
     val line: Int
@@ -49,6 +59,12 @@ sealed interface MarkupAstNode {
 
     /**
      * An element node (either a `<blok-*>` directive or an allowlisted pass-through HTML tag).
+     *
+     * @property tag Lowercase element tag name.
+     * @property attributes Lowercase attribute map parsed from the opening tag.
+     * @property children Ordered child [MarkupAstNode]s inside this element.
+     * @property line 1-based line number of the opening tag.
+     * @property column 1-based column number of the opening tag.
      */
     data class Element(
         val tag: String,
@@ -60,6 +76,10 @@ sealed interface MarkupAstNode {
 
     /**
      * A text node which may contain `{{handle.id}}` inline readout interpolations.
+     *
+     * @property content Entity-decoded text content.
+     * @property line 1-based line number where the text node starts.
+     * @property column 1-based column number where the text node starts.
      */
     data class Text(
         val content: String,
@@ -161,6 +181,10 @@ object BlokMarkupCompiler {
      *
      * Rejects malformed markup, forbidden tags (`<script>`, `<iframe>`, etc.), inline `on*`
      * event attributes, raw `style` attributes, and unsafe attribute names immediately.
+     *
+     * @param template Declarative Blok markup template string to parse and allowlist-check.
+     * @return Root list of parsed [MarkupAstNode]s in document order.
+     * @throws BlokMarkupException if [template] contains malformed syntax, disallowed tags, or unsafe attributes.
      */
     fun parse(template: String): List<MarkupAstNode> = TemplateParser(template).parse()
 
@@ -168,6 +192,13 @@ object BlokMarkupCompiler {
      * Parses [template], validates every directive and `{{handle.id}}` interpolation against
      * [contract], records every bound [HandleId] on [scope], and emits the resulting [SemanticNode]
      * tree under node ID [id] via [TopologyScope.addNode].
+     *
+     * @param scope Enclosing [TopologyScope] receiving the compiled root node and handle bindings.
+     * @param id Stable node identifier for the compiled root wrapper node.
+     * @param contract [BlokContract] whose declared handles validate all `bind` attributes and interpolations.
+     * @param template Declarative Blok markup template string to compile.
+     * @throws BlokMarkupException if parsing, allowlist checks, directive attributes, or contract handle
+     *   lookups/type checks fail.
      */
     fun compile(
         scope: TopologyScope,
@@ -1154,22 +1185,27 @@ object BlokMarkupCompiler {
         override val label: String,
         private val transform: (S) -> T,
     ) : Signal<T> {
+        @BlokInternal
         override val signalId: String
             get() = "markup:${source.signalId}"
 
         override fun currentUntracked(): T = transform(source.currentUntracked())
 
+        @BlokInternal
         override fun readTracked(scope: ReadScope): T = with(scope) { transform(source.value) }
     }
 
     private class InterpolatedMarkupSignal(
         private val segments: List<TextSegment>,
     ) : Signal<String> {
+        @BlokInternal
         override val signalId: String = "markup:interpolated"
+
         override val label: String = "interpolated"
 
         override fun currentUntracked(): String = renderSegments { formatReadout(it) }
 
+        @BlokInternal
         override fun readTracked(scope: ReadScope): String = with(scope) {
             renderSegments { formatReadoutTracked(it) }
         }
@@ -1266,6 +1302,11 @@ object BlokMarkupCompiler {
 /**
  * Compiles a declarative Blok HTML-like [template] against [contract] into `:blok-core`
  * [SemanticNode]s attached to this [TopologyScope] under node ID [id].
+ *
+ * @param id Stable node identifier for the compiled markup root wrapper.
+ * @param contract [BlokContract] validating every directive binding and interpolation in [template].
+ * @param template Declarative Blok markup template string.
+ * @throws BlokMarkupException if [template] fails lexical parsing, allowlist checks, or contract verification.
  */
 fun TopologyScope.blokMarkup(
     id: String,

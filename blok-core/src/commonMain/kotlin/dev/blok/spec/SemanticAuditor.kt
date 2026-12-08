@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.spec
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.SimulationVerdict
@@ -23,13 +26,30 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/**
+ * Severity classification for an [AuditViolation] emitted by [SemanticAuditor].
+ */
 @Serializable
 enum class AuditSeverity {
+    /** Blocking violation that causes [SemanticAuditReport.passed] to fail. */
     Error,
+
+    /** Non-fatal advisory diagnostic highlighting a potential accessibility or visual issue. */
     Warning,
+
+    /** Informational audit note for inspection and tooling. */
     Info,
 }
 
+/**
+ * Single accessibility, contract, or visual contrast violation detected by [SemanticAuditor].
+ *
+ * @property ruleId Stable dotted rule identifier (e.g. `"a11y.heading-sequence"`, `"contract.unbound"`,
+ *   `"visual.oklch-contrast"`, `"primitive.img-alt"`).
+ * @property nodeId Semantic node ID, handle ID, or theme token pair associated with the violation.
+ * @property message Human-readable explanation of the failure and how to resolve it.
+ * @property severity Severity level of this violation; defaults to [AuditSeverity.Error].
+ */
 @Serializable
 data class AuditViolation(
     val ruleId: String,
@@ -38,6 +58,27 @@ data class AuditViolation(
     val severity: AuditSeverity = AuditSeverity.Error,
 )
 
+/**
+ * Point-in-time evaluated snapshot of a [SemanticNode] at a specific [Chronicle] revision.
+ *
+ * Used by [SemanticAuditor], headless tests, and MCP inspection tools to examine resolved labels,
+ * ARIA roles, simulated guard verdicts, target sizes, and subtree structure without a browser DOM.
+ *
+ * @property id Stable node identifier.
+ * @property kind Node kind descriptor (e.g. `"Document"`, `"Primitive:button"`, `"KeyedList"`, `"SemanticIsland:<type>"`).
+ * @property role Explicit or inferred ARIA role.
+ * @property label Resolved visible text or document title, if any.
+ * @property accessibleName Computed accessible name resolved from ARIA attributes or descendant text.
+ * @property valueText Resolved value text, summary text, or current theme mode.
+ * @property headingRank Heading level (`1..6`) for `h1`–`h6` elements, or `null` for non-headings.
+ * @property disabled `true` if explicitly disabled or blocked by a simulated domain guard.
+ * @property guardReason Primary rejection reason when a simulated guard evaluates to [SimulationVerdict.Blocked].
+ * @property predictedImpact Summary of predicted impact when a simulated guard evaluates to [SimulationVerdict.Allowed].
+ * @property tone Resolved surface tone name, if applicable.
+ * @property minTargetPx Declared minimum interactive touch-target size in CSS pixels, if applicable.
+ * @property children Evaluated child nodes in render order.
+ * @property keyboardModel Declared [KeyboardModel] name for `SemanticIsland` nodes, or `null` otherwise.
+ */
 @Serializable
 data class EvaluatedSemanticNode(
     val id: String,
@@ -56,6 +97,15 @@ data class EvaluatedSemanticNode(
     val keyboardModel: String? = null,
 )
 
+/**
+ * Complete audit result produced by [SemanticAuditor.audit].
+ *
+ * @property passed `true` when [violations] is empty.
+ * @property totalNodes Total number of evaluated nodes traversed in the active document tree.
+ * @property interactiveNodes Number of interactive primitive and island nodes inspected.
+ * @property violations List of all detected [AuditViolation]s across a11y, contract, and contrast rules.
+ * @property contrastChecks Full list of theme token contrast pairs verified against WCAG/OKLCH thresholds.
+ */
 @Serializable
 data class SemanticAuditReport(
     val passed: Boolean,
@@ -65,6 +115,9 @@ data class SemanticAuditReport(
     val contrastChecks: List<ContrastAuditEntry>,
 )
 
+/**
+ * Short alias for [SemanticAuditReport].
+ */
 typealias AuditReport = SemanticAuditReport
 
 /**
@@ -74,6 +127,17 @@ typealias AuditReport = SemanticAuditReport
  */
 object SemanticAuditor {
 
+    /**
+     * Materializes a serializable [EvaluatedSemanticNode] tree from [root] by evaluating all
+     * reactive signals, conditionals, keyed lists, and simulated guards at the current [chronicle] revision.
+     *
+     * @param root The Semantic IR [DocumentRootNode] to evaluate.
+     * @param chronicle The [Chronicle] providing current signal values inside [Chronicle.readNow].
+     * @param targetDensity Touch-target density used to populate [EvaluatedSemanticNode.minTargetPx]
+     *   on interactive primitives.
+     * @return Root [EvaluatedSemanticNode] snapshot of the active tree.
+     */
+    @BlokInternal
     fun evaluateTree(
         root: DocumentRootNode,
         chronicle: Chronicle,
@@ -238,6 +302,27 @@ object SemanticAuditor {
         else -> "generic"
     }
 
+    /**
+     * Audits [root] at the current [chronicle] revision against Blok's structural, accessibility,
+     * visual contrast, and bijective contract rules.
+     *
+     * Verified rules include:
+     * - `a11y.heading-sequence` — no skipped heading ranks outside dialogs.
+     * - `a11y.island-contract` & `a11y.accessible-names` — non-blank roles, names, and keyboard models on islands.
+     * - `a11y.disambiguated-actions` — unique accessible button names within each interactive scope.
+     * - `a11y.single-main` — at most one `<main>` landmark per document.
+     * - `visual.target-size` — WCAG 2.5.8 minimum `24px` touch target (using [measuredTargets] when supplied).
+     * - `visual.oklch-contrast` & `primitive.contrast` — WCAG token contrast ratios and APCA `|Lc| >= 30.0`.
+     * - `primitive.a11y-label` & `primitive.img-alt` — non-blank interactive labels and valid `<img>` alt attributes.
+     * - `contract.unbound` & `contract.duplicate` — bijective binding of all [dev.blok.contract.BlokContract] handles.
+     *
+     * @param root The Semantic IR [DocumentRootNode] to verify.
+     * @param chronicle The [Chronicle] providing reactive signal state.
+     * @param theme The [ThemeSpec] supplying token contrast pairs and [TargetDensity].
+     * @param measuredTargets Optional map from node ID to measured `(widthPx, heightPx)` dimensions
+     *   collected from a live browser layout pass.
+     * @return A [SemanticAuditReport] summarizing pass/fail status, node counts, and all violations.
+     */
     fun audit(
         root: DocumentRootNode,
         chronicle: Chronicle,
@@ -516,6 +601,13 @@ object SemanticAuditor {
         )
     }
 
+    /**
+     * Audits every projection declared on [instance.definition] at [instance]'s current [Chronicle]
+     * state without switching [BlokInstance.activeProjectionId].
+     *
+     * @param instance Live [BlokInstance] whose projections should all be verified.
+     * @return Insertion-ordered map from each [ProjectionId] to its [AuditReport].
+     */
     fun auditAllProjections(instance: BlokInstance<*, *, *>): Map<ProjectionId, AuditReport> {
         val results = linkedMapOf<ProjectionId, AuditReport>()
         for (projectionId in instance.availableProjections) {

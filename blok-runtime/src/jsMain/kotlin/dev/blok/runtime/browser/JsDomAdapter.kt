@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.runtime.browser
 
+import dev.blok.BlokInternal
 import dev.blok.runtime.dom.CustomElementHandle
 import dev.blok.runtime.dom.DomElement
 import dev.blok.runtime.dom.WindowAgentApiCallbacks
@@ -12,13 +15,18 @@ import org.w3c.dom.Node
 import org.w3c.dom.ParentNode
 import kotlin.random.Random
 
+/**
+ * Returns the Kotlin/JS [BrowserDomAdapter] singleton backed by [JsDomAdapter].
+ */
 actual fun platformDomAdapter(): BrowserDomAdapter = JsDomAdapter
 
 /**
  * Kotlin/JS implementation of [BrowserDomAdapter] using dynamic interop for modern Web APIs
  * (`Element.moveBefore`, `document.startViewTransition`, `<dialog closedby>`, `[commandfor]`,
+ * Open Shadow Roots with `adoptedStyleSheets`, autonomous custom elements with `ElementInternals`,
  * and `window.__BLOK_AGENT__`).
  */
+@BlokInternal
 object JsDomAdapter : AbstractWebDomAdapter() {
 
     override fun atomicMoveOrInsert(parent: Element, child: Node, reference: Node?) {

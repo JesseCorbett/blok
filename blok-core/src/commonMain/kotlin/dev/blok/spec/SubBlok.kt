@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.spec
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.Computed
 import dev.blok.chronicle.SimulationVerdict
@@ -17,6 +20,17 @@ import dev.blok.topology.TopologyScope
 /**
  * Reusable, composable sub-blok descriptor that namespaces its [ChildStore] and lifts
  * child intents into [ParentIntent].
+ *
+ * @param ParentStore The parent blok's store type.
+ * @param ParentIntent The parent blok's intent hierarchy into which [ChildIntent]s are lifted.
+ * @param ChildStore The sub-blok's isolated, namespaced store type.
+ * @param ChildIntent The sub-blok's local intent hierarchy.
+ * @param ChildEffect The sub-blok's local side-effect hierarchy.
+ * @property namespace Cell and guard ID namespace prefix isolating this sub-blok instance.
+ * @property createChildStore Factory instantiating [ChildStore] on the parent [Chronicle] with [namespace].
+ * @property registerInvariants Optional callback registering child domain invariants on the parent [Chronicle].
+ * @property liftIntent Pure embedding mapping each [ChildIntent] into a [ParentIntent].
+ * @property build Topology builder rendering the sub-blok's UI inside a scoped [TopologyScope].
  */
 data class SubBlokSpec<ParentStore, ParentIntent : Any, ChildStore, ChildIntent : Any, ChildEffect : Any>(
     val namespace: String,
@@ -30,6 +44,15 @@ data class SubBlokSpec<ParentStore, ParentIntent : Any, ChildStore, ChildIntent 
  * Mounts a [SubBlokSpec] inside the enclosing [TopologyScope], instantiating its namespaced
  * [ChildStore], registering its invariants on [chronicle], and lifting all emitted child nodes
  * and simulated guards into [ParentIntent].
+ *
+ * @param ParentStore The parent blok's store type.
+ * @param ParentIntent The parent blok's intent hierarchy.
+ * @param ChildStore The sub-blok's store type.
+ * @param ChildIntent The sub-blok's local intent hierarchy.
+ * @param ChildEffect The sub-blok's local side-effect hierarchy.
+ * @param chronicle The shared parent [Chronicle] hosting the child store's cells and invariants.
+ * @param spec Descriptor specifying the sub-blok's namespace, store factory, invariants, intent lifter, and topology.
+ * @return The newly instantiated [ChildStore] bound to [chronicle].
  */
 fun <ParentStore, ParentIntent : Any, ChildStore, ChildIntent : Any, ChildEffect : Any>
     TopologyScope.mountSubBlok(
@@ -52,8 +75,18 @@ fun <ParentStore, ParentIntent : Any, ChildStore, ChildIntent : Any, ChildEffect
  * Fractal sub-blok composition primitive on [TopologyScope].
  *
  * Wraps the parent [IntentGuardFactory] so child simulated guards dry-run lifted parent intents
- * in [Chronicle.dryRun], and lifts every emitted interactive [SemanticNode] into [ParentIntent]
- * so `SurgicalDomMount`, `HtmlRenderer`, and `SemanticAuditor` operate seamlessly.
+ * in [Chronicle.dryRun], forwards contract handle bindings to the enclosing scope, and lifts
+ * every emitted interactive [SemanticNode] into [ParentIntent] so `SurgicalDomMount`,
+ * `HtmlRenderer`, and [SemanticAuditor] operate seamlessly.
+ *
+ * @param ParentIntent The parent blok's intent hierarchy.
+ * @param ChildStore The already-instantiated sub-blok store.
+ * @param ChildIntent The sub-blok's local intent hierarchy.
+ * @param chronicle The shared parent [Chronicle].
+ * @param namespace Namespace prefix applied to child scope and simulated-guard IDs.
+ * @param childStore Pre-instantiated sub-blok store passed to [build].
+ * @param liftIntent Pure embedding mapping each [ChildIntent] into a [ParentIntent].
+ * @param build Topology builder emitting the sub-blok's UI nodes.
  */
 @Suppress("UNCHECKED_CAST")
 fun <ParentIntent : Any, ChildStore, ChildIntent : Any>

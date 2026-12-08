@@ -4,6 +4,7 @@ $dokka.linkExtension:html
 module:blok-components
 dev.blok.components
 module:blok-core
+dev.blok
 dev.blok.chronicle
 dev.blok.contract
 dev.blok.effects

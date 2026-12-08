@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.primitives
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.constSignal
@@ -505,7 +508,9 @@ class PrimitivesTest {
         assertEquals("0", rangeField.staticAttrs["min"])
         assertEquals("100", rangeField.staticAttrs["max"])
         assertEquals("5", rangeField.staticAttrs["step"])
+        assertEquals(PrimTestIntent.SetThreshold(85), rangeField.onInput!!.invoke("85"))
         assertEquals(PrimTestIntent.SetThreshold(85), rangeField.onChange!!.invoke("85"))
+        assertEquals(PrimTestIntent.SetThreshold(100), rangeField.onInput!!.invoke("150"))
 
         val choiceFieldset = rootSurface.children[3] as PrimitiveElementNode
         assertEquals("fieldset", choiceFieldset.tag)

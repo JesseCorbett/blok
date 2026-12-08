@@ -1,12 +1,20 @@
 package dev.blok.style
 
+import dev.blok.BlokInternal
 import kotlin.math.abs
 
 /**
  * Open CSS length token algebra supporting predefined design-system constants as well as
  * computed and custom implementations while strictly omitting layout footguns (`vw`, `vh`).
+ *
+ * Applications select from [Space], [Px], [Rem], [Percent], [Ch], [Dvh], [Cqi], [Clamp], or
+ * [Calc] when configuring `:blok-primitives` layout dimensions and spacing.
  */
 interface LengthToken {
+    /**
+     * Serialized CSS `<length>` or `<length-percentage>` value emitted by the framework renderer.
+     */
+    @BlokInternal
     val cssValue: String
 }
 
@@ -14,76 +22,152 @@ interface LengthToken {
  * Design-system spacing scale backed by `--blok-space-*` CSS custom properties with `rem` fallbacks.
  */
 object Space {
+    /** Zero spacing (`0`). */
     val None: LengthToken = SpaceLength("0")
+
+    /** Extra-small spacing (`--blok-space-1`, fallback `0.25rem`). */
     val Xs: LengthToken = SpaceLength("var(--blok-space-1, 0.25rem)")
+
+    /** Small spacing (`--blok-space-2`, fallback `0.5rem`). */
     val Sm: LengthToken = SpaceLength("var(--blok-space-2, 0.5rem)")
+
+    /** Medium spacing (`--blok-space-3`, fallback `0.75rem`). */
     val Md: LengthToken = SpaceLength("var(--blok-space-3, 0.75rem)")
+
+    /** Large spacing (`--blok-space-4`, fallback `1rem`). */
     val Lg: LengthToken = SpaceLength("var(--blok-space-4, 1rem)")
+
+    /** Extra-large spacing (`--blok-space-5`, fallback `1.5rem`). */
     val Xl: LengthToken = SpaceLength("var(--blok-space-5, 1.5rem)")
+
+    /** Double-extra-large spacing (`--blok-space-6`, fallback `2rem`). */
     val Xxl: LengthToken = SpaceLength("var(--blok-space-6, 2rem)")
 
-    private data class SpaceLength(override val cssValue: String) : LengthToken
+    private data class SpaceLength(private val raw: String) : LengthToken {
+        @BlokInternal
+        override val cssValue: String
+            get() = raw
+    }
 }
 
+/**
+ * Non-negative CSS pixel length (`px`).
+ *
+ * @property value Non-negative length in CSS pixels.
+ * @throws IllegalArgumentException if [value] is negative.
+ */
 data class Px(val value: Int) : LengthToken {
     init {
         require(value >= 0) { "Px length must be >= 0, got $value" }
     }
 
+    /** Serialized CSS pixel length string (e.g., `"16px"`). */
+    @BlokInternal
     override val cssValue: String
         get() = "${value}px"
 }
 
+/**
+ * Non-negative root-em CSS length (`rem`), scaling with the document root font size.
+ *
+ * @property value Finite, non-negative length in `rem` units.
+ * @throws IllegalArgumentException if [value] is non-finite or negative.
+ */
 data class Rem(val value: Double) : LengthToken {
     init {
         require(value.isFinite() && value >= 0.0) { "Rem length must be finite and >= 0, got $value" }
     }
 
+    /** Serialized CSS `rem` length string (e.g., `"1.5rem"`). */
+    @BlokInternal
     override val cssValue: String
         get() = "${formatCssNumber(value)}rem"
 }
 
+/**
+ * Finite CSS percentage length (`%`) relative to the containing block.
+ *
+ * @property value Finite percentage value.
+ * @throws IllegalArgumentException if [value] is non-finite.
+ */
 data class Percent(val value: Double) : LengthToken {
     init {
         require(value.isFinite()) { "Percent length must be finite, got $value" }
     }
 
+    /** Serialized CSS percentage string (e.g., `"100%"`). */
+    @BlokInternal
     override val cssValue: String
         get() = "${formatCssNumber(value)}%"
 }
 
+/**
+ * Non-negative character-advance CSS length (`ch`), ideal for readable prose line lengths.
+ *
+ * @property value Finite, non-negative width in `ch` units.
+ * @throws IllegalArgumentException if [value] is non-finite or negative.
+ */
 data class Ch(val value: Double) : LengthToken {
     init {
         require(value.isFinite() && value >= 0.0) { "Ch length must be finite and >= 0, got $value" }
     }
 
+    /** Serialized CSS `ch` length string (e.g., `"65ch"`). */
+    @BlokInternal
     override val cssValue: String
         get() = "${formatCssNumber(value)}ch"
 }
 
+/**
+ * Non-negative dynamic viewport height length (`dvh`), safe against mobile browser chrome resizing
+ * where raw `vh` units cause overflow.
+ *
+ * @property value Finite, non-negative dynamic viewport height percentage (`0.0` to `100.0` typical).
+ * @throws IllegalArgumentException if [value] is non-finite or negative.
+ */
 data class Dvh(val value: Double) : LengthToken {
     init {
         require(value.isFinite() && value >= 0.0) { "Dvh length must be finite and >= 0, got $value" }
     }
 
+    /** Serialized CSS `dvh` length string (e.g., `"100dvh"`). */
+    @BlokInternal
     override val cssValue: String
         get() = "${formatCssNumber(value)}dvh"
 }
 
+/**
+ * Non-negative container query inline-size length (`cqi`), sized relative to the nearest
+ * inline-size query container.
+ *
+ * @property value Finite, non-negative container query inline-size percentage.
+ * @throws IllegalArgumentException if [value] is non-finite or negative.
+ */
 data class Cqi(val value: Double) : LengthToken {
     init {
         require(value.isFinite() && value >= 0.0) { "Cqi length must be finite and >= 0, got $value" }
     }
 
+    /** Serialized CSS `cqi` length string (e.g., `"50cqi"`). */
+    @BlokInternal
     override val cssValue: String
         get() = "${formatCssNumber(value)}cqi"
 }
 
+/**
+ * CSS `clamp(min, preferred, max)` fluid length token bounded between [min] and [max].
+ *
+ * @property min Lower bound length.
+ * @property preferred Ideal fluid length evaluated between [min] and [max].
+ * @property max Upper bound length.
+ */
 data class Clamp(
     val min: LengthToken,
     val preferred: LengthToken,
     val max: LengthToken,
 ) : LengthToken {
+    /** Serialized CSS `clamp(...)` expression. */
+    @BlokInternal
     override val cssValue: String
         get() = "clamp(${min.cssValue}, ${preferred.cssValue}, ${max.cssValue})"
 }
@@ -91,6 +175,9 @@ data class Clamp(
 /**
  * Validated CSS `calc(...)` expression that rejects raw `vw` and `vh` viewport units
  * (while permitting dynamic viewport units such as `dvh` or container query units such as `cqi`).
+ *
+ * @property expression Inner CSS math expression passed inside `calc(...)`.
+ * @throws IllegalArgumentException if [expression] is blank or contains raw `vw`/`vh` units.
  */
 data class Calc(val expression: String) : LengthToken {
     init {
@@ -100,6 +187,8 @@ data class Calc(val expression: String) : LengthToken {
         }
     }
 
+    /** Serialized CSS `calc(...)` expression. */
+    @BlokInternal
     override val cssValue: String
         get() = "calc($expression)"
 
@@ -112,150 +201,367 @@ data class Calc(val expression: String) : LengthToken {
 }
 
 /**
- * Open CSS Grid track-sizing token algebra.
+ * Open CSS Grid track-sizing token algebra used for `grid-template-columns` and
+ * `grid-template-rows` definitions in `:blok-primitives`.
  */
 interface TrackSize {
+    /**
+     * Serialized CSS Grid track-sizing expression emitted by the framework renderer.
+     */
+    @BlokInternal
     val cssValue: String
 }
 
+/**
+ * Flexible CSS Grid fraction track (`fr`).
+ *
+ * @property value Finite, strictly positive flex factor.
+ * @throws IllegalArgumentException if [value] is non-finite or `<= 0.0`.
+ */
 data class Fr(val value: Double) : TrackSize {
     init {
         require(value.isFinite() && value > 0.0) { "Fr track weight must be finite and > 0, got $value" }
     }
 
+    /** Serialized CSS `fr` track string (e.g., `"1fr"`). */
+    @BlokInternal
     override val cssValue: String
         get() = "${formatCssNumber(value)}fr"
 }
 
+/**
+ * Fixed-size CSS Grid track backed by a [LengthToken].
+ *
+ * @property length Explicit track length.
+ */
 data class Fixed(val length: LengthToken) : TrackSize {
+    /** Serialized CSS track length delegated to [LengthToken.cssValue]. */
+    @BlokInternal
     override val cssValue: String
         get() = length.cssValue
 }
 
+/**
+ * Bounded CSS Grid `minmax(min, max)` track.
+ *
+ * @property min Minimum track length.
+ * @property max Maximum track size.
+ */
 data class MinMax(val min: LengthToken, val max: TrackSize) : TrackSize {
+    /** Serialized CSS `minmax(...)` track expression. */
+    @BlokInternal
     override val cssValue: String
         get() = "minmax(${min.cssValue}, ${max.cssValue})"
 }
 
+/**
+ * Intrinsic `auto` CSS Grid track sizing.
+ */
 data object Auto : TrackSize {
+    /** Serialized CSS keyword `"auto"`. */
+    @BlokInternal
     override val cssValue: String = "auto"
 }
 
+/**
+ * Intrinsic `min-content` CSS Grid track sizing.
+ */
 data object MinContent : TrackSize {
+    /** Serialized CSS keyword `"min-content"`. */
+    @BlokInternal
     override val cssValue: String = "min-content"
 }
 
+/**
+ * Intrinsic `max-content` CSS Grid track sizing.
+ */
 data object MaxContent : TrackSize {
+    /** Serialized CSS keyword `"max-content"`. */
+    @BlokInternal
     override val cssValue: String = "max-content"
 }
 
+/**
+ * CSS Grid `fit-content(max)` track clamped to [max].
+ *
+ * @property max Maximum allowed track length.
+ */
 data class FitContent(val max: LengthToken) : TrackSize {
+    /** Serialized CSS `fit-content(...)` expression. */
+    @BlokInternal
     override val cssValue: String
         get() = "fit-content(${max.cssValue})"
 }
 
+/**
+ * Responsive CSS Grid `repeat(auto-fit, minmax(min(100%, minTrack), 1fr))` track list that
+ * collapses empty tracks and prevents horizontal overflow on narrow containers.
+ *
+ * @property minTrack Minimum desired column width before wrapping onto fewer columns.
+ */
 data class RepeatAutoFit(val minTrack: LengthToken) : TrackSize {
+    /** Serialized overflow-safe `repeat(auto-fit, ...)` track expression. */
+    @BlokInternal
     override val cssValue: String
         get() = "repeat(auto-fit, minmax(min(100%, ${minTrack.cssValue}), 1fr))"
 }
 
+/**
+ * Responsive CSS Grid `repeat(auto-fill, minmax(min(100%, minTrack), 1fr))` track list that
+ * preserves empty track slots and prevents horizontal overflow on narrow containers.
+ *
+ * @property minTrack Minimum desired column width before reducing column count.
+ */
 data class RepeatAutoFill(val minTrack: LengthToken) : TrackSize {
+    /** Serialized overflow-safe `repeat(auto-fill, ...)` track expression. */
+    @BlokInternal
     override val cssValue: String
         get() = "repeat(auto-fill, minmax(min(100%, ${minTrack.cssValue}), 1fr))"
 }
 
 /**
- * Open border-radius token interface.
+ * Open border-radius token interface supporting predefined [Radii] constants and custom tokens.
  */
 interface RadiusToken {
+    /**
+     * Serialized CSS `border-radius` value emitted by the framework renderer.
+     */
+    @BlokInternal
     val cssValue: String
 }
 
+/**
+ * Design-system border-radius scale backed by `--blok-radius-*` CSS custom properties.
+ */
 object Radii {
+    /** Square corners (`0`). */
     val None: RadiusToken = RadiusValue("0")
+
+    /** Small corner radius (`--blok-radius-sm`, fallback `0.375rem`). */
     val Sm: RadiusToken = RadiusValue("var(--blok-radius-sm, 0.375rem)")
+
+    /** Medium corner radius (`--blok-radius-md`, fallback `0.625rem`). */
     val Md: RadiusToken = RadiusValue("var(--blok-radius-md, 0.625rem)")
+
+    /** Large corner radius (`--blok-radius-lg`, fallback `0.875rem`). */
     val Lg: RadiusToken = RadiusValue("var(--blok-radius-lg, 0.875rem)")
+
+    /** Full capsule/pill corner radius (`9999px`). */
     val Pill: RadiusToken = RadiusValue("9999px")
 
-    private data class RadiusValue(override val cssValue: String) : RadiusToken
+    private data class RadiusValue(private val raw: String) : RadiusToken {
+        @BlokInternal
+        override val cssValue: String
+            get() = raw
+    }
 }
 
 /**
- * Constrained overflow policy omitting `hidden` to prevent accidental focus/scroll clipping.
+ * Constrained overflow policy omitting `hidden` to prevent accidental focus/scroll clipping
+ * and broken `position: sticky` ancestors.
+ *
+ * @property cssValue Serialized CSS `overflow` keyword emitted by the framework renderer.
  */
-enum class OverflowPolicy(val cssValue: String) {
+enum class OverflowPolicy(
+    @property:BlokInternal
+    val cssValue: String,
+) {
+    /** Content is not clipped and may render outside the box (`overflow: visible`). */
     Visible("visible"),
+
+    /** Content is clipped to the box without creating a scroll container (`overflow: clip`). */
     Clip("clip"),
+
+    /** Scrollbars appear automatically when content overflows (`overflow: auto`). */
     ScrollAuto("auto"),
 }
 
-enum class FlexAlign(val cssValue: String) {
+/**
+ * Cross-axis flex alignment values for row and column layout primitives.
+ *
+ * @property cssValue Serialized CSS `align-items` keyword emitted by the framework renderer.
+ */
+enum class FlexAlign(
+    @property:BlokInternal
+    val cssValue: String,
+) {
+    /** Align items to the start of the cross axis (`flex-start`). */
     Start("flex-start"),
+
+    /** Center items along the cross axis (`center`). */
     Center("center"),
+
+    /** Align items to the end of the cross axis (`flex-end`). */
     End("flex-end"),
+
+    /** Stretch items to fill the cross axis (`stretch`). */
     Stretch("stretch"),
+
+    /** Align items along their text baselines (`baseline`). */
     Baseline("baseline"),
 }
 
-enum class FlexJustify(val cssValue: String) {
+/**
+ * Main-axis flex justification values for row and column layout primitives.
+ *
+ * @property cssValue Serialized CSS `justify-content` keyword emitted by the framework renderer.
+ */
+enum class FlexJustify(
+    @property:BlokInternal
+    val cssValue: String,
+) {
+    /** Pack items toward the start of the main axis (`flex-start`). */
     Start("flex-start"),
+
+    /** Center items along the main axis (`center`). */
     Center("center"),
+
+    /** Pack items toward the end of the main axis (`flex-end`). */
     End("flex-end"),
+
+    /** Distribute items evenly with the first and last flush to the edges (`space-between`). */
     Between("space-between"),
+
+    /** Distribute items evenly with half-sized space on the outer edges (`space-around`). */
     Around("space-around"),
+
+    /** Distribute items with equal space between every pair and outer edges (`space-evenly`). */
     Evenly("space-evenly"),
 }
 
-enum class FlexDirection(val cssValue: String) {
+/**
+ * Main-axis direction for flex layout primitives.
+ *
+ * @property cssValue Serialized CSS `flex-direction` keyword emitted by the framework renderer.
+ */
+enum class FlexDirection(
+    @property:BlokInternal
+    val cssValue: String,
+) {
+    /** Horizontal inline flow (`row`). */
     Row("row"),
+
+    /** Vertical block flow (`column`). */
     Column("column"),
 }
 
-enum class MediaFit(val cssValue: String) {
+/**
+ * Replaced-media fitting mode mapped to CSS `object-fit` for image and video primitives.
+ *
+ * @property cssValue Serialized CSS `object-fit` keyword emitted by the framework renderer.
+ */
+enum class MediaFit(
+    @property:BlokInternal
+    val cssValue: String,
+) {
+    /** Scale media to fit completely inside the box while preserving aspect ratio (`contain`). */
     Contain("contain"),
+
+    /** Scale media to fill the box completely while preserving aspect ratio, cropping overflow (`cover`). */
     Cover("cover"),
+
+    /** Choose the smaller of `none` or `contain` (`scale-down`). */
     ScaleDown("scale-down"),
 }
 
+/**
+ * Mandatory accessibility alternative-text contract for media primitives, forcing callers to
+ * either supply a meaningful [Description] or explicitly declare the media [Decorative].
+ */
 sealed interface AltText {
+    /**
+     * Meaningful alternative text announced by assistive technologies.
+     *
+     * @property text Human-readable description of the media content.
+     */
     data class Description(val text: String) : AltText
+
+    /**
+     * Explicitly marks media as purely decorative (`alt=""` / `aria-hidden="true"`).
+     */
     data object Decorative : AltText
 }
 
 /**
  * Semantic stacking tiers replacing arbitrary raw numeric `z-index` literals.
+ *
+ * @property cssLayerName Logical layer identifier used in data attributes and synthesized styles.
+ * @property zRank Deterministic integer `z-index` rank assigned to the tier.
  */
-enum class SurfaceLayer(val cssLayerName: String, val zRank: Int) {
+enum class SurfaceLayer(
+    @property:BlokInternal
+    val cssLayerName: String,
+    @property:BlokInternal
+    val zRank: Int,
+) {
+    /** Default document flow layer (`z-index: 0`). */
     Base("base", 0),
+
+    /** Slightly lifted cards and interactive panels (`z-index: 1`). */
     Raised("raised", 1),
+
+    /** Sticky headers, toolbars, and pinned table headers (`z-index: 10`). */
     Sticky("sticky", 10),
+
+    /** Floating drawers, backdrops, and persistent overlays (`z-index: 20`). */
     Overlay("overlay", 20),
+
+    /** Transient popovers, menus, and tooltips (`z-index: 30`). */
     Popover("popover", 30),
+
+    /** Blocking modal dialogs and critical confirmations (`z-index: 40`). */
     Modal("modal", 40),
 }
 
 /**
- * Semantic surface tones derived from a [BlokTheme] palette.
+ * Semantic surface tones derived from a [BlokTheme] palette for contrast-tracked containers.
  */
 enum class SurfaceTone {
+    /** Root page canvas background. */
     Canvas,
+
+    /** Primary card/section surface tier. */
     Surface1,
+
+    /** Secondary nested surface tier (inputs, inset panels). */
     Surface2,
+
+    /** Highest floating surface tier (dialogs, popovers, drawers). */
     Elevated,
+
+    /** Neutral semantic status tone. */
     Neutral,
+
+    /** Primary brand/accent semantic tone. */
     Accent,
+
+    /** Positive/healthy semantic status tone. */
     Success,
+
+    /** Caution/attention semantic status tone. */
     Warning,
+
+    /** Error/destructive semantic status tone. */
     Danger,
+
+    /** Agent/Cortex telemetry semantic tone. */
     Cortex,
 }
 
+/**
+ * Public alias for [ThemeSpec] used across the token algebra and topology APIs.
+ */
 typealias BlokTheme = ThemeSpec
 
 /**
  * Resolved OKLCH surface color context carried down a [dev.blok.topology.TopologyScope]
  * for automatic foreground/background contrast verification.
+ *
+ * @property tone Semantic surface tone resolved from the active [BlokTheme].
+ * @property background Resolved OKLCH background color for this surface.
+ * @property foreground Resolved OKLCH primary text/ink color guaranteed legible on [background].
+ * @property accent Resolved OKLCH accent/border color paired with this surface.
+ * @property layer Semantic stacking tier assigned to this surface.
  */
 data class SurfaceContext(
     val tone: SurfaceTone,
@@ -265,6 +571,15 @@ data class SurfaceContext(
     val layer: SurfaceLayer = SurfaceLayer.Base,
 )
 
+/**
+ * Resolves a [SurfaceContext] for the requested [tone], stacking [layer], and color [mode]
+ * from this [BlokTheme].
+ *
+ * @param tone Semantic surface tone to resolve.
+ * @param layer Semantic stacking tier for the resulting context.
+ * @param mode Theme color mode ([ThemeMode.Dark] or [ThemeMode.Light]) to look up.
+ * @return Resolved [SurfaceContext] carrying OKLCH background, foreground, and accent colors.
+ */
 fun BlokTheme.contextFor(
     tone: SurfaceTone,
     layer: SurfaceLayer = SurfaceLayer.Base,
@@ -323,7 +638,14 @@ private fun toneSurfaceContext(
 )
 
 /**
- * Computes signed APCA `Lc` contrast for [textColor] against this surface's [SurfaceContext.background].
+ * Computes signed APCA `Lc` perceptual lightness contrast for [textColor] against this surface's
+ * [SurfaceContext.background].
+ *
+ * Positive values indicate dark text on a light background; negative values indicate light text
+ * on a dark background.
+ *
+ * @param textColor Foreground OKLCH color to evaluate; defaults to [SurfaceContext.foreground].
+ * @return Signed APCA `Lc` contrast value.
  */
 fun SurfaceContext.contrastLc(textColor: Oklch = foreground): Double =
     textColor.apcaContrast(background)

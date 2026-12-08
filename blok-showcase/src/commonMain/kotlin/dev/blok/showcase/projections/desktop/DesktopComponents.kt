@@ -1,5 +1,6 @@
 package dev.blok.showcase.projections.desktop
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.constSignal
@@ -29,6 +30,7 @@ import dev.blok.topology.TopologyScope
  * Emits a `SimulatedGuard`-wired `<button>` whose `aria-disabled` state and causal failure
  * explanation are automatically derived from [dev.blok.showcase.state.registerAegisInvariants].
  */
+@OptIn(BlokInternal::class)
 internal fun TopologyScope.guardedButton(
     id: String,
     label: Signal<String>,

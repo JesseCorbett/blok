@@ -5,8 +5,22 @@ import dev.blok.chronicle.TransactionOutcome
 import kotlinx.serialization.Serializable
 import kotlin.time.TimeSource
 
+/**
+ * 64-bit FNV-1a hash summarizing the current values of all cells in a [Chronicle], used by
+ * [ChaosExplorer] to track state-space coverage and guide exploration toward less-tried intents.
+ */
 typealias StateFingerprint = Long
 
+/**
+ * Minimal counterexample trace produced when [ChaosExplorer.explore] uncovers an invariant,
+ * atomicity, or [SemanticAuditor] failure.
+ *
+ * @property timelineIndex Zero-based index of the forked timeline where the failure occurred.
+ * @property reason Diagnostic message describing the invariant, atomicity, or audit violation.
+ * @property originalStepCount Number of steps in the unshrunk failing trace.
+ * @property shrunkIntentSequence Minimized sequence of formatted `"IntentName(payloadJson)"` steps
+ *   that still reproduces the failure from a fresh [BlokInstance].
+ */
 @Serializable
 data class ChaosFailureTrace(
     val timelineIndex: Int,
@@ -15,6 +29,23 @@ data class ChaosFailureTrace(
     val shrunkIntentSequence: List<String>,
 )
 
+/**
+ * Summary report returned by [ChaosExplorer.explore] detailing state-space coverage,
+ * throughput, and any minimized [ChaosFailureTrace].
+ *
+ * @property passed `true` if all explored timelines satisfied every invariant, atomicity, and
+ *   semantic audit check; `false` if a counterexample was found.
+ * @property seed Deterministic PRNG seed used for the exploration run.
+ * @property timelinesExplored Number of forked MVCC timelines executed (stopping early on failure).
+ * @property totalStepsExecuted Total number of intent dispatches executed across all timelines.
+ * @property acceptedIntents Count of dispatched intents that committed cleanly.
+ * @property guardRejectedIntents Count of dispatched intents rejected by domain invariants.
+ * @property elapsedMs Wall-clock elapsed time in milliseconds (clamped to at least `1L`).
+ * @property intentsPerSecond Estimated dispatch throughput in intents per second.
+ * @property intentCoverage Map from canonical intent name to how many times it was dispatched.
+ * @property failure Minimized [ChaosFailureTrace] when [passed] is `false`, or `null` when [passed] is `true`.
+ * @property uniqueStatesVisited Number of distinct [StateFingerprint]s observed during exploration.
+ */
 @Serializable
 data class ChaosReport(
     val passed: Boolean,
@@ -37,12 +68,33 @@ private data class StepVerificationResult(
 
 /**
  * Autonomous multi-timeline state-space fuzzer & invariant model checker.
+ *
  * Forks N independent MVCC timelines, generates valid Intent sequences from registered
  * [IntentDescriptor]s, proves that rejected intents mutate zero state, and verifies all
  * domain invariants + [SemanticAuditor] accessibility/contrast proofs at every reachable state.
+ * When a failure is found, automatically shrinks the failing trace to a minimal reproducing
+ * sequence.
  */
 object ChaosExplorer {
 
+    /**
+     * Explores the reachable state space of [definition] using deterministic coverage-guided
+     * fuzzing across [timelines] independent forked MVCC timelines.
+     *
+     * At every step, verifies post-commit domain invariants, zero-leakage atomicity on rejected
+     * transactions, and periodic [SemanticAuditor.audit] checks. Stops immediately on the first
+     * failure and shrinks the counterexample into [ChaosReport.failure].
+     *
+     * @param Store The store type of [definition].
+     * @param I The typed intent hierarchy of [definition].
+     * @param E The typed effect hierarchy of [definition].
+     * @param definition The [BlokDefinition] to fuzz and model-check.
+     * @param timelines Number of independent forked MVCC timelines to execute.
+     * @param stepsPerTimeline Maximum number of intents dispatched per timeline.
+     * @param seed Deterministic xorshift64 seed for reproducible exploration.
+     * @param auditEveryNSteps Run [SemanticAuditor.audit] every N steps (and always on the final step of each timeline).
+     * @return A [ChaosReport] summarizing coverage, metrics, and any minimized failure trace.
+     */
     fun <Store, I : Any, E : Any> explore(
         definition: BlokDefinition<Store, I, E>,
         timelines: Int = 80,

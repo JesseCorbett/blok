@@ -146,6 +146,7 @@ fun TopologyScope.statusBadge(
  * @param badgeText Optional reactive badge label rendered in the card header.
  * @param badgeTone Semantic [BadgeTone] applied when [badgeText] is provided.
  * @param modifier Token-governed [StyleModifier] overrides applied to the card surface.
+ * @throws IllegalArgumentException if [label] is blank.
  */
 fun TopologyScope.metricCard(
     id: String,
@@ -223,6 +224,7 @@ fun TopologyScope.metricCard(
  * @param suffix Unit suffix appended to the numeric readout (defaults to `"%"`).
  * @param tone Semantic [BadgeTone] controlling the fill bar token.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer column.
+ * @throws IllegalArgumentException if [label] is blank or [max] is less than or equal to `0`.
  */
 fun TopologyScope.progressBar(
     id: String,
@@ -316,6 +318,7 @@ fun TopologyScope.progressBar(
  * @param id Stable node identifier.
  * @param items Non-empty list of [StatItem] descriptors rendered as cards in the strip.
  * @param modifier Token-governed [StyleModifier] overrides applied to the grid container.
+ * @throws IllegalArgumentException if [items] is empty or any [StatItem.label] is blank.
  */
 fun TopologyScope.statStrip(
     id: String,
@@ -360,6 +363,7 @@ fun TopologyScope.statStrip(
  * @param keyOf Pure function producing a unique stable key for each row item.
  * @param emptyText Message displayed when [items] is empty.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer table surface.
+ * @throws IllegalArgumentException if [caption] is blank or [columns] is empty.
  */
 fun <T> TopologyScope.dataTable(
     id: String,

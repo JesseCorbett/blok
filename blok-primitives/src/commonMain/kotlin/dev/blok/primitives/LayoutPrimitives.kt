@@ -1,5 +1,8 @@
+@file:OptIn(BlokInternal::class)
+
 package dev.blok.primitives
 
+import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexJustify
@@ -112,7 +115,7 @@ fun TopologyScope.surface(
  * @param padding Optional logical padding around the row.
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
- * @param content Child topology builder inheriting the ambient [TopologyScope.surfaceContext].
+ * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
  */
 fun TopologyScope.row(
     id: String,
@@ -162,7 +165,7 @@ fun TopologyScope.row(
  * @param padding Optional logical padding around the column.
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
- * @param content Child topology builder inheriting the ambient [TopologyScope.surfaceContext].
+ * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
  */
 fun TopologyScope.column(
     id: String,
@@ -210,7 +213,8 @@ fun TopologyScope.column(
  * @param padding Optional logical padding around the grid.
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
- * @param content Child topology builder inheriting the ambient [TopologyScope.surfaceContext].
+ * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @throws IllegalArgumentException if [columns] is empty.
  */
 fun TopologyScope.grid(
     id: String,
@@ -256,6 +260,16 @@ fun TopologyScope.grid(
 /**
  * Convenience [grid] overload accepting a single [TrackSize] such as
  * [dev.blok.style.RepeatAutoFit] or [dev.blok.style.RepeatAutoFill].
+ *
+ * @param id Stable node identifier.
+ * @param columns Single [TrackSize] expression for `grid-template-columns`.
+ * @param gap Default gap (or column gap when [rowGap] is specified).
+ * @param rowGap Optional distinct row gap token.
+ * @param align Block-axis cell alignment (`align-items`).
+ * @param padding Optional logical padding around the grid.
+ * @param tag HTML element tag (defaults to `div`).
+ * @param modifier Token-governed [StyleModifier] overrides.
+ * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
  */
 fun TopologyScope.grid(
     id: String,
@@ -288,7 +302,8 @@ fun TopologyScope.grid(
  * @param gap Optional gap override for the subgrid tracks.
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
- * @param content Child topology builder inheriting the ambient [TopologyScope.surfaceContext].
+ * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @throws IllegalArgumentException if [spanColumns] is provided and less than `1`.
  */
 fun TopologyScope.subgrid(
     id: String,
@@ -335,7 +350,7 @@ fun TopologyScope.subgrid(
  * @param axis Scroll axis policy.
  * @param padding Optional logical padding inside the scroll viewport.
  * @param modifier Token-governed [StyleModifier] overrides.
- * @param content Child topology builder inheriting the ambient [TopologyScope.surfaceContext].
+ * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
  */
 fun TopologyScope.scrollBox(
     id: String,
@@ -380,13 +395,14 @@ fun TopologyScope.scrollBox(
  * logical `max-inline-size`, and inline centering via `margin-inline: auto`.
  *
  * @param id Stable node identifier.
- * @param containerName Optional CSS `container-name`.
+ * @param containerName Optional non-blank CSS `container-name`.
  * @param maxInlineSize Optional maximum inline width token.
  * @param center Whether to center horizontally using logical `margin-inline: auto`.
  * @param padding Optional logical padding inside the container.
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
- * @param content Child topology builder inheriting the ambient [TopologyScope.surfaceContext].
+ * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @throws IllegalArgumentException if [containerName] is non-null and blank.
  */
 fun TopologyScope.containerBox(
     id: String,
@@ -506,6 +522,16 @@ fun TopologyScope.spacer(
     )
 }
 
+/**
+ * Projects token-governed fields from a [StyleModifier] onto the `data-blok-*` attribute map
+ * and CSS logical inline-style map of a `:blok-primitives` node.
+ *
+ * No-ops when [modifier] is [StyleModifier.Empty].
+ *
+ * @param modifier Token-governed modifier to serialize.
+ * @param attrs Mutable static HTML attribute map receiving `data-blok-*` markers.
+ * @param styles Mutable inline CSS declaration map receiving logical properties and CSS variables.
+ */
 internal fun applyStyleModifier(
     modifier: StyleModifier,
     attrs: MutableMap<String, String>,
