@@ -7,6 +7,7 @@ import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.chronicle.WriteScope
 import dev.blok.chronicle.constSignal
+import dev.blok.style.StyleModifier
 import dev.blok.style.ThemeMode
 import dev.blok.style.Tone
 
@@ -135,11 +136,16 @@ open class FlowScope<H : HeadingLevel, I : Any>(
 
     internal fun buildChildren(): List<SemanticNode> = children.toList()
 
+    internal fun appendNode(node: SemanticNode) {
+        children.add(node)
+    }
+
     internal fun <NextH : HeadingLevel> addSection(
         id: String,
         nextLevel: NextH,
         heading: Signal<String>,
         subtitle: Signal<String>?,
+        modifier: StyleModifier = StyleModifier.Empty,
         block: FlowScope<NextH, I>.() -> Unit,
     ) {
         val inner = FlowScope(nextLevel, guardFactory, registeredPopovers)
@@ -151,29 +157,47 @@ open class FlowScope<H : HeadingLevel, I : Any>(
                 heading = heading,
                 subtitle = subtitle,
                 children = inner.buildChildren(),
+                modifier = modifier,
             ),
         )
     }
 
-    fun stack(id: String, block: FlowScope<H, I>.() -> Unit) =
-        container(id, LayoutKind.Stack, false, block)
+    fun stack(
+        id: String,
+        modifier: StyleModifier = StyleModifier.Empty,
+        block: FlowScope<H, I>.() -> Unit,
+    ) = container(id, LayoutKind.Stack, false, modifier, block)
 
-    fun row(id: String, pushToEnd: Boolean = false, block: FlowScope<H, I>.() -> Unit) =
-        container(id, LayoutKind.Row, pushToEnd, block)
+    fun row(
+        id: String,
+        pushToEnd: Boolean = false,
+        modifier: StyleModifier = StyleModifier.Empty,
+        block: FlowScope<H, I>.() -> Unit,
+    ) = container(id, LayoutKind.Row, pushToEnd, modifier, block)
 
-    fun splitGrid(id: String, block: FlowScope<H, I>.() -> Unit) =
-        container(id, LayoutKind.SplitGrid, false, block)
+    fun splitGrid(
+        id: String,
+        modifier: StyleModifier = StyleModifier.Empty,
+        block: FlowScope<H, I>.() -> Unit,
+    ) = container(id, LayoutKind.SplitGrid, false, modifier, block)
 
-    fun panel(id: String, block: FlowScope<H, I>.() -> Unit) =
-        container(id, LayoutKind.Panel, false, block)
+    fun panel(
+        id: String,
+        modifier: StyleModifier = StyleModifier.Empty,
+        block: FlowScope<H, I>.() -> Unit,
+    ) = container(id, LayoutKind.Panel, false, modifier, block)
 
-    fun searchRegion(id: String, block: FlowScope<H, I>.() -> Unit) =
-        container(id, LayoutKind.SearchLandmark, false, block)
+    fun searchRegion(
+        id: String,
+        modifier: StyleModifier = StyleModifier.Empty,
+        block: FlowScope<H, I>.() -> Unit,
+    ) = container(id, LayoutKind.SearchLandmark, false, modifier, block)
 
     private fun container(
         id: String,
         kind: LayoutKind,
         pushToEnd: Boolean,
+        modifier: StyleModifier,
         block: FlowScope<H, I>.() -> Unit,
     ) {
         val inner = FlowScope(headingLevel, guardFactory, registeredPopovers)
@@ -184,6 +208,7 @@ open class FlowScope<H : HeadingLevel, I : Any>(
                 kind = kind,
                 pushToEnd = pushToEnd,
                 children = inner.buildChildren(),
+                modifier = modifier,
             ),
         )
     }
@@ -195,6 +220,7 @@ open class FlowScope<H : HeadingLevel, I : Any>(
         headerBadges: FlowScope<H, I>.() -> Unit = {},
         body: FlowScope<H, I>.() -> Unit,
         actions: FlowScope<H, I>.() -> Unit,
+        modifier: StyleModifier = StyleModifier.Empty,
     ) {
         val badgesScope = FlowScope(headingLevel, guardFactory, registeredPopovers).apply(headerBadges)
         val bodyScope = FlowScope(headingLevel, guardFactory, registeredPopovers).apply(body)
@@ -208,6 +234,7 @@ open class FlowScope<H : HeadingLevel, I : Any>(
                 headerBadges = badgesScope.buildChildren(),
                 body = bodyScope.buildChildren(),
                 actions = actionsScope.buildChildren(),
+                modifier = modifier,
             ),
         )
     }
@@ -476,6 +503,27 @@ open class FlowScope<H : HeadingLevel, I : Any>(
         val inner = FlowScope(headingLevel, guardFactory, registeredPopovers).apply(block)
         children.add(ConditionalNode(NodeId(id), condition, inner.buildChildren(), keepAlive = keepAlive))
     }
+
+    fun <Props> semanticIsland(
+        id: String,
+        manifest: SemanticIslandManifest,
+        props: Signal<Props>,
+        summaryText: Signal<String>,
+        modifier: StyleModifier = StyleModifier.Empty,
+        slots: FlowScope<H, I>.() -> Unit = {},
+    ) {
+        val slotScope = FlowScope(headingLevel, guardFactory, registeredPopovers).apply(slots)
+        children.add(
+            SemanticIslandNode(
+                id = NodeId(id),
+                manifest = manifest,
+                props = props,
+                summaryText = summaryText,
+                children = slotScope.buildChildren(),
+                modifier = modifier,
+            ),
+        )
+    }
 }
 
 // Compile-time phantom heading progression: H2 -> H3 -> H4 -> H5 -> H6 (skipping a level is impossible!)
@@ -485,45 +533,51 @@ fun <I : Any> FlowScope<H2, I>.section(
     id: String,
     heading: Signal<String>,
     subtitle: Signal<String>? = null,
+    modifier: StyleModifier = StyleModifier.Empty,
     block: FlowScope<H3, I>.() -> Unit,
-) = addSection(id, H3, heading, subtitle, block)
+) = addSection(id, H3, heading, subtitle, modifier, block)
 
 @kotlin.jvm.JvmName("sectionH2Literal")
 fun <I : Any> FlowScope<H2, I>.section(
     id: String,
     heading: String,
     subtitle: String? = null,
+    modifier: StyleModifier = StyleModifier.Empty,
     block: FlowScope<H3, I>.() -> Unit,
-) = addSection(id, H3, constSignal(heading), subtitle?.let(::constSignal), block)
+) = addSection(id, H3, constSignal(heading), subtitle?.let(::constSignal), modifier, block)
 
 @kotlin.jvm.JvmName("sectionH3Signal")
 fun <I : Any> FlowScope<H3, I>.section(
     id: String,
     heading: Signal<String>,
     subtitle: Signal<String>? = null,
+    modifier: StyleModifier = StyleModifier.Empty,
     block: FlowScope<H4, I>.() -> Unit,
-) = addSection(id, H4, heading, subtitle, block)
+) = addSection(id, H4, heading, subtitle, modifier, block)
 
 @kotlin.jvm.JvmName("sectionH3Literal")
 fun <I : Any> FlowScope<H3, I>.section(
     id: String,
     heading: String,
     subtitle: String? = null,
+    modifier: StyleModifier = StyleModifier.Empty,
     block: FlowScope<H4, I>.() -> Unit,
-) = addSection(id, H4, constSignal(heading), subtitle?.let(::constSignal), block)
+) = addSection(id, H4, constSignal(heading), subtitle?.let(::constSignal), modifier, block)
 
 @kotlin.jvm.JvmName("sectionH4Signal")
 fun <I : Any> FlowScope<H4, I>.section(
     id: String,
     heading: Signal<String>,
     subtitle: Signal<String>? = null,
+    modifier: StyleModifier = StyleModifier.Empty,
     block: FlowScope<H5, I>.() -> Unit,
-) = addSection(id, H5, heading, subtitle, block)
+) = addSection(id, H5, heading, subtitle, modifier, block)
 
 @kotlin.jvm.JvmName("sectionH5Signal")
 fun <I : Any> FlowScope<H5, I>.section(
     id: String,
     heading: Signal<String>,
     subtitle: Signal<String>? = null,
+    modifier: StyleModifier = StyleModifier.Empty,
     block: FlowScope<H6, I>.() -> Unit,
-) = addSection(id, H6, heading, subtitle, block)
+) = addSection(id, H6, heading, subtitle, modifier, block)

@@ -7,6 +7,7 @@ import dev.blok.chronicle.SimulationVerdict
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.dom.DomAdapter
 import dev.blok.style.CssSynthesizer
+import dev.blok.style.StyleModifier
 import dev.blok.style.ThemeMode
 import dev.blok.topology.ActionTriggerNode
 import dev.blok.topology.BadgeNode
@@ -14,6 +15,7 @@ import dev.blok.topology.CodeSnippetNode
 import dev.blok.topology.ConditionalNode
 import dev.blok.topology.DialogInvokerNode
 import dev.blok.topology.DocumentRootNode
+import dev.blok.topology.IslandMountHandle
 import dev.blok.topology.KeyedListNode
 import dev.blok.topology.LayoutContainerNode
 import dev.blok.topology.LayoutKind
@@ -25,6 +27,7 @@ import dev.blok.topology.ProgressMeterNode
 import dev.blok.topology.RangeFieldNode
 import dev.blok.topology.SectionNode
 import dev.blok.topology.SegmentedChoiceNode
+import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SemanticNode
 import dev.blok.topology.SubgridCardNode
 import dev.blok.topology.TextFieldNode
@@ -158,6 +161,8 @@ abstract class AbstractWebDomAdapter : BrowserDomAdapter {
             val control: Element? = when {
                 el.matches("button, input, select, textarea") -> el
                 el.classList.contains("blok-field") -> el.querySelector("input, select, textarea")
+                el.hasAttribute("data-blok-island") &&
+                    el.getAttribute("data-blok-keyboard-model") != "none" -> el
                 else -> null
             }
             if (control != null) {
@@ -225,6 +230,43 @@ abstract class AbstractWebDomAdapter : BrowserDomAdapter {
 }
 
 /**
+ * Browser-DOM renderer contract for an open [SemanticIslandNode].
+ */
+fun interface WebIslandRenderer<Props> {
+    fun mount(
+        host: HTMLElement,
+        node: SemanticIslandNode<Props>,
+        chronicle: Chronicle,
+        dispatchIntent: (Any) -> Unit,
+    ): IslandMountHandle
+}
+
+/**
+ * Registry mapping `islandType` identifiers to browser [WebIslandRenderer] implementations.
+ */
+class IslandRegistry private constructor(
+    private val renderers: Map<String, WebIslandRenderer<Any?>>,
+) {
+    constructor() : this(emptyMap())
+
+    @Suppress("UNCHECKED_CAST")
+    fun <Props> withRenderer(
+        islandType: String,
+        renderer: WebIslandRenderer<Props>,
+    ): IslandRegistry = IslandRegistry(
+        renderers + (islandType to renderer as WebIslandRenderer<Any?>),
+    )
+
+    @Suppress("UNCHECKED_CAST")
+    fun <Props> rendererFor(islandType: String): WebIslandRenderer<Props>? =
+        renderers[islandType] as? WebIslandRenderer<Props>
+
+    companion object {
+        val Empty: IslandRegistry = IslandRegistry()
+    }
+}
+
+/**
  * Zero-VDOM surgical browser DOM applier.
  * Creates real semantic HTML elements ONCE and subscribes individual reactive
  * [Chronicle] bindings directly to textContent, attributes, CSS custom properties,
@@ -234,6 +276,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     private val session: BlokSession<Store, I, E>,
     private val host: Element,
     private val dom: BrowserDomAdapter = platformDomAdapter(),
+    private val islands: IslandRegistry = IslandRegistry.Empty,
 ) {
     private class HandleScope(
         val handles: MutableList<BindingHandle> = mutableListOf(),
@@ -483,6 +526,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
                 val sec = document.createElement("section") as HTMLElement
                 sec.className = "blok-section"
                 sec.setAttribute("data-blok-node", node.id.value)
+                applyStyleModifier(sec, node.modifier)
 
                 val header = document.createElement("div") as HTMLElement
                 header.className = "blok-section-header"
@@ -521,6 +565,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
                 }
                 el.className = if (node.pushToEnd) "$baseClass blok-row-end" else baseClass
                 el.setAttribute("data-blok-node", node.id.value)
+                applyStyleModifier(el, node.modifier)
                 for (child in node.children) {
                     el.appendChild(mountNode(child, scopeHandles))
                 }
@@ -531,6 +576,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
                 val article = document.createElement("article") as HTMLElement
                 article.className = "blok-subgrid-card"
                 article.setAttribute("data-blok-node", node.id.value)
+                applyStyleModifier(article, node.modifier)
                 scopeHandles += chronicle.subscribeBinding(nextBindingId("card.tone.${node.id.value}")) {
                     article.setAttribute("data-tone", node.tone.value.name.lowercase())
                 }
@@ -712,11 +758,100 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
             is RangeFieldNode<*> -> mountRangeField(node, scopeHandles)
             is SegmentedChoiceNode<*, *> -> mountSegmentedChoice(node, scopeHandles)
             is ConditionalNode -> mountConditional(node, scopeHandles)
+            is SemanticIslandNode<*> -> mountSemanticIsland(node, scopeHandles)
 
             else -> (document.createElement("div") as HTMLElement).apply {
                 setAttribute("data-blok-node", node.id.value)
             }
         }
+    }
+
+    private fun applyStyleModifier(el: HTMLElement, modifier: StyleModifier) {
+        if (modifier.isEmpty) return
+        modifier.padding?.let { pad ->
+            el.setAttribute("data-blok-pad", pad.name.lowercase())
+            el.style.setProperty("--blok-pad", pad.cssVar)
+        }
+        modifier.gap?.let { gap ->
+            el.setAttribute("data-blok-gap", gap.name.lowercase())
+            el.style.setProperty("--blok-gap", gap.cssVar)
+        }
+        modifier.elevation?.let { elev ->
+            el.setAttribute("data-blok-elev", elev.attrValue)
+        }
+        modifier.colSpan?.let { span ->
+            el.setAttribute("data-blok-col-span", span.toString())
+            el.style.setProperty("--blok-col-span", span.toString())
+        }
+        modifier.density?.let { density ->
+            el.setAttribute("data-blok-density", density.name.lowercase())
+        }
+        modifier.containerName?.let { name ->
+            el.setAttribute("data-blok-container", name)
+            el.style.setProperty("container-name", name)
+            el.style.setProperty("container-type", "inline-size")
+        }
+    }
+
+    private fun mountSemanticIsland(
+        node: SemanticIslandNode<*>,
+        scopeHandles: HandleScope,
+    ): HTMLElement {
+        @Suppress("UNCHECKED_CAST")
+        val typedNode = node as SemanticIslandNode<Any?>
+        val hostEl = document.createElement("div") as HTMLElement
+        hostEl.className = "blok-island"
+        hostEl.setAttribute("data-blok-node", typedNode.id.value)
+        hostEl.setAttribute("data-blok-island", typedNode.manifest.islandType)
+        hostEl.setAttribute("data-blok-keyboard-model", typedNode.manifest.keyboardModel.name.lowercase())
+        if (typedNode.manifest.role.isNotBlank()) {
+            hostEl.setAttribute("role", typedNode.manifest.role)
+        }
+        applyStyleModifier(hostEl, typedNode.modifier)
+
+        scopeHandles += chronicle.subscribeBinding(nextBindingId("island.meta.${typedNode.id.value}")) {
+            hostEl.setAttribute("aria-label", typedNode.manifest.accessibleName.value)
+            hostEl.setAttribute("data-tone", typedNode.manifest.tone.value.name.lowercase())
+        }
+
+        val renderer = islands.rendererFor<Any?>(typedNode.manifest.islandType)
+        if (renderer != null) {
+            val mountHandle = renderer.mount(hostEl, typedNode, chronicle) { rawIntent ->
+                @Suppress("UNCHECKED_CAST")
+                val intent = rawIntent as? I
+                if (intent != null) {
+                    session.dispatch(intent)
+                }
+            }
+            scopeHandles.onDispose {
+                mountHandle.dispose()
+            }
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("island.patch.${typedNode.id.value}")) {
+                mountHandle.patch(this)
+            }
+            if (typedNode.children.isNotEmpty()) {
+                val slotsEl = document.createElement("div") as HTMLElement
+                slotsEl.className = "blok-stack"
+                slotsEl.setAttribute("data-blok-island-slots", typedNode.id.value)
+                for (child in typedNode.children) {
+                    slotsEl.appendChild(mountNode(child, scopeHandles))
+                }
+                hostEl.appendChild(slotsEl)
+            }
+        } else {
+            val fallbackSummary = document.createElement("p") as HTMLElement
+            fallbackSummary.className = "blok-subtitle"
+            fallbackSummary.setAttribute("data-blok-island-fallback", typedNode.manifest.islandType)
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("island.summary.${typedNode.id.value}")) {
+                fallbackSummary.textContent = typedNode.summaryText.value
+            }
+            hostEl.appendChild(fallbackSummary)
+            for (child in typedNode.children) {
+                hostEl.appendChild(mountNode(child, scopeHandles))
+            }
+        }
+
+        return hostEl
     }
 
     private fun mountActionTrigger(

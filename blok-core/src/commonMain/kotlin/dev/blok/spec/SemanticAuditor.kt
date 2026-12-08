@@ -13,6 +13,7 @@ import dev.blok.topology.ConditionalNode
 import dev.blok.topology.DialogInvokerNode
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.KeyedListNode
+import dev.blok.topology.KeyboardModel
 import dev.blok.topology.LayoutContainerNode
 import dev.blok.topology.MetricCardNode
 import dev.blok.topology.ModalDialogNode
@@ -22,6 +23,7 @@ import dev.blok.topology.ProgressMeterNode
 import dev.blok.topology.RangeFieldNode
 import dev.blok.topology.SectionNode
 import dev.blok.topology.SegmentedChoiceNode
+import dev.blok.topology.SemanticIslandNode
 import dev.blok.topology.SemanticNode
 import dev.blok.topology.SubgridCardNode
 import dev.blok.topology.TextFieldNode
@@ -50,6 +52,7 @@ data class EvaluatedSemanticNode(
     val tone: String? = null,
     val minTargetPx: Int? = null,
     val children: List<EvaluatedSemanticNode> = emptyList(),
+    val keyboardModel: String? = null,
 )
 
 @Serializable
@@ -337,6 +340,19 @@ object SemanticAuditor {
             is ConditionalNode -> {
                 if (node.condition.value) node.content.flatMap { evalNode(it, targetDensity) } else emptyList()
             }
+            is SemanticIslandNode<*> -> listOf(
+                EvaluatedSemanticNode(
+                    id = node.id.value,
+                    kind = "SemanticIsland:${node.manifest.islandType}",
+                    role = node.manifest.role,
+                    accessibleName = node.manifest.accessibleName.value,
+                    valueText = node.summaryText.value,
+                    tone = node.manifest.tone.value.name,
+                    minTargetPx = node.manifest.minTargetPx,
+                    children = node.children.flatMap { evalNode(it, targetDensity) },
+                    keyboardModel = node.manifest.keyboardModel.name,
+                ),
+            )
         }
     }
 
@@ -383,16 +399,60 @@ object SemanticAuditor {
                 currentHeading = rank
             }
 
-            val isInteractive = node.role in setOf("button", "textbox", "searchbox", "slider")
-            if (isInteractive) {
-                interactiveNodes++
+            val isIsland = node.kind.startsWith("SemanticIsland:")
+            if (isIsland) {
+                if (node.role.isBlank()) {
+                    violations.add(
+                        AuditViolation(
+                            ruleId = "a11y.island-contract",
+                            nodeId = node.id,
+                            message = "SemanticIsland '${node.id}' must declare a non-blank ARIA role.",
+                        ),
+                    )
+                }
+                val interactiveIslandRoles = setOf(
+                    "button",
+                    "slider",
+                    "tablist",
+                    "listbox",
+                    "grid",
+                    "application",
+                    "textbox",
+                    "searchbox",
+                    "combobox",
+                    "checkbox",
+                    "radio",
+                    "switch",
+                    "tab",
+                    "menuitem",
+                    "tree",
+                    "treegrid",
+                )
+                if (node.role.trim().lowercase() in interactiveIslandRoles &&
+                    node.keyboardModel == KeyboardModel.None.name
+                ) {
+                    violations.add(
+                        AuditViolation(
+                            ruleId = "a11y.island-contract",
+                            nodeId = node.id,
+                            message = "Interactive SemanticIsland '${node.id}' (role='${node.role}') cannot use KeyboardModel.None.",
+                        ),
+                    )
+                }
+            }
+
+            val isStandardInteractive = node.role in setOf("button", "textbox", "searchbox", "slider")
+            val isInteractive = isStandardInteractive ||
+                (isIsland && node.keyboardModel != null && node.keyboardModel != KeyboardModel.None.name)
+            if (isInteractive || isIsland) {
+                if (isInteractive) interactiveNodes++
                 val acc = node.accessibleName?.trim().orEmpty()
                 if (acc.isBlank()) {
                     violations.add(
                         AuditViolation(
                             ruleId = "a11y.accessible-names",
                             nodeId = node.id,
-                            message = "Interactive node '${node.id}' (${node.role}) has a blank accessible name.",
+                            message = "${if (isIsland) "SemanticIsland" else "Interactive node"} '${node.id}' (${node.role}) has a blank accessible name.",
                         ),
                     )
                 }

@@ -4,6 +4,7 @@ import dev.blok.chronicle.Computed
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.style.StyleModifier
 import dev.blok.style.ThemeMode
 import dev.blok.style.Tone
 import kotlinx.serialization.Serializable
@@ -98,6 +99,7 @@ data class SectionNode(
     val heading: Signal<String>,
     val subtitle: Signal<String>? = null,
     val children: List<SemanticNode>,
+    val modifier: StyleModifier = StyleModifier.Empty,
 ) : SemanticNode
 
 data class LayoutContainerNode(
@@ -105,6 +107,7 @@ data class LayoutContainerNode(
     val kind: LayoutKind,
     val pushToEnd: Boolean = false,
     val children: List<SemanticNode>,
+    val modifier: StyleModifier = StyleModifier.Empty,
 ) : SemanticNode
 
 data class SubgridCardNode(
@@ -115,6 +118,7 @@ data class SubgridCardNode(
     val headerBadges: List<SemanticNode>,
     val body: List<SemanticNode>,
     val actions: List<SemanticNode>,
+    val modifier: StyleModifier = StyleModifier.Empty,
 ) : SemanticNode
 
 data class KeyedListNode<T>(
@@ -255,4 +259,17 @@ data class ConditionalNode(
     val condition: Signal<Boolean>,
     val content: List<SemanticNode>,
     val keepAlive: Boolean = false,
+) : SemanticNode
+
+/**
+ * Open escape hatch for custom visualizations, canvases, or domain widgets that
+ * adhere to an auditable [SemanticIslandManifest] accessibility contract.
+ */
+data class SemanticIslandNode<Props>(
+    override val id: NodeId,
+    val manifest: SemanticIslandManifest,
+    val props: Signal<Props>,
+    val summaryText: Signal<String>,
+    val children: List<SemanticNode> = emptyList(),
+    val modifier: StyleModifier = StyleModifier.Empty,
 ) : SemanticNode

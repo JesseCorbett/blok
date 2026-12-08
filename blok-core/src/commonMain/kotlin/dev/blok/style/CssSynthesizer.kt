@@ -139,6 +139,7 @@ $lightVars
     display: flex;
     flex-direction: column;
     gap: var(--blok-gap, var(--blok-space-4));
+    padding: var(--blok-pad, 0);
     min-inline-size: 0;
   }
   .blok-row {
@@ -147,6 +148,7 @@ $lightVars
     flex-wrap: balance;
     align-items: safe center;
     gap: var(--blok-gap, var(--blok-space-3));
+    padding: var(--blok-pad, 0);
     min-inline-size: 0;
   }
   .blok-row-end {
@@ -156,24 +158,26 @@ $lightVars
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--blok-min-col, 14rem)), 1fr));
     gap: var(--blok-gap, var(--blok-space-4));
+    padding: var(--blok-pad, 0);
     min-inline-size: 0;
   }
   .blok-card-subgrid-host {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
     grid-auto-rows: auto;
-    gap: var(--blok-space-4);
+    gap: var(--blok-gap, var(--blok-space-4));
+    padding: var(--blok-pad, 0);
     min-inline-size: 0;
   }
   .blok-subgrid-card {
     container: card / inline-size;
     display: grid;
     grid-template-rows: auto 1fr auto;
-    gap: var(--blok-space-3);
-    background: var(--blok-surface-1);
+    gap: var(--blok-gap, var(--blok-space-3));
+    background: var(--blok-elev-bg, var(--blok-surface-1));
     border: 1px solid var(--blok-border-subtle);
     border-radius: var(--blok-radius-lg);
-    padding: var(--blok-space-4);
+    padding: var(--blok-pad, var(--blok-space-4));
     min-inline-size: 0;
   }
   @supports (grid-template-rows: subgrid) {
@@ -200,7 +204,8 @@ $lightVars
   .blok-section {
     display: flex;
     flex-direction: column;
-    gap: var(--blok-space-4);
+    gap: var(--blok-gap, var(--blok-space-4));
+    padding: var(--blok-pad, 0);
     min-inline-size: 0;
   }
   .blok-section-header {
@@ -211,6 +216,53 @@ $lightVars
     gap: var(--blok-space-2);
     border-block-end: 1px solid var(--blok-border-subtle);
     padding-block-end: var(--blok-space-2);
+  }
+  .blok-island {
+    display: flex;
+    flex-direction: column;
+    gap: var(--blok-gap, var(--blok-space-3));
+    padding: var(--blok-pad, var(--blok-space-3));
+    background: var(--blok-elev-bg, var(--blok-surface-1));
+    border: 1px solid var(--blok-border-subtle);
+    border-radius: var(--blok-radius-md);
+    min-inline-size: 0;
+  }
+  [data-blok-pad] {
+    padding: var(--blok-pad);
+  }
+  [data-blok-gap] {
+    gap: var(--blok-gap);
+  }
+  [data-blok-col-span] {
+    grid-column: span var(--blok-col-span, 1);
+  }
+  [data-blok-container] {
+    container-type: inline-size;
+  }
+  [data-blok-elev="canvas"] {
+    --blok-elev-bg: var(--blok-canvas);
+    background: var(--blok-canvas);
+  }
+  [data-blok-elev="surface-1"] {
+    --blok-elev-bg: var(--blok-surface-1);
+    background: var(--blok-surface-1);
+  }
+  [data-blok-elev="surface-2"] {
+    --blok-elev-bg: var(--blok-surface-2);
+    background: var(--blok-surface-2);
+  }
+  [data-blok-elev="elevated"] {
+    --blok-elev-bg: var(--blok-elevated);
+    background: var(--blok-elevated);
+  }
+  [data-blok-density="compact"] {
+    --blok-target-min: ${TargetDensity.Compact.minTargetPx}px;
+  }
+  [data-blok-density="standard"] {
+    --blok-target-min: ${TargetDensity.Standard.minTargetPx}px;
+  }
+  [data-blok-density="comfortable"] {
+    --blok-target-min: ${TargetDensity.Comfortable.minTargetPx}px;
   }
 }
 
@@ -243,10 +295,10 @@ $lightVars
     font-size: 0.85rem;
   }
   .blok-panel {
-    background: var(--blok-surface-1);
+    background: var(--blok-elev-bg, var(--blok-surface-1));
     border: 1px solid var(--blok-border-subtle);
     border-radius: var(--blok-radius-lg);
-    padding: var(--blok-space-4);
+    padding: var(--blok-pad, var(--blok-space-4));
     min-inline-size: 0;
   }
   .blok-metric {
