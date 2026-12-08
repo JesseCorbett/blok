@@ -1030,6 +1030,56 @@ class StyleAndAuditTest {
         assertTrue(invalidReport.violations.any { it.ruleId == "primitive.img-alt" && it.nodeId == "pic.bad-alt.img" })
     }
 
+    @Test
+    fun semanticAuditorTreatsOnSubmitOnCheckedChangeAndOnFilesSelectedAsInteractive() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.synthesize()
+        val contract = object : dev.blok.contract.BlokContract() {}
+
+        val scope = TopologyScope(
+            id = "doc.interactive-callbacks",
+            theme = theme,
+            contract = contract,
+            title = constSignal("Interactive Callbacks"),
+            themeMode = constSignal(ThemeMode.Dark),
+        )
+        scope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("frm.unregistered"),
+                tag = "form",
+                accessibleLabel = "Unregistered form",
+                onSubmit = { "submit" },
+            ),
+        )
+        scope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("chk.unregistered"),
+                tag = "div",
+                accessibleLabel = "Unregistered toggle",
+                onCheckedChange = { "toggle:$it" },
+            ),
+        )
+        scope.addNode(
+            PrimitiveElementNode(
+                id = NodeId("drop.unregistered"),
+                tag = "div",
+                accessibleLabel = "Unregistered drop",
+                onFilesSelected = { "files:${it.size}" },
+            ),
+        )
+
+        val report = SemanticAuditor.audit(scope.buildDocument(), chronicle, theme)
+        assertFalse(report.passed, "Expected unregistered callback nodes to fail audit")
+        val unregisteredNodeIds = report.violations
+            .filter { it.ruleId == "contract.unregistered-interactive" }
+            .map { it.nodeId }
+            .toSet()
+        assertEquals(
+            setOf("frm.unregistered", "chk.unregistered", "drop.unregistered"),
+            unregisteredNodeIds,
+        )
+    }
+
     private fun buildTestDocument(
         chronicle: Chronicle,
         block: TopologyScope.() -> Unit,

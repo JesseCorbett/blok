@@ -376,7 +376,7 @@ class StructuralPrimitivesTest {
 
         val c = instance.contract as StructTestContract
         assertNotNull(boundRowsReceipt)
-        assertEquals(c.serviceRows.id, boundRowsReceipt!!.handleId)
+        assertEquals(c.serviceRows.id, boundRowsReceipt.handleId)
         assertEquals(listOf(NodeId("tbl.rows")), doc.boundHandles[c.serviceRows.id])
         assertEquals(listOf(NodeId("cond.banner")), doc.boundHandles[c.bannerVisible.id])
 
@@ -402,10 +402,11 @@ class StructuralPrimitivesTest {
         }
         assertEquals("none", chronicle.readNow { latencyTh.dynamicAttrs.getValue("aria-sort").value })
 
-        // Verify keyed row renders <tr> directly and updates reactively via KeyedSignal
-        val tbodyNode = tableNode.children[2] as PrimitiveElementNode
+        // Verify keyed row emits a single KeyedListNode(containerTag = "tbody") directly under <table>
+        // and updates reactively via KeyedSignal (no wrapper <tbody> or <div>)
         @Suppress("UNCHECKED_CAST")
-        val keyedRows = tbodyNode.children[0] as KeyedListNode<TableRowItem>
+        val keyedRows = tableNode.children[2] as KeyedListNode<TableRowItem>
+        assertEquals("tbody", keyedRows.containerTag)
         val rowSignal = chronicle.keyedSignal("row.svc-a", TableRowItem("svc-a", "Gateway", 12))
         val renderedTr = keyedRows.renderItem("svc-a", rowSignal) as PrimitiveElementNode
         assertEquals("tr", renderedTr.tag)
@@ -416,6 +417,22 @@ class StructuralPrimitivesTest {
         rowSignal.updateValue(TableRowItem("svc-a", "Edge Gateway", 9))
         assertEquals("Edge Gateway", chronicle.readNow { rowHeader.text!!.value })
         rowSignal.dispose()
+
+        // Verify TableScope.tbodyKeyed emits KeyedListNode(containerTag = "tbody", emptyColSpan = 2) directly
+        val directKeyedScope = TopologyScope(id = "doc.direct-keyed-table", theme = theme, contract = c)
+        directKeyedScope.table("tbl.direct", caption = "Direct Keyed Table") {
+            tbodyKeyed("tbl.direct.rows", c.serviceRows, emptyText = "Empty", emptyColSpan = 2) { key, itemSig, itemContract ->
+                tr("tbl.direct.row.$key") {
+                    td("tbl.direct.row.$key.name") { text("tbl.direct.row.$key.name.txt", itemSig.map { it.name }) }
+                    td("tbl.direct.row.$key.act") { button("tbl.direct.row.$key.btn", itemContract.inspect, "Inspect $key") }
+                }
+            }
+        }
+        val directTable = directKeyedScope.buildDocument().children.single() as PrimitiveElementNode
+        @Suppress("UNCHECKED_CAST")
+        val directTbody = directTable.children[1] as KeyedListNode<TableRowItem>
+        assertEquals("tbody", directTbody.containerTag)
+        assertEquals(2, directTbody.emptyColSpan)
 
         // Visually-hidden caption & static rows
         val staticScope = TopologyScope(id = "doc.static-table", theme = theme)

@@ -2060,20 +2060,20 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     ): HTMLElement {
         @Suppress("UNCHECKED_CAST")
         val typed = node as KeyedListNode<Any?>
-        val container = document.createElement("div") as HTMLElement
-        container.className = when (typed.layout) {
-            LayoutKind.AutoCardSubgrid -> "blok-card-subgrid-host"
-            LayoutKind.SplitGrid -> "blok-split-grid"
-            LayoutKind.Row -> "blok-row"
-            else -> "blok-stack"
+        val tagName = typed.containerTag.trim().lowercase().ifEmpty { "div" }
+        val isTableBody = tagName == "tbody"
+        val container = document.createElement(tagName) as HTMLElement
+        if (!isTableBody) {
+            container.className = when (typed.layout) {
+                LayoutKind.AutoCardSubgrid -> "blok-card-subgrid-host"
+                LayoutKind.SplitGrid -> "blok-split-grid"
+                LayoutKind.Row -> "blok-row"
+                else -> "blok-stack"
+            }
         }
         container.setAttribute("data-blok-node", typed.id.value)
 
-        val emptyEl = (document.createElement("p") as HTMLElement).apply {
-            className = "blok-subtitle"
-            textContent = typed.emptyMessage
-            hidden = true
-        }
+        val emptyEl = createKeyedEmptyElement(typed, isTableBody)
         container.appendChild(emptyEl)
 
         bindKeyedList(typed, container, emptyEl, ssrItemsByKey = emptyMap(), nodeIndex = emptyMap(), scopeHandles = scopeHandles)
@@ -2088,12 +2088,11 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     ) {
         @Suppress("UNCHECKED_CAST")
         val typed = node as KeyedListNode<Any?>
-        val emptyEl = findChildByClass(container, "blok-subtitle")
-            ?: (document.createElement("p") as HTMLElement).apply {
-                className = "blok-subtitle"
-                textContent = typed.emptyMessage
-                hidden = true
-                container.insertBefore(this, container.firstChild)
+        val isTableBody = typed.containerTag.trim().equals("tbody", ignoreCase = true)
+        val emptyClass = if (isTableBody) "blok-empty-row" else "blok-subtitle"
+        val emptyEl = findChildByClass(container, emptyClass)
+            ?: createKeyedEmptyElement(typed, isTableBody).also {
+                container.insertBefore(it, container.firstChild)
             }
 
         val ssrItemsByKey = linkedMapOf<String, Element>()
@@ -2104,6 +2103,32 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         }
 
         bindKeyedList(typed, container, emptyEl, ssrItemsByKey = ssrItemsByKey, nodeIndex = nodeIndex, scopeHandles = scopeHandles)
+    }
+
+    private fun createKeyedEmptyElement(
+        typed: KeyedListNode<Any?>,
+        isTableBody: Boolean,
+    ): HTMLElement {
+        return if (isTableBody) {
+            val colSpan = (typed.emptyColSpan ?: 999).coerceAtLeast(1)
+            val tr = (document.createElement("tr") as HTMLElement).apply {
+                className = "blok-empty-row"
+                hidden = true
+            }
+            val td = (document.createElement("td") as HTMLElement).apply {
+                className = "blok-subtitle"
+                setAttribute("colspan", colSpan.toString())
+                textContent = typed.emptyMessage
+            }
+            tr.appendChild(td)
+            tr
+        } else {
+            (document.createElement("p") as HTMLElement).apply {
+                className = "blok-subtitle"
+                textContent = typed.emptyMessage
+                hidden = true
+            }
+        }
     }
 
     private fun bindKeyedList(

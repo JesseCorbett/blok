@@ -245,30 +245,45 @@ object HtmlRenderer {
             is KeyedListNode<*> -> {
                 @Suppress("UNCHECKED_CAST")
                 val typed = node as KeyedListNode<Any?>
-                val containerClass = when (typed.layout) {
-                    LayoutKind.AutoCardSubgrid -> "blok-card-subgrid-host"
-                    LayoutKind.SplitGrid -> "blok-split-grid"
-                    LayoutKind.Row -> "blok-row"
-                    else -> "blok-stack"
-                }
+                val safeTag = sanitizeTagName(typed.containerTag, defaultTag = "div")
+                val isTableBody = safeTag.equals("tbody", ignoreCase = true)
                 val currentItems = typed.items.value
-                sb.append("<div class=\"").append(containerClass)
-                    .append("\" data-blok-node=\"").append(escapeAttr(typed.id.value)).append('"')
+                sb.append('<').append(safeTag)
+                if (!isTableBody) {
+                    val containerClass = when (typed.layout) {
+                        LayoutKind.AutoCardSubgrid -> "blok-card-subgrid-host"
+                        LayoutKind.SplitGrid -> "blok-split-grid"
+                        LayoutKind.Row -> "blok-row"
+                        else -> "blok-stack"
+                    }
+                    sb.append(" class=\"").append(containerClass).append('"')
+                }
+                sb.append(" data-blok-node=\"").append(escapeAttr(typed.id.value)).append('"')
                 appendKeyAttr(sb, keyAttr)
                 sb.append('>')
 
-                sb.append("<p class=\"blok-subtitle\"")
-                if (currentItems.isNotEmpty()) sb.append(" hidden")
-                sb.append('>')
-                sb.append(escapeHtml(typed.emptyMessage))
-                sb.append("</p>")
+                if (isTableBody) {
+                    val colSpan = (typed.emptyColSpan ?: 999).coerceAtLeast(1)
+                    sb.append("<tr class=\"blok-empty-row\"")
+                    if (currentItems.isNotEmpty()) sb.append(" hidden")
+                    sb.append("><td colspan=\"").append(colSpan)
+                        .append("\" class=\"blok-subtitle\">")
+                        .append(escapeHtml(typed.emptyMessage))
+                        .append("</td></tr>")
+                } else {
+                    sb.append("<p class=\"blok-subtitle\"")
+                    if (currentItems.isNotEmpty()) sb.append(" hidden")
+                    sb.append('>')
+                    sb.append(escapeHtml(typed.emptyMessage))
+                    sb.append("</p>")
+                }
 
                 for (item in currentItems) {
                     val key = typed.keyOf(item)
                     val semNode = typed.renderItem(key, constSignal(item))
                     appendNode(sb, semNode, keyAttr = key)
                 }
-                sb.append("</div>")
+                sb.append("</").append(safeTag).append('>')
             }
 
             is ConditionalNode -> {
@@ -462,7 +477,7 @@ object HtmlRenderer {
             if (renderFormGuardHint) {
                 sb.append("<div class=\"blok-guard-hint\" data-blok-guard-for=\"")
                     .append(escapeAttr(node.id.value)).append('"')
-                when (guardVerdict!!) {
+                when (guardVerdict) {
                     is SimulationVerdict.Blocked -> {
                         sb.append(" data-blocked=\"true\">")
                             .append(escapeHtml(guardVerdict.primaryReason))
@@ -478,7 +493,7 @@ object HtmlRenderer {
         if (renderButtonGuardHintWrap) {
             sb.append("<span class=\"blok-guard-hint\" data-blok-guard-for=\"")
                 .append(escapeAttr(node.id.value)).append('"')
-            when (guardVerdict!!) {
+            when (guardVerdict) {
                 is SimulationVerdict.Blocked -> {
                     sb.append(" data-blocked=\"true\">")
                         .append(escapeHtml(guardVerdict.primaryReason))

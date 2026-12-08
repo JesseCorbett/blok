@@ -124,6 +124,10 @@ data class DocumentRootNode @BlokInternal constructor(
  * @property boundHandleId Optional [HandleId] of the [dev.blok.contract.ListHandle] bound by this list.
  * @property itemContractAudit Optional audit factory producing the scoped [KeyedItemAuditResult]
  *   so [dev.blok.spec.SemanticAuditor] can verify per-item `ItemC` bijection.
+ * @property containerTag HTML tag emitted for the keyed list host element (defaults to `"div"`;
+ *   table row collections use `"tbody"` so keyed `<tr>` items render directly inside `<tbody>`).
+ * @property emptyColSpan Optional `colspan` used for the empty-state fallback `<td colspan="...">`
+ *   when [containerTag] is `"tbody"` (defaults to `999` when omitted).
  */
 @BlokInternal
 data class KeyedListNode<T>(
@@ -135,6 +139,8 @@ data class KeyedListNode<T>(
     val renderItem: (key: String, itemSignal: Signal<T>) -> SemanticNode,
     val boundHandleId: HandleId? = null,
     val itemContractAudit: ((key: String, itemSignal: Signal<T>) -> KeyedItemAuditResult)? = null,
+    val containerTag: String = "div",
+    val emptyColSpan: Int? = null,
 ) : SemanticNode
 
 /**

@@ -181,7 +181,7 @@ object SemanticAuditor {
                     EvaluatedSemanticNode(
                         id = node.id.value,
                         kind = "KeyedList",
-                        role = "list",
+                        role = if (typed.containerTag.equals("tbody", ignoreCase = true)) "rowgroup" else "list",
                         valueText = "${list.size} items",
                         children = rendered,
                     ),
@@ -303,7 +303,15 @@ object SemanticAuditor {
     }
 
     private fun isPrimitiveInteractive(node: PrimitiveElementNode): Boolean {
-        if (node.interactive || node.onClick != null || node.onInput != null || node.onChange != null) {
+        if (
+            node.interactive ||
+            node.onClick != null ||
+            node.onInput != null ||
+            node.onChange != null ||
+            node.onSubmit != null ||
+            node.onCheckedChange != null ||
+            node.onFilesSelected != null
+        ) {
             return true
         }
         return when (node.tag.lowercase()) {

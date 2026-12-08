@@ -1560,6 +1560,7 @@ fun <I : Any> TopologyScope.fileDropZone(
         dynamicAttrs = dropzoneDynamicAttrs,
         onFilesSelected = dispatchFiles,
         surfaceContext = surfaceContext,
+        boundHandleId = handle.id,
         children = dropzoneChildren,
         contrastTier = ApcaContrastTier.UiControlOrHeading,
     )

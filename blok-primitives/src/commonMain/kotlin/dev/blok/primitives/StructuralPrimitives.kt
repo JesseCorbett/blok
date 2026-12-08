@@ -951,6 +951,7 @@ class TableBodyScope internal constructor(
      * @param id Stable node identifier for the keyed row collection.
      * @param handle Contract [ListHandle] providing reactive `items`, `keyOf`, and `itemContract`.
      * @param emptyText Accessible fallback message displayed when [handle] has no rows.
+     * @param emptyColSpan Optional explicit `colspan` for the empty-state fallback `<td>` (defaults to `999`).
      * @param renderRow [TableSectionScope] builder rendering the row(s) via [tr] for each item.
      * @return [Bound] receipt confirming [handle] was bound to the topology.
      */
@@ -958,8 +959,10 @@ class TableBodyScope internal constructor(
         id: String,
         handle: ListHandle<T, ItemC>,
         emptyText: String = "No rows.",
+        emptyColSpan: Int? = null,
         renderRow: TableSectionScope.(key: String, item: Signal<T>, itemContract: ItemC) -> Unit,
     ): Bound<ListHandle<T, ItemC>> {
+        emptyColSpan?.let { require(it >= 1) { "keyed table '$id' emptyColSpan must be >= 1, got $it" } }
         val nodeId = NodeId(id)
         val capturedSurface = parentScope.surfaceContext
         val capturedGuardFactory = parentScope.activeGuardFactory()
@@ -1009,6 +1012,8 @@ class TableBodyScope internal constructor(
                 renderItem = { key, itemSignal -> buildRowScoped(key, itemSignal).rootNode },
                 boundHandleId = handle.id,
                 itemContractAudit = { key, itemSignal -> buildRowScoped(key, itemSignal) },
+                containerTag = "tbody",
+                emptyColSpan = emptyColSpan,
             ),
         )
         parentScope.recordBoundHandle(handle.id, nodeId)
@@ -1068,11 +1073,43 @@ class TableScope internal constructor(
     }
 
     /**
+     * Emits a single HTML5-valid `<tbody>` directly bound to a reactive [ListHandle], reconciling
+     * keyed `<tr>` rows in place via `KeyedListNode(containerTag = "tbody")` without any nested
+     * `<tbody>` or wrapper `<div>`.
+     *
+     * @param T Row item model type.
+     * @param ItemC Per-row [BlokContract] subtype instantiated for each row.
+     * @param id Stable node identifier for the keyed `<tbody>`.
+     * @param handle Contract [ListHandle] providing reactive `items`, `keyOf`, and `itemContract`.
+     * @param emptyText Accessible fallback message rendered in a spanning empty row when [handle] has no rows.
+     * @param emptyColSpan Optional explicit `colspan` for the empty-state fallback `<td>` (defaults to `999`).
+     * @param renderRow [TableSectionScope] builder rendering the row(s) via [TableSectionScope.tr] for each item.
+     * @return [Bound] receipt confirming [handle] was bound to the topology.
+     */
+    fun <T, ItemC : BlokContract> tbodyKeyed(
+        id: String,
+        handle: ListHandle<T, ItemC>,
+        emptyText: String = "No rows.",
+        emptyColSpan: Int? = null,
+        renderRow: TableSectionScope.(key: String, item: Signal<T>, itemContract: ItemC) -> Unit,
+    ): Bound<ListHandle<T, ItemC>> = TableBodyScope(parentScope, sections).keyed(
+        id = id,
+        handle = handle,
+        emptyText = emptyText,
+        emptyColSpan = emptyColSpan,
+        renderRow = renderRow,
+    )
+
+    /**
      * Emits a semantic `<tbody>` body row group supporting static [TableSectionScope.tr] rows and
      * reactive Handle-First [TableBodyScope.keyed] rows.
      *
+     * When [content] contains [TableBodyScope.keyed] collections, each keyed collection is emitted
+     * directly as its own HTML5-valid `<tbody>` (`containerTag = "tbody"`) rather than nested inside
+     * an outer `<tbody>` or `<div>`.
+     *
      * @param id Stable node identifier.
-     * @param modifier Token-governed [StyleModifier] overrides applied to `<tbody>`.
+     * @param modifier Token-governed [StyleModifier] overrides applied to static `<tbody>` sections.
      * @param content [TableBodyScope] builder populating table rows.
      */
     fun tbody(
@@ -1087,18 +1124,51 @@ class TableScope internal constructor(
         val bodyRows = mutableListOf<SemanticNode>()
         TableBodyScope(parentScope, bodyRows).content()
 
-        sections.add(
-            PrimitiveElementNode(
-                id = NodeId(id),
-                tag = "tbody",
-                staticAttrs = attrs,
-                inlineStyles = styles,
-                surfaceContext = parentScope.surfaceContext,
-                modifier = modifier,
-                children = bodyRows,
-                contrastTier = ApcaContrastTier.NonText,
-            ),
-        )
+        val hasKeyed = bodyRows.any { it is KeyedListNode<*> }
+        if (!hasKeyed) {
+            sections.add(
+                PrimitiveElementNode(
+                    id = NodeId(id),
+                    tag = "tbody",
+                    staticAttrs = attrs,
+                    inlineStyles = styles,
+                    surfaceContext = parentScope.surfaceContext,
+                    modifier = modifier,
+                    children = bodyRows,
+                    contrastTier = ApcaContrastTier.NonText,
+                ),
+            )
+        } else {
+            val staticRun = mutableListOf<SemanticNode>()
+            var staticChunkIndex = 0
+            fun flushStaticRun() {
+                if (staticRun.isEmpty()) return
+                val chunkId = if (staticChunkIndex == 0) id else "$id.part.$staticChunkIndex"
+                staticChunkIndex++
+                sections.add(
+                    PrimitiveElementNode(
+                        id = NodeId(chunkId),
+                        tag = "tbody",
+                        staticAttrs = attrs,
+                        inlineStyles = styles,
+                        surfaceContext = parentScope.surfaceContext,
+                        modifier = modifier,
+                        children = staticRun.toList(),
+                        contrastTier = ApcaContrastTier.NonText,
+                    ),
+                )
+                staticRun.clear()
+            }
+            for (child in bodyRows) {
+                if (child is KeyedListNode<*>) {
+                    flushStaticRun()
+                    sections.add(child)
+                } else {
+                    staticRun.add(child)
+                }
+            }
+            flushStaticRun()
+        }
     }
 
     /**

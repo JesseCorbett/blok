@@ -20,6 +20,7 @@ import dev.blok.spec.BlokStore
 import dev.blok.spec.SemanticAuditor
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
+import dev.blok.topology.KeyedListNode
 import dev.blok.topology.PrimitiveElementNode
 import kotlinx.serialization.Serializable
 import kotlin.test.Test
@@ -321,5 +322,92 @@ class ControlsSsrAndSessionTest {
         assertTrue(explanation.found)
         assertTrue(explanation.causalProofs.isNotEmpty())
         assertEquals("checkbox", explanation.role)
+    }
+
+    @Test
+    fun htmlRendererRendersKeyedTableBodyAsValidHtml5TbodyWithDirectTrChildren() {
+        val theme = ThemeSpec.synthesize()
+
+        class KeyedTableStore(chronicle: Chronicle) : BlokStore(chronicle, "keyedtbl") {
+            val rows by cell(listOf("alpha", "beta"))
+            val themeMode by cell(ThemeMode.Dark)
+        }
+
+        val def = BlokDefinition<KeyedTableStore, SsrFormIntent, Unit>(
+            id = "blok.ssr.keyed-table",
+            description = "SSR verification for KeyedListNode with containerTag=tbody",
+            theme = theme,
+            intentCodec = AutoIntentCodec(SsrFormIntent.serializer()),
+            createStore = { KeyedTableStore(it) },
+            intentDescriptors = emptyList(),
+            registerInvariants = { _, _ -> },
+            transition = { _, _ -> emptyList() },
+            titleSignal = { constSignal("Keyed Table SSR") },
+            themeModeSignal = { it.themeMode },
+            projections = mapOf(
+                ProjectionId.Default to { store ->
+                    addNode(
+                        PrimitiveElementNode(
+                            id = NodeId("tbl.main"),
+                            tag = "table",
+                            children = listOf(
+                                PrimitiveElementNode(
+                                    id = NodeId("tbl.caption"),
+                                    tag = "caption",
+                                    text = constSignal("Services"),
+                                ),
+                                KeyedListNode(
+                                    id = NodeId("tbl.rows"),
+                                    items = store.rows,
+                                    keyOf = { it },
+                                    emptyMessage = "No rows.",
+                                    containerTag = "tbody",
+                                    emptyColSpan = 2,
+                                    renderItem = { key, itemSig ->
+                                        PrimitiveElementNode(
+                                            id = NodeId("tbl.row.$key"),
+                                            tag = "tr",
+                                            children = listOf(
+                                                PrimitiveElementNode(
+                                                    id = NodeId("tbl.row.$key.cell"),
+                                                    tag = "td",
+                                                    text = itemSig,
+                                                ),
+                                            ),
+                                        )
+                                    },
+                                ),
+                            ),
+                        ),
+                    )
+                },
+            ),
+        )
+
+        val session = BlokSession(def)
+        val htmlWithRows = HtmlRenderer.renderDocument(session, includeSnapshotScript = false)
+        val tbodyStart = htmlWithRows.indexOf("<tbody data-blok-node=\"tbl.rows\">")
+        assertTrue(tbodyStart >= 0, "Expected <tbody data-blok-node=\"tbl.rows\"> in SSR HTML")
+        val tbodyEnd = htmlWithRows.indexOf("</tbody>", tbodyStart)
+        assertTrue(tbodyEnd > tbodyStart, "Expected closing </tbody> in SSR HTML")
+        val tbodySegment = htmlWithRows.substring(tbodyStart, tbodyEnd + "</tbody>".length)
+
+        // Direct <tr children inside <tbody>, no <div> wrapper, no nested <tbody>, no .blok-stack class
+        assertTrue(tbodySegment.startsWith("<tbody data-blok-node=\"tbl.rows\"><tr class=\"blok-empty-row\" hidden><td colspan=\"2\" class=\"blok-subtitle\">No rows.</td></tr><tr "))
+        assertTrue(tbodySegment.contains("data-blok-key=\"alpha\""))
+        assertTrue(tbodySegment.contains("data-blok-key=\"beta\""))
+        assertFalse(tbodySegment.contains("<div"), "Keyed <tbody> must never contain a <div>: $tbodySegment")
+        assertFalse(tbodySegment.contains("blok-stack"), "Keyed <tbody> must not apply flex .blok-stack class: $tbodySegment")
+        assertEquals(1, tbodySegment.split("<tbody").size - 1, "Must emit a single <tbody>, never nested")
+
+        // When emptied, the empty fallback row is visible inside <tbody>
+        session.chronicle.transact("ClearRows") {
+            session.store.rows.set(emptyList())
+        }
+        val htmlEmpty = HtmlRenderer.renderDocument(session, includeSnapshotScript = false)
+        assertTrue(
+            htmlEmpty.contains("<tbody data-blok-node=\"tbl.rows\"><tr class=\"blok-empty-row\"><td colspan=\"2\" class=\"blok-subtitle\">No rows.</td></tr></tbody>"),
+            "Expected visible empty row inside <tbody> when list is empty",
+        )
     }
 }
