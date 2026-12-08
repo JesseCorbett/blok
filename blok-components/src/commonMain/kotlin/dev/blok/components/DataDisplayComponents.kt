@@ -1,25 +1,34 @@
 package dev.blok.components
 
+import dev.blok.BlokInternal
+import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.map
+import dev.blok.contract.BlokContract
+import dev.blok.contract.Bound
+import dev.blok.contract.ChoiceHandle
 import dev.blok.contract.HandleId
 import dev.blok.contract.ListHandle
+import dev.blok.primitives.CellAlign
 import dev.blok.primitives.ScrollAxis
+import dev.blok.primitives.SortDirection
+import dev.blok.primitives.TableHeaderScope
 import dev.blok.primitives.TextEmphasis
 import dev.blok.primitives.TextTone
+import dev.blok.primitives.choiceGroup
 import dev.blok.primitives.column
 import dev.blok.primitives.grid
-import dev.blok.primitives.keyed
 import dev.blok.primitives.row
 import dev.blok.primitives.scrollBox
+import dev.blok.primitives.showWhen
 import dev.blok.primitives.surface
 import dev.blok.primitives.svg
+import dev.blok.primitives.table
 import dev.blok.primitives.text
 import dev.blok.style.FlexAlign
+import dev.blok.style.FlexDirection
 import dev.blok.style.FlexJustify
-import dev.blok.style.Fr
-import dev.blok.style.MinMax
 import dev.blok.style.Percent
 import dev.blok.style.Px
 import dev.blok.style.Radii
@@ -69,7 +78,11 @@ data class StatItem(
 )
 
 /**
- * Column descriptor for [dataTable] mapping each typed row item to cell display text.
+ * Simple text-only column descriptor for the legacy [dataTable] overload, mapping each typed
+ * row item to plain display text.
+ *
+ * For interactive cells (status badges, links, row action buttons) or sortable columns, prefer
+ * [DataTableColumn] with the Handle-First `ListHandle` [dataTable] overloads.
  *
  * @param T Row model type.
  * @property key Stable column key used in generated node IDs.
@@ -81,6 +94,153 @@ data class DataColumn<T>(
     val header: String,
     val cellText: (T) -> String,
 )
+
+/**
+ * Rich column descriptor for Handle-First semantic [dataTable], supporting plain text
+ * projections, reactive string signals, sortable `aria-sort` headers, custom header controls,
+ * and arbitrary per-row cell topologies bound to [ItemC] contract handles (such as status badges,
+ * links, and row action buttons).
+ *
+ * @param T Row item model type.
+ * @param ItemC Per-row [BlokContract] subtype exposed to cell builders.
+ * @property key Stable non-blank column identifier used in generated node IDs and sort matching.
+ * @property header Non-blank column header label.
+ * @property align Logical inline alignment applied to both `<th>` and `<td>` cells.
+ * @property sortable Whether this column reports reactive `aria-sort` state when a `sortHandle` is bound.
+ * @property sortKey Optional sort option key matched against [dev.blok.contract.ChoiceHandleOption.key]
+ *   (defaults to [key]).
+ * @property headerContent Optional custom header topology builder rendered inside `<th>` in place
+ *   of plain [header] text.
+ * @property cell Topology builder rendering the cell content inside `<td>` for each row.
+ * @throws IllegalArgumentException if [key] or [header] is blank.
+ */
+class DataTableColumn<T, ItemC : BlokContract>(
+    val key: String,
+    val header: String,
+    val align: CellAlign = CellAlign.Start,
+    val sortable: Boolean = false,
+    val sortKey: String? = null,
+    val headerContent: (TopologyScope.() -> Unit)? = null,
+    val cell: TopologyScope.(item: Signal<T>, itemContract: ItemC) -> Unit,
+) {
+    init {
+        require(key.isNotBlank()) { "DataTableColumn.key must not be blank" }
+        require(header.isNotBlank()) { "DataTableColumn.header must not be blank" }
+    }
+
+    /** Convenience factories for common text, reactive-text, and rich custom table columns. */
+    companion object {
+        /**
+         * Creates a text column projecting each row model [T] to a display string.
+         *
+         * @param T Row item model type.
+         * @param ItemC Per-row [BlokContract] subtype.
+         * @param key Stable non-blank column key.
+         * @param header Non-blank column header label.
+         * @param align Logical inline cell alignment.
+         * @param sortable Whether this column emits `aria-sort` when bound to a sort handle.
+         * @param sortKey Optional explicit sort option key (defaults to [key]).
+         * @param emphasis Typographic [TextEmphasis] applied to cell text.
+         * @param cellText Pure projection from row model [T] to display text.
+         * @return Configured [DataTableColumn].
+         */
+        fun <T, ItemC : BlokContract> text(
+            key: String,
+            header: String,
+            align: CellAlign = CellAlign.Start,
+            sortable: Boolean = false,
+            sortKey: String? = null,
+            emphasis: TextEmphasis = TextEmphasis.Body,
+            cellText: (T) -> String,
+        ): DataTableColumn<T, ItemC> = DataTableColumn(
+            key = key,
+            header = header,
+            align = align,
+            sortable = sortable,
+            sortKey = sortKey,
+        ) { itemSignal, _ ->
+            text(
+                id = "${this.id}.$key.text",
+                content = itemSignal.map(transform = cellText),
+                tone = TextTone.Primary,
+                emphasis = emphasis,
+                tag = "span",
+            )
+        }
+
+        /**
+         * Creates a reactive text column derived directly from the row's [Signal].
+         *
+         * @param T Row item model type.
+         * @param ItemC Per-row [BlokContract] subtype.
+         * @param key Stable non-blank column key.
+         * @param header Non-blank column header label.
+         * @param align Logical inline cell alignment.
+         * @param sortable Whether this column emits `aria-sort` when bound to a sort handle.
+         * @param sortKey Optional explicit sort option key (defaults to [key]).
+         * @param emphasis Typographic [TextEmphasis] applied to cell text.
+         * @param cellSignal Projection producing a reactive [Signal] of cell display text.
+         * @return Configured [DataTableColumn].
+         */
+        fun <T, ItemC : BlokContract> reactiveText(
+            key: String,
+            header: String,
+            align: CellAlign = CellAlign.Start,
+            sortable: Boolean = false,
+            sortKey: String? = null,
+            emphasis: TextEmphasis = TextEmphasis.Body,
+            cellSignal: (Signal<T>) -> Signal<String>,
+        ): DataTableColumn<T, ItemC> = DataTableColumn(
+            key = key,
+            header = header,
+            align = align,
+            sortable = sortable,
+            sortKey = sortKey,
+        ) { itemSignal, _ ->
+            text(
+                id = "${this.id}.$key.text",
+                content = cellSignal(itemSignal),
+                tone = TextTone.Primary,
+                emphasis = emphasis,
+                tag = "span",
+            )
+        }
+
+        /**
+         * Creates a rich custom column rendering arbitrary `:blok-primitives` or `:blok-components`
+         * controls (badges, links, action buttons) against each row's reactive [Signal] and [ItemC]
+         * contract.
+         *
+         * @param T Row item model type.
+         * @param ItemC Per-row [BlokContract] subtype.
+         * @param key Stable non-blank column key.
+         * @param header Non-blank column header label.
+         * @param align Logical inline cell alignment.
+         * @param sortable Whether this column emits `aria-sort` when bound to a sort handle.
+         * @param sortKey Optional explicit sort option key (defaults to [key]).
+         * @param headerContent Optional custom header cell builder.
+         * @param cell Rich topology builder invoked inside `<td>` for each row.
+         * @return Configured [DataTableColumn].
+         */
+        fun <T, ItemC : BlokContract> custom(
+            key: String,
+            header: String,
+            align: CellAlign = CellAlign.Start,
+            sortable: Boolean = false,
+            sortKey: String? = null,
+            headerContent: (TopologyScope.() -> Unit)? = null,
+            cell: TopologyScope.(item: Signal<T>, itemContract: ItemC) -> Unit,
+        ): DataTableColumn<T, ItemC> = DataTableColumn(
+            key = key,
+            header = header,
+            align = align,
+            sortable = sortable,
+            sortKey = sortKey,
+            headerContent = headerContent,
+            cell = cell,
+        )
+    }
+}
 
 /**
  * Pill-shaped semantic status badge composed from `:blok-primitives` [surface] and [text].
@@ -352,13 +512,137 @@ fun TopologyScope.statStrip(
 }
 
 /**
- * Accessible, reactive keyed data table composed from `:blok-primitives` [surface], [grid],
- * [column], [text], and [keyed], automatically wrapped in a [scrollBox] when there are more
- * than 3 columns so wide tables scroll cleanly without overflow clipping.
+ * Handle-First semantic HTML `<table>` component composed strictly from `:blok-primitives`
+ * [surface], [table], `thead`, `tbodyKeyed`, `tr`, `th`, `td`, [choiceGroup], and [scrollBox],
+ * supporting sortable `aria-sort` column headers, rich per-row [ItemC] contract cells (badges,
+ * links, row actions), and optional custom empty-state content.
+ *
+ * Tables with more than 3 columns automatically wrap inside a [scrollBox] (`ScrollAxis.Both`)
+ * so wide tabular views scroll cleanly without horizontal clipping.
+ *
+ * @param T Row model type.
+ * @param ItemC Per-row [BlokContract] subtype instantiated for each keyed row.
+ * @param SortCol Domain type representing sortable columns in [sortHandle].
+ * @param I Intent type dispatched by [sortHandle].
+ * @param id Stable node identifier.
+ * @param caption Mandatory non-blank table caption rendered in `<caption>`.
+ * @param handle Contract [ListHandle] providing reactive rows, stable keys, and per-row [ItemC] contracts.
+ * @param columns Non-empty list of [DataTableColumn] descriptors projecting headers and cells.
+ * @param sortHandle Contract [ChoiceHandle] selecting the active sort column; bound via [choiceGroup]
+ *   and synchronized reactively with `aria-sort` on matching sortable `<th>` headers.
+ * @param sortDirection Reactive [SortDirection] applied to the currently active sort column.
+ * @param sortLabel Non-blank accessible legend label for the sort selector.
+ * @param emptyMessage Fallback message rendered in a spanning table row when [handle] has no rows.
+ * @param emptyContent Optional rich empty-state builder (such as [emptyState]) rendered when [handle] is empty.
+ * @param captionVisuallyHidden Whether to visually hide `<caption>` while keeping it available to screen readers.
+ * @param modifier Token-governed [StyleModifier] overrides applied to the outer table surface.
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [caption] or [sortLabel] is blank, or if [columns] is empty.
+ */
+fun <T, ItemC : BlokContract, SortCol, I : Any> TopologyScope.dataTable(
+    id: String,
+    caption: String,
+    handle: ListHandle<T, ItemC>,
+    columns: List<DataTableColumn<T, ItemC>>,
+    sortHandle: ChoiceHandle<SortCol, I>,
+    sortDirection: Signal<SortDirection> = constSignal(SortDirection.Ascending),
+    sortLabel: String = "Sort by",
+    emptyMessage: String = "No rows.",
+    emptyContent: (TopologyScope.() -> Unit)? = null,
+    captionVisuallyHidden: Boolean = false,
+    modifier: StyleModifier = StyleModifier.Empty,
+): Bound<ListHandle<T, ItemC>> {
+    require(sortLabel.isNotBlank()) { "dataTable '$id' sortLabel must not be blank" }
+    return renderSemanticDataTable(
+        id = id,
+        caption = caption,
+        handle = handle,
+        columns = columns,
+        sortToolbar = {
+            choiceGroup(
+                id = "$id.sort",
+                handle = sortHandle,
+                label = sortLabel,
+                layout = FlexDirection.Row,
+            )
+        },
+        sortSignalForColumn = { col ->
+            val targetKey = col.sortKey ?: col.key
+            val matchesOption = col.sortable ||
+                col.sortKey != null ||
+                sortHandle.options.any { it.key.equals(targetKey, ignoreCase = true) }
+            if (matchesOption) {
+                combineTableSignals(sortHandle.selected, sortDirection) { activeSort, dir ->
+                    val activeKey = sortHandle.options
+                        .firstOrNull { it.value == activeSort }
+                        ?.key
+                        ?: activeSort.toString()
+                    if (activeKey.equals(targetKey, ignoreCase = true)) {
+                        dir
+                    } else {
+                        SortDirection.None
+                    }
+                }
+            } else {
+                null
+            }
+        },
+        emptyMessage = emptyMessage,
+        emptyContent = emptyContent,
+        captionVisuallyHidden = captionVisuallyHidden,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Handle-First semantic HTML `<table>` component without a sort handle, supporting rich per-row
+ * [ItemC] contract cells (badges, links, row actions) and optional custom empty-state content.
+ *
+ * @param T Row model type.
+ * @param ItemC Per-row [BlokContract] subtype instantiated for each keyed row.
+ * @param id Stable node identifier.
+ * @param caption Mandatory non-blank table caption rendered in `<caption>`.
+ * @param handle Contract [ListHandle] providing reactive rows, stable keys, and per-row [ItemC] contracts.
+ * @param columns Non-empty list of [DataTableColumn] descriptors projecting headers and cells.
+ * @param emptyMessage Fallback message rendered in a spanning table row when [handle] has no rows.
+ * @param emptyContent Optional rich empty-state builder (such as [emptyState]) rendered when [handle] is empty.
+ * @param captionVisuallyHidden Whether to visually hide `<caption>` while keeping it available to screen readers.
+ * @param modifier Token-governed [StyleModifier] overrides applied to the outer table surface.
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [caption] is blank or [columns] is empty.
+ */
+fun <T, ItemC : BlokContract> TopologyScope.dataTable(
+    id: String,
+    caption: String,
+    handle: ListHandle<T, ItemC>,
+    columns: List<DataTableColumn<T, ItemC>>,
+    emptyMessage: String = "No rows.",
+    emptyContent: (TopologyScope.() -> Unit)? = null,
+    captionVisuallyHidden: Boolean = false,
+    modifier: StyleModifier = StyleModifier.Empty,
+): Bound<ListHandle<T, ItemC>> = renderSemanticDataTable(
+    id = id,
+    caption = caption,
+    handle = handle,
+    columns = columns,
+    sortToolbar = null,
+    sortSignalForColumn = { null },
+    emptyMessage = emptyMessage,
+    emptyContent = emptyContent,
+    captionVisuallyHidden = captionVisuallyHidden,
+    modifier = modifier,
+)
+
+/**
+ * Backward-compatible simple text-only [dataTable] overload projecting a reactive [items] signal
+ * through plain [DataColumn] descriptors onto real semantic HTML `<table>` primitives.
+ *
+ * Tables with more than 3 columns automatically wrap inside a [scrollBox] (`"$id.scroll"`) so
+ * wide views scroll cleanly without overflow clipping.
  *
  * @param T Row model type.
  * @param id Stable node identifier.
- * @param caption Non-blank table caption displayed above the header row.
+ * @param caption Non-blank table caption rendered in `<caption>`.
  * @param items Reactive list signal supplying table rows.
  * @param columns Non-empty column definitions projecting each row into cell strings.
  * @param keyOf Pure function producing a unique stable key for each row item.
@@ -378,7 +662,6 @@ fun <T> TopologyScope.dataTable(
     require(caption.isNotBlank()) { "dataTable '$id' caption must not be blank" }
     require(columns.isNotEmpty()) { "dataTable '$id' requires at least one DataColumn" }
 
-    val trackSizes = columns.map { MinMax(Rem(8.0), Fr(1.0)) }
     val rowListHandle = ListHandle(
         id = HandleId("$id.rows"),
         items = items,
@@ -387,61 +670,85 @@ fun <T> TopologyScope.dataTable(
         required = false,
         description = "$caption rows",
     )
+    val richColumns = columns.map { col ->
+        DataTableColumn.text<T, EmptyRowContract>(
+            key = col.key,
+            header = col.header,
+            cellText = col.cellText,
+        )
+    }
 
-    val renderGridBody: TopologyScope.() -> Unit = {
-        column(id = "$id.table", gap = Space.Xs) {
-            surface(
-                id = "$id.header.surface",
-                tone = SurfaceTone.Surface2,
-                padding = Space.Sm,
-                radius = Radii.Sm,
-                bordered = false,
-                tag = "div",
-            ) {
-                grid(
-                    id = "$id.header",
-                    columns = trackSizes,
-                    gap = Space.Sm,
-                    align = FlexAlign.Center,
-                ) {
+    dataTable(
+        id = id,
+        caption = caption,
+        handle = rowListHandle,
+        columns = richColumns,
+        emptyMessage = emptyText,
+        modifier = modifier,
+    )
+}
+
+private fun <T, ItemC : BlokContract> TopologyScope.renderSemanticDataTable(
+    id: String,
+    caption: String,
+    handle: ListHandle<T, ItemC>,
+    columns: List<DataTableColumn<T, ItemC>>,
+    sortToolbar: (TopologyScope.() -> Unit)?,
+    sortSignalForColumn: (DataTableColumn<T, ItemC>) -> Signal<SortDirection>?,
+    emptyMessage: String,
+    emptyContent: (TopologyScope.() -> Unit)?,
+    captionVisuallyHidden: Boolean,
+    modifier: StyleModifier,
+): Bound<ListHandle<T, ItemC>> {
+    require(caption.isNotBlank()) { "dataTable '$id' caption must not be blank" }
+    require(columns.isNotEmpty()) { "dataTable '$id' requires at least one column" }
+
+    var listReceipt: Bound<ListHandle<T, ItemC>>? = null
+
+    val renderTableElement: TopologyScope.() -> Unit = {
+        table(
+            id = "$id.table",
+            caption = caption,
+            captionVisuallyHidden = captionVisuallyHidden,
+        ) {
+            thead(id = "$id.thead") {
+                tr(id = "$id.header") {
                     for (col in columns) {
-                        text(
-                            id = "$id.col.${col.key}",
-                            content = col.header,
-                            tone = TextTone.Secondary,
-                            emphasis = TextEmphasis.Label,
-                            tag = "span",
-                        )
+                        val sortSig = sortSignalForColumn(col)
+                        val customHeader = col.headerContent
+                        if (customHeader != null) {
+                            th(
+                                id = "$id.col.${col.key}",
+                                scope = TableHeaderScope.Col,
+                                sort = sortSig,
+                                align = col.align,
+                                content = customHeader,
+                            )
+                        } else {
+                            th(
+                                id = "$id.col.${col.key}",
+                                label = col.header,
+                                scope = TableHeaderScope.Col,
+                                sort = sortSig,
+                                align = col.align,
+                            )
+                        }
                     }
                 }
             }
-            keyed(
+            listReceipt = tbodyKeyed(
                 id = "$id.rows",
-                handle = rowListHandle,
-                emptyText = emptyText,
-            ) { rowKey, itemSignal, _ ->
-                surface(
-                    id = "$id.row.$rowKey",
-                    tone = SurfaceTone.Surface1,
-                    padding = Space.Sm,
-                    radius = Radii.Sm,
-                    bordered = true,
-                    tag = "div",
-                ) {
-                    grid(
-                        id = "$id.row.$rowKey.cells",
-                        columns = trackSizes,
-                        gap = Space.Sm,
-                        align = FlexAlign.Center,
-                    ) {
-                        for (col in columns) {
-                            text(
-                                id = "$id.row.$rowKey.${col.key}",
-                                content = itemSignal.map { col.cellText(it) },
-                                tone = TextTone.Primary,
-                                emphasis = TextEmphasis.Body,
-                                tag = "span",
-                            )
+                handle = handle,
+                emptyText = emptyMessage,
+                emptyColSpan = columns.size,
+            ) { rowKey, itemSignal, itemContract ->
+                tr(id = "$id.row.$rowKey") {
+                    for (col in columns) {
+                        td(
+                            id = "$id.row.$rowKey.${col.key}",
+                            align = col.align,
+                        ) {
+                            col.cell(this, itemSignal, itemContract)
                         }
                     }
                 }
@@ -460,24 +767,63 @@ fun <T> TopologyScope.dataTable(
         modifier = modifier,
     ) {
         column(id = "$id.wrapper", gap = Space.Sm) {
-            text(
-                id = "$id.caption",
-                content = caption,
-                tone = TextTone.Primary,
-                emphasis = TextEmphasis.Label,
-                tag = "p",
-            )
+            if (sortToolbar != null) {
+                row(
+                    id = "$id.toolbar",
+                    gap = Space.Sm,
+                    align = FlexAlign.Center,
+                    justify = FlexJustify.Between,
+                    wrap = true,
+                ) {
+                    sortToolbar()
+                }
+            }
             if (columns.size > 3) {
                 scrollBox(
                     id = "$id.scroll",
                     maxBlockSize = Rem(28.0),
                     axis = ScrollAxis.Both,
                 ) {
-                    renderGridBody()
+                    renderTableElement()
                 }
             } else {
-                renderGridBody()
+                renderTableElement()
+            }
+            if (emptyContent != null) {
+                showWhen(
+                    id = "$id.empty",
+                    condition = handle.items.map { it.isEmpty() },
+                ) {
+                    emptyContent()
+                }
             }
         }
+    }
+
+    return checkNotNull(listReceipt) { "dataTable '$id' failed to bind ListHandle" }
+}
+
+private fun <A, B, R> combineTableSignals(
+    first: Signal<A>,
+    second: Signal<B>,
+    transform: (A, B) -> R,
+): Signal<R> = CombinedTableSignal(first, second, transform)
+
+@OptIn(BlokInternal::class)
+private class CombinedTableSignal<A, B, R>(
+    private val first: Signal<A>,
+    private val second: Signal<B>,
+    private val transform: (A, B) -> R,
+) : Signal<R> {
+    @BlokInternal
+    override val signalId: String get() = "table-combined:${first.signalId}:${second.signalId}"
+
+    override val label: String get() = "${first.label}+${second.label}"
+
+    override fun currentUntracked(): R = transform(first.currentUntracked(), second.currentUntracked())
+
+    @BlokInternal
+    override fun readTracked(scope: ReadScope): R = with(scope) {
+        transform(first.value, second.value)
     }
 }
