@@ -18,8 +18,8 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="../assets/theme.css?v=4">
-  <script defer src="../assets/site.js?v=3"></script>
+  <link rel="stylesheet" href="../assets/theme.css?v=6">
+  <script defer src="../assets/site.js?v=4"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -222,13 +222,14 @@
               <span class="pr-stat pr-stat--del">-3 lines</span>
               <span class="pr-stat pr-stat--pass">SemanticAuditor + ChaosExplorer verified</span>
             </div>
-            <div class="code-block">
-              <div class="code-block__header">
-                <span class="code-block__label">PR #418 · git diff (Blok — Business Rules + Contract + Leaves)</span>
-                <span class="code-block__lang">Git Diff · Kotlin</span>
-                <button type="button" class="code-copy-btn">Copy</button>
-              </div>
-              <pre><code class="language-diff" data-diff-lang="kotlin">diff --git a/ReleaseInvariants.kt b/ReleaseInvariants.kt
+            <div class="pr-diff-rows">
+              <div class="code-block">
+                <div class="code-block__header">
+                  <span class="code-block__label">1. ReleaseInvariants.kt + ReleaseContract.kt (15% Review Surface)</span>
+                  <span class="code-block__lang">Git Diff · Kotlin</span>
+                  <button type="button" class="code-copy-btn">Copy</button>
+                </div>
+                <pre><code class="language-diff" data-diff-lang="kotlin">diff --git a/ReleaseInvariants.kt b/ReleaseInvariants.kt
 --- a/ReleaseInvariants.kt
 +++ b/ReleaseInvariants.kt
 @@ -12,0 +12,7 @@ fun registerReleaseInvariants(chronicle: Chronicle, store: ReleaseStore) {
@@ -250,8 +251,22 @@ diff --git a/ReleaseContract.kt b/ReleaseContract.kt
 +    // Guard auto-derived via Chronicle.dryRun — zero duplicated booleans!
 +    val promote = action("release.promote") { ReleaseIntent.PromoteToProd }
 +    val cancel  = action("release.cancel")  { ReleaseIntent.CloseConfirm }
- }
-diff --git a/DesktopAndMobileProjections.kt b/DesktopAndMobileProjections.kt
+ }</code></pre>
+              </div>
+              <div class="pr-finding pr-finding--proof">
+                <h4 class="pr-finding__title">1. Single invariant + contract = zero UI guard drift</h4>
+                <p class="pr-finding__body">
+                  The reviewer reads one <code>DomainInvariant</code> and one <code>ReleaseContract</code>. <code>ActionHandle</code> auto-attaches <code>Chronicle.dryRun</code> so <code>aria-disabled=&quot;true&quot;</code> and <code>aria-description</code> always match domain rules.
+                </p>
+              </div>
+
+              <div class="code-block">
+                <div class="code-block__header">
+                  <span class="code-block__label">2. DesktopAndMobileProjections.kt + ReleaseAuditTest.kt</span>
+                  <span class="code-block__lang">Git Diff · Kotlin</span>
+                  <button type="button" class="code-copy-btn">Copy</button>
+                </div>
+                <pre><code class="language-diff" data-diff-lang="kotlin">diff --git a/DesktopAndMobileProjections.kt b/DesktopAndMobileProjections.kt
 --- a/DesktopAndMobileProjections.kt
 +++ b/DesktopAndMobileProjections.kt
 @@ -21,2 +21,11 @@ fun TopologyScope.buildDesktopHeader(c: ReleaseContract) {
@@ -275,12 +290,11 @@ diff --git a/ReleaseAuditTest.kt b/ReleaseAuditTest.kt
 +        assertTrue(SemanticAuditor.auditAllProjections(instance).values.all { it.passed })
 +        assertTrue(ChaosExplorer.explore(releaseDefinition, timelines = 80).passed)
 +    }</code></pre>
-            </div>
-            <div class="pr-findings">
+              </div>
               <div class="pr-finding pr-finding--proof">
-                <h4 class="pr-finding__title">Why a Staff+ Engineer approves this PR in 2 minutes</h4>
+                <h4 class="pr-finding__title">2. Modal impact preview + 48ms Desktop/Mobile parity proof</h4>
                 <p class="pr-finding__body">
-                  The reviewer reads the single <code>DomainInvariant</code> and <code>ReleaseContract</code>, confirms the rule is exact, and trusts the JVM build: <code>SimulatedGuard</code> prevents UI/domain guard drift, <code>confirmDialog</code> keeps keyboard focus and announces blocked reasons to <code>blok-live-polite</code>, and <code>SemanticAuditor.auditAllProjections</code> guarantees neither Desktop nor Mobile omitted a handle or violated contrast/target sizes.
+                  <code>confirmDialog</code> keeps focus inside native <code>&lt;dialog&gt;</code>, displays <code>SimulatedGuard</code>&rsquo;s predicted impact/blocked reason, announces blocked clicks to <code>blok-live-polite</code>, and <code>SemanticAuditor.auditAllProjections</code> guarantees neither Desktop nor Mobile omitted a handle.
                 </p>
               </div>
             </div>
@@ -294,13 +308,14 @@ diff --git a/ReleaseAuditTest.kt b/ReleaseAuditTest.kt
               <span class="pr-stat pr-stat--del">2 duplicated guard expressions</span>
               <span class="pr-stat pr-stat--warn">Requires Playwright + axe in CI</span>
             </div>
-            <div class="code-block">
-              <div class="code-block__header">
-                <span class="code-block__label">PR #418 · git diff (React 19 / Next.js + Zustand + Tailwind)</span>
-                <span class="code-block__lang">Git Diff · TSX</span>
-                <button type="button" class="code-copy-btn">Copy</button>
-              </div>
-              <pre><code class="language-diff" data-diff-lang="tsx">diff --git a/src/store/useReleaseStore.ts b/src/store/useReleaseStore.ts
+            <div class="pr-diff-rows">
+              <div class="code-block">
+                <div class="code-block__header">
+                  <span class="code-block__label">1. useReleaseStore.ts + DesktopHeader.tsx + MobileBottomBar.tsx</span>
+                  <span class="code-block__lang">Git Diff · TSX</span>
+                  <button type="button" class="code-copy-btn">Copy</button>
+                </div>
+                <pre><code class="language-diff" data-diff-lang="tsx">diff --git a/src/store/useReleaseStore.ts b/src/store/useReleaseStore.ts
 --- a/src/store/useReleaseStore.ts
 +++ b/src/store/useReleaseStore.ts
 @@ -4,1 +4,4 @@ export const useReleaseStore = create&lt;ReleaseState&gt;((set) =&gt; ({
@@ -326,8 +341,22 @@ diff --git a/src/components/MobileBottomBar.tsx b/src/components/MobileBottomBar
 +  // SUBTLE BUG: Guard copy #2 omitted `strictCanary`!
 +  const mobileAllowed = securityPassed &amp;&amp; inReleaseCount &gt;= 1;
 +  return &lt;button disabled={!mobileAllowed} onClick={() =&gt; setConfirmOpen(true)}&gt;Promote&lt;/button&gt;;
- }
-diff --git a/src/components/ConfirmPromoteModal.tsx b/src/components/ConfirmPromoteModal.tsx
+ }</code></pre>
+              </div>
+              <div class="pr-finding pr-finding--risk">
+                <h4 class="pr-finding__title">1. Silent Desktop / Mobile guard drift &amp; lost focus</h4>
+                <p class="pr-finding__body">
+                  <code>MobileBottomBar</code> omitted <code>strictCanary</code> and native <code>disabled</code> strips keyboard focus while hiding <em>why</em> promotion is blocked—both compile cleanly with zero TypeScript or ESLint warnings.
+                </p>
+              </div>
+
+              <div class="code-block">
+                <div class="code-block__header">
+                  <span class="code-block__label">2. ConfirmPromoteModal.tsx</span>
+                  <span class="code-block__lang">Git Diff · TSX</span>
+                  <button type="button" class="code-copy-btn">Copy</button>
+                </div>
+                <pre><code class="language-diff" data-diff-lang="tsx">diff --git a/src/components/ConfirmPromoteModal.tsx b/src/components/ConfirmPromoteModal.tsx
 new file mode 100644
 --- /dev/null
 +++ b/src/components/ConfirmPromoteModal.tsx
@@ -352,12 +381,11 @@ new file mode 100644
 +    &lt;/div&gt;
 +  );
 +}</code></pre>
-            </div>
-            <div class="pr-findings">
+              </div>
               <div class="pr-finding pr-finding--risk">
-                <h4 class="pr-finding__title">4 classes of bugs TypeScript &amp; ESLint miss completely</h4>
+                <h4 class="pr-finding__title">2. Double-submit race, z-index &amp; contrast traps</h4>
                 <p class="pr-finding__body">
-                  (1) <code>MobileBottomBar</code> omitted <code>strictCanary</code>; (2) <code>isSubmitting</code> is never set/guarded against double-clicks; (3) manual modal markup uses <code>z-[9999]</code> + <code>overflow-hidden</code> without Escape handling or focus restoration, and <code>text-slate-400</code> on <code>bg-slate-900</code> risks failing APCA body text thresholds; (4) native <code>disabled</code> kills keyboard focus and gives zero blocked-reason feedback.
+                  <code>isSubmitting</code> is never set before <code>fetch</code> (allowing double-clicks), <code>z-[9999]</code> + <code>overflow-hidden</code> skips Escape/focus restoration, and <code>text-slate-400</code> on <code>bg-slate-900</code> risks failing APCA body text thresholds.
                 </p>
               </div>
             </div>

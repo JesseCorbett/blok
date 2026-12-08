@@ -90,16 +90,19 @@ internal fun TopologyScope.galleryCard(
     store: GalleryStore,
     category: GalleryCategory,
     title: String,
-    badge: String,
+    module: String,
+    handleSpec: String,
+    htmlSemantics: String,
+    description: String,
+    guardrails: String,
     badgeTone: BadgeTone = BadgeTone.Info,
-    subtitle: String,
-    keywords: String,
+    keywords: String = "",
     kotlinDsl: String,
     content: TopologyScope.() -> Unit,
 ) {
     showWhen(
         id = "$id.visible",
-        condition = store.matchesCard(category, "$title $badge $subtitle $keywords"),
+        condition = store.matchesCard(category, "$title $module $handleSpec $htmlSemantics $description $guardrails $keywords"),
     ) {
         surface(
             id = id,
@@ -118,32 +121,71 @@ internal fun TopologyScope.galleryCard(
                     justify = FlexJustify.Between,
                     wrap = true,
                 ) {
-                    column(id = "$id.titles", gap = Space.Xs) {
-                        heading(
-                            id = "$id.heading",
-                            level = 3,
-                            text = title,
-                            tone = TextTone.Primary,
+                    heading(
+                        id = "$id.heading",
+                        level = 3,
+                        text = title,
+                        tone = TextTone.Primary,
+                    )
+                    row(id = "$id.badges", gap = Space.Xs, align = FlexAlign.Center, wrap = true) {
+                        statusBadge(id = "$id.mod", label = module, tone = BadgeTone.Neutral)
+                        statusBadge(id = "$id.badge", label = handleSpec, tone = badgeTone)
+                    }
+                }
+
+                text(
+                    id = "$id.desc",
+                    content = description,
+                    tone = TextTone.Primary,
+                    emphasis = TextEmphasis.Body,
+                )
+
+                surface(
+                    id = "$id.specs",
+                    tone = SurfaceTone.Surface2,
+                    padding = Space.Sm,
+                    radius = Radii.Sm,
+                    tag = "div",
+                ) {
+                    column(id = "$id.specs.col", gap = Space.Xs) {
+                        text(
+                            id = "$id.spec.html",
+                            content = "HTML / ARIA: $htmlSemantics",
+                            tone = TextTone.Secondary,
+                            emphasis = TextEmphasis.Code,
                         )
                         text(
-                            id = "$id.subtitle",
-                            content = subtitle,
+                            id = "$id.spec.guard",
+                            content = "Guardrails: $guardrails",
                             tone = TextTone.Secondary,
                             emphasis = TextEmphasis.Caption,
                         )
                     }
-                    statusBadge(
-                        id = "$id.badge",
-                        label = badge,
-                        tone = badgeTone,
-                    )
                 }
 
-                content()
+                surface(
+                    id = "$id.preview",
+                    tone = SurfaceTone.Canvas,
+                    padding = Space.Md,
+                    radius = Radii.Md,
+                    bordered = true,
+                    tag = "div",
+                ) {
+                    column(id = "$id.preview.col", gap = Space.Sm) {
+                        text(
+                            id = "$id.preview.lbl",
+                            content = "LIVE PREVIEW",
+                            tone = TextTone.Secondary,
+                            emphasis = TextEmphasis.Label,
+                            tag = "span",
+                        )
+                        content()
+                    }
+                }
 
                 disclosure(
                     id = "$id.dsl",
-                    summary = "Kotlin DSL — $title",
+                    summary = "Complete Kotlin DSL — exact code for this preview",
                 ) {
                     codeBlock(
                         id = "$id.dsl.code",
@@ -174,13 +216,32 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
         id = "prim.card.surface",
         store = store,
         category = GalleryCategory.LayoutAndLandmarks,
-        title = "surface · OKLCH Semantic Tones",
-        badge = "Primitive",
-        subtitle = "Contrast-verified SurfaceContext containers propagating background, ink, and border tokens.",
+        title = "surface",
+        module = ":blok-primitives",
+        handleSpec = "Layout (no handle)",
+        htmlSemantics = "<section> / <div> with --blok-surface-bg, --blok-surface-fg, data-blok-surface",
+        description = "Establishes a lexical SurfaceContext for its subtree. Child text, borders, and icons automatically inherit OKLCH foreground/accent tokens proven to pass APCA contrast against the chosen SurfaceTone.",
+        guardrails = "Re-solves contrast across Dark/Light palettes; separates soft SurfaceTone.Info from solid SurfaceTone.BrandSolid CTAs.",
+        badgeTone = BadgeTone.Info,
         keywords = "surface tone canvas surface1 surface2 elevated accent info success warning danger cortex brandsolid",
         kotlinDsl = """
-            surface("panel", tone = SurfaceTone.Surface2, padding = Space.Md, radius = Radii.Md) {
-                text("copy", "Ambient SurfaceContext verified against APCA Lc.")
+            grid("prim.surface.grid", columns = RepeatAutoFit(Rem(9.0)), gap = Space.Sm) {
+                listOf(
+                    SurfaceTone.Surface1 to "Surface1",
+                    SurfaceTone.Surface2 to "Surface2",
+                    SurfaceTone.Elevated to "Elevated",
+                    SurfaceTone.Accent to "Accent",
+                    SurfaceTone.Info to "Info",
+                    SurfaceTone.Success to "Success",
+                    SurfaceTone.Warning to "Warning",
+                    SurfaceTone.Danger to "Danger",
+                    SurfaceTone.Cortex to "Cortex",
+                    SurfaceTone.BrandSolid to "BrandSolid",
+                ).forEach { (tone, label) ->
+                    surface("sample.${'$'}{tone.name}", tone = tone, padding = Space.Sm, radius = Radii.Sm, tag = "div") {
+                        text("lbl.${'$'}{tone.name}", label, emphasis = TextEmphasis.Label, tag = "span")
+                    }
+                }
             }
         """,
     ) {
@@ -218,20 +279,142 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
     }
 
     galleryCard(
-        id = "prim.card.layout",
+        id = "prim.card.rowcol",
         store = store,
         category = GalleryCategory.LayoutAndLandmarks,
-        title = "row · column · grid · subgrid · divider · spacer · containerBox",
-        badge = "Primitive",
-        subtitle = "Logical flex, CSS Grid, subgrid track inheritance, vertical/horizontal dividers, spacers, and container queries.",
-        keywords = "row column grid subgrid divider spacer containerBox layout flex",
+        title = "row & column",
+        module = ":blok-primitives",
+        handleSpec = "Layout (no handle)",
+        htmlSemantics = "<div> flex containers with logical gap, padding-inline/block, and safe alignment",
+        description = "Core horizontal (row) and vertical (column) Flexbox containers. Always enforce min-inline-size: 0 to prevent flex child blowout and use safe alignment keywords so overflowing labels stay readable.",
+        guardrails = "Uses tokenized Space.* gaps and CSS logical properties; wrap = true prevents narrow-viewport horizontal overflow.",
+        keywords = "row column flex justify align gap wrap layout",
         kotlinDsl = """
-            containerBox("box", containerName = "demo-card", maxInlineSize = Rem(48.0)) {
-                grid("g", columns = listOf(Fr(1.0), Fr(1.0), Fr(1.0)), gap = Space.Sm) {
-                    subgrid("sg", spanColumns = 3, gap = Space.Sm) {
-                        surface("c1", tone = SurfaceTone.Surface2) { text("t1", "Track 1") }
-                        surface("c2", tone = SurfaceTone.Surface2) { text("t2", "Track 2") }
-                        surface("c3", tone = SurfaceTone.Surface2) { text("t3", "Track 3") }
+            column("rowcol.demo", gap = Space.Sm) {
+                text("row.caption", "row(justify = FlexJustify.Between, wrap = true):", emphasis = TextEmphasis.Caption)
+                row("demo.row", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
+                    surface("r.start", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
+                        text("r.start.t", "Start Item", emphasis = TextEmphasis.Label, tag = "span")
+                    }
+                    surface("r.end", tone = SurfaceTone.Info, padding = Space.Xs, tag = "div") {
+                        text("r.end.t", "End Item", emphasis = TextEmphasis.Label, tag = "span")
+                    }
+                }
+                text("col.caption", "column(gap = Space.Xs):", emphasis = TextEmphasis.Caption)
+                column("demo.col", gap = Space.Xs) {
+                    surface("c.1", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
+                        text("c.1.t", "Stacked Item 1", emphasis = TextEmphasis.Caption, tag = "span")
+                    }
+                    surface("c.2", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
+                        text("c.2.t", "Stacked Item 2", emphasis = TextEmphasis.Caption, tag = "span")
+                    }
+                }
+            }
+        """,
+    ) {
+        column("prim.rowcol.demo", gap = Space.Sm) {
+            text("prim.rowcol.row.cap", "row(justify = FlexJustify.Between, wrap = true):", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            row("prim.rowcol.row", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
+                surface("prim.rowcol.r1", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
+                    text("prim.rowcol.r1.t", "Start Item", emphasis = TextEmphasis.Label, tag = "span")
+                }
+                surface("prim.rowcol.r2", tone = SurfaceTone.Info, padding = Space.Xs, tag = "div") {
+                    text("prim.rowcol.r2.t", "End Item", emphasis = TextEmphasis.Label, tag = "span")
+                }
+            }
+            text("prim.rowcol.col.cap", "column(gap = Space.Xs):", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            column("prim.rowcol.col", gap = Space.Xs) {
+                surface("prim.rowcol.c1", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
+                    text("prim.rowcol.c1.t", "Stacked Item 1", emphasis = TextEmphasis.Caption, tag = "span")
+                }
+                surface("prim.rowcol.c2", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
+                    text("prim.rowcol.c2.t", "Stacked Item 2", emphasis = TextEmphasis.Caption, tag = "span")
+                }
+            }
+        }
+    }
+
+    galleryCard(
+        id = "prim.card.divspacer",
+        store = store,
+        category = GalleryCategory.LayoutAndLandmarks,
+        title = "divider & spacer",
+        module = ":blok-primitives",
+        handleSpec = "Layout (no handle)",
+        htmlSemantics = "<hr> (horizontal) or <div role=\"separator\" aria-orientation=\"vertical\">; <div aria-hidden=\"true\"> for spacer",
+        description = "Semantic hairlines (divider) and explicit proportional whitespace (spacer). Use divider(vertical = true) between inline toolbar clusters, divider() between stacked blocks, and spacer(Space.Xl) to push elements apart without ad-hoc CSS margins.",
+        guardrails = "Uses theme --blok-border-subtle and tokenized Space.* lengths; zero raw pixel margins or decorative ARIA noise.",
+        keywords = "divider spacer separator whitespace vertical horizontal layout",
+        kotlinDsl = """
+            column("divspacer.demo", gap = Space.Sm) {
+                text("lbl.top", "row() with vertical divider(vertical = true) and spacer(Space.Xl):", emphasis = TextEmphasis.Caption)
+                row("toolbar", gap = Space.Sm, align = FlexAlign.Center, wrap = true) {
+                    surface("left.a", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
+                        text("left.a.t", "Left A", emphasis = TextEmphasis.Caption, tag = "span")
+                    }
+                    divider("v.sep", vertical = true)
+                    surface("left.b", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
+                        text("left.b.t", "Left B (after vertical divider)", emphasis = TextEmphasis.Caption, tag = "span")
+                    }
+                    spacer("gap.xl", size = Space.Xl)
+                    surface("right.c", tone = SurfaceTone.Info, padding = Space.Xs, tag = "div") {
+                        text("right.c.t", "Pushed right by spacer(Space.Xl)", emphasis = TextEmphasis.Caption, tag = "span")
+                    }
+                }
+                text("lbl.mid", "Horizontal divider() separating the top row from the bottom note:", emphasis = TextEmphasis.Caption)
+                divider("h.sep")
+                text("lbl.bot", "Content below horizontal <hr> divider().", emphasis = TextEmphasis.Caption)
+            }
+        """,
+    ) {
+        column("prim.divspacer.demo", gap = Space.Sm) {
+            text("prim.divspacer.lbl.top", "row() with vertical divider(vertical = true) and spacer(Space.Xl):", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            row("prim.layout.row", gap = Space.Sm, align = FlexAlign.Center, wrap = true) {
+                surface("prim.layout.r1", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
+                    text("prim.layout.r1.t", "Left A", emphasis = TextEmphasis.Caption, tag = "span")
+                }
+                divider("prim.layout.vdiv", vertical = true)
+                surface("prim.layout.r2", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
+                    text("prim.layout.r2.t", "Left B (after vertical divider)", emphasis = TextEmphasis.Caption, tag = "span")
+                }
+                spacer("prim.layout.spacer", size = Space.Xl)
+                surface("prim.layout.r3", tone = SurfaceTone.Info, padding = Space.Xs, tag = "div") {
+                    text("prim.layout.r3.t", "Pushed right by spacer(Space.Xl)", emphasis = TextEmphasis.Caption, tag = "span")
+                }
+            }
+            text("prim.divspacer.lbl.mid", "Horizontal divider() separating the top row from the bottom note:", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            divider("prim.layout.hdiv")
+            text("prim.divspacer.lbl.bot", "Content below horizontal <hr> divider().", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+        }
+    }
+
+    galleryCard(
+        id = "prim.card.grid",
+        store = store,
+        category = GalleryCategory.LayoutAndLandmarks,
+        title = "grid, subgrid & containerBox",
+        module = ":blok-primitives",
+        handleSpec = "Layout (no handle)",
+        htmlSemantics = "<div style=\"display:grid\">, grid-template-columns: subgrid, and container-type: inline-size",
+        description = "Responsive CSS Grid (Fr or RepeatAutoFit tracks), CSS Subgrid inheriting parent column tracks across nested cards, and containerBox establishing an inline-size Container Query boundary so components adapt to their own box width rather than the browser viewport.",
+        guardrails = "Bans raw vw/vh track sizes; enforces min-inline-size: 0 on grid items so long text wraps instead of blowing out tracks.",
+        keywords = "grid subgrid containerBox container query fr repeatautofit layout",
+        kotlinDsl = """
+            containerBox("box", containerName = "demo-card", maxInlineSize = Rem(52.0)) {
+                column("box.col", gap = Space.Sm) {
+                    text("box.lbl", "3-column grid(Fr(1), Fr(1), Fr(1)) + subgrid(spanColumns = 3):", emphasis = TextEmphasis.Caption)
+                    grid("grid", columns = listOf(Fr(1.0), Fr(1.0), Fr(1.0)), gap = Space.Sm) {
+                        subgrid("sg", spanColumns = 3, gap = Space.Sm) {
+                            surface("sg1", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                                text("sg1.t", "Subgrid Col 1", emphasis = TextEmphasis.Label, tag = "span")
+                            }
+                            surface("sg2", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                                text("sg2.t", "Subgrid Col 2", emphasis = TextEmphasis.Label, tag = "span")
+                            }
+                            surface("sg3", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                                text("sg3.t", "Subgrid Col 3", emphasis = TextEmphasis.Label, tag = "span")
+                            }
+                        }
                     }
                 }
             }
@@ -243,20 +426,7 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
             maxInlineSize = Rem(52.0),
         ) {
             column("prim.layout.col", gap = Space.Sm) {
-                row("prim.layout.row", gap = Space.Sm, align = FlexAlign.Center) {
-                    surface("prim.layout.r1", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                        text("prim.layout.r1.t", "Row item A", emphasis = TextEmphasis.Caption, tag = "span")
-                    }
-                    divider("prim.layout.vdiv", vertical = true)
-                    surface("prim.layout.r2", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                        text("prim.layout.r2.t", "Vertical divider", emphasis = TextEmphasis.Caption, tag = "span")
-                    }
-                    spacer("prim.layout.spacer", size = Space.Md)
-                    surface("prim.layout.r3", tone = SurfaceTone.Info, padding = Space.Xs, tag = "div") {
-                        text("prim.layout.r3.t", "After spacer(Md)", emphasis = TextEmphasis.Caption, tag = "span")
-                    }
-                }
-                divider("prim.layout.hdiv")
+                text("prim.grid.lbl", "3-column grid(Fr(1), Fr(1), Fr(1)) + subgrid(spanColumns = 3):", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
                 grid(
                     id = "prim.layout.grid",
                     columns = listOf(Fr(1.0), Fr(1.0), Fr(1.0)),
@@ -282,16 +452,28 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
         id = "prim.card.scroll.sticky",
         store = store,
         category = GalleryCategory.LayoutAndLandmarks,
-        title = "scrollBox · stickyBox",
-        badge = "Primitive",
-        subtitle = "Bounded logical scrolling (zero overflow: hidden) with SurfaceLayer.Sticky pinning inside.",
-        keywords = "scrollBox stickyBox scroll sticky overflow",
+        title = "scrollBox & stickyBox",
+        module = ":blok-primitives",
+        handleSpec = "Layout (no handle)",
+        htmlSemantics = "Logical overflow-block/inline: auto + overscroll-behavior: contain; position: sticky + SurfaceLayer z-index",
+        description = "scrollBox provides bounded scrollable regions without breaking sticky descendants (unlike overflow: hidden). stickyBox pins headers or toolbars to insetBlockStart using a semantic SurfaceLayer instead of arbitrary z-index numbers.",
+        guardrails = "Never emits overflow: hidden or magic numeric z-index values; scroll the box below to see the header stick.",
+        keywords = "scrollBox stickyBox scroll sticky overflow overscroll surfaceLayer",
         kotlinDsl = """
-            scrollBox("log.scroll", maxBlockSize = Rem(10.0), axis = ScrollAxis.Block) {
-                stickyBox("log.header", layer = SurfaceLayer.Sticky, tone = SurfaceTone.Surface2) {
-                    text("log.hdr.t", "Pinned Sticky Header", emphasis = TextEmphasis.Label)
+            scrollBox("scroll.demo", maxBlockSize = Rem(10.0), axis = ScrollAxis.Block, padding = Space.Xs) {
+                column("scroll.col", gap = Space.Xs) {
+                    stickyBox("sticky.demo", insetBlockStart = Space.None, layer = SurfaceLayer.Sticky, tone = SurfaceTone.Surface2) {
+                        row("sticky.row", padding = Space.Xs, justify = FlexJustify.Between) {
+                            text("sticky.lbl", "Sticky Header (SurfaceLayer.Sticky)", emphasis = TextEmphasis.Label, tag = "span")
+                            statusBadge("sticky.badge", "Scroll ↓", tone = BadgeTone.Info)
+                        }
+                    }
+                    for (i in 1..6) {
+                        surface("row.${'$'}i", tone = SurfaceTone.Surface1, padding = Space.Sm, tag = "div") {
+                            text("row.${'$'}i.t", "Chronicle event entry #${'$'}i — zero overflow: hidden clipping.", emphasis = TextEmphasis.Caption)
+                        }
+                    }
                 }
-                // Scrollable items below...
             }
         """,
     ) {
@@ -323,38 +505,77 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
     }
 
     galleryCard(
-        id = "prim.card.landmarks",
+        id = "prim.card.section",
         store = store,
         category = GalleryCategory.LayoutAndLandmarks,
-        title = "section (H2→H3→H4) · landmarkNav · aside · article · mainShell",
-        badge = "Landmarks",
+        title = "section (Phantom-Typed H2 → H3 → H4)",
+        module = ":blok-primitives",
+        handleSpec = "HeadingSectionScope<H>",
+        htmlSemantics = "<section aria-labelledby=\"...\"> + auto-ranked <h2>, <h3>, <h4>, <h5>, <h6>",
+        description = "Replaces untyped integer heading levels with compile-time phantom HeadingLevel progression. Nesting section { ... } automatically advances H2 -> H3 -> H4 -> H5 -> H6 and links aria-labelledby to the generated heading.",
+        guardrails = "Makes skipped heading levels unrepresentable in DSL blocks while SemanticAuditor double-checks the flattened DOM.",
         badgeTone = BadgeTone.Success,
-        subtitle = "Phantom-typed compile-time heading hierarchy, distinct <nav> landmarks, <aside>, <article>, and single-<main> shell.",
-        keywords = "section heading phantom landmarkNav aside article mainShell landmarks a11y",
+        keywords = "section headingLevel phantom H2 H3 H4 aria-labelledby",
         kotlinDsl = """
-            section("outer", title = "Phantom H2 Section", tone = SurfaceTone.Surface2) {
-                section("mid", title = "Auto H3 Subsection") {
-                    section("inner", title = "Auto H4 Detail") {
-                        text("copy", "Heading levels advance at compile time.")
+            section("outer", title = "Phantom H2 Section", tone = SurfaceTone.Surface2, padding = Space.Sm) {
+                section("mid", title = "Auto-Scoped H3 Subsection", padding = Space.Xs) {
+                    section("inner", title = "Auto-Scoped H4 Leaf", padding = Space.Xs) {
+                        text("note", "HeadingSectionScope advances H2 → H3 → H4 at compile time with aria-labelledby wired automatically.")
                     }
                 }
             }
         """,
     ) {
-        column("prim.landmarks.col", gap = Space.Md) {
-            section("prim.phantom.h2", title = "Phantom H2 Section", tone = SurfaceTone.Surface2, padding = Space.Sm) {
-                section("prim.phantom.h3", title = "Auto-Scoped H3 Subsection", padding = Space.Xs) {
-                    section("prim.phantom.h4", title = "Auto-Scoped H4 Leaf", padding = Space.Xs) {
-                        text(
-                            "prim.phantom.note",
-                            "HeadingSectionScope advances H2 → H3 → H4 at compile time with aria-labelledby wired automatically.",
-                            tone = TextTone.Secondary,
-                            emphasis = TextEmphasis.Caption,
-                        )
+        section("prim.phantom.h2", title = "Phantom H2 Section", tone = SurfaceTone.Surface2, padding = Space.Sm) {
+            section("prim.phantom.h3", title = "Auto-Scoped H3 Subsection", padding = Space.Xs) {
+                section("prim.phantom.h4", title = "Auto-Scoped H4 Leaf", padding = Space.Xs) {
+                    text(
+                        "prim.phantom.note",
+                        "HeadingSectionScope advances H2 → H3 → H4 at compile time with aria-labelledby wired automatically.",
+                        tone = TextTone.Secondary,
+                        emphasis = TextEmphasis.Caption,
+                    )
+                }
+            }
+        }
+    }
+
+    galleryCard(
+        id = "prim.card.landmarks",
+        store = store,
+        category = GalleryCategory.LayoutAndLandmarks,
+        title = "landmarkNav · aside · article · mainShell",
+        module = ":blok-primitives",
+        handleSpec = "NavigationHandle / ActionHandle",
+        htmlSemantics = "<nav aria-label>, <aside aria-label>, <article>, and <header>+<main>+<footer> shell",
+        description = "Semantic HTML5 landmark wrappers. landmarkNav requires an explicit aria-label (audited by a11y.nav-distinct-labels when multiple <nav>s exist); mainShell builds a 100dvh outer page skeleton while enforcing at most one <main> landmark.",
+        guardrails = "Enforces a11y.single-main (toggle below to hand <main> between mainShell and appShell) and a11y.nav-distinct-labels.",
+        badgeTone = BadgeTone.Success,
+        keywords = "landmarkNav aside article mainShell landmarks nav main a11y",
+        kotlinDsl = """
+            grid("pair", columns = RepeatAutoFit(Rem(14.0)), gap = Space.Sm) {
+                article("art", ariaLabel = "Sample semantic article", tone = SurfaceTone.Surface2, padding = Space.Sm) {
+                    text("art.h", "Semantic <article>", emphasis = TextEmphasis.Label)
+                    text("art.p", "Self-contained composition container with SurfaceContext.")
+                }
+                aside("aside", ariaLabel = "Complementary landmark notes", tone = SurfaceTone.Surface2, padding = Space.Sm) {
+                    text("aside.h", "Complementary <aside>", emphasis = TextEmphasis.Label)
+                    landmarkNav("nav", ariaLabel = "Landmark primitive navigation") {
+                        row("links", gap = Space.Xs) {
+                            link("l1", c.landmarkNavOverview, "Overview Link", variant = LinkVariant.Nav)
+                            link("l2", c.landmarkNavTokens, "Tokens Link", variant = LinkVariant.Nav)
+                        }
                     }
                 }
             }
-
+            showWhen("live", condition = store.mainLandmarkOwner.map { it == MainLandmarkOwner.MainShellPrimitive }) {
+                mainShell("shell", header = { /* banner */ }, footer = { /* contentinfo */ }) {
+                    text("body", "Live <main> landmark emitted by mainShell (100dvh grid shell).")
+                }
+            }
+        """,
+    ) {
+        column("prim.landmarks.col", gap = Space.Md) {
             grid("prim.landmarks.pair", columns = RepeatAutoFit(Rem(14.0)), gap = Space.Sm) {
                 article("prim.article.demo", ariaLabel = "Sample semantic article", tone = SurfaceTone.Surface2, padding = Space.Sm) {
                     text("prim.article.title", "Semantic <article>", emphasis = TextEmphasis.Label)
@@ -371,7 +592,6 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
                 }
             }
 
-            // Live mainShell preview — switches single <main> ownership cleanly with appShell to satisfy a11y.single-main
             showWhen(
                 id = "prim.mainshell.live.wrap",
                 condition = store.mainLandmarkOwner.map { it == MainLandmarkOwner.MainShellPrimitive },
@@ -419,16 +639,30 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
         store = store,
         category = GalleryCategory.LayoutAndLandmarks,
         title = "visuallyHidden · liveRegion · showWhen",
-        badge = "A11y & Reactive",
+        module = ":blok-primitives",
+        handleSpec = "ActionHandle / BooleanFieldHandle",
+        htmlSemantics = "<span class=\"visually-hidden\">, <div role=\"status\" aria-live=\"polite\">, and lazy ConditionalNode",
+        description = "Accessibility and conditional rendering primitives: visuallyHidden injects screen-reader context without visual clutter, liveRegion announces async updates politely, and showWhen lazily mounts or toggles subtrees on Signal<Boolean>.",
+        guardrails = "showWhen(keepAlive = false) disposes child subscriptions when hidden so unmounted branches consume zero reactive overhead.",
         badgeTone = BadgeTone.Success,
-        subtitle = "Screen-reader-only cues, polite ARIA status regions, and fine-grained reactive conditionals.",
         keywords = "visuallyHidden liveRegion showWhen conditional aria-live screen reader",
         kotlinDsl = """
-            liveRegion("status", politeness = LivePoliteness.Polite) {
-                text("status.msg", store.liveAnnouncementText)
-            }
-            showWhen("preview", condition = store.showWhenVisible) {
-                text("shown", "Mounted reactively without virtual DOM diffing.")
+            column("a11y.col", gap = Space.Sm) {
+                row("a11y.controls", gap = Space.Md, align = FlexAlign.Center) {
+                    button("live.btn", c.announceLive, "Broadcast Live Status", variant = ButtonVariant.Secondary)
+                    switchToggle("sw", c.showWhenToggle, label = "Mount showWhen Panel")
+                    visuallyHidden("vh.cue", "Visually hidden screen-reader cue active in DOM.")
+                }
+                liveRegion("live.region", politeness = LivePoliteness.Polite) {
+                    surface("live.box", tone = SurfaceTone.Info, padding = Space.Sm, tag = "div") {
+                        text("live.text", store.liveAnnouncementText, emphasis = TextEmphasis.Caption)
+                    }
+                }
+                showWhen("showwhen.box", condition = store.showWhenVisible) {
+                    surface("showwhen.panel", tone = SurfaceTone.Success, padding = Space.Sm, tag = "div") {
+                        text("showwhen.txt", "showWhen is currently MOUNTED. Toggle the switch above to surgically unmount/remount this subtree.")
+                    }
+                }
             }
         """,
     ) {
@@ -457,23 +691,21 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
     c: GalleryContract,
 ) {
     galleryCard(
-        id = "prim.card.typography",
+        id = "prim.card.heading.text",
         store = store,
         category = GalleryCategory.ContentAndMedia,
-        title = "heading · text · inlineText · codeBlock",
-        badge = "Primitive",
-        subtitle = "Semantic headings, ReadoutHandle-bound text, rich inline runs (strong/em/code/kbd/mark/externalLink), and scrollable code.",
-        keywords = "heading text inlineText strong em code kbd mark externalLink codeBlock typography",
+        title = "heading & text",
+        module = ":blok-primitives",
+        handleSpec = "ReadoutHandle<T> / Signal<String>",
+        htmlSemantics = "<h1>–<h6> and <p>/<span> tagged with ApcaContrastTier",
+        description = "Typography primitives that bind either static strings, reactive Signals, or ReadoutHandle<T>s. Each emphasis tier carries its APCA perceptual contrast threshold so SemanticAuditor catches low-contrast body or caption copy before launch.",
+        guardrails = "Enforces APCA |Lc| >= 75 (Body/Caption), >= 60 (Label/Lead/h3–h6), and >= 45 (h1–h2) inside ambient SurfaceContext.",
+        keywords = "heading text readoutHandle typography emphasis tone apca",
         kotlinDsl = """
-            inlineText("rich") {
-                text("Press ")
-                kbd("Cmd+K")
-                text(" to open ")
-                strong("Blok")
-                text(" or run ")
-                code("./gradlew check")
-                text(" — ")
-                mark("0 violations")
+            column("typo.col", gap = Space.Sm) {
+                heading("h4", level = 4, text = "Heading Level 4 · Display Scale")
+                text("lead", "Lead emphasis text paired with OKLCH theme typography.", emphasis = TextEmphasis.Lead)
+                text("readout", c.themeSummaryReadout, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             }
         """,
     ) {
@@ -481,6 +713,46 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
             heading("prim.typo.h4", level = 4, text = "Heading Level 4 · Display Scale")
             text("prim.typo.lead", "Lead emphasis text paired with OKLCH theme typography.", emphasis = TextEmphasis.Lead)
             text("prim.typo.readout", c.themeSummaryReadout, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+        }
+    }
+
+    galleryCard(
+        id = "prim.card.inlinetext",
+        store = store,
+        category = GalleryCategory.ContentAndMedia,
+        title = "inlineText & codeBlock",
+        module = ":blok-primitives",
+        handleSpec = "RichTextBuilder (no handle)",
+        htmlSemantics = "<p> with <strong>, <em>, <code>, <kbd>, <mark>, <a rel=\"noopener noreferrer\">; <pre><code>",
+        description = "inlineText lets you mix formatted spans, keyboard shortcuts (<kbd>), highlights (<mark>), and external links in one paragraph without dropping to rawHtml. codeBlock renders scrollable preformatted snippets with logical sizing.",
+        guardrails = "External links automatically add rel=\"noopener noreferrer\"; codeBlock avoids overflow: hidden clipping.",
+        keywords = "inlineText richText strong em code kbd mark externalLink codeBlock",
+        kotlinDsl = """
+            column("rich.col", gap = Space.Sm) {
+                inlineText("rich") {
+                    text("Inline rich text: ")
+                    strong("strong")
+                    text(", ")
+                    em("emphasized")
+                    text(", ")
+                    code("BlokContract")
+                    text(", ")
+                    kbd("Cmd+K")
+                    text(", ")
+                    mark("APCA verified")
+                    text(", and ")
+                    externalLink("Kotlin Multiplatform", "https://kotlinlang.org")
+                    text(".")
+                }
+                codeBlock(
+                    id = "code",
+                    code = "val report = SemanticAuditor.audit(doc, chronicle, theme)\nassertTrue(report.passed)",
+                    language = "kotlin",
+                )
+            }
+        """,
+    ) {
+        column("prim.rich.col", gap = Space.Sm) {
             inlineText("prim.typo.inline") {
                 text("Inline rich text: ")
                 strong("strong")
@@ -508,39 +780,27 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
         id = "prim.card.media",
         store = store,
         category = GalleryCategory.ContentAndMedia,
-        title = "img · picture · aspectBox · svg · meter",
-        badge = "Media & Gauges",
-        subtitle = "Mandatory AltText enforcement, art-directed <picture>, CLS-free aspectBox, reactive <svg>, and scalar <meter>.",
-        keywords = "img picture aspectBox svg meter altText media gauge",
+        title = "img · picture · aspectBox",
+        module = ":blok-primitives",
+        handleSpec = "Media (AltText required)",
+        htmlSemantics = "<img>, <picture><source media=...><img ...>, and aspect-ratio + overflow: clip frame",
+        description = "CLS-free responsive media primitives. img and picture require an explicit AltText (either Description or Decorative), while aspectBox reserves exact box geometry before pixels arrive using overflow: clip.",
+        guardrails = "SemanticAuditor fails primitive.img-alt if alt is blank without explicit AltText.Decorative; zero CLS layout shift.",
+        keywords = "img picture aspectBox altText media responsive image",
         kotlinDsl = """
-            aspectBox("frame", ratio = "16 / 9") {
-                img("hero", src = dataUri, alt = AltText.Description("OKLCH preview"))
-            }
-            meter("headroom", value = store.meterDoubleValue, low = 30.0, high = 80.0, optimum = 90.0, label = "Cluster Headroom")
-        """,
-    ) {
-        column("prim.media.col", gap = Space.Md) {
-            grid("prim.media.grid", columns = RepeatAutoFit(Rem(14.0)), gap = Space.Md) {
-                column("prim.media.img.col", gap = Space.Xs) {
-                    text("prim.media.img.lbl", "aspectBox(16/9) + img(AltText.Description)", emphasis = TextEmphasis.Label, tag = "span")
-                    aspectBox("prim.aspect.demo", ratio = "16 / 9") {
-                        img(
-                            id = "prim.img.demo",
-                            src = DEMO_SVG_DARK_DATA_URI,
-                            alt = AltText.Description("Blok OKLCH media card preview"),
-                            fit = MediaFit.Cover,
-                            radius = Radii.Sm,
-                        )
+            grid("media.grid", columns = RepeatAutoFit(Rem(14.0)), gap = Space.Md) {
+                column("img.col", gap = Space.Xs) {
+                    text("img.lbl", "aspectBox(16/9) + img(AltText.Description)", emphasis = TextEmphasis.Label, tag = "span")
+                    aspectBox("frame", ratio = "16 / 9") {
+                        img("img", src = darkSvgUri, alt = AltText.Description("Blok OKLCH media card preview"), fit = MediaFit.Cover, radius = Radii.Sm)
                     }
                 }
-                column("prim.media.pic.col", gap = Space.Xs) {
-                    text("prim.media.pic.lbl", "picture + media <source> + intrinsic dims", emphasis = TextEmphasis.Label, tag = "span")
+                column("pic.col", gap = Space.Xs) {
+                    text("pic.lbl", "picture + media <source> + intrinsic dims", emphasis = TextEmphasis.Label, tag = "span")
                     picture(
-                        id = "prim.picture.demo",
-                        sources = listOf(
-                            PictureSource(srcset = DEMO_SVG_DARK_DATA_URI, media = "(prefers-color-scheme: dark)", type = "image/svg+xml"),
-                        ),
-                        fallbackSrc = DEMO_SVG_LIGHT_DATA_URI,
+                        id = "pic",
+                        sources = listOf(PictureSource(srcset = darkSvgUri, media = "(prefers-color-scheme: dark)", type = "image/svg+xml")),
+                        fallbackSrc = lightSvgUri,
                         alt = AltText.Description("Art-directed picture primitive sample"),
                         widthPx = 320,
                         heightPx = 180,
@@ -548,50 +808,121 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
                     )
                 }
             }
+        """,
+    ) {
+        grid("prim.media.grid", columns = RepeatAutoFit(Rem(14.0)), gap = Space.Md) {
+            column("prim.media.img.col", gap = Space.Xs) {
+                text("prim.media.img.lbl", "aspectBox(16/9) + img(AltText.Description)", emphasis = TextEmphasis.Label, tag = "span")
+                aspectBox("prim.aspect.demo", ratio = "16 / 9") {
+                    img(
+                        id = "prim.img.demo",
+                        src = DEMO_SVG_DARK_DATA_URI,
+                        alt = AltText.Description("Blok OKLCH media card preview"),
+                        fit = MediaFit.Cover,
+                        radius = Radii.Sm,
+                    )
+                }
+            }
+            column("prim.media.pic.col", gap = Space.Xs) {
+                text("prim.media.pic.lbl", "picture + media <source> + intrinsic dims", emphasis = TextEmphasis.Label, tag = "span")
+                picture(
+                    id = "prim.picture.demo",
+                    sources = listOf(
+                        PictureSource(srcset = DEMO_SVG_DARK_DATA_URI, media = "(prefers-color-scheme: dark)", type = "image/svg+xml"),
+                    ),
+                    fallbackSrc = DEMO_SVG_LIGHT_DATA_URI,
+                    alt = AltText.Description("Art-directed picture primitive sample"),
+                    widthPx = 320,
+                    heightPx = 180,
+                    fit = MediaFit.Cover,
+                )
+            }
+        }
+    }
 
-            grid("prim.gauges.grid", columns = RepeatAutoFit(Rem(15.0)), gap = Space.Md) {
-                surface("prim.svg.card", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
-                    column("prim.svg.col", gap = Space.Xs) {
-                        row("prim.svg.hdr", justify = FlexJustify.Between) {
-                            text("prim.svg.lbl", "Reactive svg()", emphasis = TextEmphasis.Label, tag = "span")
-                            text("prim.svg.val", store.svgPulseLabel, tone = TextTone.Secondary, emphasis = TextEmphasis.Code, tag = "span")
+    galleryCard(
+        id = "prim.card.svg.meter",
+        store = store,
+        category = GalleryCategory.ContentAndMedia,
+        title = "svg & meter",
+        module = ":blok-primitives",
+        handleSpec = "ActionHandle (demo controls)",
+        htmlSemantics = "Inline <svg role=\"img\" aria-label> and native <label> + <meter min max low high optimum>",
+        description = "svg builds SSR-identical, surgically hydrated vector graphics using theme CSS custom properties—no charting JS libraries needed. meter renders native HTML5 scalar gauges with low/high/optimum threshold regions.",
+        guardrails = "Interactive SVG graphics require accessibleLabel; meter binds aria-valuetext for screen-reader precision.",
+        keywords = "svg meter gauge vector chart graphics",
+        kotlinDsl = """
+            grid("gauges", columns = RepeatAutoFit(Rem(15.0)), gap = Space.Md) {
+                surface("svg.card", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                    column("svg.col", gap = Space.Xs) {
+                        row("svg.hdr", justify = FlexJustify.Between) {
+                            text("svg.lbl", "Reactive svg()", emphasis = TextEmphasis.Label, tag = "span")
+                            text("svg.val", store.svgPulseLabel, emphasis = TextEmphasis.Code, tag = "span")
                         }
-                        svg(
-                            id = "prim.svg.demo",
-                            viewBox = "0 0 200 28",
-                            accessibleLabel = "Reactive throughput bar",
-                            inlineSize = Percent(100.0),
-                            blockSize = Px(28),
-                        ) {
+                        svg("svg.demo", viewBox = "0 0 200 28", accessibleLabel = "Reactive throughput bar", inlineSize = Percent(100.0), blockSize = Px(28)) {
                             rect(x = "0", y = "4", width = "200", height = "20", rx = "6", fill = "var(--blok-surface-1)")
-                            rect(x = "4", y = "8", height = "12", rx = "4", fill = "var(--blok-focus-ring)") {
-                                attr("width", store.svgBarWidthAttr)
-                            }
+                            rect(x = "4", y = "8", height = "12", rx = "4", fill = "var(--blok-focus-ring)") { attr("width", store.svgBarWidthAttr) }
                         }
-                        row("prim.svg.btns", gap = Space.Xs) {
-                            button("prim.svg.btn.dec", c.svgPulseDec, "SVG -12%", variant = ButtonVariant.Ghost)
-                            button("prim.svg.btn.inc", c.svgPulseInc, "SVG +12%", variant = ButtonVariant.Secondary)
+                        row("svg.btns", gap = Space.Xs) {
+                            button("svg.dec", c.svgPulseDec, "SVG -12%", variant = ButtonVariant.Ghost)
+                            button("svg.inc", c.svgPulseInc, "SVG +12%", variant = ButtonVariant.Secondary)
                         }
                     }
                 }
-
-                surface("prim.meter.card", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
-                    column("prim.meter.col", gap = Space.Xs) {
-                        meter(
-                            id = "prim.meter.demo",
-                            value = store.meterDoubleValue,
-                            min = 0.0,
-                            max = 100.0,
-                            low = 30.0,
-                            high = 80.0,
-                            optimum = 90.0,
-                            label = "Cluster Capacity Meter",
-                            valueText = store.meterValueText,
-                        )
-                        row("prim.meter.btns", gap = Space.Xs) {
-                            button("prim.meter.btn.dec", c.meterDec, "Meter -10%", variant = ButtonVariant.Ghost)
-                            button("prim.meter.btn.inc", c.meterInc, "Meter +10%", variant = ButtonVariant.Secondary)
+                surface("meter.card", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                    column("meter.col", gap = Space.Xs) {
+                        meter("meter.demo", value = store.meterDoubleValue, min = 0.0, max = 100.0, low = 30.0, high = 80.0, optimum = 90.0, label = "Cluster Capacity Meter", valueText = store.meterValueText)
+                        row("meter.btns", gap = Space.Xs) {
+                            button("meter.dec", c.meterDec, "Meter -10%", variant = ButtonVariant.Ghost)
+                            button("meter.inc", c.meterInc, "Meter +10%", variant = ButtonVariant.Secondary)
                         }
+                    }
+                }
+            }
+        """,
+    ) {
+        grid("prim.gauges.grid", columns = RepeatAutoFit(Rem(15.0)), gap = Space.Md) {
+            surface("prim.svg.card", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                column("prim.svg.col", gap = Space.Xs) {
+                    row("prim.svg.hdr", justify = FlexJustify.Between) {
+                        text("prim.svg.lbl", "Reactive svg()", emphasis = TextEmphasis.Label, tag = "span")
+                        text("prim.svg.val", store.svgPulseLabel, tone = TextTone.Secondary, emphasis = TextEmphasis.Code, tag = "span")
+                    }
+                    svg(
+                        id = "prim.svg.demo",
+                        viewBox = "0 0 200 28",
+                        accessibleLabel = "Reactive throughput bar",
+                        inlineSize = Percent(100.0),
+                        blockSize = Px(28),
+                    ) {
+                        rect(x = "0", y = "4", width = "200", height = "20", rx = "6", fill = "var(--blok-surface-1)")
+                        rect(x = "4", y = "8", height = "12", rx = "4", fill = "var(--blok-focus-ring)") {
+                            attr("width", store.svgBarWidthAttr)
+                        }
+                    }
+                    row("prim.svg.btns", gap = Space.Xs) {
+                        button("prim.svg.btn.dec", c.svgPulseDec, "SVG -12%", variant = ButtonVariant.Ghost)
+                        button("prim.svg.btn.inc", c.svgPulseInc, "SVG +12%", variant = ButtonVariant.Secondary)
+                    }
+                }
+            }
+
+            surface("prim.meter.card", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                column("prim.meter.col", gap = Space.Xs) {
+                    meter(
+                        id = "prim.meter.demo",
+                        value = store.meterDoubleValue,
+                        min = 0.0,
+                        max = 100.0,
+                        low = 30.0,
+                        high = 80.0,
+                        optimum = 90.0,
+                        label = "Cluster Capacity Meter",
+                        valueText = store.meterValueText,
+                    )
+                    row("prim.meter.btns", gap = Space.Xs) {
+                        button("prim.meter.btn.dec", c.meterDec, "Meter -10%", variant = ButtonVariant.Ghost)
+                        button("prim.meter.btn.inc", c.meterInc, "Meter +10%", variant = ButtonVariant.Secondary)
                     }
                 }
             }
@@ -599,86 +930,143 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
     }
 
     galleryCard(
-        id = "prim.card.structured",
+        id = "prim.card.lists",
         store = store,
         category = GalleryCategory.ContentAndMedia,
-        title = "list (ul/ol) · descriptionList (dl) · semantic table (thead/tbodyKeyed)",
-        badge = "Structured Data",
-        subtitle = "HTML5-valid lists, key-value <dl>/<dt>/<dd>, and keyed <table> with reactive per-row contracts.",
-        keywords = "list ul ol descriptionList dl dt dd table thead tbodyKeyed tr th td",
+        title = "list & descriptionList",
+        module = ":blok-primitives",
+        handleSpec = "Layout / Readout",
+        htmlSemantics = "<ul> / <ol> with <li> (supports ariaCurrent), and <dl> with <dt> / <dd>",
+        description = "Native HTML list primitives so screen readers announce exact item counts and structure instead of flat stacked <div>s. descriptionList formats responsive key-value metadata specs.",
+        guardrails = "Supports reactive ariaCurrent (e.g. \"step\" or \"page\") per <li> without wrapper divs breaking list semantics.",
+        keywords = "list ul ol li descriptionList dl dt dd metadata",
         kotlinDsl = """
-            table("svc.tbl", caption = "Active Services") {
-                thead("svc.thead") {
-                    tr("svc.hdr") { th("c1", "Service"); th("c2", "Latency", align = CellAlign.End) }
+            grid("lists", columns = RepeatAutoFit(Rem(13.0)), gap = Space.Md) {
+                surface("ul.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                    column("ul.col", gap = Space.Xs) {
+                        text("ul.title", "Unordered list(ordered = false)", emphasis = TextEmphasis.Label, tag = "span")
+                        list("ul.demo", ordered = false) {
+                            item("ul.1") { text("ul.1.t", "• Zero VDOM diffing", emphasis = TextEmphasis.Caption, tag = "span") }
+                            item("ul.2") { text("ul.2.t", "• Bijective handle accounting", emphasis = TextEmphasis.Caption, tag = "span") }
+                        }
+                    }
                 }
-                tbodyKeyed("svc.body", handle = c.primTableRows) { key, item, rowC ->
-                    tr("row.${'$'}key") { td("n.${'$'}key") { text("t.${'$'}key", item.map { it.name }) } }
+                surface("ol.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                    column("ol.col", gap = Space.Xs) {
+                        text("ol.title", "Ordered list(ordered = true)", emphasis = TextEmphasis.Label, tag = "span")
+                        list("ol.demo", ordered = true) {
+                            item("ol.1") { text("ol.1.t", "1. Declare BlokStore & Contract", emphasis = TextEmphasis.Caption, tag = "span") }
+                            item("ol.2") { text("ol.2.t", "2. Audit headlessly on JVM/JS", emphasis = TextEmphasis.Caption, tag = "span") }
+                        }
+                    }
+                }
+                surface("dl.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                    descriptionList("dl.demo", columns = 2, gap = Space.Sm) {
+                        entry("dl.e1", term = "Engine", detail = "MVCC Chronicle")
+                        entry("dl.e2", term = "Targets", detail = "JVM · JS · WasmJS")
+                    }
                 }
             }
         """,
     ) {
-        column("prim.struct.col", gap = Space.Md) {
-            grid("prim.lists.grid", columns = RepeatAutoFit(Rem(13.0)), gap = Space.Md) {
-                surface("prim.ul.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
-                    column("prim.ul.col", gap = Space.Xs) {
-                        text("prim.ul.title", "Unordered list(ordered = false)", emphasis = TextEmphasis.Label, tag = "span")
-                        list("prim.ul.demo", ordered = false) {
-                            item("prim.ul.1") { text("prim.ul.1.t", "• Zero VDOM diffing", emphasis = TextEmphasis.Caption, tag = "span") }
-                            item("prim.ul.2") { text("prim.ul.2.t", "• Bijective handle accounting", emphasis = TextEmphasis.Caption, tag = "span") }
-                        }
-                    }
-                }
-                surface("prim.ol.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
-                    column("prim.ol.col", gap = Space.Xs) {
-                        text("prim.ol.title", "Ordered list(ordered = true)", emphasis = TextEmphasis.Label, tag = "span")
-                        list("prim.ol.demo", ordered = true) {
-                            item("prim.ol.1") { text("prim.ol.1.t", "1. Declare BlokStore & Contract", emphasis = TextEmphasis.Caption, tag = "span") }
-                            item("prim.ol.2") { text("prim.ol.2.t", "2. Audit headlessly on JVM/JS", emphasis = TextEmphasis.Caption, tag = "span") }
-                        }
-                    }
-                }
-                surface("prim.dl.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
-                    descriptionList("prim.dl.demo", columns = 2, gap = Space.Sm) {
-                        entry("prim.dl.e1", term = "Engine", detail = "MVCC Chronicle")
-                        entry("prim.dl.e2", term = "Targets", detail = "JVM · JS · WasmJS")
+        grid("prim.lists.grid", columns = RepeatAutoFit(Rem(13.0)), gap = Space.Md) {
+            surface("prim.ul.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                column("prim.ul.col", gap = Space.Xs) {
+                    text("prim.ul.title", "Unordered list(ordered = false)", emphasis = TextEmphasis.Label, tag = "span")
+                    list("prim.ul.demo", ordered = false) {
+                        item("prim.ul.1") { text("prim.ul.1.t", "• Zero VDOM diffing", emphasis = TextEmphasis.Caption, tag = "span") }
+                        item("prim.ul.2") { text("prim.ul.2.t", "• Bijective handle accounting", emphasis = TextEmphasis.Caption, tag = "span") }
                     }
                 }
             }
+            surface("prim.ol.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                column("prim.ol.col", gap = Space.Xs) {
+                    text("prim.ol.title", "Ordered list(ordered = true)", emphasis = TextEmphasis.Label, tag = "span")
+                    list("prim.ol.demo", ordered = true) {
+                        item("prim.ol.1") { text("prim.ol.1.t", "1. Declare BlokStore & Contract", emphasis = TextEmphasis.Caption, tag = "span") }
+                        item("prim.ol.2") { text("prim.ol.2.t", "2. Audit headlessly on JVM/JS", emphasis = TextEmphasis.Caption, tag = "span") }
+                    }
+                }
+            }
+            surface("prim.dl.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                descriptionList("prim.dl.demo", columns = 2, gap = Space.Sm) {
+                    entry("prim.dl.e1", term = "Engine", detail = "MVCC Chronicle")
+                    entry("prim.dl.e2", term = "Targets", detail = "JVM · JS · WasmJS")
+                }
+            }
+        }
+    }
 
-            scrollBox("prim.table.scroll", maxBlockSize = Rem(16.0), axis = ScrollAxis.Both) {
-                table("prim.table.demo", caption = "Primitive Semantic Table (tbodyKeyed)") {
-                    thead("prim.table.thead") {
-                        tr("prim.table.hdr") {
-                            th("prim.table.h.svc", "Service", scope = TableHeaderScope.Col)
-                            th("prim.table.h.reg", "Region", scope = TableHeaderScope.Col)
-                            th("prim.table.h.lat", "Latency", scope = TableHeaderScope.Col, align = CellAlign.End, sort = constSignal(SortDirection.Ascending))
-                            th("prim.table.h.act", "Action", scope = TableHeaderScope.Col, align = CellAlign.End)
+    galleryCard(
+        id = "prim.card.table",
+        store = store,
+        category = GalleryCategory.ContentAndMedia,
+        title = "table · thead · tbodyKeyed · th · td",
+        module = ":blok-primitives",
+        handleSpec = "ListHandle<T, ItemC>",
+        htmlSemantics = "<table>, <caption>, <thead>, keyed <tbody>, <tr>, <th scope=\"col\" aria-sort>, <td>",
+        description = "Genuine HTML5 table primitives with keyed O(1) row updates via tbodyKeyed. Each row receives a reactive Signal<T> and its own scoped ItemC contract (click Ping to mutate a row's latency in place without remounting DOM nodes).",
+        guardrails = "Never nests <div> inside <tbody>; requires non-blank caption and scope=\"col\"|\"row\" on every <th>.",
+        badgeTone = BadgeTone.Success,
+        keywords = "table thead tbody tbodyKeyed tr th td aria-sort listHandle",
+        kotlinDsl = """
+            scrollBox("tbl.scroll", maxBlockSize = Rem(16.0), axis = ScrollAxis.Both) {
+                table("tbl", caption = "Primitive Semantic Table (tbodyKeyed)") {
+                    thead("thead") {
+                        tr("hdr") {
+                            th("h.svc", "Service", scope = TableHeaderScope.Col)
+                            th("h.reg", "Region", scope = TableHeaderScope.Col)
+                            th("h.lat", "Latency", scope = TableHeaderScope.Col, align = CellAlign.End, sort = constSignal(SortDirection.Ascending))
+                            th("h.act", "Action", scope = TableHeaderScope.Col, align = CellAlign.End)
                         }
                     }
-                    tbodyKeyed(
-                        id = "prim.table.tbody",
-                        handle = c.primTableRows,
-                        emptyColSpan = 4,
-                    ) { key, itemSignal, rowContract ->
-                        tr("prim.table.row.$key") {
-                            td("prim.table.row.$key.name") {
-                                text("prim.table.row.$key.name.t", itemSignal.map { it.name }, emphasis = TextEmphasis.Label, tag = "span")
+                    tbodyKeyed("tbody", handle = c.primTableRows, emptyColSpan = 4) { key, itemSignal, rowContract ->
+                        tr("row.${'$'}key") {
+                            td("row.${'$'}key.name") { text("n.${'$'}key", itemSignal.map { it.name }, emphasis = TextEmphasis.Label, tag = "span") }
+                            td("row.${'$'}key.reg") { text("r.${'$'}key", itemSignal.map { it.region }, emphasis = TextEmphasis.Caption, tag = "span") }
+                            td("row.${'$'}key.lat", align = CellAlign.End) { text("l.${'$'}key", itemSignal.map { "${'$'}{it.latencyMs} ms" }, emphasis = TextEmphasis.Code, tag = "span") }
+                            td("row.${'$'}key.act", align = CellAlign.End) {
+                                button("btn.${'$'}key", rowContract.bumpLatency, "Ping", variant = ButtonVariant.Ghost, accessibleLabel = itemSignal.map { "Ping ${'$'}{it.name}" })
                             }
-                            td("prim.table.row.$key.reg") {
-                                text("prim.table.row.$key.reg.t", itemSignal.map { it.region }, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption, tag = "span")
-                            }
-                            td("prim.table.row.$key.lat", align = CellAlign.End) {
-                                text("prim.table.row.$key.lat.t", itemSignal.map { "${it.latencyMs} ms" }, emphasis = TextEmphasis.Code, tag = "span")
-                            }
-                            td("prim.table.row.$key.act", align = CellAlign.End) {
-                                button(
-                                    id = "prim.table.row.$key.btn",
-                                    handle = rowContract.bumpLatency,
-                                    label = "Ping",
-                                    variant = ButtonVariant.Ghost,
-                                    accessibleLabel = itemSignal.map { "Ping ${it.name}" },
-                                )
-                            }
+                        }
+                    }
+                }
+            }
+        """,
+    ) {
+        scrollBox("prim.table.scroll", maxBlockSize = Rem(16.0), axis = ScrollAxis.Both) {
+            table("prim.table.demo", caption = "Primitive Semantic Table (tbodyKeyed)") {
+                thead("prim.table.thead") {
+                    tr("prim.table.hdr") {
+                        th("prim.table.h.svc", "Service", scope = TableHeaderScope.Col)
+                        th("prim.table.h.reg", "Region", scope = TableHeaderScope.Col)
+                        th("prim.table.h.lat", "Latency", scope = TableHeaderScope.Col, align = CellAlign.End, sort = constSignal(SortDirection.Ascending))
+                        th("prim.table.h.act", "Action", scope = TableHeaderScope.Col, align = CellAlign.End)
+                    }
+                }
+                tbodyKeyed(
+                    id = "prim.table.tbody",
+                    handle = c.primTableRows,
+                    emptyColSpan = 4,
+                ) { key, itemSignal, rowContract ->
+                    tr("prim.table.row.$key") {
+                        td("prim.table.row.$key.name") {
+                            text("prim.table.row.$key.name.t", itemSignal.map { it.name }, emphasis = TextEmphasis.Label, tag = "span")
+                        }
+                        td("prim.table.row.$key.reg") {
+                            text("prim.table.row.$key.reg.t", itemSignal.map { it.region }, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption, tag = "span")
+                        }
+                        td("prim.table.row.$key.lat", align = CellAlign.End) {
+                            text("prim.table.row.$key.lat.t", itemSignal.map { "${it.latencyMs} ms" }, emphasis = TextEmphasis.Code, tag = "span")
+                        }
+                        td("prim.table.row.$key.act", align = CellAlign.End) {
+                            button(
+                                id = "prim.table.row.$key.btn",
+                                handle = rowContract.bumpLatency,
+                                label = "Ping",
+                                variant = ButtonVariant.Ghost,
+                                accessibleLabel = itemSignal.map { "Ping ${it.name}" },
+                            )
                         }
                     }
                 }
@@ -695,18 +1083,38 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
         id = "prim.card.buttons",
         store = store,
         category = GalleryCategory.ControlsAndForms,
-        title = "button · All 4 Variants + Live SimulatedGuard",
-        badge = "Handle-First",
+        title = "button (4 Variants + SimulatedGuard)",
+        module = ":blok-primitives",
+        handleSpec = "ActionHandle<I>",
+        htmlSemantics = "<button type=\"button\"> with aria-disabled=\"true\", aria-description, data-blok-impact, .blok-guard-hint",
+        description = "Contract-bound action trigger supporting Primary (solid Brand CTA), Secondary, Danger, and Ghost variants. ActionHandle auto-derives SimulatedGuard via Chronicle.dryRun—keeping the button keyboard-focusable with aria-disabled=\"true\" and announcing why it's blocked on click.",
+        guardrails = "Never accepts raw () -> Intent callbacks; enforces --blok-target-min (24px WCAG floor / 36px Standard / 44px Touch).",
         badgeTone = BadgeTone.Success,
-        subtitle = "Primary, Secondary, Danger, and Ghost buttons plus MVCC dry-run SimulatedGuard blocking/unlocking.",
         keywords = "button variant primary secondary danger ghost simulatedGuard guard invariant",
         kotlinDsl = """
-            button("btn.launch", c.guardedLaunch, "Launch Canary", variant = ButtonVariant.Primary)
-            // Automatically disabled + shows .blok-guard-hint whenever DomainInvariant fails dryRun!
+            column("btn.col", gap = Space.Md) {
+                row("btn.variants", gap = Space.Sm, wrap = true) {
+                    button("v.primary", c.btnPrimary, "Primary Variant", variant = ButtonVariant.Primary)
+                    button("v.secondary", c.btnSecondary, "Secondary Variant", variant = ButtonVariant.Secondary)
+                    button("v.danger", c.btnDanger, "Danger Variant", variant = ButtonVariant.Danger)
+                    button("v.ghost", c.btnGhost, "Ghost Variant", variant = ButtonVariant.Ghost)
+                }
+                text("btn.log", store.buttonClickLog, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+                divider("btn.div")
+                surface("guard.demo", tone = SurfaceTone.Surface2, padding = Space.Md, tag = "div") {
+                    column("guard.col", gap = Space.Sm) {
+                        row("guard.row", gap = Space.Md, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
+                            switchToggle("guard.sw", c.guardLockToggle, label = "Safety Lock Invariant Engaged")
+                            button("guard.launch", c.guardedLaunch, "Launch Canary", variant = ButtonVariant.Primary)
+                        }
+                        text("guard.status", store.launchStatusText, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+                    }
+                }
+            }
         """,
     ) {
         column("prim.btn.col", gap = Space.Md) {
-            row("prim.btn.variants", gap = Space.Sm) {
+            row("prim.btn.variants", gap = Space.Sm, wrap = true) {
                 button("prim.btn.v.primary", c.btnPrimary, "Primary Variant", variant = ButtonVariant.Primary)
                 button("prim.btn.v.secondary", c.btnSecondary, "Secondary Variant", variant = ButtonVariant.Secondary)
                 button("prim.btn.v.danger", c.btnDanger, "Danger Variant", variant = ButtonVariant.Danger)
@@ -716,7 +1124,7 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
             divider("prim.btn.div")
             surface("prim.guard.demo", tone = SurfaceTone.Surface2, padding = Space.Md, tag = "div") {
                 column("prim.guard.col", gap = Space.Sm) {
-                    row("prim.guard.row", gap = Space.Md, align = FlexAlign.Center, justify = FlexJustify.Between) {
+                    row("prim.guard.row", gap = Space.Md, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
                         switchToggle("prim.guard.sw", c.guardLockToggle, label = "Safety Lock Invariant Engaged")
                         button("prim.guard.launch.btn", c.guardedLaunch, "Launch Canary", variant = ButtonVariant.Primary)
                     }
@@ -730,23 +1138,16 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
         id = "prim.card.form",
         store = store,
         category = GalleryCategory.ControlsAndForms,
-        title = "form · textInput · textArea · numberInput · rangeInput · checkbox · switchToggle · checkboxGroup · choiceGroup · selectField",
-        badge = "Full Form Suite",
+        title = "form & textInput",
+        module = ":blok-primitives",
+        handleSpec = "FormHandle<I> + TextFieldHandle<I>",
+        htmlSemantics = "<form novalidate> + <label for> + <input type=\"email\" inputmode=\"email\" aria-invalid aria-describedby>",
+        description = "form coordinates native Enter-to-submit, autofill grouping, and FormHandle SimulatedGuard validation—automatically focusing the first [aria-invalid=\"true\"] field if blocked. textInput accepts closed InputKind and AutocompleteToken values plus hint/error signals.",
+        guardrails = "Clear the email below to watch aria-invalid=\"true\", error text, and FormHandle's SimulatedGuard block submission.",
         badgeTone = BadgeTone.Info,
-        subtitle = "All Handle-First input primitives wired to a FormHandle with live validation, tri-state Select All, and focus-first-invalid.",
-        keywords = "form textInput textArea numberInput rangeInput checkbox switchToggle checkboxGroup choiceGroup selectField input",
+        keywords = "form textInput inputKind email autocomplete validation error hint focus",
         kotlinDsl = """
-            form("deploy.form", c.primForm) {
-                textInput("email", c.primEmail, label = "On-Call Email", kind = InputKind.Email)
-                numberInput("replicas", c.primReplicas, label = "Replicas", unitSuffix = "pods")
-                checkboxGroup("caps", c.primCapabilities, label = "Capabilities", showSelectAll = true)
-                selectField("region", c.primRegion, label = "Target Region")
-                button("submit", c.primFormSubmitBtn, "Submit Primitive Form", variant = ButtonVariant.Primary)
-            }
-        """,
-    ) {
-        form("prim.form.demo", c.primForm) {
-            grid("prim.form.grid", columns = RepeatAutoFit(Rem(16.0)), gap = Space.Md) {
+            form("prim.form.demo", c.primForm) {
                 textInput(
                     id = "prim.inp.email",
                     handle = c.primEmail,
@@ -754,64 +1155,22 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
                     placeholder = "engineer@blok.dev",
                     kind = InputKind.Email,
                 )
-                numberInput(
-                    id = "prim.inp.replicas",
-                    handle = c.primReplicas,
-                    label = "Cluster Replicas",
-                    unitSuffix = "pods",
-                )
-                selectField(
-                    id = "prim.inp.region",
-                    handle = c.primRegion,
-                    label = "Target Region (selectField)",
-                    hint = "Shares ChoiceHandle with choiceGroup.",
-                )
-                rangeInput(
-                    id = "prim.inp.threshold",
-                    handle = c.primThreshold,
-                    label = "SLO Alert Threshold",
-                    valueSuffix = "%",
-                )
-            }
-
-            textArea(
-                id = "prim.inp.notes",
-                handle = c.primNotes,
-                label = "Release Verification Notes (textArea)",
-                placeholder = "Describe rollout invariants...",
-                rows = 3,
-            )
-
-            grid("prim.form.choices", columns = RepeatAutoFit(Rem(16.0)), gap = Space.Md) {
-                checkboxGroup(
-                    id = "prim.inp.caps",
-                    handle = c.primCapabilities,
-                    label = "Enabled Capabilities (Tri-State Select All)",
-                    showSelectAll = true,
-                    layout = FlexDirection.Column,
-                )
-                column("prim.form.toggles", gap = Space.Sm) {
-                    choiceGroup(
-                        id = "prim.inp.strategy",
-                        handle = c.primStrategy,
-                        label = "Deployment Strategy (choiceGroup)",
-                        layout = FlexDirection.Row,
-                    )
-                    checkbox(
-                        id = "prim.inp.consent",
-                        handle = c.primConsent,
-                        label = "Require change-control sign-off",
-                        hint = "Uncheck to see FormHandle SimulatedGuard block submission.",
-                    )
-                    switchToggle(
-                        id = "prim.inp.autoaudit",
-                        handle = c.primAutoAudit,
-                        label = "Continuous SemanticAuditor Mode",
-                    )
+                row("prim.form.footer", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
+                    text("prim.form.result", store.primFormResult, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+                    button("prim.form.submit.btn", c.primFormSubmitBtn, "Submit Primitive Form", variant = ButtonVariant.Primary)
                 }
             }
-
-            row("prim.form.footer", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between) {
+        """,
+    ) {
+        form("prim.form.demo", c.primForm) {
+            textInput(
+                id = "prim.inp.email",
+                handle = c.primEmail,
+                label = "On-Call Email (InputKind.Email)",
+                placeholder = "engineer@blok.dev",
+                kind = InputKind.Email,
+            )
+            row("prim.form.footer", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
                 text("prim.form.result", store.primFormResult, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
                 button("prim.form.submit.btn", c.primFormSubmitBtn, "Submit Primitive Form", variant = ButtonVariant.Primary)
             }
@@ -819,46 +1178,268 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
     }
 
     galleryCard(
-        id = "prim.card.links.files",
+        id = "prim.card.textarea",
         store = store,
         category = GalleryCategory.ControlsAndForms,
-        title = "link (NavigationHandle) · fileDropZone (FileDropHandle)",
-        badge = "Navigation & Files",
-        subtitle = "Crawlable SPA links (Inline/Nav/Button variants with aria-current) and metadata-only drag-and-drop file selection.",
-        keywords = "link navigationHandle fileDropZone fileDrop selectedFileMeta upload",
+        title = "textArea",
+        module = ":blok-primitives",
+        handleSpec = "TextFieldHandle<I>",
+        htmlSemantics = "<label for> + optional hint + <textarea rows=... style=\"resize:block; field-sizing:content\"> + error",
+        description = "Multi-line text input bound to the same TextFieldHandle as textInput. Supports progressive CSS field-sizing: content auto-growth capped cleanly by max-block-size.",
+        guardrails = "Requires a non-blank label; enforces logical resize: block so users never break narrow column layouts.",
+        keywords = "textArea multiline textFieldHandle notes",
         kotlinDsl = """
-            link("nav.inline", c.primLinkInline, "Inline Link", variant = LinkVariant.Inline)
-            link("nav.btn", c.primLinkButton, "Button Link", variant = LinkVariant.Button)
-            fileDropZone("upload", c.primFileDrop, label = "Attach Chronicle Manifests")
+            textArea(
+                id = "prim.inp.notes",
+                handle = c.primNotes,
+                label = "Release Verification Notes (textArea)",
+                placeholder = "Describe rollout invariants...",
+                rows = 3,
+            )
         """,
     ) {
-        grid("prim.links.files.grid", columns = RepeatAutoFit(Rem(16.0)), gap = Space.Md) {
-            surface("prim.links.box", tone = SurfaceTone.Surface2, padding = Space.Md, tag = "div") {
-                column("prim.links.col", gap = Space.Sm) {
-                    text("prim.links.title", "link() Variants (NavigationHandle)", emphasis = TextEmphasis.Label)
-                    row("prim.links.row", gap = Space.Sm, align = FlexAlign.Center) {
-                        link("prim.link.v.inline", c.primLinkInline, "Inline Route", variant = LinkVariant.Inline)
-                        link("prim.link.v.nav", c.primLinkNav, "Nav Route", variant = LinkVariant.Nav)
-                        link("prim.link.v.button", c.primLinkButton, "Button Route", variant = LinkVariant.Button)
-                    }
-                    text("prim.links.status", store.primRouteStatus, tone = TextTone.Secondary, emphasis = TextEmphasis.Code)
-                }
+        textArea(
+            id = "prim.inp.notes",
+            handle = c.primNotes,
+            label = "Release Verification Notes (textArea)",
+            placeholder = "Describe rollout invariants...",
+            rows = 3,
+        )
+    }
+
+    galleryCard(
+        id = "prim.card.numbers",
+        store = store,
+        category = GalleryCategory.ControlsAndForms,
+        title = "numberInput & rangeInput",
+        module = ":blok-primitives",
+        handleSpec = "NumberFieldHandle<I> + RangeFieldHandle<I>",
+        htmlSemantics = "<input type=\"number\"> with +/- stepper buttons and <input type=\"range\" aria-valuetext>",
+        description = "Bounded numeric controls. numberInput preserves intermediate typing states cleanly while enforcing min/max/step and optional unit suffixes; rangeInput pairs a slider with a live monospace readout.",
+        guardrails = "Touch-safe --blok-target-min hit targets on stepper buttons and range tracks; binds aria-valuetext automatically.",
+        keywords = "numberInput rangeInput slider stepper numeric unitSuffix",
+        kotlinDsl = """
+            grid("num.grid", columns = RepeatAutoFit(Rem(16.0)), gap = Space.Md) {
+                numberInput(
+                    id = "replicas",
+                    handle = c.primReplicas,
+                    label = "Cluster Replicas",
+                    unitSuffix = "pods",
+                )
+                rangeInput(
+                    id = "threshold",
+                    handle = c.primThreshold,
+                    label = "SLO Alert Threshold",
+                    valueSuffix = "%",
+                )
             }
-            surface("prim.files.box", tone = SurfaceTone.Surface2, padding = Space.Md, tag = "div") {
-                column("prim.files.col", gap = Space.Sm) {
-                    fileDropZone(
-                        id = "prim.filedrop.demo",
-                        handle = c.primFileDrop,
-                        label = "Upload Manifests (fileDropZone)",
-                        hint = "Drop real files or click Simulate Sample File below.",
-                    )
-                    row("prim.files.actions", gap = Space.Xs) {
-                        button("prim.files.sample", c.simulateFileBtn, "Simulate Sample File", variant = ButtonVariant.Secondary)
-                        button("prim.files.clear", c.clearFilesBtn, "Clear Files", variant = ButtonVariant.Ghost)
-                    }
-                    text("prim.files.summary", store.selectedFilesSummary, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
-                }
+        """,
+    ) {
+        grid("prim.num.grid", columns = RepeatAutoFit(Rem(16.0)), gap = Space.Md) {
+            numberInput(
+                id = "prim.inp.replicas",
+                handle = c.primReplicas,
+                label = "Cluster Replicas",
+                unitSuffix = "pods",
+            )
+            rangeInput(
+                id = "prim.inp.threshold",
+                handle = c.primThreshold,
+                label = "SLO Alert Threshold",
+                valueSuffix = "%",
+            )
+        }
+    }
+
+    galleryCard(
+        id = "prim.card.booleans",
+        store = store,
+        category = GalleryCategory.ControlsAndForms,
+        title = "checkbox & switchToggle",
+        module = ":blok-primitives",
+        handleSpec = "BooleanFieldHandle<I>",
+        htmlSemantics = "<label><input type=\"checkbox\"></label> vs <button type=\"button\" role=\"switch\" aria-checked>",
+        description = "Two distinct projections over the same BooleanFieldHandle<I>: use checkbox for form-submitted consent/options (with wrapping --blok-target-min label hit area) and switchToggle for instant-effect settings.",
+        guardrails = "Uncheck consent below to watch FormHandle's SimulatedGuard block the Submit button in the form card above.",
+        keywords = "checkbox switchToggle boolean booleanFieldHandle aria-checked",
+        kotlinDsl = """
+            column("booleans.col", gap = Space.Sm) {
+                checkbox(
+                    id = "consent",
+                    handle = c.primConsent,
+                    label = "Require change-control sign-off",
+                    hint = "Uncheck to see FormHandle SimulatedGuard block submission.",
+                )
+                switchToggle(
+                    id = "autoaudit",
+                    handle = c.primAutoAudit,
+                    label = "Continuous SemanticAuditor Mode",
+                )
             }
+        """,
+    ) {
+        column("prim.form.toggles", gap = Space.Sm) {
+            checkbox(
+                id = "prim.inp.consent",
+                handle = c.primConsent,
+                label = "Require change-control sign-off",
+                hint = "Uncheck to see FormHandle SimulatedGuard block submission.",
+            )
+            switchToggle(
+                id = "prim.inp.autoaudit",
+                handle = c.primAutoAudit,
+                label = "Continuous SemanticAuditor Mode",
+            )
+        }
+    }
+
+    galleryCard(
+        id = "prim.card.checkboxgroup",
+        store = store,
+        category = GalleryCategory.ControlsAndForms,
+        title = "checkboxGroup",
+        module = ":blok-primitives",
+        handleSpec = "MultiChoiceHandle<T, I>",
+        htmlSemantics = "<fieldset><legend>...</legend> + Select All (aria-checked=\"mixed\" / indeterminate) + checkboxes</fieldset>",
+        description = "Multi-select option list bound to Signal<Set<T>>. Setting showSelectAll = true renders a tri-state master checkbox that automatically enters aria-checked=\"mixed\" and DOM indeterminate when partially selected.",
+        guardrails = "Each checkbox row preserves >= var(--blok-target-min) hit height and clean <fieldset>/<legend> grouping.",
+        keywords = "checkboxGroup multiChoiceHandle select all indeterminate mixed",
+        kotlinDsl = """
+            checkboxGroup(
+                id = "prim.inp.caps",
+                handle = c.primCapabilities,
+                label = "Enabled Capabilities (Tri-State Select All)",
+                showSelectAll = true,
+                layout = FlexDirection.Column,
+            )
+        """,
+    ) {
+        checkboxGroup(
+            id = "prim.inp.caps",
+            handle = c.primCapabilities,
+            label = "Enabled Capabilities (Tri-State Select All)",
+            showSelectAll = true,
+            layout = FlexDirection.Column,
+        )
+    }
+
+    galleryCard(
+        id = "prim.card.choices",
+        store = store,
+        category = GalleryCategory.ControlsAndForms,
+        title = "choiceGroup & selectField",
+        module = ":blok-primitives",
+        handleSpec = "ChoiceHandle<T, I>",
+        htmlSemantics = "<fieldset> + <button aria-pressed> (choiceGroup) vs <label> + <select><option> (selectField)",
+        description = "Two projections over the exact same ChoiceHandle<T, I>: use choiceGroup segmented pills for 2–5 short options and native selectField dropdowns for longer lists (regions, models, timezones).",
+        guardrails = "Guarantees accessible <legend> / <label> associations and reactive aria-pressed / selected option synchronization.",
+        keywords = "choiceGroup selectField choiceHandle segmented select dropdown",
+        kotlinDsl = """
+            grid("choices.grid", columns = RepeatAutoFit(Rem(16.0)), gap = Space.Md) {
+                choiceGroup(
+                    id = "strategy",
+                    handle = c.primStrategy,
+                    label = "Deployment Strategy (choiceGroup)",
+                    layout = FlexDirection.Row,
+                )
+                selectField(
+                    id = "region",
+                    handle = c.primRegion,
+                    label = "Target Region (selectField)",
+                    hint = "Shares ChoiceHandle with choiceGroup.",
+                )
+            }
+        """,
+    ) {
+        grid("prim.choices.grid", columns = RepeatAutoFit(Rem(16.0)), gap = Space.Md) {
+            choiceGroup(
+                id = "prim.inp.strategy",
+                handle = c.primStrategy,
+                label = "Deployment Strategy (choiceGroup)",
+                layout = FlexDirection.Row,
+            )
+            selectField(
+                id = "prim.inp.region",
+                handle = c.primRegion,
+                label = "Target Region (selectField)",
+                hint = "Shares ChoiceHandle with choiceGroup.",
+            )
+        }
+    }
+
+    galleryCard(
+        id = "prim.card.link",
+        store = store,
+        category = GalleryCategory.ControlsAndForms,
+        title = "link",
+        module = ":blok-primitives",
+        handleSpec = "NavigationHandle<I>",
+        htmlSemantics = "<a href=\"...\" aria-current=\"page\" rel=\"noopener noreferrer\">",
+        description = "Crawlable SSR-friendly navigation primitive supporting Inline, Nav, and Button visual variants. Plain left-clicks dispatch BlokRouter SPA intents while Cmd/Ctrl+click, middle-click, and external URLs behave natively.",
+        guardrails = "Sets aria-current=\"page\" reactively when isCurrent is true and adds rel=\"noopener noreferrer\" when external.",
+        keywords = "link navigationHandle href aria-current router spa",
+        kotlinDsl = """
+            column("links.col", gap = Space.Sm) {
+                text("links.title", "link() Variants (NavigationHandle)", emphasis = TextEmphasis.Label)
+                row("links.row", gap = Space.Sm, align = FlexAlign.Center, wrap = true) {
+                    link("l.inline", c.primLinkInline, "Inline Route", variant = LinkVariant.Inline)
+                    link("l.nav", c.primLinkNav, "Nav Route", variant = LinkVariant.Nav)
+                    link("l.btn", c.primLinkButton, "Button Route", variant = LinkVariant.Button)
+                }
+                text("links.status", store.primRouteStatus, tone = TextTone.Secondary, emphasis = TextEmphasis.Code)
+            }
+        """,
+    ) {
+        column("prim.links.col", gap = Space.Sm) {
+            text("prim.links.title", "link() Variants (NavigationHandle)", emphasis = TextEmphasis.Label)
+            row("prim.links.row", gap = Space.Sm, align = FlexAlign.Center, wrap = true) {
+                link("prim.link.v.inline", c.primLinkInline, "Inline Route", variant = LinkVariant.Inline)
+                link("prim.link.v.nav", c.primLinkNav, "Nav Route", variant = LinkVariant.Nav)
+                link("prim.link.v.button", c.primLinkButton, "Button Route", variant = LinkVariant.Button)
+            }
+            text("prim.links.status", store.primRouteStatus, tone = TextTone.Secondary, emphasis = TextEmphasis.Code)
+        }
+    }
+
+    galleryCard(
+        id = "prim.card.filedrop",
+        store = store,
+        category = GalleryCategory.ControlsAndForms,
+        title = "fileDropZone",
+        module = ":blok-primitives",
+        handleSpec = "FileDropHandle<I>",
+        htmlSemantics = "Keyboard-focusable <label> wrapping <input type=\"file\"> + drag/drop handlers",
+        description = "Drag-and-drop and click-to-browse file selector exposing metadata-only SelectedFileMeta (name, mimeType, sizeBytes) to commonMain so ChaosExplorer and SimulatedGuard can validate file types and sizes headlessly on the JVM.",
+        guardrails = "Rejects files exceeding maxBytes cleanly via Chronicle computed error signals; click Simulate Sample File to test without OS dialogs.",
+        keywords = "fileDropZone fileDropHandle selectedFileMeta upload drag drop",
+        kotlinDsl = """
+            column("files.col", gap = Space.Sm) {
+                fileDropZone(
+                    id = "upload",
+                    handle = c.primFileDrop,
+                    label = "Upload Manifests (fileDropZone)",
+                    hint = "Drop real files or click Simulate Sample File below.",
+                )
+                row("files.actions", gap = Space.Xs) {
+                    button("sample", c.simulateFileBtn, "Simulate Sample File", variant = ButtonVariant.Secondary)
+                    button("clear", c.clearFilesBtn, "Clear Files", variant = ButtonVariant.Ghost)
+                }
+                text("summary", store.selectedFilesSummary, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            }
+        """,
+    ) {
+        column("prim.files.col", gap = Space.Sm) {
+            fileDropZone(
+                id = "prim.filedrop.demo",
+                handle = c.primFileDrop,
+                label = "Upload Manifests (fileDropZone)",
+                hint = "Drop real files or click Simulate Sample File below.",
+            )
+            row("prim.files.actions", gap = Space.Xs) {
+                button("prim.files.sample", c.simulateFileBtn, "Simulate Sample File", variant = ButtonVariant.Secondary)
+                button("prim.files.clear", c.clearFilesBtn, "Clear Files", variant = ButtonVariant.Ghost)
+            }
+            text("prim.files.summary", store.selectedFilesSummary, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
         }
     }
 
@@ -866,16 +1447,33 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
         id = "prim.card.keyed",
         store = store,
         category = GalleryCategory.ControlsAndForms,
-        title = "keyed · Identity-Preserving List (Element.moveBefore)",
-        badge = "Zero-VDOM",
+        title = "keyed",
+        module = ":blok-primitives",
+        handleSpec = "ListHandle<T, ItemC>",
+        htmlSemantics = "Keyed container reconciled in O(1) via Element.moveBefore() + KeyedSignal<T>",
+        description = "Identity-preserving reactive list primitive. Item mutations flow surgically through KeyedSignal<T> and scoped ItemC contracts without recreating DOM nodes, while reorders use Element.moveBefore() to preserve focus and CSS state.",
+        guardrails = "SemanticAuditor audits ItemC handles per item for strict bijective completeness; click Bump (+1) or Reverse Order below.",
         badgeTone = BadgeTone.Success,
-        subtitle = "Add, reverse, mutate in-place, and remove items with scoped per-item BlokContracts and surgical DOM patching.",
         keywords = "keyed listHandle moveBefore reorder mutate identity",
         kotlinDsl = """
-            keyed("queue", handle = c.queueList, layout = LayoutKind.Stack) { key, item, itemC ->
-                row("q.${'$'}key") {
-                    text("t.${'$'}key", item.map { "${'$'}{it.title} (${'$'}{it.clicks})" })
-                    button("b.${'$'}key", itemC.bump, "+1")
+            column("keyed.col", gap = Space.Sm) {
+                row("keyed.toolbar", gap = Space.Sm) {
+                    button("add", c.addQueueItem, "Add Keyed Item", variant = ButtonVariant.Primary)
+                    button("rev", c.reverseQueue, "Reverse Order (moveBefore)", variant = ButtonVariant.Secondary)
+                }
+                keyed("list", handle = c.queueList, layout = LayoutKind.Stack, emptyText = "Queue empty — click Add Keyed Item above.") { key, itemSignal, itemContract ->
+                    surface("card.${'$'}key", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                        row("row.${'$'}key", justify = FlexJustify.Between, align = FlexAlign.Center) {
+                            row("info.${'$'}key", gap = Space.Sm, align = FlexAlign.Center) {
+                                statusBadge("prio.${'$'}key", itemSignal.map { it.priority }, tone = BadgeTone.Info)
+                                text("title.${'$'}key", itemSignal.map { "${'$'}{it.title} · clicks: ${'$'}{it.clicks}" }, emphasis = TextEmphasis.Label, tag = "span")
+                            }
+                            row("acts.${'$'}key", gap = Space.Xs) {
+                                button("bump.${'$'}key", itemContract.bump, "Bump (+1)", variant = ButtonVariant.Secondary, accessibleLabel = itemSignal.map { "Bump ${'$'}{it.title}" })
+                                button("rm.${'$'}key", itemContract.remove, "Remove", variant = ButtonVariant.Ghost, accessibleLabel = itemSignal.map { "Remove ${'$'}{it.title}" })
+                            }
+                        }
+                    }
                 }
             }
         """,
@@ -930,37 +1528,35 @@ private fun TopologyScope.renderOverlayPrimitives(
     c: GalleryContract,
 ) {
     galleryCard(
-        id = "prim.card.overlays",
+        id = "prim.card.dialog",
         store = store,
         category = GalleryCategory.Overlays,
-        title = "dialog · popover (CSS Anchor Positioning) · disclosure",
-        badge = "Top-Layer",
+        title = "dialog",
+        module = ":blok-primitives",
+        handleSpec = "OverlayHandle<I>",
+        htmlSemantics = "<dialog aria-modal=\"true\" closedby=\"any\" data-blok-layer=\"modal\">",
+        description = "Native HTML top-layer modal dialog bound to an OverlayHandle. Opens via showModal(), traps focus automatically, dismisses on Escape or backdrop click via OverlayHandle.onClose(), and never needs numeric z-index hacks.",
+        guardrails = "Uses SurfaceTone.Elevated + SurfaceLayer.Modal; restores focus to the trigger button when closed.",
         badgeTone = BadgeTone.Warning,
-        subtitle = "Native top-layer <dialog>, anchored popover='auto', and native <details><summary> disclosure.",
-        keywords = "dialog popover anchor disclosure details summary overlay modal",
+        keywords = "dialog modal overlayHandle top-layer closedby focus",
         kotlinDsl = """
-            button("open", c.openPrimDialog, "Open Modal Dialog", variant = ButtonVariant.Primary)
-            dialog("dlg", handle = c.primDialogOverlay, title = "Native Modal Dialog") {
-                text("body", "Esc or backdrop click dispatches OverlayHandle.onClose().")
-            }
-            button("pop.btn", c.togglePrimPopover, "Toggle Anchored Popover", anchorId = "prim-pop")
-            popover("pop.gallery.prim", handle = c.primPopoverOverlay, label = "Anchored Popover", anchorId = "prim-pop") {
-                text("pop.copy", "Tethered via CSS Anchor Positioning.")
+            button("open", c.openPrimDialog, "Open Primitive Dialog", variant = ButtonVariant.Primary)
+            dialog("dlg", handle = c.primDialogOverlay, title = "Primitive Modal Dialog") {
+                column("dlg.body", gap = Space.Md) {
+                    heading("dlg.h2", level = 2, text = "Native Top-Layer <dialog>")
+                    text("dlg.p", "Rendered on SurfaceLayer.Modal with closedby='any' and automatic focus restoration.")
+                    row("dlg.actions", justify = FlexJustify.End) {
+                        button("close", c.closePrimDialog, "Close Dialog", variant = ButtonVariant.Primary)
+                    }
+                }
             }
         """,
     ) {
-        column("prim.overlays.col", gap = Space.Md) {
-            row("prim.overlays.triggers", gap = Space.Sm, align = FlexAlign.Center) {
+        column("prim.dlg.wrap", gap = Space.Sm) {
+            row("prim.dlg.triggers", gap = Space.Sm, align = FlexAlign.Center) {
                 button("prim.dlg.open.btn", c.openPrimDialog, "Open Primitive Dialog", variant = ButtonVariant.Primary)
-                button(
-                    id = "prim.pop.toggle.btn",
-                    handle = c.togglePrimPopover,
-                    label = "Toggle Anchored Popover",
-                    variant = ButtonVariant.Secondary,
-                    anchorId = "gallery-prim-pop",
-                )
+                text("prim.dlg.note", "Opens native <dialog> on SurfaceLayer.Modal (press Esc or click backdrop to close).", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             }
-
             dialog("prim.dlg.demo", handle = c.primDialogOverlay, title = "Primitive Modal Dialog") {
                 column("prim.dlg.body", gap = Space.Md) {
                     heading("prim.dlg.h2", level = 2, text = "Native Top-Layer <dialog>")
@@ -970,7 +1566,43 @@ private fun TopologyScope.renderOverlayPrimitives(
                     }
                 }
             }
+        }
+    }
 
+    galleryCard(
+        id = "prim.card.popover",
+        store = store,
+        category = GalleryCategory.Overlays,
+        title = "popover (CSS Anchor Positioning)",
+        module = ":blok-primitives",
+        handleSpec = "OverlayHandle<I>",
+        htmlSemantics = "<div popover=\"auto\" role=\"region\" style=\"position-anchor:--blok-anchor-...; position-try-fallbacks:flip-block,flip-inline\">",
+        description = "Native top-layer popover tethered directly to its invoker button via CSS Anchor Positioning (anchorId)—eliminating Popper.js / Floating UI JavaScript dependencies with clean centered fallback on older engines.",
+        guardrails = "Uses SurfaceLayer.Popover top-layer rendering; zero overflow: hidden clipping from ancestor cards.",
+        badgeTone = BadgeTone.Warning,
+        keywords = "popover anchor anchorId position-anchor overlayHandle top-layer",
+        kotlinDsl = """
+            button("pop.btn", c.togglePrimPopover, "Toggle Anchored Popover", variant = ButtonVariant.Secondary, anchorId = "gallery-prim-pop")
+            popover("pop.gallery.prim", handle = c.primPopoverOverlay, label = "Primitive Anchored Popover", anchorId = "gallery-prim-pop") {
+                column("pop.body", gap = Space.Sm) {
+                    text("pop.title", "CSS Anchor-Positioned Popover", emphasis = TextEmphasis.Label)
+                    text("pop.desc", "Tethered to --blok-anchor-gallery-prim-pop with top-layer fallback.", emphasis = TextEmphasis.Caption)
+                    button("pop.close", c.closePrimPopover, "Dismiss Popover", variant = ButtonVariant.Ghost)
+                }
+            }
+        """,
+    ) {
+        column("prim.pop.wrap", gap = Space.Sm) {
+            row("prim.pop.triggers", gap = Space.Sm, align = FlexAlign.Center) {
+                button(
+                    id = "prim.pop.toggle.btn",
+                    handle = c.togglePrimPopover,
+                    label = "Toggle Anchored Popover",
+                    variant = ButtonVariant.Secondary,
+                    anchorId = "gallery-prim-pop",
+                )
+                text("prim.pop.note", "Tethered via --blok-anchor-gallery-prim-pop.", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            }
             popover(
                 id = "pop.gallery.prim",
                 handle = c.primPopoverOverlay,
@@ -983,15 +1615,33 @@ private fun TopologyScope.renderOverlayPrimitives(
                     button("prim.pop.close.btn", c.closePrimPopover, "Dismiss Popover", variant = ButtonVariant.Ghost)
                 }
             }
+        }
+    }
 
-            disclosure("prim.disclosure.demo", summary = "Native <details> Disclosure Primitive (click to expand)", initiallyOpen = true) {
-                text(
-                    "prim.disclosure.body",
-                    "Zero-JS native progressive disclosure with WCAG touch-target height on <summary>.",
-                    tone = TextTone.Secondary,
-                    emphasis = TextEmphasis.Caption,
-                )
+    galleryCard(
+        id = "prim.card.disclosure",
+        store = store,
+        category = GalleryCategory.Overlays,
+        title = "disclosure",
+        module = ":blok-primitives",
+        handleSpec = "Local UI Chrome (no handle)",
+        htmlSemantics = "<details><summary>...</summary>...</details>",
+        description = "Native HTML progressive disclosure container. Because expanding local explanatory content does not mutate domain state, disclosure is explicitly exempted from contract.unregistered-interactive.",
+        guardrails = "Requires a non-blank summary and enforces --blok-target-min touch height on the clickable <summary> row.",
+        keywords = "disclosure details summary progressive local chrome",
+        kotlinDsl = """
+            disclosure("disc", summary = "Native <details> Disclosure Primitive (click to expand)", initiallyOpen = true) {
+                text("body", "Zero-JS native progressive disclosure with WCAG touch-target height on <summary>.", emphasis = TextEmphasis.Caption)
             }
+        """,
+    ) {
+        disclosure("prim.disclosure.demo", summary = "Native <details> Disclosure Primitive (click to expand)", initiallyOpen = true) {
+            text(
+                "prim.disclosure.body",
+                "Zero-JS native progressive disclosure with WCAG touch-target height on <summary>.",
+                tone = TextTone.Secondary,
+                emphasis = TextEmphasis.Caption,
+            )
         }
     }
 }

@@ -6,20 +6,39 @@ import dev.blok.runtime.browser.SurgicalDomMount
 import dev.blok.runtime.browser.asDomElement
 import dev.blok.runtime.browser.platformDomAdapter
 import dev.blok.runtime.flight.RuntimeMode
+import dev.blok.style.ColorProfile
 import dev.blok.style.CssSynthesizer
+import dev.blok.style.ShapeProfile
+import dev.blok.style.SurfaceStyle
 import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemePalette
 import dev.blok.style.ThemeSpec
+import dev.blok.style.TypeScale
+import dev.blok.style.TypographySpec
 import org.w3c.dom.HTMLElement
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
 internal val DocsAppletTheme: ThemeSpec = ThemeSpec.synthesize(
-    name = "Blok Docs Applets",
-    brandHue = 250.0,
-    cortexHue = 305.0,
+    name = "Blok Signal",
+    colors = ColorProfile(
+        brandHue = 30.0,
+        neutralHue = 270.0,
+        neutralChromaScale = 0.75,
+        surfaceContrastStep = 0.048,
+        infoHue = 252.0,
+        cortexHue = 290.0,
+    ),
+    typography = TypographySpec(
+        scale = TypeScale.MinorThird,
+        headingWeight = 700,
+        headingTracking = "-0.025em",
+        lineMeasureCh = 68,
+    ),
+    shape = ShapeProfile.Rounded,
+    surfaceStyle = SurfaceStyle.FlatBordered,
     targetDensity = TargetDensity.Standard,
 )
 

@@ -538,6 +538,11 @@ $lightVars
     padding: var(--blok-pad, 0);
     min-inline-size: 0;
   }
+  .blok-stack[hidden],
+  .blok-row[hidden],
+  [data-blok-node][hidden] {
+    display: none !important;
+  }
   .blok-row-end {
     margin-inline-start: auto;
   }

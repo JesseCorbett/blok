@@ -40,9 +40,14 @@ import dev.blok.spec.AutoIntentCatalogBuilder
 import dev.blok.spec.AutoIntentCodec
 import dev.blok.spec.BlokStore
 import dev.blok.spec.IntentDescriptor
+import dev.blok.style.ColorProfile
+import dev.blok.style.ShapeProfile
+import dev.blok.style.SurfaceStyle
 import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
+import dev.blok.style.TypeScale
+import dev.blok.style.TypographySpec
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -727,16 +732,20 @@ class GalleryStore(
         "${preset.label} · ${mode.name} OKLCH · ${density.name} (${density.minTargetPx}px)"
     }
 
+    private val cardMatchCache: MutableMap<String, Computed<Boolean>> = linkedMapOf()
+
     fun matchesCard(category: GalleryCategory, keywords: String): Computed<Boolean> {
         val normalizedKeywords = keywords.lowercase()
         val key = "card.${category.name}.${normalizedKeywords.hashCode()}"
-        return chronicle.computed(key) {
-            val catOk = activeCategory.value == GalleryCategory.All || activeCategory.value == category
-            val q = searchQuery.value.trim().lowercase()
-            val searchOk = q.isEmpty() ||
-                normalizedKeywords.contains(q) ||
-                category.label.lowercase().contains(q)
-            catOk && searchOk
+        return cardMatchCache.getOrPut(key) {
+            chronicle.computed(key) {
+                val catOk = activeCategory.value == GalleryCategory.All || activeCategory.value == category
+                val q = searchQuery.value.trim().lowercase()
+                val searchOk = q.isEmpty() ||
+                    normalizedKeywords.contains(q) ||
+                    category.label.lowercase().contains(q)
+                catOk && searchOk
+            }
         }
     }
 }
@@ -1643,7 +1652,26 @@ internal fun buildGalleryThemeSpec(
     preset: GalleryThemePreset,
     density: TargetDensity,
 ): ThemeSpec = when (preset) {
-    GalleryThemePreset.Precision -> ThemeSpec.precision(targetDensity = density)
+    GalleryThemePreset.Precision -> ThemeSpec.synthesize(
+        name = "Blok Signal",
+        colors = ColorProfile(
+            brandHue = 30.0,
+            neutralHue = 270.0,
+            neutralChromaScale = 0.75,
+            surfaceContrastStep = 0.048,
+            infoHue = 252.0,
+            cortexHue = 290.0,
+        ),
+        typography = TypographySpec(
+            scale = TypeScale.MinorThird,
+            headingWeight = 700,
+            headingTracking = "-0.025em",
+            lineMeasureCh = 68,
+        ),
+        shape = ShapeProfile.Rounded,
+        surfaceStyle = SurfaceStyle.FlatBordered,
+        targetDensity = density,
+    )
     GalleryThemePreset.Editorial -> ThemeSpec.editorial(targetDensity = density)
     GalleryThemePreset.SaasClean -> ThemeSpec.saasClean(targetDensity = density)
     GalleryThemePreset.TouchKiosk -> ThemeSpec.touchKiosk().copy(targetDensity = density)

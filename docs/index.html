@@ -18,8 +18,8 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="assets/theme.css?v=4">
-  <script defer src="assets/site.js?v=3"></script>
+  <link rel="stylesheet" href="assets/theme.css?v=6">
+  <script defer src="assets/site.js?v=4"></script>
   <script defer src="assets/blok-docs-applets.js"></script>
 </head>
 <body>
@@ -301,14 +301,15 @@
               <span class="pr-stat pr-stat--pass">48ms JVM Proof (0 Browser Tests)</span>
             </div>
 
-            <div class="pr-grid">
-              <div class="code-block">
-                <div class="code-block__header">
-                  <span class="code-block__label">PR #418 · git diff --stat (Blok)</span>
-                  <span class="code-block__lang">Git Diff · Kotlin</span>
-                  <button type="button" class="code-copy-btn">Copy</button>
-                </div>
-                <pre><code class="language-diff" data-diff-lang="kotlin">diff --git a/ReleaseInvariants.kt b/ReleaseInvariants.kt
+            <div class="pr-diff-rows">
+              <div class="pr-diff-row">
+                <div class="code-block">
+                  <div class="code-block__header">
+                    <span class="code-block__label">1. ReleaseInvariants.kt + ReleaseContract.kt</span>
+                    <span class="code-block__lang">Git Diff · Kotlin</span>
+                    <button type="button" class="code-copy-btn">Copy</button>
+                  </div>
+                  <pre><code class="language-diff" data-diff-lang="kotlin">diff --git a/ReleaseInvariants.kt b/ReleaseInvariants.kt
 --- a/ReleaseInvariants.kt
 +++ b/ReleaseInvariants.kt
 @@ -12,0 +12,8 @@ fun registerReleaseInvariants(chronicle: Chronicle, store: ReleaseStore) {
@@ -329,8 +330,28 @@ diff --git a/ReleaseContract.kt b/ReleaseContract.kt
 +    // Guard auto-derived from Chronicle.dryRun — zero manual `enabled` boolean!
 +    val promote = action("release.promote") { ReleaseIntent.PromoteToProd }
 +    val cancel  = action("release.cancel")  { ReleaseIntent.CloseConfirm }
- }
-diff --git a/DesktopProjection.kt b/DesktopProjection.kt
+ }</code></pre>
+                </div>
+
+                <div class="pr-diff-row__notes">
+                  <h3 class="pr-findings__heading">What the Reviewer Sees</h3>
+                  <div class="pr-finding pr-finding--proof">
+                    <h4 class="pr-finding__title">1. Single source of truth for guards</h4>
+                    <p class="pr-finding__body">
+                      The reviewer inspects <strong>one</strong> <code>DomainInvariant</code> and <strong>one</strong> <code>BlokContract</code>. <code>ActionHandle</code> auto-attaches <code>Chronicle.dryRun</code>—so <code>aria-disabled=&quot;true&quot;</code>, <code>aria-description</code>, and <code>confirmDialog</code>&rsquo;s blast-radius preview can never drift from the invariant.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pr-diff-row">
+                <div class="code-block">
+                  <div class="code-block__header">
+                    <span class="code-block__label">2. DesktopProjection.kt (and MobileProjection.kt)</span>
+                    <span class="code-block__lang">Git Diff · Kotlin</span>
+                    <button type="button" class="code-copy-btn">Copy</button>
+                  </div>
+                  <pre><code class="language-diff" data-diff-lang="kotlin">diff --git a/DesktopProjection.kt b/DesktopProjection.kt
 --- a/DesktopProjection.kt
 +++ b/DesktopProjection.kt
 @@ -24,2 +24,10 @@ fun TopologyScope.buildDesktopRelease(c: ReleaseContract) {
@@ -344,8 +365,27 @@ diff --git a/DesktopProjection.kt b/DesktopProjection.kt
 +        cancelAction = c.cancel,
 +        destructive = true,
 +        showImpactPreview = true,
-+    )
-diff --git a/ReleaseAuditTest.kt b/ReleaseAuditTest.kt
++    )</code></pre>
+                </div>
+
+                <div class="pr-diff-row__notes">
+                  <div class="pr-finding pr-finding--proof">
+                    <h4 class="pr-finding__title">2. Contrast, focus &amp; modal stacking built-in</h4>
+                    <p class="pr-finding__body">
+                      Native <code>&lt;dialog closedby=&quot;any&quot;&gt;</code> eliminates <code>z-[9999]</code> and <code>overflow-hidden</code> traps, while font-size-aware APCA <code>|Lc|</code> checks and <code>24px</code>/<code>36px</code> hit-target rules run deterministically on the JVM.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pr-diff-row">
+                <div class="code-block">
+                  <div class="code-block__header">
+                    <span class="code-block__label">3. ReleaseAuditTest.kt (Headless CI Gate)</span>
+                    <span class="code-block__lang">Git Diff · Kotlin</span>
+                    <button type="button" class="code-copy-btn">Copy</button>
+                  </div>
+                  <pre><code class="language-diff" data-diff-lang="kotlin">diff --git a/ReleaseAuditTest.kt b/ReleaseAuditTest.kt
 --- a/ReleaseAuditTest.kt
 +++ b/ReleaseAuditTest.kt
 @@ -5,1 +5,3 @@ class ReleaseAuditTest {
@@ -354,27 +394,15 @@ diff --git a/ReleaseAuditTest.kt b/ReleaseAuditTest.kt
 +        assertTrue(SemanticAuditor.auditAllProjections(instance).values.all { it.passed })
 +        assertTrue(ChaosExplorer.explore(releaseDefinition).passed)
 +    }</code></pre>
-              </div>
+                </div>
 
-              <div class="pr-findings">
-                <h3 class="pr-findings__heading">What the Reviewer Sees</h3>
-                <div class="pr-finding pr-finding--proof">
-                  <h4 class="pr-finding__title">1. Single source of truth for guards</h4>
-                  <p class="pr-finding__body">
-                    The reviewer inspects <strong>one</strong> <code>DomainInvariant</code> and <strong>one</strong> <code>BlokContract</code>. <code>ActionHandle</code> auto-attaches <code>Chronicle.dryRun</code>—so <code>aria-disabled=&quot;true&quot;</code>, <code>aria-description</code>, and <code>confirmDialog</code>&rsquo;s blast-radius preview can never drift from the invariant.
-                  </p>
-                </div>
-                <div class="pr-finding pr-finding--proof">
-                  <h4 class="pr-finding__title">2. Desktop &amp; Mobile parity proven automatically</h4>
-                  <p class="pr-finding__body">
-                    If the coding agent forgot to bind <code>c.promote</code> on Mobile or tried to smuggle an un-contracted button, <code>SemanticAuditor.auditAllProjections</code> fails the build with <code>contract.unbound</code> or <code>contract.unregistered-interactive</code>.
-                  </p>
-                </div>
-                <div class="pr-finding pr-finding--proof">
-                  <h4 class="pr-finding__title">3. Contrast, focus &amp; modal stacking built-in</h4>
-                  <p class="pr-finding__body">
-                    Native <code>&lt;dialog closedby=&quot;any&quot;&gt;</code> eliminates <code>z-[9999]</code> and <code>overflow-hidden</code> traps, while font-size-aware APCA <code>|Lc|</code> checks and <code>24px</code>/<code>36px</code> hit-target rules run deterministically on the JVM.
-                  </p>
+                <div class="pr-diff-row__notes">
+                  <div class="pr-finding pr-finding--proof">
+                    <h4 class="pr-finding__title">3. Desktop &amp; Mobile parity proven in 48ms on JVM</h4>
+                    <p class="pr-finding__body">
+                      If the coding agent forgot to bind <code>c.promote</code> on Mobile or tried to smuggle an un-contracted button, <code>SemanticAuditor.auditAllProjections</code> fails the build with <code>contract.unbound</code> or <code>contract.unregistered-interactive</code>.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -389,14 +417,15 @@ diff --git a/ReleaseAuditTest.kt b/ReleaseAuditTest.kt
               <span class="pr-stat pr-stat--warn">Playwright E2E required</span>
             </div>
 
-            <div class="pr-grid">
-              <div class="code-block">
-                <div class="code-block__header">
-                  <span class="code-block__label">PR #418 · git diff (React / Next.js + Tailwind)</span>
-                  <span class="code-block__lang">Git Diff · TSX</span>
-                  <button type="button" class="code-copy-btn">Copy</button>
-                </div>
-                <pre><code class="language-diff" data-diff-lang="tsx">diff --git a/src/components/ReleaseToolbar.tsx b/src/components/ReleaseToolbar.tsx
+            <div class="pr-diff-rows">
+              <div class="pr-diff-row">
+                <div class="code-block">
+                  <div class="code-block__header">
+                    <span class="code-block__label">1. ReleaseToolbar.tsx + MobileReleaseSheet.tsx</span>
+                    <span class="code-block__lang">Git Diff · TSX</span>
+                    <button type="button" class="code-copy-btn">Copy</button>
+                  </div>
+                  <pre><code class="language-diff" data-diff-lang="tsx">diff --git a/src/components/ReleaseToolbar.tsx b/src/components/ReleaseToolbar.tsx
 --- a/src/components/ReleaseToolbar.tsx
 +++ b/src/components/ReleaseToolbar.tsx
 @@ -14,3 +14,8 @@ export function ReleaseToolbar() {
@@ -417,8 +446,28 @@ diff --git a/src/components/MobileReleaseSheet.tsx b/src/components/MobileReleas
 +  // SUBTLE BUG: agent duplicated guard and omitted `strictCanary`!
 +  const canPromoteMobile = securityPassed &amp;&amp; inReleaseCount &gt;= 1;
 +  return &lt;button disabled={!canPromoteMobile} onClick={() =&gt; setOpen(true)}&gt;Promote&lt;/button&gt;;
- }
-diff --git a/src/components/ConfirmPromoteModal.tsx b/src/components/ConfirmPromoteModal.tsx
+ }</code></pre>
+                </div>
+
+                <div class="pr-diff-row__notes">
+                  <h3 class="pr-findings__heading">What Slips Past TypeScript &amp; ESLint</h3>
+                  <div class="pr-finding pr-finding--risk">
+                    <h4 class="pr-finding__title">1. Silent Desktop / Mobile rule drift</h4>
+                    <p class="pr-finding__body">
+                      <code>tsc</code> compiles cleanly even though <code>MobileReleaseSheet.tsx</code> omitted <code>strictCanary</code>. A human reviewer has to compare every branch across files by eye to spot the discrepancy.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pr-diff-row">
+                <div class="code-block">
+                  <div class="code-block__header">
+                    <span class="code-block__label">2. ConfirmPromoteModal.tsx</span>
+                    <span class="code-block__lang">Git Diff · TSX</span>
+                    <button type="button" class="code-copy-btn">Copy</button>
+                  </div>
+                  <pre><code class="language-diff" data-diff-lang="tsx">diff --git a/src/components/ConfirmPromoteModal.tsx b/src/components/ConfirmPromoteModal.tsx
 new file mode 100644
 --- /dev/null
 +++ b/src/components/ConfirmPromoteModal.tsx
@@ -442,27 +491,21 @@ new file mode 100644
 +    &lt;/div&gt;
 +  );
 +}</code></pre>
-              </div>
+                </div>
 
-              <div class="pr-findings">
-                <h3 class="pr-findings__heading">What Slips Past TypeScript &amp; ESLint</h3>
-                <div class="pr-finding pr-finding--risk">
-                  <h4 class="pr-finding__title">1. Silent Desktop / Mobile rule drift</h4>
-                  <p class="pr-finding__body">
-                    <code>tsc</code> compiles cleanly even though <code>MobileReleaseSheet.tsx</code> omitted <code>strictCanary</code>. A human reviewer has to compare every branch across files by eye to spot the discrepancy.
-                  </p>
-                </div>
-                <div class="pr-finding pr-finding--risk">
-                  <h4 class="pr-finding__title">2. Lost focus &amp; zero causal hints</h4>
-                  <p class="pr-finding__body">
-                    Native <code>disabled={!canPromote}</code> strips keyboard focus and gives screen-reader and sighted users zero explanation for <em>why</em> promotion is blocked unless the author hand-wires extra tooltips everywhere.
-                  </p>
-                </div>
-                <div class="pr-finding pr-finding--risk">
-                  <h4 class="pr-finding__title">3. CSS &amp; async regressions need a browser</h4>
-                  <p class="pr-finding__body">
-                    <code>z-[9999]</code>, <code>overflow-hidden</code>, borderline <code>text-slate-400</code> contrast, missing Escape/focus trapping, and double-click async races all compile cleanly—forcing slow, flaky Playwright suites into CI.
-                  </p>
+                <div class="pr-diff-row__notes">
+                  <div class="pr-finding pr-finding--risk">
+                    <h4 class="pr-finding__title">2. Lost focus &amp; zero causal hints</h4>
+                    <p class="pr-finding__body">
+                      Native <code>disabled={!canPromote}</code> strips keyboard focus and gives screen-reader and sighted users zero explanation for <em>why</em> promotion is blocked unless the author hand-wires extra tooltips everywhere.
+                    </p>
+                  </div>
+                  <div class="pr-finding pr-finding--risk">
+                    <h4 class="pr-finding__title">3. CSS &amp; async regressions need a browser</h4>
+                    <p class="pr-finding__body">
+                      <code>z-[9999]</code>, <code>overflow-hidden</code>, borderline <code>text-slate-400</code> contrast, missing Escape/focus trapping, and double-click async races all compile cleanly—forcing slow, flaky Playwright suites into CI.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
