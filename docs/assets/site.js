@@ -168,7 +168,7 @@
         btn.setAttribute("data-copy-bound", "true");
 
         btn.addEventListener("click", function () {
-          var raw = codeEl.textContent || "";
+          var raw = codeEl.getAttribute("data-raw-code") || codeEl.textContent || "";
           copyText(raw).then(
             function () {
               var prev = btn.textContent;
@@ -492,7 +492,17 @@
     return out.join("");
   }
 
-  function highlightDiff(source) {
+  function highlightDiffInner(content, diffLang) {
+    if (diffLang === "kotlin" || diffLang === "kt") {
+      return highlightKotlin(content);
+    }
+    if (diffLang === "ts" || diffLang === "tsx" || diffLang === "typescript" || diffLang === "jsx" || diffLang === "js") {
+      return highlightTypeScript(content);
+    }
+    return escapeHtml(content);
+  }
+
+  function highlightDiff(source, diffLang) {
     var lines = source.split("\n");
     return lines
       .map(function (line) {
@@ -502,26 +512,46 @@
           line.indexOf("+++ ") === 0 ||
           line.indexOf("--- ") === 0
         ) {
-          return span("tok-attr", line);
+          return '<span class="diff-line diff-line--file">' + escapeHtml(line) + "</span>";
         }
         if (line.indexOf("@@") === 0) {
-          return span("tok-diff-hunk", line);
+          return '<span class="diff-line diff-line--hunk">' + escapeHtml(line) + "</span>";
         }
         if (line.charAt(0) === "+") {
-          return span("tok-diff-add", line);
+          return (
+            '<span class="diff-line diff-line--add">' +
+            '<span class="diff-sign">+</span>' +
+            '<span class="diff-code">' + highlightDiffInner(line.slice(1), diffLang) + "</span>" +
+            "</span>"
+          );
         }
         if (line.charAt(0) === "-") {
-          return span("tok-diff-del", line);
+          return (
+            '<span class="diff-line diff-line--del">' +
+            '<span class="diff-sign">-</span>' +
+            '<span class="diff-code">' + highlightDiffInner(line.slice(1), diffLang) + "</span>" +
+            "</span>"
+          );
         }
-        return escapeHtml(line);
+        var ctxText = line.charAt(0) === " " ? line.slice(1) : line;
+        var ctxSign = line.charAt(0) === " " ? " " : "";
+        return (
+          '<span class="diff-line diff-line--ctx">' +
+          '<span class="diff-sign">' + ctxSign + "</span>" +
+          '<span class="diff-code">' + highlightDiffInner(ctxText, diffLang) + "</span>" +
+          "</span>"
+        );
       })
-      .join("\n");
+      .join("");
   }
 
   function initPrTabs() {
     var groups = document.querySelectorAll("[data-pr-tabs]");
     for (var i = 0; i < groups.length; i++) {
       (function (group) {
+        if (group.getAttribute("data-pr-tabs-bound") === "true") return;
+        group.setAttribute("data-pr-tabs-bound", "true");
+
         var tabs = Array.prototype.slice.call(group.querySelectorAll('[role="tab"]'));
         if (tabs.length === 0) return;
 
@@ -536,6 +566,7 @@
               var panel = document.getElementById(panelId);
               if (panel) {
                 panel.hidden = !selected;
+                panel.style.display = selected ? "" : "none";
               }
             }
           }
@@ -544,24 +575,32 @@
           }
         }
 
-        for (var k = 0; k < tabs.length; k++) {
-          (function (idx, tab) {
-            tab.addEventListener("click", function () {
-              activateTab(tab, false);
-            });
-            tab.addEventListener("keydown", function (ev) {
-              var nextIdx = null;
-              if (ev.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
-              else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
-              else if (ev.key === "Home") nextIdx = 0;
-              else if (ev.key === "End") nextIdx = tabs.length - 1;
-              if (nextIdx !== null) {
-                ev.preventDefault();
-                activateTab(tabs[nextIdx], true);
-              }
-            });
-          })(k, tabs[k]);
-        }
+        var initialTab = tabs.find(function (t) {
+          return t.getAttribute("aria-selected") === "true";
+        }) || tabs[0];
+        activateTab(initialTab, false);
+
+        group.addEventListener("click", function (ev) {
+          var clicked = ev.target && ev.target.closest ? ev.target.closest('[role="tab"]') : null;
+          if (!clicked || !group.contains(clicked)) return;
+          activateTab(clicked, false);
+        });
+
+        group.addEventListener("keydown", function (ev) {
+          var active = ev.target && ev.target.closest ? ev.target.closest('[role="tab"]') : null;
+          if (!active || !group.contains(active)) return;
+          var idx = tabs.indexOf(active);
+          if (idx === -1) return;
+          var nextIdx = null;
+          if (ev.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+          else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+          else if (ev.key === "Home") nextIdx = 0;
+          else if (ev.key === "End") nextIdx = tabs.length - 1;
+          if (nextIdx !== null) {
+            ev.preventDefault();
+            activateTab(tabs[nextIdx], true);
+          }
+        });
       })(groups[i]);
     }
   }
@@ -575,6 +614,7 @@
 
       var cls = code.className || "";
       var raw = code.textContent || "";
+      var diffLang = (code.getAttribute("data-diff-lang") || "").toLowerCase();
       var html = null;
 
       if (/\blanguage-(kotlin|kt|kts)\b/.test(cls)) {
@@ -582,7 +622,7 @@
       } else if (/\blanguage-(ts|tsx|typescript|jsx|js)\b/.test(cls)) {
         html = highlightTypeScript(raw);
       } else if (/\blanguage-diff\b/.test(cls)) {
-        html = highlightDiff(raw);
+        html = highlightDiff(raw, diffLang);
       } else if (/\blanguage-(html|xml|markup)\b/.test(cls)) {
         html = highlightHtml(raw);
       } else if (/\blanguage-(bash|sh|shell|zsh)\b/.test(cls)) {
@@ -592,6 +632,7 @@
       }
 
       if (html !== null) {
+        code.setAttribute("data-raw-code", raw);
         code.innerHTML = html;
         code.setAttribute("data-highlighted", "true");
       }

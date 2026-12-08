@@ -4,7 +4,7 @@
    Coordinates cleanly with runtime-injected `@layer blok.*` applet styles.
    ========================================================================== */
 
-@layer site.reset,
+@layer site-reset,
   blok.reset,
   blok.tokens,
   blok.layout,
@@ -20,7 +20,7 @@
 /* --------------------------------------------------------------------------
    1. Base Reset (lowest cascade priority, never overrides Blok applets)
    -------------------------------------------------------------------------- */
-@layer site.reset {
+@layer site-reset {
   *, *::before, *::after {
     box-sizing: border-box;
   }
@@ -1298,25 +1298,84 @@
   .tok-comment { color: var(--syn-comment); font-style: italic; }
   .tok-tag { color: var(--syn-tag); font-weight: 500; }
   .tok-attr { color: var(--syn-attr); }
-  .tok-diff-add {
-    display: inline-block;
-    inline-size: 100%;
-    color: var(--syn-diff-add);
-    background: var(--syn-diff-add-bg);
-    border-radius: 2px;
+
+  /* Unified Git Diff Renderer */
+  .code-block pre:has(code.language-diff) {
+    padding: 0.55rem 0;
   }
-  .tok-diff-del {
-    display: inline-block;
+
+  .code-block code.language-diff {
+    display: block;
     inline-size: 100%;
-    color: var(--syn-diff-del);
-    background: var(--syn-diff-del-bg);
-    border-radius: 2px;
   }
-  .tok-diff-hunk {
-    display: inline-block;
-    inline-size: 100%;
+
+  .diff-line {
+    display: flex;
+    align-items: baseline;
+    padding-inline: 0.9rem;
+    padding-block: 0.1rem;
+    min-block-size: 1.55em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    border-inline-start: 3px solid transparent;
+  }
+
+  .diff-line--file {
+    background: var(--bg-elevated);
+    color: var(--ink-primary);
+    font-weight: 700;
+    border-block: 1px solid var(--border);
+    padding-block: 0.28rem;
+    margin-block-start: 0.45rem;
+  }
+
+  .diff-line--file:first-child {
+    margin-block-start: 0;
+    border-block-start: 0;
+  }
+
+  .diff-line--hunk {
+    background: var(--accent-soft);
     color: var(--syn-diff-hunk);
     font-weight: 600;
+    padding-block: 0.18rem;
+  }
+
+  .diff-line--add {
+    background: var(--syn-diff-add-bg);
+    border-inline-start-color: var(--success);
+  }
+
+  .diff-line--add .diff-sign {
+    color: var(--syn-diff-add);
+  }
+
+  .diff-line--del {
+    background: var(--syn-diff-del-bg);
+    border-inline-start-color: var(--danger);
+  }
+
+  .diff-line--del .diff-sign {
+    color: var(--syn-diff-del);
+  }
+
+  .diff-line--ctx {
+    color: var(--ink-secondary);
+  }
+
+  .diff-sign {
+    display: inline-block;
+    inline-size: 1.25rem;
+    flex-shrink: 0;
+    user-select: none;
+    font-weight: 700;
+  }
+
+  .diff-code {
+    flex: 1 1 0%;
+    min-inline-size: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   /* Hypothetical PR Comparison Switcher & Reviewer Cards */
@@ -1387,12 +1446,13 @@
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
   }
 
-  .pr-tab:hover {
+  .pr-tab:not([aria-selected="true"]):hover {
     color: var(--ink-primary);
     background: var(--bg-elevated);
   }
 
-  .pr-tab[aria-selected="true"] {
+  .pr-tab[aria-selected="true"],
+  .pr-tab[aria-selected="true"]:hover {
     background: var(--accent);
     color: var(--accent-ink);
     border-color: var(--accent);
@@ -1461,6 +1521,10 @@
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr);
     gap: var(--sp-4);
     align-items: start;
+  }
+
+  .pr-grid > * {
+    min-inline-size: 0;
   }
 
   .pr-grid .code-block {
@@ -1777,6 +1841,7 @@
   .docs-prose :not(pre) > code:not([data-blok-applet] *),
   .blog-article :not(pre) > code,
   .card :not(pre) > code,
+  .pr-finding :not(pre) > code,
   .stack-layer :not(pre) > code {
     font-family: var(--font-mono);
     font-size: 0.84em;

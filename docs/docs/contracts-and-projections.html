@@ -18,8 +18,8 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="../assets/theme.css">
-  <script defer src="../assets/site.js"></script>
+  <link rel="stylesheet" href="../assets/theme.css?v=4">
+  <script defer src="../assets/site.js?v=3"></script>
   <script defer src="../assets/blok-docs-applets.js"></script>
 </head>
 <body>
@@ -503,7 +503,7 @@ fun allProjectionsBindEveryRequiredContractHandleWithoutDuplicates() {
             <span class="code-block__lang">Diff</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-diff">--- a/ReleaseContract.kt
+          <pre><code class="language-diff" data-diff-lang="kotlin">--- a/ReleaseContract.kt
 +++ b/ReleaseContract.kt
 @@ -12,4 +12,6 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
      val rollback = action("release.rollback") { ReleaseIntent.Rollback }

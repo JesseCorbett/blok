@@ -18,8 +18,8 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="../assets/theme.css">
-  <script defer src="../assets/site.js"></script>
+  <link rel="stylesheet" href="../assets/theme.css?v=4">
+  <script defer src="../assets/site.js?v=3"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -218,51 +218,63 @@
           <div class="pr-panel" id="blog-pr1-panel-blok" role="tabpanel" aria-labelledby="blog-pr1-tab-blok">
             <div class="pr-meta">
               <span class="pr-stat pr-stat--pass">4 files &middot; ReleaseInvariants / Contract / Desktop / Mobile</span>
-              <span class="pr-stat pr-stat--add">0 duplicated guards</span>
+              <span class="pr-stat pr-stat--add">+31 lines</span>
+              <span class="pr-stat pr-stat--del">-3 lines</span>
               <span class="pr-stat pr-stat--pass">SemanticAuditor + ChaosExplorer verified</span>
             </div>
             <div class="code-block">
               <div class="code-block__header">
-                <span class="code-block__label">ReleaseFeaturePR.kt (Blok — Business Rules + Contract + Leaves)</span>
-                <span class="code-block__lang">Kotlin</span>
+                <span class="code-block__label">PR #418 · git diff (Blok — Business Rules + Contract + Leaves)</span>
+                <span class="code-block__lang">Git Diff · Kotlin</span>
                 <button type="button" class="code-copy-btn">Copy</button>
               </div>
-              <pre><code class="language-kotlin">// --- 1. Business Rule (~15% human review focus — shareable with JVM backend) ---
-chronicle.registerInvariant("release.prod-gates", "Production gates must be green") {
-    if (store.environment.value == Env.Production &amp;&amp;
-        (!store.securityPassed.value || store.inReleaseCount.value &lt; 1 ||
-         (store.strictCanary.value &amp;&amp; !store.fuzzerPassed.value))
-    ) InvariantVerdict.Fail("Blocked: security, staged item, or strict fuzzer gate failing")
-    else InvariantVerdict.Pass
-}
-
-// --- 2. Bijective Contract (ActionHandle auto-derives guard via Chronicle.dryRun) ---
-class ReleaseContract(store: ReleaseStore) : BlokContract() {
-    val openPromoteConfirm = action("release.open-confirm") { ReleaseIntent.OpenConfirm }
-    val confirmModal = overlay("release.confirm-modal", store.confirmOpen,
-        onOpen = { ReleaseIntent.OpenConfirm }, onClose = { ReleaseIntent.CloseConfirm })
-    val promote = action("release.promote") { ReleaseIntent.PromoteToProd }
-    val cancel  = action("release.cancel")  { ReleaseIntent.CloseConfirm }
-}
-
-// --- 3. Desktop &amp; Mobile Projections (verified leaf code; cannot drop or drift) ---
-// Desktop header binds c.openPromoteConfirm + renders native &lt;dialog&gt; confirmDialog:
-confirmDialog(
-    id = "release.confirm-dialog",
-    overlay = c.confirmModal,
-    title = "Promote to Production?",
-    message = "Routes live production traffic to the active canary build.",
-    confirmAction = c.promote,
-    cancelAction = c.cancel,
-    destructive = true,
-    showImpactPreview = true, // Surfaces SimulatedGuard summary / blocked reason inside modal!
-)
-// Mobile bottomActionBar binds the exact same c.openPromoteConfirm handle.
-
-// --- 4. Headless JVM Proof (runs in ~48ms in `./gradlew check`) ---
-val reports = SemanticAuditor.auditAllProjections(instance)
-check(reports.values.all { it.passed })
-check(ChaosExplorer.explore(releaseDefinition, timelines = 80).passed)</code></pre>
+              <pre><code class="language-diff" data-diff-lang="kotlin">diff --git a/ReleaseInvariants.kt b/ReleaseInvariants.kt
+--- a/ReleaseInvariants.kt
++++ b/ReleaseInvariants.kt
+@@ -12,0 +12,7 @@ fun registerReleaseInvariants(chronicle: Chronicle, store: ReleaseStore) {
++    chronicle.registerInvariant("release.prod-gates", "Production gates must be green") {
++        if (store.environment.value == Env.Production &amp;&amp;
++            (!store.securityPassed.value || store.inReleaseCount.value &lt; 1 ||
++             (store.strictCanary.value &amp;&amp; !store.fuzzerPassed.value))
++        ) InvariantVerdict.Fail("Blocked: security, staged item, or strict fuzzer gate failing")
++        else InvariantVerdict.Pass
++    }
+diff --git a/ReleaseContract.kt b/ReleaseContract.kt
+--- a/ReleaseContract.kt
++++ b/ReleaseContract.kt
+@@ -8,3 +8,8 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
+-    val promote = action("release.promote", enabled = store.manualCanPromote) { ReleaseIntent.PromoteToProd }
++    val openPromoteConfirm = action("release.open-confirm") { ReleaseIntent.OpenConfirm }
++    val confirmModal = overlay("release.confirm-modal", store.confirmOpen,
++        onOpen = { ReleaseIntent.OpenConfirm }, onClose = { ReleaseIntent.CloseConfirm })
++    // Guard auto-derived via Chronicle.dryRun — zero duplicated booleans!
++    val promote = action("release.promote") { ReleaseIntent.PromoteToProd }
++    val cancel  = action("release.cancel")  { ReleaseIntent.CloseConfirm }
+ }
+diff --git a/DesktopAndMobileProjections.kt b/DesktopAndMobileProjections.kt
+--- a/DesktopAndMobileProjections.kt
++++ b/DesktopAndMobileProjections.kt
+@@ -21,2 +21,11 @@ fun TopologyScope.buildDesktopHeader(c: ReleaseContract) {
+-    button("btn.promote", c.promote, "Promote to Production")
++    confirmDialog(
++        id = "release.confirm-dialog",
++        overlay = c.confirmModal,
++        title = "Promote to Production?",
++        message = "Routes live production traffic to the active canary build.",
++        confirmAction = c.promote,
++        cancelAction = c.cancel,
++        destructive = true,
++        showImpactPreview = true,
++    )
+diff --git a/ReleaseAuditTest.kt b/ReleaseAuditTest.kt
+--- a/ReleaseAuditTest.kt
++++ b/ReleaseAuditTest.kt
+@@ -4,1 +4,3 @@ class ReleaseAuditTest {
+-    @Test fun auditDesktop() = assertTrue(SemanticAuditor.audit(doc, chronicle, theme).passed)
++    @Test fun auditAllAndChaos() {
++        assertTrue(SemanticAuditor.auditAllProjections(instance).values.all { it.passed })
++        assertTrue(ChaosExplorer.explore(releaseDefinition, timelines = 80).passed)
++    }</code></pre>
             </div>
             <div class="pr-findings">
               <div class="pr-finding pr-finding--proof">
@@ -276,51 +288,70 @@ check(ChaosExplorer.explore(releaseDefinition, timelines = 80).passed)</code></p
 
           <div class="pr-panel" id="blog-pr1-panel-react" role="tabpanel" aria-labelledby="blog-pr1-tab-react" hidden>
             <div class="pr-meta">
-              <span class="pr-stat pr-stat--warn">6 files &middot; +248 / -31 lines</span>
+              <span class="pr-stat pr-stat--warn">6 files changed</span>
+              <span class="pr-stat pr-stat--add">+248 lines</span>
+              <span class="pr-stat pr-stat--del">-31 lines</span>
               <span class="pr-stat pr-stat--del">2 duplicated guard expressions</span>
               <span class="pr-stat pr-stat--warn">Requires Playwright + axe in CI</span>
             </div>
             <div class="code-block">
               <div class="code-block__header">
-                <span class="code-block__label">PR #418 (React 19 / Next.js + Zustand + Tailwind)</span>
-                <span class="code-block__lang">TSX</span>
+                <span class="code-block__label">PR #418 · git diff (React 19 / Next.js + Zustand + Tailwind)</span>
+                <span class="code-block__lang">Git Diff · TSX</span>
                 <button type="button" class="code-copy-btn">Copy</button>
               </div>
-              <pre><code class="language-tsx">// store/useReleaseStore.ts
-export const useReleaseStore = create&lt;ReleaseState&gt;((set) =&gt; ({
-  env: "staging", securityPassed: true, strictCanary: true, fuzzerPassed: false,
-  inReleaseCount: 1, confirmOpen: false, isSubmitting: false,
-  setConfirmOpen: (open: boolean) =&gt; set({ confirmOpen: open }),
-}));
-
-// components/DesktopHeader.tsx (Guard copy #1)
-const canPromote = securityPassed &amp;&amp; inReleaseCount &gt;= 1 &amp;&amp; (!strictCanary || fuzzerPassed);
-// &lt;button disabled={!canPromote} ...&gt; -&gt; drops focus, hides WHY it is disabled!
-
-// components/MobileBottomBar.tsx (Guard copy #2 — agent missed `strictCanary`!)
-const mobileAllowed = securityPassed &amp;&amp; inReleaseCount &gt;= 1;
-
-// components/ConfirmPromoteModal.tsx
-export function ConfirmPromoteModal() {
-  const { confirmOpen, isSubmitting, setConfirmOpen } = useReleaseStore();
-  if (!confirmOpen) return null;
-  return (
-    &lt;div className="fixed inset-0 z-[9999] overflow-hidden bg-black/70 flex items-center justify-center"&gt;
-      &lt;div role="dialog" aria-modal="true" className="bg-slate-900 text-slate-400 rounded-xl p-6 max-w-md"&gt;
-        &lt;h2 className="text-lg font-semibold text-white"&gt;Promote to Production?&lt;/h2&gt;
-        &lt;button
-          disabled={!canPromote || isSubmitting}
-          onClick={async () =&gt; {
-            await fetch("/api/promote", { method: "POST" });
-            setConfirmOpen(false);
-          }}
-        &gt;
-          Confirm Rollout
-        &lt;/button&gt;
-      &lt;/div&gt;
-    &lt;/div&gt;
-  );
-}</code></pre>
+              <pre><code class="language-diff" data-diff-lang="tsx">diff --git a/src/store/useReleaseStore.ts b/src/store/useReleaseStore.ts
+--- a/src/store/useReleaseStore.ts
++++ b/src/store/useReleaseStore.ts
+@@ -4,1 +4,4 @@ export const useReleaseStore = create&lt;ReleaseState&gt;((set) =&gt; ({
+-  env: "staging", securityPassed: true, inReleaseCount: 1,
++  env: "staging", securityPassed: true, strictCanary: true, fuzzerPassed: false,
++  inReleaseCount: 1, confirmOpen: false, isSubmitting: false,
++  setConfirmOpen: (open: boolean) =&gt; set({ confirmOpen: open }),
+ }));
+diff --git a/src/components/DesktopHeader.tsx b/src/components/DesktopHeader.tsx
+--- a/src/components/DesktopHeader.tsx
++++ b/src/components/DesktopHeader.tsx
+@@ -11,2 +11,4 @@ export function DesktopHeader() {
+-  return &lt;button onClick={promoteDirectly}&gt;Promote&lt;/button&gt;;
++  const canPromote = securityPassed &amp;&amp; inReleaseCount &gt;= 1 &amp;&amp; (!strictCanary || fuzzerPassed);
++  // Native disabled drops keyboard focus &amp; hides WHY it is blocked
++  return &lt;button disabled={!canPromote} onClick={() =&gt; setConfirmOpen(true)}&gt;Promote&lt;/button&gt;;
+ }
+diff --git a/src/components/MobileBottomBar.tsx b/src/components/MobileBottomBar.tsx
+--- a/src/components/MobileBottomBar.tsx
++++ b/src/components/MobileBottomBar.tsx
+@@ -7,2 +7,4 @@ export function MobileBottomBar() {
+-  return &lt;button onClick={promoteDirectly}&gt;Promote&lt;/button&gt;;
++  // SUBTLE BUG: Guard copy #2 omitted `strictCanary`!
++  const mobileAllowed = securityPassed &amp;&amp; inReleaseCount &gt;= 1;
++  return &lt;button disabled={!mobileAllowed} onClick={() =&gt; setConfirmOpen(true)}&gt;Promote&lt;/button&gt;;
+ }
+diff --git a/src/components/ConfirmPromoteModal.tsx b/src/components/ConfirmPromoteModal.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/components/ConfirmPromoteModal.tsx
+@@ -0,0 +1,17 @@
++export function ConfirmPromoteModal() {
++  const { confirmOpen, isSubmitting, setConfirmOpen } = useReleaseStore();
++  if (!confirmOpen) return null;
++  return (
++    &lt;div className="fixed inset-0 z-[9999] overflow-hidden bg-black/70 flex items-center justify-center"&gt;
++      &lt;div role="dialog" aria-modal="true" className="bg-slate-900 text-slate-400 rounded-xl p-6 max-w-md"&gt;
++        &lt;h2 className="text-lg font-semibold text-white"&gt;Promote to Production?&lt;/h2&gt;
++        &lt;button
++          disabled={!canPromote || isSubmitting}
++          onClick={async () =&gt; {
++            await fetch("/api/promote", { method: "POST" });
++            setConfirmOpen(false);
++          }}
++        &gt;
++          Confirm Rollout
++        &lt;/button&gt;
++      &lt;/div&gt;
++    &lt;/div&gt;
++  );
++}</code></pre>
             </div>
             <div class="pr-findings">
               <div class="pr-finding pr-finding--risk">
@@ -375,39 +406,47 @@ export function ConfirmPromoteModal() {
           <div class="pr-panel" id="blog-pr2-panel-blok" role="tabpanel" aria-labelledby="blog-pr2-tab-blok">
             <div class="pr-meta">
               <span class="pr-stat pr-stat--pass">Real &lt;table&gt; + tbodyKeyed</span>
-              <span class="pr-stat pr-stat--add">FormHandle auto-focuses 1st invalid field</span>
+              <span class="pr-stat pr-stat--add">+22 lines</span>
+              <span class="pr-stat pr-stat--del">-6 lines</span>
               <span class="pr-stat pr-stat--pass">APCA |Lc| &ge; 75/60/45 proven in Light &amp; Dark</span>
             </div>
             <div class="code-block">
               <div class="code-block__header">
-                <span class="code-block__label">AuditConsoleBlok.kt (Blok — Semantic Table + Form + SaaS Theme)</span>
-                <span class="code-block__lang">Kotlin</span>
+                <span class="code-block__label">PR #421 · git diff (Blok — Semantic Table + Form + SaaS Theme)</span>
+                <span class="code-block__lang">Git Diff · Kotlin</span>
                 <button type="button" class="code-copy-btn">Copy</button>
               </div>
-              <pre><code class="language-kotlin">// 1. One-line contrast-proven SaaS theme (perceptual OKLCH hover + solid CTA + APCA tiers)
-val BrandTheme = ThemeSpec.saasClean(name = "Acme Cloud", brandHue = 228.0)
-
-// 2. Real semantic &lt;table&gt; with reactive KeyedSignal rows &amp; sortable aria-sort headers
-dataTable(
-    id = "audit.table",
-    caption = "Deployment Audit Log",
-    handle = c.auditRows, // ListHandle&lt;AuditRow, AuditRowContract&gt; (reactive Signal&lt;AuditRow&gt;!)
-    sortHandle = c.sortBy,
-    sortDirection = store.sortDir,
-    columns = listOf(
-        DataTableColumn.reactiveText("service", "Service", sortable = true) { row -&gt; row.map { it.name } },
-        DataTableColumn.custom("actions", "Action") { _, rowContract -&gt;
-            button("row.inspect", rowContract.inspect, "Inspect", variant = ButtonVariant.Ghost)
-        },
-    ),
-)
-
-// 3. FormCard + SettingToggleCard + MVCC-backed ToastStack
-formCard(id = "settings.form", handle = c.settingsForm, title = "Canary Policy", submitAction = c.saveSettings) {
-    settingToggleCard("settings.strict", "Strict Canary Mode", c.strictCanary, description = "Require fuzzer pass")
-    textInput("settings.owner", c.ownerEmail, label = "Release Owner", kind = InputKind.Email)
-}
-toastStack(id = "audit.toasts", handle = c.toasts) // Deterministic in AsyncChaosDriver!</code></pre>
+              <pre><code class="language-diff" data-diff-lang="kotlin">diff --git a/AuditTheme.kt b/AuditTheme.kt
+--- a/AuditTheme.kt
++++ b/AuditTheme.kt
+@@ -1,1 +1,2 @@
+-val BrandTheme = ThemeSpec.synthesize(brandHue = 250.0)
++// Perceptual OKLCH hover + solid CTA + Light/Dark APCA |Lc| verified
++val BrandTheme = ThemeSpec.saasClean(name = "Acme Cloud", brandHue = 228.0)
+diff --git a/AuditConsoleView.kt b/AuditConsoleView.kt
+--- a/AuditConsoleView.kt
++++ b/AuditConsoleView.kt
+@@ -14,5 +14,19 @@ fun TopologyScope.buildAuditConsole(store: AuditStore, c: AuditContract) {
+-    // Legacy plain list of rows
+-    keyed("audit.rows", c.auditRows) { row, _ -&gt; text("row.name", row.name) }
++    dataTable(
++        id = "audit.table",
++        caption = "Deployment Audit Log",
++        handle = c.auditRows, // ListHandle&lt;AuditRow, AuditRowContract&gt; (reactive Signal&lt;AuditRow&gt;)
++        sortHandle = c.sortBy,
++        sortDirection = store.sortDir,
++        columns = listOf(
++            DataTableColumn.reactiveText("service", "Service", sortable = true) { row -&gt; row.map { it.name } },
++            DataTableColumn.custom("actions", "Action") { _, rowContract -&gt;
++                button("row.inspect", rowContract.inspect, "Inspect", variant = ButtonVariant.Ghost)
++            },
++        ),
++    )
++    formCard(id = "settings.form", handle = c.settingsForm, title = "Canary Policy", submitAction = c.saveSettings) {
++        settingToggleCard("settings.strict", "Strict Canary Mode", c.strictCanary, description = "Require fuzzer pass")
++        textInput("settings.owner", c.ownerEmail, label = "Release Owner", kind = InputKind.Email)
++    }
++    toastStack(id = "audit.toasts", handle = c.toasts) // Deterministic in AsyncChaosDriver!</code></pre>
             </div>
             <div class="pr-findings">
               <div class="pr-finding pr-finding--proof">
@@ -421,38 +460,53 @@ toastStack(id = "audit.toasts", handle = c.toasts) // Deterministic in AsyncChao
 
           <div class="pr-panel" id="blog-pr2-panel-vue" role="tabpanel" aria-labelledby="blog-pr2-tab-vue" hidden>
             <div class="pr-meta">
-              <span class="pr-stat pr-stat--warn">7 files &middot; +310 / -64 lines</span>
+              <span class="pr-stat pr-stat--warn">7 files changed</span>
+              <span class="pr-stat pr-stat--add">+310 lines</span>
+              <span class="pr-stat pr-stat--del">-64 lines</span>
               <span class="pr-stat pr-stat--del">Fake &lt;div&gt; grid strips table a11y</span>
               <span class="pr-stat pr-stat--warn">Manual focus refs + brightness hover</span>
             </div>
             <div class="code-block">
               <div class="code-block__header">
-                <span class="code-block__label">AuditConsole.vue / Settings.svelte (Contemporary Component Stack)</span>
-                <span class="code-block__lang">TSX</span>
+                <span class="code-block__label">PR #421 · git diff (Vue 3 / Svelte 5 + Utility CSS)</span>
+                <span class="code-block__lang">Git Diff · TSX</span>
                 <button type="button" class="code-copy-btn">Copy</button>
               </div>
-              <pre><code class="language-tsx">// Agents routinely build "tables" with CSS grid &lt;div&gt;s — breaks screen-reader table nav!
-&lt;div className="grid grid-cols-3 gap-2"&gt;
-  &lt;div onClick={() =&gt; toggleSort("service")}&gt;Service&lt;/div&gt;
-  {rows.map((row) =&gt; (
-    &lt;React.Fragment key={row.id}&gt;
-      &lt;div&gt;{row.name}&lt;/div&gt;
-      &lt;div&gt;&lt;button onClick={() =&gt; inspect(row.id)}&gt;Inspect&lt;/button&gt;&lt;/div&gt;
-    &lt;/React.Fragment&gt;
-  ))}
-&lt;/div&gt;
-
-// Imperative DOM refs for error focus + imperative toast side effects + light-mode hover washout
-const emailRef = useRef&lt;HTMLInputElement&gt;(null);
-function onSubmit(e: FormEvent) {
-  e.preventDefault();
-  if (!isValidEmail(email)) {
-    emailRef.current?.focus(); // Easily breaks when components wrap inputs
-    return;
-  }
-  toast.success("Saved!"); // Ephemeral global store + setTimeout, invisible to deterministic fuzzers
-}
-// CSS: .btn-light:hover { filter: brightness(1.08); } -&gt; clips near-white buttons to #ffffff!</code></pre>
+              <pre><code class="language-diff" data-diff-lang="tsx">diff --git a/src/components/AuditTable.tsx b/src/components/AuditTable.tsx
+--- a/src/components/AuditTable.tsx
++++ b/src/components/AuditTable.tsx
+@@ -6,3 +6,10 @@ export function AuditTable({ rows }: Props) {
+-  return &lt;ul&gt;{rows.map((r) =&gt; &lt;li key={r.id}&gt;{r.name}&lt;/li&gt;)}&lt;/ul&gt;;
++  // Agents routinely fake tables with CSS grid &lt;div&gt;s — strips screen-reader table nav!
++  return (
++    &lt;div className="grid grid-cols-3 gap-2"&gt;
++      &lt;div onClick={() =&gt; toggleSort("service")}&gt;Service&lt;/div&gt;
++      {rows.map((row) =&gt; (
++        &lt;div key={row.id}&gt;{row.name} &lt;button onClick={() =&gt; inspect(row.id)}&gt;Inspect&lt;/button&gt;&lt;/div&gt;
++      ))}
++    &lt;/div&gt;
++  );
+diff --git a/src/components/SettingsForm.tsx b/src/components/SettingsForm.tsx
+--- a/src/components/SettingsForm.tsx
++++ b/src/components/SettingsForm.tsx
+@@ -12,1 +12,10 @@ export function SettingsForm() {
+-  const onSubmit = () =&gt; save();
++  const emailRef = useRef&lt;HTMLInputElement&gt;(null);
++  function onSubmit(e: FormEvent) {
++    e.preventDefault();
++    if (!isValidEmail(email)) {
++      emailRef.current?.focus(); // Breaks whenever wrapper components change DOM structure
++      return;
++    }
++    toast.success("Saved!"); // Imperative global store + setTimeout, invisible to fuzzers
++  }
+diff --git a/src/styles/theme.css b/src/styles/theme.css
+--- a/src/styles/theme.css
++++ b/src/styles/theme.css
+@@ -18,1 +18,2 @@
+-.btn-light:hover { background: #e2e8f0; }
++/* Clips near-white light-mode surfaces straight to #ffffff (zero hover feedback) */
++.btn-light:hover { filter: brightness(1.08); }</code></pre>
             </div>
             <div class="pr-findings">
               <div class="pr-finding pr-finding--risk">
