@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Layout, Media &amp; Controls — Blok Docs</title>
-  <meta name="description" content="Complete API reference for :blok-primitives and TokenAlgebra: safe CSS units, SurfaceContext, layout containers, responsive media, SVG builder, and Handle-First controls.">
+  <meta name="description" content="Complete API reference for all 48 :blok-primitives and TokenAlgebra: safe CSS units, SurfaceContext, layout &amp; sticky containers, phantom-typed sections, landmarks, lists, semantic tables, responsive media, inline rich text, SVG builder, and 17 Handle-First controls.">
   <script>
     (function () {
       try {
@@ -35,6 +35,7 @@
         <nav class="site-nav" aria-label="Primary navigation">
           <a class="site-nav__link" href="getting-started.html">Docs</a>
           <a class="site-nav__link" href="primitives.html" aria-current="page">Primitives</a>
+          <a class="site-nav__link" href="gallery.html">Live Gallery</a>
           <a class="site-nav__link" href="examples.html">Examples</a>
           <a class="site-nav__link" href="../blog/index.html">Blog</a>
           <a class="site-nav__link" href="../api/index.html">API KDoc</a>
@@ -68,6 +69,7 @@
         <ul class="docs-sidebar__list">
           <li><a class="docs-sidebar__link" href="primitives.html" aria-current="page">Layout, Media &amp; Controls</a></li>
           <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="gallery.html">Live UI Gallery <span class="docs-sidebar__badge">Live</span></a></li>
           <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
         </ul>
       </div>
@@ -97,11 +99,25 @@
           <div class="docs-prose__kicker">UI &amp; Styling · :blok-primitives</div>
           <h1>Layout, Media &amp; Controls</h1>
           <p class="docs-prose__lead">
-            <code>:blok-primitives</code> provides type-safe, modern CSS layout, accessible media,
-            declarative vector graphics, and Handle-First interactive controls on <code>TopologyScope</code>—governed
-            by <code>TokenAlgebra</code> so classic CSS footguns cannot even be expressed.
+            <code>:blok-primitives</code> ships <strong>48 type-safe primitives</strong> across layout, phantom-typed
+            document sections, HTML5 landmarks, lists, semantic tables, accessible media, inline rich text, declarative
+            SVG, and 17 Handle-First interactive controls on <code>TopologyScope</code>&mdash;governed by
+            <code>TokenAlgebra</code> so classic CSS footguns cannot even be expressed.
           </p>
         </header>
+
+        <div class="callout callout--tip" role="note">
+          <div class="callout__title">Try Every Primitive Live</div>
+          <p>
+            Interact with all 48 primitives and 44 zero-privilege components in real time&mdash;switch between all 4
+            <code>ThemeSpec</code> presets, toggle Dark/Light OKLCH mode and <code>TargetDensity</code>, trigger
+            <code>SimulatedGuard</code> rollbacks, and inspect live MVCC state in the dogfooded UI Gallery.
+          </p>
+          <div class="callout__actions">
+            <a class="btn btn--primary" href="gallery.html">Open Live UI Gallery &rarr;</a>
+            <a class="btn btn--ghost" href="components.html">Zero-Privilege Components</a>
+          </div>
+        </div>
 
         <h2 id="omitted-footguns">Omitted CSS Footguns by Design</h2>
         <p>
@@ -349,6 +365,11 @@
                 <td><code>id</code>, <code>size: LengthToken = Space.Md</code></td>
                 <td>Emits a decorative <code>aria-hidden="true"</code>, <code>role="presentation"</code> flex/grid spacer sized by <code>size</code>.</td>
               </tr>
+              <tr>
+                <td><code>stickyBox</code></td>
+                <td><code>id</code>, <code>insetBlockStart: LengthToken = Space.None</code>, <code>layer: SurfaceLayer = SurfaceLayer.Sticky</code>, <code>tone: SurfaceTone? = null</code>, <code>modifier</code>, <code>content</code></td>
+                <td>Declarative <code>position: sticky</code> wrapper parameterized strictly by logical <code>inset-block-start</code> and <code>SurfaceLayer.zRank</code> (eliminating magic <code>z-index</code> collisions).</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -386,6 +407,122 @@ containerBox(id = "deck.bounds", containerName = "deck", maxInlineSize = Rem(64.
 }</code></pre>
         </div>
 
+        <h2 id="structural-and-landmarks">Structural, Landmark, List &amp; Semantic Table Primitives</h2>
+        <p>
+          Build multi-page layouts, compile-time-verified document outlines, accessible HTML lists, and real
+          screen-reader-navigable <code>&lt;table&gt;</code>s directly in <code>:blok-primitives</code> without
+          dropping to raw HTML.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Primitive</th>
+                <th>Key Parameters &amp; Scoped Builders</th>
+                <th>Semantics &amp; Guarantees</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>section</code></td>
+                <td><code>id</code>, <code>title: Signal&lt;String&gt; | String</code>, <code>tone: SurfaceTone? = null</code>, <code>padding = Space.Md</code>, <code>modifier</code>, <code>content: HeadingSectionScope.AtH2.() -&gt; Unit</code></td>
+                <td>Phantom-typed heading progression (<code>H1</code>&ndash;<code>H6</code> via <code>HeadingSectionScope.AtH1..AtH6</code> &amp; <code>NextHeading</code> witness). Root <code>section</code> emits <code>&lt;section aria-labelledby="$id.heading"&gt;</code> + <code>&lt;h2&gt;</code>; nested calls advance monotonically <code>H2 &rarr; H3 &rarr; H4 &rarr; H5 &rarr; H6</code> at compile time.</td>
+              </tr>
+              <tr>
+                <td><code>landmarkNav</code></td>
+                <td><code>id</code>, <code>ariaLabel: String</code>, <code>modifier</code>, <code>content</code></td>
+                <td>Emits <code>&lt;nav aria-label="..."&gt;</code> with mandatory non-blank <code>ariaLabel</code>. Audited across documents by <code>a11y.nav-distinct-labels</code>.</td>
+              </tr>
+              <tr>
+                <td><code>aside</code></td>
+                <td><code>id</code>, <code>ariaLabel: String</code>, <code>tone: SurfaceTone? = null</code>, <code>padding = Space.Md</code>, <code>modifier</code>, <code>content</code></td>
+                <td>Complementary <code>&lt;aside aria-label="..."&gt;</code> landmark for sidebars or inspectors, optionally establishing a new <code>SurfaceContext</code>.</td>
+              </tr>
+              <tr>
+                <td><code>article</code></td>
+                <td><code>id</code>, <code>ariaLabel: String? = null</code>, <code>tone = SurfaceTone.Surface1</code>, <code>padding = Space.Md</code>, <code>modifier</code>, <code>content</code></td>
+                <td>Self-contained <code>&lt;article&gt;</code> surface container for cards, feed entries, and entity summaries.</td>
+              </tr>
+              <tr>
+                <td><code>mainShell</code></td>
+                <td><code>id</code>, <code>header: (TopologyScope.() -&gt; Unit)? = null</code>, <code>footer: (TopologyScope.() -&gt; Unit)? = null</code>, <code>modifier</code>, <code>content</code></td>
+                <td>Full-height (<code>min-block-size: 100dvh</code>, zero raw <code>vh</code>) CSS Grid shell emitting optional <code>&lt;header&gt;</code>, single <code>&lt;main&gt;</code>, and optional <code>&lt;footer&gt;</code>.</td>
+              </tr>
+              <tr>
+                <td><code>list</code></td>
+                <td><code>id</code>, <code>ordered: Boolean = false</code>, <code>gap = Space.Xs</code>, <code>modifier</code>, <code>content: ListScope.() -&gt; Unit</code></td>
+                <td>Emits <code>&lt;ul&gt;</code> or <code>&lt;ol&gt;</code> constrained to <code>ListScope.item(id, ariaCurrent: Signal&lt;String?&gt;? = null, modifier, content)</code> emitting <code>&lt;li&gt;</code>.</td>
+              </tr>
+              <tr>
+                <td><code>descriptionList</code></td>
+                <td><code>id</code>, <code>columns: Int = 1</code>, <code>gap = Space.Sm</code>, <code>modifier</code>, <code>content: DescriptionListScope.() -&gt; Unit</code></td>
+                <td>Responsive CSS Grid <code>&lt;dl&gt;</code> populated via <code>entry(id, term, detail: Signal&lt;String&gt; | String)</code> or rich <code>entry(id, term) { ... }</code> emitting HTML5-valid <code>&lt;dt&gt;</code>/<code>&lt;dd&gt;</code> groups.</td>
+              </tr>
+              <tr>
+                <td><code>table</code></td>
+                <td><code>id</code>, <code>caption: String</code>, <code>captionVisuallyHidden = false</code>, <code>modifier</code>, <code>content: TableScope.() -&gt; Unit</code></td>
+                <td>Real semantic <code>&lt;table&gt;</code> + <code>&lt;caption&gt;</code> with <code>thead</code>, <code>tbody</code>, <code>tbodyKeyed(id, handle, emptyText, emptyColSpan) { key, item, itemContract -&gt; ... }</code>, <code>tfoot</code>, <code>tr</code>, <code>th(scope: TableHeaderScope, sort: Signal&lt;SortDirection&gt;?, align: CellAlign)</code>, and <code>td(align, colSpan, rowSpan)</code>.</td>
+              </tr>
+              <tr>
+                <td><code>visuallyHidden</code></td>
+                <td><code>id</code>, <code>text: Signal&lt;String&gt; | String</code></td>
+                <td>Screen-reader-only <code>&lt;span class="visually-hidden"&gt;</code> announced by assistive technology without occupying layout space.</td>
+              </tr>
+              <tr>
+                <td><code>liveRegion</code></td>
+                <td><code>id</code>, <code>politeness: LivePoliteness = Polite</code> (<code>Polite</code>/<code>Assertive</code>), <code>atomic = true</code>, <code>busy: Signal&lt;Boolean&gt;? = null</code>, <code>modifier</code>, <code>content</code></td>
+                <td>Emits <code>role="status" aria-live="polite"</code> (or <code>role="alert" aria-live="assertive"</code>) with reactive <code>aria-busy</code> for toasts, loading states, and async updates.</td>
+              </tr>
+              <tr>
+                <td><code>showWhen</code></td>
+                <td><code>id</code>, <code>condition: Signal&lt;Boolean&gt;</code> or <code>handle: ReadoutHandle&lt;Boolean&gt;</code> (returns <code>Bound</code>), <code>keepAlive = false</code>, <code>content</code></td>
+                <td>First-class reactive conditional backed by <code>ConditionalNode</code>; lazily mounts/disposes children by default or toggles HTML <code>hidden</code> when <code>keepAlive = true</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">StructuralAndTableRecipe.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">// Phantom-typed section() guarantees monotonic H2 -&gt; H3 -&gt; H4 heading progression at compile time
+section(id = "sec.services", title = "Cluster Services", tone = SurfaceTone.Surface1) {
+    // Nested section() inside HeadingSectionScope.AtH2 automatically emits &lt;h3&gt;
+    section(id = "sec.services.meta", title = "Deployment Summary", padding = Space.None) {
+        descriptionList(id = "meta.dl", columns = 2, gap = Space.Md) {
+            entry(id = "meta.region", term = "Region", detail = store.activeRegion)
+            entry(id = "meta.rev", term = "Revision", detail = store.revisionText)
+        }
+    }
+
+    // Real semantic &lt;table&gt; with &lt;caption&gt;, sortable aria-sort &lt;th&gt;, and keyed &lt;tbody&gt; rows
+    table(id = "svc.table", caption = "Active Services") {
+        thead(id = "svc.thead") {
+            tr(id = "svc.head.row") {
+                th(id = "svc.col.name", label = "Service", sort = store.nameSortDir)
+                th(id = "svc.col.replicas", label = "Replicas", align = CellAlign.End)
+                th(id = "svc.col.action", label = "Action", align = CellAlign.End)
+            }
+        }
+        tbodyKeyed(id = "svc.rows", handle = c.services, emptyText = "No active services.") { key, itemSig, rowContract -&gt;
+            tr(id = "svc.row.$key") {
+                td(id = "svc.row.$key.name") { text("svc.row.$key.n", rowContract.title, tag = "span") }
+                td(id = "svc.row.$key.rep", align = CellAlign.End) {
+                    text("svc.row.$key.r", itemSig.map { "${it.replicas}x" }, emphasis = TextEmphasis.Code, tag = "span")
+                }
+                td(id = "svc.row.$key.act", align = CellAlign.End) {
+                    button("svc.row.$key.btn", rowContract.promote, "Promote")
+                }
+            }
+        }
+    }
+}</code></pre>
+        </div>
+
         <h2 id="content-and-media">Content, Media &amp; SVG Primitives</h2>
         <p>
           Typography, code blocks, images, video, and vector graphics enforce accessibility contracts at
@@ -415,7 +552,12 @@ containerBox(id = "deck.bounds", containerName = "deck", maxInlineSize = Rem(64.
                   2) <code>handle: ReadoutHandle&lt;T&gt;</code> &rarr; returns <code>Bound&lt;ReadoutHandle&lt;T&gt;&gt;</code><br>
                   + <code>tone: TextTone</code>, <code>emphasis: TextEmphasis</code>, <code>tag: String = "p"</code>, <code>modifier</code>
                 </td>
-                <td>Supports <code>TextEmphasis</code> presets (<code>Body</code>, <code>Lead</code>, <code>Caption</code>, <code>Label</code>, <code>Code</code>) and 7 semantic <code>TextTone</code>s.</td>
+                <td>Supports <code>TextEmphasis</code> presets (<code>Body</code>, <code>Lead</code>, <code>Caption</code>, <code>Label</code>, <code>Code</code>) and 9 semantic <code>TextTone</code>s (<code>Primary</code>, <code>Secondary</code>, <code>Muted</code>, <code>Accent</code>, <code>Info</code>, <code>Success</code>, <code>Warning</code>, <code>Danger</code>, <code>Cortex</code>).</td>
+              </tr>
+              <tr>
+                <td><code>inlineText</code></td>
+                <td><code>id</code>, <code>emphasis = Body</code>, <code>tone = Primary</code>, <code>tag = "p"</code>, <code>modifier</code>, <code>content: RichTextBuilder.() -&gt; Unit</code></td>
+                <td>Composes mixed inline runs (<code>text</code>, <code>strong</code>, <code>em</code>, <code>code</code>, <code>kbd</code>, <code>mark</code>, and safe <code>externalLink(label, href, openInNewTab = true)</code> validating <code>https://</code>/<code>http://</code>/<code>mailto:</code>) without dropping to <code>rawHtml</code>.</td>
               </tr>
               <tr>
                 <td><code>codeBlock</code></td>
@@ -423,14 +565,29 @@ containerBox(id = "deck.bounds", containerName = "deck", maxInlineSize = Rem(64.
                 <td>Emits <code>&lt;pre class="blok-code-block"&gt;&lt;code&gt;</code> with <code>overflow-inline: auto</code> and <code>overscroll-behavior: contain</code>.</td>
               </tr>
               <tr>
+                <td><code>aspectBox</code></td>
+                <td><code>id</code>, <code>ratio: String = "16 / 9"</code>, <code>modifier</code>, <code>content</code></td>
+                <td>CLS-free container enforcing CSS <code>aspect-ratio</code> with <code>overflow: clip</code> (never <code>overflow: hidden</code>).</td>
+              </tr>
+              <tr>
                 <td><code>img</code></td>
                 <td><code>id</code>, <code>src: Signal&lt;String&gt;</code> (or <code>String</code>), <code>alt: AltText</code>, <code>fit: MediaFit = Cover</code>, <code>aspectRatio: String? = null</code>, <code>radius: RadiusToken = Radii.Sm</code>, <code>lazy: Boolean = true</code>, <code>modifier</code></td>
                 <td>Enforces non-blank <code>AltText.Description</code> or explicit <code>AltText.Decorative</code> (<code>alt=""</code> + <code>aria-hidden="true"</code>). Sets <code>max-inline-size: 100%</code>.</td>
               </tr>
               <tr>
+                <td><code>picture</code></td>
+                <td><code>id</code>, <code>sources: List&lt;PictureSource&gt;</code> (<code>srcset</code>, <code>media</code>, <code>type</code>), <code>fallbackSrc: Signal&lt;String&gt; | String</code>, <code>alt: AltText</code>, <code>widthPx: Int? = null</code>, <code>heightPx: Int? = null</code>, <code>fit = Cover</code>, <code>lazy = true</code>, <code>modifier</code></td>
+                <td>Art-directed / dark-light responsive <code>&lt;picture&gt;&lt;source&gt;&lt;img&gt;</code> with mandatory <code>AltText</code> and intrinsic <code>width</code>/<code>height</code> CLS protection.</td>
+              </tr>
+              <tr>
                 <td><code>video</code></td>
                 <td><code>id</code>, <code>src: Signal&lt;String&gt;</code>, <code>poster: String?</code>, <code>accessibleLabel: String</code>, <code>controls = true</code>, <code>muted = false</code>, <code>loop = false</code>, <code>playsInline = true</code>, <code>aspectRatio: String?</code>, <code>radius = Radii.Sm</code>, <code>modifier</code></td>
                 <td>Requires non-blank <code>accessibleLabel</code> for <code>aria-label</code>. Responsive <code>max-inline-size: 100%</code>.</td>
+              </tr>
+              <tr>
+                <td><code>meter</code></td>
+                <td><code>id</code>, <code>value: Signal&lt;Double&gt; | Double</code>, <code>min = 0.0</code>, <code>max = 100.0</code>, <code>low = null</code>, <code>high = null</code>, <code>optimum = null</code>, <code>label: String</code>, <code>valueText: Signal&lt;String&gt;? = null</code>, <code>modifier</code></td>
+                <td>Native semantic scalar gauge (<code>&lt;meter&gt;</code> + <code>&lt;label for&gt;</code> + optional monospace readout &amp; <code>aria-valuetext</code>) for quotas, saturation, and SLO health.</td>
               </tr>
               <tr>
                 <td><code>svg</code></td>
@@ -495,26 +652,80 @@ svg(
               <tr>
                 <td><code>button</code></td>
                 <td><code>ActionHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code> (or <code>String</code>), <code>variant: ButtonVariant = Secondary</code> (<code>Primary</code> uses solid <code>BrandSolid</code> CTA tokens, <code>Secondary</code>, <code>Danger</code>, <code>Ghost</code>), <code>modifier</code>, <code>guarded: Boolean = handle.autoGuard</code></td>
-                <td>Sets <code>type="button"</code>, <code>aria-busy="true"</code> while <code>pending</code>, consumes <code>handle.guard</code> automatically (emitting focus-preserving <code>aria-disabled="true"</code>, <code>aria-description</code>, <code>data-blok-impact</code>, inline <code>.blok-guard-hint</code>, and polite live-region announcements on blocked clicks), and enforces <code>var(--blok-target-min, 36px)</code>.</td>
+                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt; | String</code>, <code>variant: ButtonVariant = Secondary</code> (<code>Primary</code>, <code>Secondary</code>, <code>Danger</code>, <code>Ghost</code>), <code>modifier</code>, <code>guarded = handle.autoGuard</code>, <code>accessibleLabel: Signal&lt;String&gt;? = null</code>, <code>anchorId: String? = null</code></td>
+                <td>Sets <code>type="button"</code>, <code>aria-busy</code> while <code>pending</code>, consumes <code>handle.guard</code> automatically (<code>aria-disabled</code>, <code>aria-description</code>, <code>data-blok-impact</code>, <code>.blok-guard-hint</code>, polite live announcements), optional CSS Anchor Positioning <code>anchor-name: --blok-anchor-&lt;anchorId&gt;</code>, and <code>var(--blok-target-min, 36px)</code>.</td>
+              </tr>
+              <tr>
+                <td><code>form</code></td>
+                <td><code>FormHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;FormHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>modifier</code>, <code>content</code></td>
+                <td>Emits <code>&lt;form novalidate&gt;</code> with reactive <code>data-dirty</code>, <code>data-valid</code>, <code>aria-busy</code>, and auto-derived <code>SimulatedGuard</code>; intercepts native submit, announces blocked reasons, and focuses the first <code>[aria-invalid="true"]</code> field on error.</td>
               </tr>
               <tr>
                 <td><code>textInput</code></td>
                 <td><code>TextFieldHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;TextFieldHandle&lt;I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>placeholder: String = ""</code>, <code>inputType: String = "text"</code>, <code>modifier</code></td>
-                <td>Pairs <code>&lt;label for="id"&gt;</code> with <code>&lt;input id="id"&gt;</code>; non-blank <code>label</code> enforced.</td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>placeholder = ""</code>, <code>kind: InputKind = InputKind.Text</code> (<code>Text</code>, <code>Search</code>, <code>Email</code>, <code>Password</code>, <code>Url</code>, <code>Tel</code>, <code>Number</code>, <code>Date</code>, <code>Time</code>), <code>modifier</code></td>
+                <td>Pairs <code>&lt;label for&gt;</code> + <code>&lt;input&gt;</code> with mobile <code>inputmode</code>, typed <code>AutocompleteToken</code>, <code>required</code>/<code>aria-required</code>, above-input <code>hint</code>, reactive <code>error</code> (<code>role="alert"</code>), <code>aria-invalid</code>, and <code>aria-describedby</code>.</td>
+              </tr>
+              <tr>
+                <td><code>textArea</code></td>
+                <td><code>TextFieldHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;TextFieldHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>placeholder = ""</code>, <code>rows: Int = 4</code>, <code>modifier</code></td>
+                <td>Multi-line <code>&lt;label&gt;</code> + <code>&lt;textarea&gt;</code> with logical <code>resize: block</code>, <code>max-block-size: 24rem</code>, and full <code>hint</code> / <code>error</code> / <code>AutocompleteToken</code> / <code>aria-invalid</code> wiring.</td>
+              </tr>
+              <tr>
+                <td><code>numberInput</code></td>
+                <td><code>NumberFieldHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;NumberFieldHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>placeholder = ""</code>, <code>unitSuffix = ""</code>, <code>modifier</code></td>
+                <td>Numeric <code>&lt;input type="number" inputmode="decimal"&gt;</code> with disambiguated <code>&minus;</code> / <code>+</code> steppers, optional <code>unitSuffix</code>, bound clamping, and intermediate-typing resilience (ignores incomplete <code>""</code> or <code>"-"</code> without mutating the cell).</td>
               </tr>
               <tr>
                 <td><code>rangeInput</code></td>
                 <td><code>RangeFieldHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;RangeFieldHandle&lt;I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>valueSuffix: String = ""</code>, <code>modifier</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>valueSuffix = ""</code>, <code>modifier</code></td>
                 <td>Pairs <code>&lt;label&gt;</code>, live monospace value readout, and <code>&lt;input type="range"&gt;</code> with <code>min</code>, <code>max</code>, <code>step</code>, and dynamic <code>aria-valuetext</code>.</td>
+              </tr>
+              <tr>
+                <td><code>checkbox</code></td>
+                <td><code>BooleanFieldHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;BooleanFieldHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>hint: String? = null</code>, <code>error: Signal&lt;String?&gt;? = null</code>, <code>modifier</code></td>
+                <td>Touch-target-safe wrapping <code>&lt;label&gt;</code> (<code>min-block-size: var(--blok-target-min)</code>) around <code>&lt;input type="checkbox"&gt;</code> with reactive <code>checked</code>, optional <code>hint</code>, and <code>error</code>.</td>
+              </tr>
+              <tr>
+                <td><code>switchToggle</code></td>
+                <td><code>BooleanFieldHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;BooleanFieldHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>hint: String? = null</code>, <code>modifier</code></td>
+                <td>WAI-ARIA switch (<code>&lt;button type="button" role="switch" aria-checked="true|false"&gt;</code>) for instant-effect settings toggles.</td>
+              </tr>
+              <tr>
+                <td><code>checkboxGroup</code></td>
+                <td><code>MultiChoiceHandle&lt;T, I&gt;</code> &rarr; <code>Bound&lt;MultiChoiceHandle&lt;T, I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>showSelectAll = false</code>, <code>layout: FlexDirection = Column</code>, <code>modifier</code></td>
+                <td><code>&lt;fieldset&gt;</code> + <code>&lt;legend&gt;</code> + multi-select checkboxes bound to <code>Signal&lt;Set&lt;T&gt;&gt;</code>; <code>showSelectAll = true</code> adds a tri-state Select All checkbox with reactive <code>aria-checked="mixed"</code> and DOM <code>indeterminate</code>.</td>
               </tr>
               <tr>
                 <td><code>choiceGroup</code></td>
                 <td><code>ChoiceHandle&lt;T, I&gt;</code> &rarr; <code>Bound&lt;ChoiceHandle&lt;T, I&gt;&gt;</code></td>
                 <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>layout: FlexDirection = Row</code>, <code>modifier</code></td>
                 <td>Emits <code>&lt;fieldset&gt;</code> + <code>&lt;legend&gt;</code> + option <code>&lt;button&gt;</code>s with reactive <code>aria-pressed</code>.</td>
+              </tr>
+              <tr>
+                <td><code>selectField</code></td>
+                <td><code>ChoiceHandle&lt;T, I&gt;</code> &rarr; <code>Bound&lt;ChoiceHandle&lt;T, I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>hint: String? = null</code>, <code>error: Signal&lt;String?&gt;? = null</code>, <code>modifier</code></td>
+                <td>Native <code>&lt;label&gt;</code> + <code>&lt;select&gt;</code> + <code>&lt;option&gt;</code> dropdown sharing the exact same <code>ChoiceHandle</code> contract as <code>choiceGroup</code> for larger option sets.</td>
+              </tr>
+              <tr>
+                <td><code>link</code></td>
+                <td><code>NavigationHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;NavigationHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt; | String</code>, <code>variant: LinkVariant = Inline</code> (<code>Inline</code>, <code>Nav</code>, <code>Button</code>), <code>modifier</code></td>
+                <td>Real crawlable <code>&lt;a href="..."&gt;</code> preserving middle-click &amp; Cmd/Ctrl+click; reactive <code>aria-current="page"</code> when <code>isCurrent</code>, <code>rel="noopener noreferrer"</code> when <code>external</code>, SPA left-click interception when <code>onNavigate != null</code>.</td>
+              </tr>
+              <tr>
+                <td><code>fileDropZone</code></td>
+                <td><code>FileDropHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;FileDropHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>hint: String? = null</code>, <code>modifier</code></td>
+                <td>Drag-and-drop + file-picker zone emitting platform-independent <code>SelectedFileMeta(name, mimeType, sizeBytes)</code> descriptors so upload invariants verify headlessly on the JVM.</td>
               </tr>
               <tr>
                 <td><code>dialog</code></td>
@@ -525,20 +736,20 @@ svg(
               <tr>
                 <td><code>popover</code></td>
                 <td><code>OverlayHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>modifier</code>, <code>content</code></td>
-                <td>Native <code>popover="auto"</code> top-layer region in <code>SurfaceLayer.Popover</code> wired to <code>handle.isOpen</code> and <code>handle.onClose</code>.</td>
+                <td><code>id</code>, <code>handle</code>, <code>label: String</code>, <code>anchorId: String? = null</code>, <code>modifier</code>, <code>content</code></td>
+                <td>Native <code>popover="auto"</code> top-layer region in <code>SurfaceLayer.Popover</code> wired to <code>handle.isOpen</code>/<code>onClose</code>, with optional CSS Anchor Positioning (<code>position-anchor: --blok-anchor-&lt;anchorId&gt;</code>) tethering directly to a trigger <code>button</code>.</td>
               </tr>
               <tr>
                 <td><code>disclosure</code></td>
                 <td>Native HTML (no handle required)</td>
-                <td><code>id</code>, <code>summary: String</code>, <code>initiallyOpen: Boolean = false</code>, <code>modifier</code>, <code>content</code></td>
+                <td><code>id</code>, <code>summary: String</code>, <code>initiallyOpen = false</code>, <code>modifier</code>, <code>content</code></td>
                 <td>Native <code>&lt;details&gt;&lt;summary&gt;</code> progressive disclosure with keyboard &amp; screen-reader support built in.</td>
               </tr>
               <tr>
                 <td><code>keyed</code></td>
                 <td><code>ListHandle&lt;T, ItemC&gt;</code> &rarr; <code>Bound&lt;ListHandle&lt;T, ItemC&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>layout: LayoutKind = LayoutKind.Stack</code>, <code>emptyText: String = "No items."</code>, <code>renderItem: TopologyScope.(key: String, item: Signal&lt;T&gt;, itemContract: ItemC) -&gt; Unit</code></td>
-                <td>Keyed list reconciliation preserving DOM identity per <code>handle.keyOf(item)</code>, propagating in-place <code>KeyedSignal&lt;T&gt;</code> updates into <code>itemContract</code> without remounting, and auditing every item contract strictly.</td>
+                <td><code>id</code>, <code>handle</code>, <code>layout: LayoutKind = Stack</code>, <code>emptyText = "No items."</code>, <code>renderItem: TopologyScope.(key, item: Signal&lt;T&gt;, itemContract: ItemC) -&gt; Unit</code></td>
+                <td>Keyed list reconciliation preserving DOM identity per <code>handle.keyOf(item)</code> via <code>Element.moveBefore()</code>, propagating in-place <code>KeyedSignal&lt;T&gt;</code> updates into <code>itemContract</code>, and auditing every item contract strictly.</td>
               </tr>
             </tbody>
           </table>
@@ -550,35 +761,35 @@ svg(
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">column(id = "controls.demo", gap = Space.Md) {
-    // Each control binds a typed handle, records Bound&lt;H&gt;, and wires WCAG-compliant labels
-    textInput(id = "ctrl.query", handle = c.searchQuery, label = "Filter Services", inputType = "search")
-    rangeInput(id = "ctrl.threshold", handle = c.rollbackThreshold, label = "Rollback Limit", valueSuffix = "%")
-    choiceGroup(id = "ctrl.route", handle = c.navRoute, label = "Active View", layout = FlexDirection.Row)
+          <pre><code class="language-kotlin">form(id = "release.form", handle = c.releaseForm) {
+    // Typed InputKind sets mobile inputmode; TextFieldHandle drives hint, error &amp; AutocompleteToken
+    textInput(id = "ctrl.email", handle = c.ownerEmail, label = "Release Owner", kind = InputKind.Email)
+    textArea(id = "ctrl.notes", handle = c.releaseNotes, label = "Release Notes", rows = 3)
+    numberInput(id = "ctrl.replicas", handle = c.replicaCount, label = "Replicas", unitSuffix = "pods")
+    selectField(id = "ctrl.region", handle = c.targetRegion, label = "Deployment Region")
+    checkboxGroup(id = "ctrl.gates", handle = c.enabledGates, label = "Safety Gates", showSelectAll = true)
+    switchToggle(id = "ctrl.canary", handle = c.canaryEnabled, label = "Progressive Canary")
+    fileDropZone(id = "ctrl.manifest", handle = c.manifestUpload, label = "Attach Manifest JSON")
+
+    // Inline rich text mixes plain copy, &lt;kbd&gt; caps, &lt;code&gt;, and safe external links without rawHtml
+    inlineText(id = "ctrl.tip", emphasis = TextEmphasis.Caption, tone = TextTone.Secondary) {
+        text("Press ")
+        kbd("Cmd+K")
+        text(" to jump anywhere, or inspect ")
+        code("FormHandle.guard")
+        text(" rules.")
+    }
 
     row(id = "ctrl.buttons", gap = Space.Sm) {
         // Consumes ActionHandle.guard automatically (autoGuard = true) with BrandSolid CTA + aria-disabled + .blok-guard-hint
         button(id = "ctrl.approve", handle = c.approve, label = "Approve Release", variant = ButtonVariant.Primary)
-        button(id = "ctrl.cancel", handle = c.reset, label = "Reset", variant = ButtonVariant.Danger)
+        // Anchor-positioned popover tethered directly to its trigger button via anchorId
+        button(id = "ctrl.more", handle = c.toggleMenu, label = "More Options", anchorId = "release-more")
+        link(id = "ctrl.docs", handle = c.docsLink, label = "Runbook", variant = LinkVariant.Inline)
     }
 
-    // Native &lt;details&gt;&lt;summary&gt; progressive disclosure with built-in keyboard handling
-    disclosure(id = "ctrl.details", summary = "Invariant Diagnostics") {
-        text(id = "ctrl.diag.text", content = store.diagnosticsSummary)
-    }
-
-    // Native top-layer &lt;dialog closedby="any"&gt; synced to OverlayHandle.isOpen
-    dialog(id = "ctrl.confirmModal", handle = c.confirmOverlay, title = "Confirm Canary Promotion") {
-        text(id = "ctrl.modal.body", content = "Promote verified build to canary?")
-        button(id = "ctrl.modal.go", handle = c.confirmApprove, label = "Confirm", variant = ButtonVariant.Primary)
-    }
-
-    // Keyed list preserves DOM nodes by key and passes reactive Signal&lt;T&gt; + itemContract to each row
-    keyed(id = "ctrl.items", handle = c.workstreams, emptyText = "All queues clear.") { key, _, itemContract -&gt;
-        row(id = "item.$key", justify = FlexJustify.Between) {
-            text(id = "item.$key.title", handle = itemContract.title)
-            button(id = "item.$key.adv", handle = itemContract.advance, label = "Advance")
-        }
+    popover(id = "ctrl.more.pop", handle = c.moreOverlay, label = "Release options", anchorId = "release-more") {
+        button(id = "ctrl.cancel", handle = c.reset, label = "Reset Draft", variant = ButtonVariant.Danger)
     }
 }</code></pre>
         </div>
@@ -613,6 +824,7 @@ svg(
       </div>
       <ul class="footer-links">
         <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="gallery.html">Live Gallery</a></li>
         <li><a href="examples.html">Live Applets</a></li>
         <li><a href="../blog/index.html">Engineering Essay</a></li>
         <li><a href="../api/index.html">API KDoc</a></li>

@@ -35,6 +35,7 @@
         <nav class="site-nav" aria-label="Primary navigation">
           <a class="site-nav__link" href="getting-started.html" aria-current="page">Docs</a>
           <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="gallery.html">Live Gallery</a>
           <a class="site-nav__link" href="examples.html">Examples</a>
           <a class="site-nav__link" href="../blog/index.html">Blog</a>
           <a class="site-nav__link" href="../api/index.html">API KDoc</a>
@@ -68,6 +69,7 @@
         <ul class="docs-sidebar__list">
           <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
           <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="gallery.html">Live UI Gallery <span class="docs-sidebar__badge">Live</span></a></li>
           <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
         </ul>
       </div>
@@ -121,7 +123,11 @@
             <tbody>
               <tr>
                 <td><code>a11y.single-main</code></td>
-                <td>Exactly one <code>&lt;main&gt;</code> landmark exists in the document.</td>
+                <td>At most one <code>&lt;main&gt;</code> landmark exists in the document.</td>
+              </tr>
+              <tr>
+                <td><code>a11y.nav-distinct-labels</code></td>
+                <td>When multiple <code>&lt;nav&gt;</code> (or <code>role="navigation"</code>) landmarks exist in a document (e.g., <code>topNavBar</code>, <code>sideNav</code>, <code>breadcrumbs</code>, <code>paginationBar</code>), every navigation landmark must declare a non-blank, distinct <code>aria-label</code> or <code>aria-labelledby</code>.</td>
               </tr>
               <tr>
                 <td><code>a11y.heading-sequence</code></td>
@@ -219,6 +225,37 @@ val report = ChaosExplorer.explore(
 )
 assertTrue(report.passed, "Chaos failure: ${report.failure?.reason}")
 // Report also tracks uniqueStatesVisited, acceptedIntents, guardRejectedIntents, intentCoverage</code></pre>
+        </div>
+
+        <h3 id="headless-file-validation">Headless File Upload Validation with <code>SelectedFileMeta</code></h3>
+        <p>
+          File upload controls (<code>FileDropHandle</code> + <code>fileDropZone</code>) operate on platform-independent,
+          <code>@Serializable</code> <code>SelectedFileMeta(name, mimeType, sizeBytes)</code> descriptors in
+          <code>commonMain</code> rather than browser-only <code>File</code> / <code>Blob</code> objects. That means
+          MIME-type allowlists, maximum file sizes, and batch-count rules live directly inside <code>DomainInvariant</code>s
+          and are fuzz-tested deterministically by <code>ChaosExplorer</code> and <code>SimulatedGuard</code> on the JVM
+          without ever mocking DOM drag-and-drop events:
+        </p>
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">FileUploadInvariantTest.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">// Pure commonMain invariant verified headlessly by Chronicle + ChaosExplorer
+chronicle.registerInvariant("upload.json-max-5mb", "Only JSON files up to 5 MB are allowed") {
+    val invalid = store.selectedFiles.value.firstOrNull { file -&gt;
+        file.mimeType != "application/json" || file.sizeBytes &gt; 5_242_880L
+    }
+    if (invalid != null) InvariantVerdict.Fail("Rejected ${invalid.name} (${invalid.sizeBytes} bytes)")
+    else InvariantVerdict.Pass
+}
+
+// Unit test dispatches synthetic SelectedFileMeta directly on the JVM:
+val rejected = instance.dispatch(
+    UploadIntent.FilesSelected(listOf(SelectedFileMeta("dump.bin", "application/octet-stream", 10_000_000L)))
+)
+assertTrue(rejected is TransactionResult.Rejected)</code></pre>
         </div>
 
         <h2 id="async-chaos-driver">Deterministic Out-of-Order Async Testing with <code>AsyncChaosDriver</code></h2>
@@ -336,6 +373,7 @@ assertTrue(replayResult.passed &amp;&amp; result.passed)</code></pre>
       </div>
       <ul class="footer-links">
         <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="gallery.html">Live Gallery</a></li>
         <li><a href="examples.html">Live Applets</a></li>
         <li><a href="../blog/index.html">Engineering Essay</a></li>
         <li><a href="../api/index.html">API KDoc</a></li>

@@ -36,6 +36,7 @@
         <nav class="site-nav" aria-label="Primary navigation">
           <a class="site-nav__link" href="docs/getting-started.html">Docs</a>
           <a class="site-nav__link" href="docs/primitives.html">Primitives</a>
+          <a class="site-nav__link" href="docs/gallery.html">Live Gallery</a>
           <a class="site-nav__link" href="docs/examples.html">Examples</a>
           <a class="site-nav__link" href="blog/index.html">Blog</a>
           <a class="site-nav__link" href="api/index.html">API KDoc</a>
@@ -56,6 +57,7 @@
   <nav class="mobile-nav-panel" aria-label="Mobile navigation">
     <a class="site-nav__link" href="docs/getting-started.html">Docs</a>
     <a class="site-nav__link" href="docs/primitives.html">Primitives</a>
+    <a class="site-nav__link" href="docs/gallery.html">Live Gallery</a>
     <a class="site-nav__link" href="docs/examples.html">Examples</a>
     <a class="site-nav__link" href="blog/index.html">Blog</a>
     <a class="site-nav__link" href="api/index.html">API KDoc</a>
@@ -79,7 +81,8 @@
             </p>
             <div class="hero__actions">
               <a class="btn btn--primary" href="docs/getting-started.html">Get Started</a>
-              <a class="btn btn--secondary" href="blog/index.html">Read the Manifesto</a>
+              <a class="btn btn--secondary" href="docs/gallery.html">Explore Live UI Gallery</a>
+              <a class="btn btn--ghost" href="blog/index.html">Read the Manifesto</a>
               <a class="btn btn--ghost" href="docs/examples.html">Try Live Applets</a>
             </div>
           </div>
@@ -163,11 +166,12 @@
             </div>
             <h3 class="card__title">Actions for Every Button, Buttons for Every Action</h3>
             <p class="card__body">
-              Declare every capability once in a <code>BlokContract</code> (<code>action</code> with auto-derived
-              <code>SimulatedGuard</code>, <code>textField</code>, <code>rangeField</code>, <code>choice</code>,
-              <code>overlay</code>, <code>readout</code>, reactive <code>list</code>). <code>SemanticAuditor</code>
-              enforces strict bijection (<code>contract.unbound</code>, <code>contract.duplicate</code>,
-              <code>contract.unregistered-interactive</code>) across Desktop, Mobile, Markup, and nested sub-bloks.
+              Declare every capability once across 13 typed <code>BlokContract</code> handles (<code>action</code> with
+              auto-derived <code>SimulatedGuard</code>, <code>form</code>, <code>textField</code>, <code>booleanField</code>,
+              <code>numberField</code>, <code>rangeField</code>, <code>choice</code>, <code>multiChoice</code>,
+              <code>navigation</code>, <code>fileDrop</code>, <code>overlay</code>, <code>readout</code>, reactive
+              <code>list</code>). <code>SemanticAuditor</code> enforces strict bijection across Desktop, Mobile, Markup,
+              and nested sub-bloks.
             </p>
             <div class="card__footer">
               <a class="card__link" href="docs/contracts-and-projections.html">Contracts &amp; Projections &rarr;</a>
@@ -181,14 +185,15 @@
             </div>
             <h3 class="card__title">Safe-CSS Primitives, Components &amp; Custom Themes</h3>
             <p class="card__body">
-              90% of apps live on <code>:blok-core</code> + <code>:blok-primitives</code> + zero-privilege
+              90% of apps live on <code>:blok-core</code> + 48 <code>:blok-primitives</code> + 44 zero-privilege
               <code>:blok-components</code> with 7-dimension <code>ThemeSpec</code> themes (4 presets:
               <code>precision</code>, <code>editorial</code>, <code>saasClean</code>, <code>touchKiosk</code>),
               font-size-aware APCA contrast tiers, and zero <code>vw</code>/<code>vh</code>, <code>float</code>,
               <code>overflow: hidden</code>, or raw <code>z-index</code>.
             </p>
             <div class="card__footer">
-              <a class="card__link" href="docs/primitives.html">Inspect Primitives &rarr;</a>
+              <a class="card__link" href="docs/primitives.html">Inspect Primitives</a>
+              <a class="card__link" href="docs/gallery.html">Live UI Gallery &rarr;</a>
             </div>
           </article>
 
@@ -355,10 +360,12 @@ check(reports.values.all { it.passed }) {
               <div class="stack-layer__role">90% Default · Zero-Privilege UI Kit</div>
             </div>
             <p class="stack-layer__desc">
-              Shipped composite widgets (<code>metricCard</code>, <code>alertBanner</code>, <code>statusBadge</code>, <code>progressBar</code>,
-              <code>dataTable</code>, <code>workstreamCard</code>, <code>commandBar</code>) built strictly on public <code>:blok-primitives</code> APIs.
+              44 shipped zero-privilege composite widgets (<code>appShell</code>, <code>topNavBar</code>, <code>sideNav</code>,
+              <code>tabs</code>, <code>formCard</code>, <code>confirmDialog</code>, semantic <code>dataTable</code>,
+              <code>commandPalette</code>, <code>toastStack</code>, pure-SVG <code>sparkline</code>/<code>donutMeter</code>,
+              <code>heroSection</code>, and more) built strictly on public <code>:blok-primitives</code> APIs.
             </p>
-            <a class="card__link" href="docs/components.html">Docs &rarr;</a>
+            <a class="card__link" href="docs/gallery.html">Live Gallery &rarr;</a>
           </div>
 
           <div class="stack-layer stack-layer--primitives" role="listitem">
@@ -367,8 +374,9 @@ check(reports.values.all { it.passed }) {
               <div class="stack-layer__role">90% Default · Safe-CSS Web Proxies</div>
             </div>
             <p class="stack-layer__desc">
-              Token-governed wrappers over Flexbox, Grid/Subgrid, Container Queries, native <code>&lt;dialog&gt;</code>,
-              Popover API, inline SVG, and form controls bound directly to typed <code>BlokContract</code> handles.
+              48 token-governed wrappers over Flexbox, Grid/Subgrid, Container Queries, phantom-typed <code>section</code>s,
+              landmarks, semantic <code>table</code>/<code>list</code>, native <code>&lt;dialog&gt;</code>, anchor-positioned
+              Popover API, <code>inlineText</code>, inline SVG, and 17 contract-bound form &amp; navigation controls.
             </p>
             <a class="card__link" href="docs/primitives.html">Docs &rarr;</a>
           </div>
@@ -436,13 +444,14 @@ check(reports.values.all { it.passed }) {
             </div>
             <h3 class="card__title">:blok-primitives</h3>
             <p class="card__body">
-              Layout (<code>surface</code>, <code>row</code>, <code>column</code>, <code>grid</code>, <code>subgrid</code>,
-              <code>scrollBox</code>, <code>containerBox</code>), content/media (<code>heading</code>, <code>text</code>,
-              <code>img</code>, <code>video</code>, <code>svg</code>), and contract-bound controls.
+              48 safe-CSS primitives: layout (<code>surface</code>, <code>row</code>, <code>column</code>, <code>grid</code>,
+              <code>subgrid</code>, <code>scrollBox</code>, <code>containerBox</code>, <code>stickyBox</code>), landmarks &amp;
+              semantic <code>table</code>/<code>list</code>/<code>section</code>, content/media (<code>inlineText</code>,
+              <code>picture</code>, <code>svg</code>, <code>meter</code>), and 17 contract-bound controls.
             </p>
             <div class="card__footer">
               <a class="card__link" href="docs/primitives.html">Guide</a>
-              <a class="card__link" href="api/index.html">KDoc &rarr;</a>
+              <a class="card__link" href="docs/gallery.html">Live Gallery &rarr;</a>
             </div>
           </article>
 
@@ -453,12 +462,13 @@ check(reports.values.all { it.passed }) {
             </div>
             <h3 class="card__title">:blok-components</h3>
             <p class="card__body">
-              Zero-privilege composite UI components—<code>metricCard</code>, <code>alertBanner</code>,
-              <code>statusBadge</code>, <code>progressBar</code>, <code>dataTable</code>, <code>workstreamCard</code>, and workflow shells—all audit-clean by construction.
+              44 zero-privilege composite UI components—shells &amp; nav (<code>appShell</code>, <code>topNavBar</code>,
+              <code>tabs</code>), forms &amp; overlays (<code>formCard</code>, <code>confirmDialog</code>, <code>commandPalette</code>,
+              <code>drawerSheet</code>), semantic <code>dataTable</code>, <code>toastStack</code>, pure-SVG analytics, and marketing—all audit-clean by construction.
             </p>
             <div class="card__footer">
               <a class="card__link" href="docs/components.html">Guide</a>
-              <a class="card__link" href="api/index.html">KDoc &rarr;</a>
+              <a class="card__link" href="docs/gallery.html">Live Gallery &rarr;</a>
             </div>
           </article>
 
@@ -525,6 +535,7 @@ check(reports.values.all { it.passed }) {
       </div>
       <ul class="footer-links">
         <li><a href="docs/getting-started.html">Getting Started</a></li>
+        <li><a href="docs/gallery.html">Live Gallery</a></li>
         <li><a href="docs/examples.html">Live Applets</a></li>
         <li><a href="blog/index.html">Engineering Essay</a></li>
         <li><a href="api/index.html">API KDoc</a></li>

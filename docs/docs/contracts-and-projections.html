@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Contracts &amp; Projections — Blok Docs</title>
-  <meta name="description" content="Approach A Handle-First Architecture in Blok: BlokContract, Bound receipts, all 7 ContractHandle types, multi-layout projections, zero-state-loss live projection swapping, and SemanticAuditor.auditAllProjections.">
+  <meta name="description" content="Approach A Handle-First Architecture in Blok: BlokContract, Bound receipts, all 13 ContractHandle types, Signal.map and combine(), multi-layout projections, zero-state-loss live projection swapping, and SemanticAuditor.auditAllProjections.">
   <script>
     (function () {
       try {
@@ -36,6 +36,7 @@
         <nav class="site-nav" aria-label="Primary navigation">
           <a class="site-nav__link" href="getting-started.html" aria-current="page">Docs</a>
           <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="gallery.html">Live Gallery</a>
           <a class="site-nav__link" href="examples.html">Examples</a>
           <a class="site-nav__link" href="../blog/index.html">Blog</a>
           <a class="site-nav__link" href="../api/index.html">API KDoc</a>
@@ -69,6 +70,7 @@
         <ul class="docs-sidebar__list">
           <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
           <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="gallery.html">Live UI Gallery <span class="docs-sidebar__badge">Live</span></a></li>
           <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
         </ul>
       </div>
@@ -127,16 +129,20 @@
           </li>
           <li>
             <strong><code>Bound&lt;H : ContractHandle&gt;</code></strong> is a zero-cost <code>@JvmInline value class</code>
-            receipt returned by Handle-First primitives (<code>button</code>, <code>textInput</code>, <code>rangeInput</code>,
-            <code>choiceGroup</code>, <code>dialog</code>, <code>popover</code>, <code>text(handle)</code>, <code>keyed</code>),
-            component wrappers (<code>workstreamCard</code>, <code>commandBar</code>), and <code>:blok-kotlinx-html</code>
-            binding helpers.
+            receipt returned by Handle-First primitives (<code>button</code>, <code>form</code>, <code>textInput</code>,
+            <code>textArea</code>, <code>numberInput</code>, <code>rangeInput</code>, <code>checkbox</code>,
+            <code>switchToggle</code>, <code>checkboxGroup</code>, <code>choiceGroup</code>, <code>selectField</code>,
+            <code>link</code>, <code>fileDropZone</code>, <code>dialog</code>, <code>popover</code>,
+            <code>text(handle)</code>, <code>showWhen(handle)</code>, <code>keyed</code>, <code>tbodyKeyed</code>),
+            component wrappers (<code>formCard</code>, <code>confirmDialog</code>, <code>dataTable</code>, <code>tabs</code>,
+            <code>entityCard</code>, <code>commandBar</code>, <code>commandPalette</code>, <code>drawerSheet</code>,
+            <code>toastStack</code>, <code>stepper</code>), and <code>:blok-kotlinx-html</code> binding helpers.
           </li>
         </ul>
 
-        <h2 id="seven-handle-types">All 7 ContractHandle Types</h2>
+        <h2 id="contract-handle-types">All 13 ContractHandle Types</h2>
         <p>
-          <code>ContractHandle</code> is a sealed interface with 7 concrete handle types constructed via protected
+          <code>ContractHandle</code> is a sealed interface with 13 concrete handle types constructed via protected
           helper methods inside a <code>BlokContract</code> subclass:
         </p>
 
@@ -153,15 +159,33 @@
             <tbody>
               <tr>
                 <td><code>ActionHandle&lt;I&gt;</code></td>
-                <td><code>action(id, additionalEnabled = null, pending = null, showGuardHint = true, autoGuard = true, required = true, description = "", intent: () -&gt; I)</code> — auto-populates <code>guard: Computed&lt;SimulationVerdict&gt;?</code> via <code>Chronicle.dryRun</code></td>
+                <td><code>action(id, guard = null, additionalEnabled = null, pending = null, showGuardHint = true, autoGuard = true, required = true, description = "", intent: () -&gt; I)</code> &mdash; auto-populates <code>guard: Computed&lt;SimulationVerdict&gt;?</code> via <code>Chronicle.dryRun</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
-                <td><code>button</code>, <code>workstreamCard</code>, <code>bottomActionBar</code>, <code>bindAction</code>, <code>&lt;blok-action&gt;</code></td>
+                <td><code>button</code>, <code>entityCard</code>, <code>workstreamCard</code>, <code>bottomActionBar</code>, <code>menuPopover</code>, <code>bindAction</code>, <code>&lt;blok-action&gt;</code></td>
+              </tr>
+              <tr>
+                <td><code>FormHandle&lt;I&gt;</code></td>
+                <td><code>form(id, dirty = constSignal(false), valid = constSignal(true), submitting = constSignal(false), autoGuard = true, showGuardHint = true, required = true, description = "", guard = null, onSubmit: () -&gt; I)</code> &mdash; auto-populates <code>guard</code> via <code>Chronicle.dryRun</code></td>
+                <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>form</code>, <code>formCard</code></td>
               </tr>
               <tr>
                 <td><code>TextFieldHandle&lt;I&gt;</code></td>
-                <td><code>textField(id, value: Signal&lt;String&gt;, enabled = null, required = true, description = "", onInput: (String) -&gt; I)</code></td>
+                <td><code>textField(id, value: Signal&lt;String&gt;, enabled = null, error: Signal&lt;String?&gt; = constSignal(null), hint: String? = null, requiredField = false, autocomplete = AutocompleteToken.Off, required = true, description = "", onInput: (String) -&gt; I)</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
-                <td><code>textInput</code>, <code>commandBar</code>, <code>bindInput</code>, <code>&lt;blok-field&gt;</code></td>
+                <td><code>textInput</code>, <code>textArea</code>, <code>commandBar</code>, <code>commandPalette</code>, <code>bindInput</code>, <code>&lt;blok-field&gt;</code></td>
+              </tr>
+              <tr>
+                <td><code>BooleanFieldHandle&lt;I&gt;</code></td>
+                <td><code>booleanField(id, checked: Signal&lt;Boolean&gt;, enabled = null, required = true, description = "", onToggle: (Boolean) -&gt; I)</code></td>
+                <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>checkbox</code>, <code>switchToggle</code>, <code>settingToggleCard</code></td>
+              </tr>
+              <tr>
+                <td><code>NumberFieldHandle&lt;I&gt;</code></td>
+                <td><code>numberField(id, value: Signal&lt;Double&gt;, min = null, max = null, step = 1.0, error = constSignal(null), hint = null, enabled = null, required = true, description = "", onChange: (Double) -&gt; I)</code></td>
+                <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>numberInput</code></td>
               </tr>
               <tr>
                 <td><code>RangeFieldHandle&lt;I&gt;</code></td>
@@ -173,28 +197,75 @@
                 <td><code>ChoiceHandle&lt;T, I&gt;</code></td>
                 <td><code>choice(id, selected: Signal&lt;T&gt;, options: List&lt;ChoiceHandleOption&lt;T&gt;&gt;, enabled = null, required = true, description = "", onSelect: (T) -&gt; I)</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
-                <td><code>choiceGroup</code>, <code>bindChoice</code> / <code>bindChoiceOption</code>, <code>&lt;blok-choice&gt;</code></td>
+                <td><code>choiceGroup</code>, <code>selectField</code>, <code>tabs</code>, <code>topNavBar</code>, <code>sideNav</code>, <code>stepper</code>, <code>fieldRow</code>, <code>dataTable</code> sort, <code>bindChoice</code>, <code>&lt;blok-choice&gt;</code></td>
+              </tr>
+              <tr>
+                <td><code>MultiChoiceHandle&lt;T, I&gt;</code></td>
+                <td><code>multiChoice(id, selected: Signal&lt;Set&lt;T&gt;&gt;, options: List&lt;ChoiceHandleOption&lt;T&gt;&gt;, enabled = null, required = true, description = "", onToggle: (Set&lt;T&gt;) -&gt; I)</code></td>
+                <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>checkboxGroup</code> (with optional tri-state <code>showSelectAll</code>)</td>
+              </tr>
+              <tr>
+                <td><code>NavigationHandle&lt;I&gt;</code></td>
+                <td><code>navigation(id, href: Signal&lt;String&gt; | String, isCurrent = constSignal(false), external = false, required = false, description = "", onNavigate: (() -&gt; I)? = null)</code></td>
+                <td><code>required = false</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>link</code>, <code>topNavBar</code>, <code>sideNav</code>, <code>breadcrumbs</code>, <code>CtaTrigger.Link</code></td>
+              </tr>
+              <tr>
+                <td><code>FileDropHandle&lt;I&gt;</code></td>
+                <td><code>fileDrop(id, selectedFiles: Signal&lt;List&lt;SelectedFileMeta&gt;&gt;, accept = emptyList(), multiple = false, maxBytes = null, error = constSignal(null), enabled = null, required = true, description = "", onFilesSelected: (List&lt;SelectedFileMeta&gt;) -&gt; I)</code></td>
+                <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
+                <td><code>fileDropZone</code></td>
               </tr>
               <tr>
                 <td><code>OverlayHandle&lt;I&gt;</code></td>
                 <td><code>overlay(id, isOpen: Signal&lt;Boolean&gt;, onOpen = null, modal = true, required = false, description = "", onClose: () -&gt; I)</code></td>
                 <td><code>required = false</code>, <code>allowMultipleBindings = false</code></td>
-                <td><code>dialog</code>, <code>popover</code>, <code>&lt;blok-if&gt;</code></td>
+                <td><code>dialog</code>, <code>popover</code>, <code>confirmDialog</code>, <code>menuPopover</code>, <code>commandPalette</code>, <code>drawerSheet</code>, <code>&lt;blok-if&gt;</code></td>
               </tr>
               <tr>
                 <td><code>ReadoutHandle&lt;T&gt;</code></td>
                 <td><code>readout(id, value: Signal&lt;T&gt;, required = false, description = "", formatter: (T) -&gt; String = { it.toString() })</code></td>
                 <td><code>required = false</code>, <strong><code>allowMultipleBindings = true</code></strong></td>
-                <td><code>text(handle)</code>, <code>bindReadout</code>, <code>&lt;blok-text&gt;</code>, <code>{{id}}</code></td>
+                <td><code>text(handle)</code>, <code>showWhen(handle)</code>, <code>paginationBar</code>, <code>stepper</code>, <code>bindReadout</code>, <code>&lt;blok-text&gt;</code>, <code>{{id}}</code></td>
               </tr>
               <tr>
                 <td><code>ListHandle&lt;T, ItemC&gt;</code></td>
                 <td><code>list(id, items: Signal&lt;List&lt;T&gt;&gt;, keyOf: (T) -&gt; String, required = true, description = "", itemContract: (key: String, item: Signal&lt;T&gt;) -&gt; ItemC)</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
-                <td><code>keyed</code>, <code>&lt;blok-keyed&gt;</code></td>
+                <td><code>keyed</code>, <code>tbodyKeyed</code>, <code>dataTable</code>, <code>toastStack</code>, <code>filterChipBar</code>, <code>commandPalette</code>, <code>&lt;blok-keyed&gt;</code></td>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <h3 id="signal-combinators">Derived Signals: <code>Signal.map</code> &amp; <code>combine(...)</code></h3>
+        <p>
+          Inside contracts and projections, you rarely need heavyweight store-level <code>Computed</code> cells for
+          simple formatting or two-signal predicates. <code>dev.blok.chronicle</code> exports two lightweight,
+          overlay-aware combinators that preserve MVCC dependency tracking:
+        </p>
+        <ul>
+          <li><code>Signal&lt;T&gt;.map(label = ..., transform: (T) -&gt; R): Signal&lt;R&gt;</code> (also available directly as a protected helper inside <code>BlokContract</code> subclasses).</li>
+          <li><code>combine(a: Signal&lt;A&gt;, b: Signal&lt;B&gt;, label = ..., transform: (A, B) -&gt; R): Signal&lt;R&gt;</code> &mdash; combines two independent signals into a single derived reactive signal (for example, pairing <code>sortHandle.selected</code> with <code>sortDirection</code> for reactive <code>aria-sort</code> attributes).</li>
+        </ul>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">SignalCombinators.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">import dev.blok.chronicle.combine
+import dev.blok.chronicle.map
+
+// Lightweight single-signal projection (e.g. inside a ListHandle itemContract)
+val badgeLabel: Signal&lt;String&gt; = itemSignal.map { "${it.region} · ${it.replicas}x" }
+
+// Two-signal reactive derivation without allocating a Chronicle Computed cell
+val statusSummary: Signal&lt;String&gt; = combine(store.activeSort, store.sortDirection) { col, dir -&gt;
+    "Sorted by ${col.label} (${dir.name.lowercase()})"
+}</code></pre>
         </div>
 
         <div class="callout callout--info" role="note">
@@ -449,6 +520,7 @@ fun allProjectionsBindEveryRequiredContractHandleWithoutDuplicates() {
       </div>
       <ul class="footer-links">
         <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="gallery.html">Live Gallery</a></li>
         <li><a href="examples.html">Live Applets</a></li>
         <li><a href="../blog/index.html">Engineering Essay</a></li>
         <li><a href="../api/index.html">API KDoc</a></li>

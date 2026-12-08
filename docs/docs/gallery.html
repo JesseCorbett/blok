@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en" data-blok-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live UI Gallery — Blok Docs</title>
+  <meta name="description" content="Interactive live showcase of all 48 :blok-primitives and 44 zero-privilege :blok-components — built 100% with Blok (BlokStore, BlokContract, SurgicalDomMount, and live ThemeSpec CSS synthesis).">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("blok-site-theme");
+        var mode = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-blok-theme", mode);
+      } catch (_) {
+        document.documentElement.setAttribute("data-blok-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script defer src="../assets/site.js"></script>
+  <script defer src="../assets/blok-docs-applets.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-container site-header__inner">
+      <div class="site-header__left">
+        <a class="site-brand" href="../index.html" aria-label="Blok home">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+          <span class="site-brand__tag">KMP Web</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="site-nav__link" href="getting-started.html">Docs</a>
+          <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="gallery.html" aria-current="page">Live Gallery</a>
+          <a class="site-nav__link" href="examples.html">Examples</a>
+          <a class="site-nav__link" href="../blog/index.html">Blog</a>
+          <a class="site-nav__link" href="../api/index.html">API KDoc</a>
+        </nav>
+      </div>
+      <div class="site-header__actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to light theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
+        <button type="button" class="nav-drawer-btn" data-nav-toggle aria-expanded="false" aria-label="Toggle docs sidebar">
+          Menu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout docs-layout--wide">
+    <aside class="docs-sidebar" aria-label="Documentation navigation">
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Foundations</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="getting-started.html">Getting Started</a></li>
+          <li><a class="docs-sidebar__link" href="concepts.html">Core Concepts</a></li>
+          <li><a class="docs-sidebar__link" href="contracts-and-projections.html">Contracts &amp; Projections</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">UI &amp; Styling</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
+          <li><a class="docs-sidebar__link" href="components.html">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="gallery.html" aria-current="page">Live UI Gallery <span class="docs-sidebar__badge">Live</span></a></li>
+          <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Runtime &amp; Full-Stack</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="router-and-effects.html">Router, Effects &amp; Sub-Bloks</a></li>
+          <li><a class="docs-sidebar__link" href="web-components-and-islands.html">Web Components &amp; Islands</a></li>
+          <li><a class="docs-sidebar__link" href="ssr-mvcc-and-mcp.html">SSR, MVCC Sync &amp; MCP</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-sidebar__group">
+        <h2 class="docs-sidebar__heading">Verification &amp; Reference</h2>
+        <ul class="docs-sidebar__list">
+          <li><a class="docs-sidebar__link" href="testing-and-chaos.html">Auditor, Chaos &amp; Flight Recorder</a></li>
+          <li><a class="docs-sidebar__link" href="examples.html">Interactive Applets Gallery <span class="docs-sidebar__badge">Live</span></a></li>
+          <li><a class="docs-sidebar__link" href="../api/index.html">API Reference (KDoc)</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main id="main-content" class="site-main">
+      <article class="docs-prose docs-prose--wide">
+        <header class="docs-prose__header">
+          <div class="docs-prose__kicker">UI &amp; Styling &middot; Interactive Dogfooded Showcase</div>
+          <h1>Live Primitives &amp; Components Gallery</h1>
+          <p class="docs-prose__lead">
+            Every control, table, chart, form, dialog, popover, and shell below is built <strong>100% with Blok</strong>
+            &mdash; running a real <code>BlokStore</code>, bijective <code>BlokContract</code>, zero-VDOM
+            <code>SurgicalDomMount</code>, and live <code>CssSynthesizer.synthesize(activeTheme)</code> synthesis
+            directly in your browser. Switch <code>ThemeSpec</code> presets and <code>TargetDensity</code> live,
+            test <code>SimulatedGuard</code> invariants, sort semantic tables, open overlays and command palettes,
+            and inspect MVCC <code>Chronicle</code> revisions in real time.
+          </p>
+          <div class="callout__actions">
+            <a class="btn btn--secondary" href="primitives.html">Primitives Reference (48)</a>
+            <a class="btn btn--secondary" href="components.html">Components Reference (44)</a>
+            <a class="btn btn--ghost" href="../api/index.html">Dokka API KDoc &rarr;</a>
+          </div>
+        </header>
+
+        <div class="applet-frame applet-frame--gallery" aria-label="Interactive Blok Primitives and Components Gallery">
+          <div class="applet-frame__bar">
+            <div class="applet-frame__title-group">
+              <span class="applet-frame__badge">
+                <span class="applet-frame__pulse" aria-hidden="true"></span>
+                Live Kotlin/JS Blok App
+              </span>
+              <span class="applet-frame__title">Blok UI Gallery (48 Primitives &middot; 44 Zero-Privilege Components)</span>
+            </div>
+            <span class="applet-frame__meta">BlokStore + BlokContract + ThemeSpec Presets + SemanticAuditor Verified</span>
+          </div>
+          <div class="applet-frame__stage">
+            <div class="applet-mount applet-mount-gallery" data-blok-applet="ui-gallery">
+              <div class="applet-frame__fallback">
+                Booting live Kotlin/JS Blok UI Gallery (<code>ui-gallery</code>)&hellip;
+              </div>
+              <noscript>
+                <div class="applet-frame__fallback">
+                  JavaScript is required to run the compiled Kotlin/JS Blok UI Gallery. You can inspect every
+                  signature in the static <a href="primitives.html">Primitives Guide</a>,
+                  <a href="components.html">Components Guide</a>, and <a href="../api/index.html">Dokka API KDoc</a>.
+                </div>
+              </noscript>
+            </div>
+          </div>
+        </div>
+
+        <nav class="docs-pager" aria-label="Pagination">
+          <a class="docs-pager__link" href="components.html">
+            <span class="docs-pager__dir">&larr; Previous</span>
+            <span class="docs-pager__title">Zero-Privilege Components</span>
+          </a>
+          <a class="docs-pager__link docs-pager__link--next" href="examples.html">
+            <span class="docs-pager__dir">Next &rarr;</span>
+            <span class="docs-pager__title">Interactive Applets Gallery</span>
+          </a>
+        </nav>
+      </article>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-container site-footer__inner">
+      <div class="site-footer__meta">
+        <a class="site-brand" href="../index.html">
+          <span class="site-brand__mark" aria-hidden="true">Bk</span>
+          <span>Blok</span>
+        </a>
+        <p class="site-footer__copy">Browser-first Kotlin Multiplatform Web Framework · Zero Virtual DOM · Deterministic MVCC State</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="gallery.html">Live Gallery</a></li>
+        <li><a href="examples.html">Live Applets</a></li>
+        <li><a href="../blog/index.html">Engineering Essay</a></li>
+        <li><a href="../api/index.html">API KDoc</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

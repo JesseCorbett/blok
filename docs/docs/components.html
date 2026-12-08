@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zero-Privilege Components — Blok Docs</title>
-  <meta name="description" content="Explore :blok-components: 100% composed from :blok-primitives with zero privileged DOM access. Complete reference for statusBadge, metricCard, progressBar, workstreamCard, commandBar, alertBanner, statStrip, dataTable, bottomActionBar, and accordionGroup.">
+  <meta name="description" content="Explore all 44 zero-privilege :blok-components composed 100% from :blok-primitives with zero BlokInternal access: appShell, topNavBar, sideNav, tabs, breadcrumbs, formCard, confirmDialog, semantic dataTable, commandPalette, drawerSheet, toastStack, pure-SVG sparkline/barList/donutMeter, heroSection, and more.">
   <script>
     (function () {
       try {
@@ -35,6 +35,7 @@
         <nav class="site-nav" aria-label="Primary navigation">
           <a class="site-nav__link" href="getting-started.html" aria-current="page">Docs</a>
           <a class="site-nav__link" href="primitives.html">Primitives</a>
+          <a class="site-nav__link" href="gallery.html">Live Gallery</a>
           <a class="site-nav__link" href="examples.html">Examples</a>
           <a class="site-nav__link" href="../blog/index.html">Blog</a>
           <a class="site-nav__link" href="../api/index.html">API KDoc</a>
@@ -68,6 +69,7 @@
         <ul class="docs-sidebar__list">
           <li><a class="docs-sidebar__link" href="primitives.html">Layout, Media &amp; Controls</a></li>
           <li><a class="docs-sidebar__link" href="components.html" aria-current="page">Zero-Privilege Components</a></li>
+          <li><a class="docs-sidebar__link" href="gallery.html">Live UI Gallery <span class="docs-sidebar__badge">Live</span></a></li>
           <li><a class="docs-sidebar__link" href="kotlinx-html-and-markup.html">kotlinx.html &amp; Markup <span class="docs-sidebar__badge">Exp</span></a></li>
         </ul>
       </div>
@@ -97,365 +99,400 @@
           <div class="docs-prose__kicker">UI &amp; Styling · :blok-components</div>
           <h1>Zero-Privilege Components</h1>
           <p class="docs-prose__lead">
-            Every component in <code>:blok-components</code> is 100% composed from public
-            <code>:blok-primitives</code> building blocks—never creating raw <code>PrimitiveElementNode</code>s
-            or privileged DOM hooks. Your own composite components enjoy the exact same power and
-            compile-time guarantees.
+            <code>:blok-components</code> ships <strong>44 composite components</strong> composed 100% from public
+            <code>:blok-primitives</code> APIs and typed <code>BlokContract</code> handles&mdash;with
+            <strong>zero</strong> <code>@OptIn(BlokInternal::class)</code> usages, zero custom Semantic IR nodes,
+            and zero privileged DOM hooks. Your own product components enjoy the exact same power and audit guarantees.
           </p>
         </header>
+
+        <div class="callout callout--tip" role="note">
+          <div class="callout__title">Explore All 44 Components Live</div>
+          <p>
+            Try every shell, form, sortable semantic table, command palette, drawer sheet, toast stack, pure-SVG
+            chart, and marketing block interactively&mdash;and toggle live <code>ThemeSpec</code> presets and
+            <code>SimulatedGuard</code> constraints&mdash;in the dogfooded Live UI Gallery.
+          </p>
+          <div class="callout__actions">
+            <a class="btn btn--primary" href="gallery.html">Open Live UI Gallery &rarr;</a>
+            <a class="btn btn--ghost" href="primitives.html">Primitives Reference (48)</a>
+          </div>
+        </div>
 
         <h2 id="zero-privilege-architecture">The Zero-Privilege Architecture</h2>
         <p>
           In many UI frameworks, built-in components rely on internal private APIs, undocumented CSS classes,
           or privileged DOM refs that application authors cannot replicate. In Blok, <code>:blok-components</code>
-          declares only <code>api(project(":blok-primitives"))</code> in <code>build.gradle.kts</code>.
+          declares only <code>api(project(":blok-primitives"))</code> in <code>build.gradle.kts</code> and uses
+          zero <code>BlokInternal</code> opt-ins across all 44 components.
         </p>
 
         <div class="stack-diagram" aria-label="Blok UI composition stack">
           <div class="stack-layer stack-layer--primitives">
             <span class="stack-layer__name">:blok-components</span>
-            <span class="stack-layer__role">Zero-Privilege Compositions</span>
-            <span class="stack-layer__desc">Pure Kotlin extensions on <code>TopologyScope</code> composed solely of <code>surface</code>, <code>row</code>, <code>column</code>, <code>grid</code>, <code>scrollBox</code>, <code>svg</code>, <code>button</code>, and <code>textInput</code>.</span>
+            <span class="stack-layer__role">44 Zero-Privilege Compositions</span>
+            <span class="stack-layer__desc">Pure Kotlin extensions on <code>TopologyScope</code> composed solely of public <code>:blok-primitives</code> and <code>BlokContract</code> handles, with zero <code>BlokInternal</code> access.</span>
           </div>
           <div class="stack-layer stack-layer--escape">
             <span class="stack-layer__name">:blok-primitives</span>
-            <span class="stack-layer__role">Token-Governed Primitives</span>
+            <span class="stack-layer__role">48 Token-Governed Primitives</span>
             <span class="stack-layer__desc">Emits audited <code>PrimitiveElementNode</code>, <code>SvgNode</code>, and <code>KeyedListNode</code> trees with <code>SurfaceContext</code> and <code>Bound&lt;H&gt;</code> receipts.</span>
           </div>
           <div class="stack-layer stack-layer--core">
             <span class="stack-layer__name">:blok-core</span>
-            <span class="stack-layer__role">Chronicle + Contract + Audit</span>
-            <span class="stack-layer__desc">Tracks MVCC state, validates <code>BlokContract</code> bindings, and proves OKLCH / APCA contrast and WCAG labels headlessly.</span>
+            <span class="stack-layer__role">Chronicle + 13 Handles + Audit</span>
+            <span class="stack-layer__desc">Tracks MVCC state (<code>Signal.map</code>, <code>combine</code>), validates <code>BlokContract</code> bindings, and proves OKLCH / APCA contrast and WCAG landmarks headlessly.</span>
           </div>
         </div>
 
-        <div class="callout callout--info" role="note">
-          <div class="callout__title">Authoring Custom Components</div>
-          <p>
-            Because <code>:blok-components</code> uses zero internal privileges, you can copy or adapt any
-            component pattern directly into your app as a <code>TopologyScope.myWidget(...)</code> extension
-            and keep full <code>SemanticAuditor</code> and <code>BlokContract</code> support.
-          </p>
-        </div>
-
-        <h2 id="supporting-types">Supporting Types &amp; Tones</h2>
+        <h2 id="shells-and-navigation">Application Shells &amp; Navigation</h2>
         <p>
-          All components in <code>dev.blok.components</code> share these immutable descriptor types and
-          semantic tone mappings:
+          Standardize outer page landmarks, active route highlighting (<code>aria-current="page"</code>), distinct
+          <code>&lt;nav&gt;</code> labels (<code>a11y.nav-distinct-labels</code>), tabbed views, and mobile navigation
+          drawers without hand-rolling brittle page grids.
         </p>
 
         <div class="table-wrap">
           <table class="docs-table">
             <thead>
               <tr>
-                <th>Type</th>
-                <th>Definition / Properties</th>
-                <th>Used By</th>
+                <th>Component</th>
+                <th>Key Parameters &amp; Supporting Types</th>
+                <th>Composition &amp; Behavior</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><code>BadgeTone</code></td>
-                <td><code>Neutral</code>, <code>Info</code> (maps to dedicated <code>SurfaceTone.Info</code> / <code>--blok-tone-info-*</code>), <code>Success</code>, <code>Warning</code>, <code>Danger</code></td>
-                <td><code>statusBadge</code>, <code>metricCard</code>, <code>progressBar</code>, <code>workstreamCard</code>, <code>alertBanner</code>, <code>statStrip</code></td>
+                <td><code>appShell</code></td>
+                <td><code>id</code>, <code>layout: AppShellLayout</code> (<code>TopNav</code>, <code>CollapsibleSidebar</code>, <code>SplitMasterDetail</code>), <code>header</code>, <code>sidebar</code>, <code>sidebarLabel</code>, <code>sidebarOpen: Signal&lt;Boolean&gt;</code>, <code>detail</code>, <code>detailLabel</code>, <code>footer</code>, <code>maxContentInlineSize = Rem(76.0)</code>, <code>sidebarWidth = Rem(16.0)</code>, <code>detailMinTrack = Rem(20.0)</code>, <code>containerName</code>, <code>main</code></td>
+                <td>Composes <code>mainShell</code> (<code>100dvh</code>, single <code>&lt;main&gt;</code>), <code>containerBox</code>, <code>grid</code>, <code>aside</code>, and <code>showWhen(keepAlive = true)</code> for collapsible sidebars and responsive split panes.</td>
               </tr>
               <tr>
-                <td><code>StatItem</code></td>
-                <td><code>id: String</code>, <code>label: String</code>, <code>value: Signal&lt;String&gt;</code>, <code>detail: Signal&lt;String&gt;? = null</code>, <code>tone: BadgeTone = Neutral</code></td>
+                <td><code>topNavBar</code></td>
+                <td>Overload 1: <code>items: List&lt;NavLinkItem&lt;I&gt;&gt;</code>; Overload 2: <code>routeChoice: ChoiceHandle&lt;T, I&gt;</code> (returns <code>Bound</code>). Both support <code>ariaLabel = "Primary navigation"</code>, <code>brand</code>, <code>actions</code>, optional <code>mobileDrawer: OverlayHandle&lt;I&gt;?</code> + <code>mobileDrawerTrigger: ActionHandle&lt;I&gt;?</code>, <code>tone</code>.</td>
+                <td>Horizontal navigation bar wrapping <code>landmarkNav</code> + <code>link(LinkVariant.Nav)</code> (or <code>choiceGroup</code>) with optional native <code>&lt;dialog&gt;</code> mobile drawer.</td>
+              </tr>
+              <tr>
+                <td><code>sideNav</code></td>
+                <td>Overload 1: <code>items: List&lt;NavLinkItem&lt;I&gt;&gt;</code>; Overload 2: <code>routeChoice: ChoiceHandle&lt;T, I&gt;</code> (returns <code>Bound</code>). Defaults <code>ariaLabel = "Sidebar navigation"</code> (distinct from <code>topNavBar</code> and <code>breadcrumbs</code>).</td>
+                <td>Vertical sidebar navigation panel with optional <code>brand</code> header, bottom <code>actions</code> slot, dividers, and optional mobile drawer.</td>
+              </tr>
+              <tr>
+                <td><code>tabs</code></td>
+                <td><code>id</code>, <code>handle: ChoiceHandle&lt;T, I&gt;</code>, <code>label</code>, <code>keepAlive = false</code>, <code>panelTone = Surface1</code>, plus either <code>renderPanel: TopologyScope.(T) -&gt; Unit</code> or <code>panels: Map&lt;T, TopologyScope.() -&gt; Unit&gt;</code>. Returns <code>Bound&lt;ChoiceHandle&lt;T, I&gt;&gt;</code>.</td>
+                <td>Composes <code>choiceGroup</code> + per-option reactive <code>showWhen</code> + <code>surface(tag = "section")</code> so active tab state lives in <code>Chronicle</code> and is URL-routable.</td>
+              </tr>
+              <tr>
+                <td><code>breadcrumbs</code></td>
+                <td><code>id</code>, <code>items: List&lt;BreadcrumbItem&lt;I&gt;&gt;</code> (<code>id</code>, <code>label</code>, optional <code>handle: NavigationHandle&lt;I&gt;?</code>), <code>ariaLabel = "Breadcrumb"</code>, <code>separator = "/"</code></td>
+                <td>Composes <code>landmarkNav</code> + ordered <code>list(ordered = true)</code> + <code>link</code> entries; trailing non-link item adds <code>visuallyHidden("Current page")</code>.</td>
+              </tr>
+              <tr>
+                <td><code>bottomActionBar</code></td>
+                <td><code>id</code>, <code>actions: List&lt;Pair&lt;ActionHandle&lt;I&gt;, String&gt;&gt;</code>, <code>modifier</code></td>
+                <td>Sticky mobile-friendly <code>&lt;nav aria-label="Action bar"&gt;</code> on <code>SurfaceLayer.Sticky</code> enforcing <code>TargetDensity.Comfortable</code> (<code>&gt;= 44px</code> touch targets).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="forms-and-overlays">Forms, Validation, Settings &amp; Overlays</h2>
+        <p>
+          Handle-First form containers, destructive confirmation modals with live <code>SimulatedGuard</code> blast-radius
+          previews, settings rows, anchor-positioned menus, <code>Cmd+K</code> command palettes, and mobile-safe slide-over
+          drawer sheets.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Key Parameters &amp; Supporting Types</th>
+                <th>Composition &amp; Behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>formCard</code></td>
+                <td><code>id</code>, <code>handle: FormHandle&lt;I&gt;</code>, <code>title</code>, <code>description</code>, <code>submitAction: ActionHandle&lt;I&gt;</code>, <code>submitLabel</code>, <code>submittingLabel</code>, <code>cancelAction</code>, <code>showValidationSummary = true</code>, <code>validationError: Signal&lt;String?&gt;?</code>, <code>content: HeadingSectionScope.AtH2.() -&gt; Unit</code>. Returns <code>Bound&lt;FormHandle&lt;I&gt;&gt;</code>.</td>
+                <td>Wraps <code>form</code> + phantom-typed <code>section</code> (<code>AtH2</code>), automatically displays a danger <code>alertBanner</code> whenever <code>FormHandle.guard</code> (or <code>submitAction.guard</code>) is <code>Blocked</code>, and swaps submit label while <code>submitting</code>.</td>
+              </tr>
+              <tr>
+                <td><code>formSection</code></td>
+                <td><code>id</code>, <code>title</code>, <code>description</code>, <code>showDivider = false</code>, <code>tone: SurfaceTone? = null</code>, <code>content</code></td>
+                <td>Grouped field section respecting enclosing <code>HeadingSectionScope</code> automatically (emits <code>&lt;h3&gt;</code> inside <code>formCard</code>, <code>&lt;h2&gt;</code> at root).</td>
+              </tr>
+              <tr>
+                <td><code>confirmDialog</code></td>
+                <td><code>id</code>, <code>overlay: OverlayHandle&lt;I&gt;</code>, <code>title</code>, <code>message: Signal&lt;String&gt; | String</code>, <code>confirmAction</code>, <code>confirmLabel</code>, <code>cancelAction</code>, <code>cancelLabel</code>, <code>destructive = true</code>, <code>showImpactPreview = true</code>, <code>extraContent</code>. Returns <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code>.</td>
+                <td>Native modal <code>dialog</code> that reads <code>confirmAction.guard</code> to render a Warning/Info <code>alertBanner</code> with <code>SimulationVerdict.Allowed.summary</code> (predicted deltas) or a Danger banner when blocked.</td>
+              </tr>
+              <tr>
+                <td><code>fieldRow</code></td>
+                <td>Overload 1: <code>id</code>, <code>title</code>, <code>description</code>, <code>tone</code>, <code>bordered</code>, <code>control: TopologyScope.() -&gt; Unit</code>. Overload 2: binds <code>handle: ChoiceHandle&lt;T, I&gt;</code> directly to an end-side <code>selectField</code> (returns <code>Bound</code>).</td>
+                <td>Universal SaaS settings row pairing a start-side title/description column with an end-side control slot that wraps cleanly on narrow viewports.</td>
+              </tr>
+              <tr>
+                <td><code>settingToggleCard</code></td>
+                <td><code>id</code>, <code>title</code>, <code>handle: BooleanFieldHandle&lt;I&gt;</code>, <code>description</code>, <code>toggleLabel = title</code>, <code>hint</code>, <code>tone</code>. Returns <code>Bound&lt;BooleanFieldHandle&lt;I&gt;&gt;</code>.</td>
+                <td>Composes <code>fieldRow</code> with an end-side WAI-ARIA <code>switchToggle</code> for instant-effect preferences.</td>
+              </tr>
+              <tr>
+                <td><code>menuPopover</code></td>
+                <td><code>id</code>, <code>overlay: OverlayHandle&lt;I&gt;</code>, <code>triggerAction: ActionHandle&lt;I&gt;</code>, <code>triggerLabel</code>, <code>items: List&lt;MenuActionItem&lt;I&gt;&gt;</code>, <code>menuLabel</code>, <code>triggerVariant = Secondary</code>, <code>anchorId = "$id.anchor"</code>. Returns <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code>.</td>
+                <td>Dropdown action menu tethering trigger <code>button(anchorId)</code> to top-layer <code>popover(id = "pop.$id", anchorId)</code> via CSS Anchor Positioning with independent button scope auditing.</td>
+              </tr>
+              <tr>
+                <td><code>commandPalette</code></td>
+                <td><code>id</code>, <code>overlayHandle: OverlayHandle&lt;I&gt;</code>, <code>searchHandle: TextFieldHandle&lt;I&gt;</code>, <code>resultsHandle: ListHandle&lt;CommandItem, CommandItemContract&lt;I&gt;&gt;</code>, <code>title</code>, <code>shortcutHint = "Cmd+K"</code>, <code>closeAction</code>, <code>emptyText</code>. Returns <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code>.</td>
+                <td>Keyboard-friendly <code>Cmd+K</code> modal composing <code>dialog</code>, <code>textInput(InputKind.Search)</code>, <code>scrollBox</code>, and <code>keyed</code> filtered commands with per-row <code>CommandItemContract.execute</code> handles and <code>&lt;kbd&gt;</code> shortcut hints.</td>
+              </tr>
+              <tr>
+                <td><code>drawerSheet</code></td>
+                <td><code>id</code>, <code>handle: OverlayHandle&lt;I&gt;</code>, <code>title</code>, <code>subtitle</code>, <code>placement: DrawerPlacement</code> (<code>End</code>, <code>Start</code>, <code>Bottom</code>), <code>closeAction</code>, <code>footer</code>, <code>content</code>. Returns <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code>.</td>
+                <td>Slide-over sheet or mobile bottom sheet built on native <code>dialog</code> with named CSS container (<code>drawer-end|start|bottom</code>) and a <code>72dvh</code>-bounded <code>scrollBox</code> body (zero raw <code>vh</code>).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="data-and-collections">Data Display &amp; Collection Components</h2>
+        <p>
+          Genuine HTML <code>&lt;table&gt;</code> data tables with reactive <code>aria-sort</code> and per-row
+          <code>ItemC</code> contracts, pagination, actionable empty states, filter chip bars, key-value specs,
+          multi-step wizards, and audit timelines.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Key Parameters &amp; Supporting Types</th>
+                <th>Composition &amp; Behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>statusBadge</code></td>
+                <td><code>id</code>, <code>label: Signal&lt;String&gt; | String</code>, <code>tone: BadgeTone = Neutral</code> (<code>Neutral</code>, <code>Info</code>, <code>Success</code>, <code>Warning</code>, <code>Danger</code>)</td>
+                <td>Pill-shaped <code>&lt;span&gt;</code> badge resolving theme surface, ink, and border tokens.</td>
+              </tr>
+              <tr>
+                <td><code>metricCard</code></td>
+                <td><code>id</code>, <code>label</code>, <code>value: Signal&lt;String&gt;</code>, <code>detail: Signal&lt;String&gt;?</code>, <code>tone = Surface1</code>, <code>badgeText</code>, <code>badgeTone</code></td>
+                <td>KPI <code>&lt;article&gt;</code> card with header badge, lead value, and surface-contrast-adapted secondary copy.</td>
+              </tr>
+              <tr>
+                <td><code>progressBar</code></td>
+                <td><code>id</code>, <code>label</code>, <code>value: Signal&lt;Int&gt;</code>, <code>max = 100</code>, <code>suffix = "%"</code>, <code>tone = Info</code></td>
+                <td>Reactive accessible SVG progress bar updating <code>width</code> and <code>aria-valuenow</code> in O(1).</td>
+              </tr>
+              <tr>
                 <td><code>statStrip</code></td>
+                <td><code>id</code>, <code>items: List&lt;StatItem&gt;</code>, <code>modifier</code></td>
+                <td>Responsive <code>RepeatAutoFit(Rem(12.0))</code> grid of <code>metricCard</code> items.</td>
               </tr>
               <tr>
-                <td><code>DataColumn&lt;T&gt;</code></td>
-                <td><code>key: String</code>, <code>header: String</code>, <code>cellText: (T) -&gt; String</code></td>
                 <td><code>dataTable</code></td>
+                <td>
+                  1) Sortable Handle-First: <code>id</code>, <code>caption</code>, <code>handle: ListHandle&lt;T, ItemC&gt;</code>, <code>columns: List&lt;DataTableColumn&lt;T, ItemC&gt;&gt;</code> (<code>.text</code>, <code>.reactiveText</code>, <code>.custom</code>), <code>sortHandle: ChoiceHandle&lt;SortCol, I&gt;</code>, <code>sortDirection: Signal&lt;SortDirection&gt;</code>, <code>emptyMessage</code>, <code>emptyContent</code> &rarr; <code>Bound</code>.<br>
+                  2) Unsorted Handle-First overload without <code>sortHandle</code>.<br>
+                  3) Backward-compatible simple overload accepting <code>items: Signal&lt;List&lt;T&gt;&gt;</code>, <code>columns: List&lt;DataColumn&lt;T&gt;&gt;</code>, <code>keyOf</code>.
+                </td>
+                <td>Backed by real semantic <code>table</code>, <code>thead</code>, <code>tbodyKeyed</code>, <code>tr</code>, <code>th</code> (reactive <code>aria-sort</code> via <code>combine</code>), and <code>td</code>. Tables with &gt;3 columns auto-wrap in <code>scrollBox(ScrollAxis.Both)</code>.</td>
               </tr>
               <tr>
-                <td><code>AccordionItem</code></td>
-                <td><code>id: String</code>, <code>title: String</code>, <code>initiallyOpen: Boolean = false</code>, <code>content: TopologyScope.() -&gt; Unit</code></td>
+                <td><code>paginationBar</code></td>
+                <td><code>id</code>, <code>summary: ReadoutHandle&lt;T&gt;</code> (returns <code>Bound</code>) or <code>Signal&lt;String&gt;</code>, <code>prevAction</code>, <code>nextAction</code>, optional <code>pageSizeHandle: ChoiceHandle&lt;Int, I&gt;?</code>, <code>ariaLabel = "Pagination"</code></td>
+                <td><code>landmarkNav</code> bar pairing live range readout, optional <code>selectField</code> page-size selector, and auto-guarded Prev/Next buttons.</td>
+              </tr>
+              <tr>
+                <td><code>emptyState</code></td>
+                <td><code>id</code>, <code>title</code>, <code>description: Signal&lt;String&gt; | String</code>, optional <code>primaryAction</code>/<code>primaryLabel</code>, <code>secondaryAction</code>/<code>secondaryLabel</code>, <code>icon</code>, <code>tone</code>, <code>headingLevel = 2</code></td>
+                <td>Centered zero-data panel with optional decorative icon and contract-bound recovery CTA buttons.</td>
+              </tr>
+              <tr>
+                <td><code>filterChipBar</code></td>
+                <td>Static <code>chips: List&lt;FilterChip&lt;I&gt;&gt;</code> or reactive <code>handle: ListHandle&lt;T, ItemC&gt;</code> (with <code>labelOf</code>, <code>removeActionOf</code>, <code>toneOf</code>; returns <code>Bound</code>), plus optional <code>clearAllAction</code>.</td>
+                <td>Wrapping active-filter pills with disambiguated remove buttons (<code>aria-label="Remove &lt;label&gt;"</code>) and optional Clear all trigger.</td>
+              </tr>
+              <tr>
+                <td><code>keyValueGrid</code> &amp; <code>descriptionCard</code></td>
+                <td><code>items: List&lt;KeyValueItem&lt;I&gt;&gt;</code> (<code>.text</code>, <code>.reactive</code>, <code>.copyable</code>, or custom <code>content</code>), <code>columns = 2</code>; <code>descriptionCard</code> wraps with <code>title</code>, optional <code>subtitle</code>, <code>badgeText</code>, and <code>divider</code>.</td>
+                <td>Container-query <code>&lt;dl&gt;/&lt;dt&gt;/&lt;dd&gt;</code> spec grid with disambiguated per-entry <code>Copy</code> buttons.</td>
+              </tr>
+              <tr>
+                <td><code>stepper</code> &amp; <code>wizardHeader</code></td>
+                <td><code>steps: List&lt;StepItem&lt;Step&gt;&gt;</code> (with optional reactive <code>status: Signal&lt;StepStatus&gt;?</code>: <code>Complete</code>, <code>Current</code>, <code>Upcoming</code>, <code>Blocked</code>), bound to either <code>stepHandle: ChoiceHandle&lt;Step, I&gt;</code> or read-only <code>currentStep: ReadoutHandle&lt;Step&gt;</code> (returns <code>Bound</code>). <code>wizardHeader</code> adds title, step counter badge, and <code>progressBar</code>.</td>
+                <td>Renders ordered <code>&lt;ol&gt;</code> inside <code>landmarkNav</code> with reactive <code>aria-current="step"</code> on the active <code>&lt;li&gt;</code>, reactive status badges, and <code>visuallyHidden("Current step")</code>.</td>
+              </tr>
+              <tr>
+                <td><code>timelineFeed</code> &amp; <code>activityLog</code></td>
+                <td><code>id</code>, <code>entries: List&lt;TimelineEntry&gt;</code> (<code>id</code>, <code>timestamp</code>, <code>actor</code>, <code>actorTone</code>, <code>title</code>, <code>detail</code>, <code>diffSnippet</code>, <code>diffLanguage</code>), <code>title</code>, <code>emptyTitle</code>, <code>emptyMessage</code></td>
+                <td>Chronological ordered <code>&lt;ol&gt;</code> audit trail with decorative marker dot SVG, actor <code>statusBadge</code>, semantic <code>&lt;time&gt;</code>, detail copy, and <code>codeBlock</code> diff snippets.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="workflow-and-feedback">Workflow, Split Layouts &amp; Async Feedback</h2>
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Key Parameters &amp; Supporting Types</th>
+                <th>Composition &amp; Behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>entityCard</code> &amp; <code>workstreamCard</code></td>
+                <td><code>entityCard</code>: domain-neutral action overload (returns <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code>) &amp; read-only overload with <code>title</code>, <code>subtitle</code>, <code>statusLabel</code>, <code>progress</code>, <code>body</code>, <code>footer</code>, <code>primaryAction</code>, <code>secondaryAction</code>. <code>workstreamCard</code> delegates cleanly to <code>entityCard</code>.</td>
+                <td>Structured operational/catalog card combining header badge, custom body slot, optional reactive <code>progressBar</code>, divider, and footer actions.</td>
+              </tr>
+              <tr>
+                <td><code>commandBar</code></td>
+                <td><code>id</code>, <code>searchHandle: TextFieldHandle&lt;I&gt;</code>, <code>searchLabel = "Filter"</code>, <code>searchPlaceholder</code>, <code>actions: List&lt;Pair&lt;ActionHandle&lt;I&gt;, String&gt;&gt;</code>. Returns <code>Bound&lt;TextFieldHandle&lt;I&gt;&gt;</code>.</td>
+                <td><code>&lt;search&gt;</code> landmark surface pairing <code>textInput(InputKind.Search)</code> with toolbar action buttons.</td>
+              </tr>
+              <tr>
+                <td><code>splitPane</code></td>
+                <td><code>id</code>, <code>primaryLabel</code>, <code>detailLabel</code>, <code>detailOpen: Signal&lt;Boolean&gt;? = null</code>, <code>minPaneWidth = Rem(20.0)</code>, <code>primaryTone</code>, <code>detailTone</code>, <code>primary</code>, <code>detail</code></td>
+                <td>Container-query <code>RepeatAutoFit</code> two-pane workspace pairing primary <code>&lt;section&gt;</code> with toggleable <code>&lt;aside&gt;</code> detail inspector.</td>
+              </tr>
+              <tr>
+                <td><code>alertBanner</code></td>
+                <td><code>id</code>, <code>title</code>, <code>message: Signal&lt;String&gt; | String</code>, <code>tone: BadgeTone = Info</code></td>
+                <td>Tone-matched semantic feedback banner with verified OKLCH ink contrast.</td>
+              </tr>
+              <tr>
+                <td><code>toastStack</code> &amp; <code>notificationRegion</code></td>
+                <td><code>id</code>, <code>handle: ListHandle&lt;ToastItem, ToastItemContract&lt;I&gt;&gt;</code> (<code>ToastTone</code>, per-item <code>dismiss</code> &amp; optional secondary <code>action</code>), <code>politeness = Polite</code>, <code>dismissLabel</code>; <code>notificationRegion</code> wraps in an overlay <code>&lt;section&gt;</code>. Returns <code>Bound</code>.</td>
+                <td>Chronicle-backed transient notifications inside <code>liveRegion</code> + <code>keyed</code> on <code>SurfaceLayer.Overlay</code>, making async toasts 100% deterministic in <code>AsyncChaosDriver</code>.</td>
+              </tr>
+              <tr>
+                <td><code>loadingState</code> &amp; <code>skeletonCard</code></td>
+                <td><code>loadingState(id, label, detail, busy, placeholderRows = 3, tone)</code>; <code>skeletonCard(id, label, lines = 3, showMedia, showFooter, busy, tone)</code></td>
+                <td>Reduced-motion-safe <code>liveRegion(busy = ...)</code> placeholders using surface tokens and decorative SVG ring with zero layout shift.</td>
+              </tr>
+              <tr>
                 <td><code>accordionGroup</code></td>
+                <td><code>id</code>, <code>items: List&lt;AccordionItem&gt;</code> (<code>id</code>, <code>title</code>, <code>initiallyOpen</code>, <code>content</code>)</td>
+                <td>Vertical stack of native <code>&lt;details&gt;/&lt;summary&gt;</code> panels via <code>disclosure</code>.</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <h2 id="data-display-components">Data Display Components</h2>
-
-        <h3 id="status-badge">statusBadge</h3>
+        <h2 id="analytics-and-marketing">Pure-SVG Analytics &amp; Marketing Components</h2>
         <p>
-          Pill-shaped status indicator composed from <code>surface(padding = Space.Xs, radius = Radii.Pill, tag = "span")</code>
-          and <code>text(emphasis = TextEmphasis.Label, tag = "span")</code>. Available with either a reactive
-          <code>Signal&lt;String&gt;</code> or static <code>String</code> label.
+          Render reactive charts with <strong>zero JavaScript charting libraries</strong> (identical in JVM SSR and
+          surgical hydration) and assemble public landing pages with verified APCA contrast and zero layout shift.
         </p>
+
         <div class="table-wrap">
           <table class="docs-table">
             <thead>
               <tr>
-                <th>Parameter</th>
-                <th>Type &amp; Default</th>
-                <th>Notes</th>
+                <th>Component</th>
+                <th>Key Parameters &amp; Supporting Types</th>
+                <th>Composition &amp; Behavior</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier; inner text uses <code>"$id.label"</code></td></tr>
-              <tr><td><code>label</code></td><td><code>Signal&lt;String&gt;</code> or <code>String</code></td><td>Badge display text</td></tr>
-              <tr><td><code>tone</code></td><td><code>BadgeTone = BadgeTone.Neutral</code></td><td>Resolves surface, ink, and border tokens from the active <code>ThemeSpec</code></td></tr>
-              <tr><td><code>modifier</code></td><td><code>StyleModifier = StyleModifier.Empty</code></td><td>Applied to the outer badge surface</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3 id="metric-card">metricCard</h3>
-        <p>
-          Surface-backed KPI card rendered as an <code>&lt;article&gt;</code> with <code>aria-label = label</code>,
-          displaying a header row (label + optional <code>statusBadge</code>), prominent lead value, and optional
-          secondary caption. Automatically adapts secondary text contrast for tinted surface tones.
-        </p>
-        <div class="table-wrap">
-          <table class="docs-table">
-            <thead>
               <tr>
-                <th>Parameter</th>
-                <th>Type &amp; Default</th>
-                <th>Notes</th>
+                <td><code>sparkline</code></td>
+                <td><code>id</code>, <code>label</code>, <code>values: Signal&lt;List&lt;Double&gt;&gt; | List&lt;Double&gt;</code>, <code>summary</code>, <code>tone = Info</code>, <code>fillArea = true</code>, <code>width = Percent(100.0)</code>, <code>height = Px(48)</code></td>
+                <td>Pure-SVG <code>&lt;figure&gt;</code> trend chart emitting reactive <code>&lt;polyline&gt;</code> and vertical <code>&lt;linearGradient&gt;</code> area <code>&lt;path&gt;</code> using theme CSS tokens.</td>
               </tr>
-            </thead>
-            <tbody>
-              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier</td></tr>
-              <tr><td><code>label</code></td><td><code>String</code></td><td>Non-blank metric title (enforced via <code>require</code>)</td></tr>
-              <tr><td><code>value</code></td><td><code>Signal&lt;String&gt;</code></td><td>Reactive formatted primary readout</td></tr>
-              <tr><td><code>detail</code></td><td><code>Signal&lt;String&gt;? = null</code></td><td>Optional secondary supporting text</td></tr>
-              <tr><td><code>tone</code></td><td><code>SurfaceTone = SurfaceTone.Surface1</code></td><td>Establishes the card's <code>SurfaceContext</code></td></tr>
-              <tr><td><code>badgeText</code></td><td><code>Signal&lt;String&gt;? = null</code></td><td>Optional reactive header badge</td></tr>
-              <tr><td><code>badgeTone</code></td><td><code>BadgeTone = BadgeTone.Neutral</code></td><td>Tone applied when <code>badgeText</code> is non-null</td></tr>
-              <tr><td><code>modifier</code></td><td><code>StyleModifier = StyleModifier.Empty</code></td><td>Applied to outer card surface</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3 id="progress-bar">progressBar</h3>
-        <p>
-          Reactive progress meter built from <code>column</code>, <code>row</code>, <code>text</code>, and an
-          accessible <code>svg(viewBox = "0 0 100 8", accessibleLabel = "$label progress")</code> gauge bar
-          whose fill <code>&lt;rect&gt;</code> binds <code>width</code>, <code>aria-valuemin="0"</code>,
-          <code>aria-valuemax</code>, and <code>aria-valuenow</code> directly to reactive signals.
-        </p>
-        <div class="table-wrap">
-          <table class="docs-table">
-            <thead>
               <tr>
-                <th>Parameter</th>
-                <th>Type &amp; Default</th>
-                <th>Notes</th>
+                <td><code>barList</code></td>
+                <td><code>id</code>, <code>items: List&lt;BarListItem&gt;</code> (<code>id</code>, <code>label</code>, <code>value: Signal&lt;Double&gt; | Double</code>, <code>formattedValue</code>, <code>tone</code>), <code>title</code>, <code>maxValue</code></td>
+                <td>Horizontal labeled proportion chart inside semantic <code>&lt;ul&gt;</code> with reactive SVG bar widths.</td>
               </tr>
-            </thead>
-            <tbody>
-              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier</td></tr>
-              <tr><td><code>label</code></td><td><code>String</code></td><td>Non-blank accessible label</td></tr>
-              <tr><td><code>value</code></td><td><code>Signal&lt;Int&gt;</code></td><td>Reactive progress value (clamped to <code>0..max</code>)</td></tr>
-              <tr><td><code>max</code></td><td><code>Int = 100</code></td><td>Must be <code>&gt; 0</code></td></tr>
-              <tr><td><code>suffix</code></td><td><code>String = "%"</code></td><td>Unit suffix for the monospace readout; automatically scales percentage when <code>suffix == "%"</code> and <code>max != 100</code></td></tr>
-              <tr><td><code>tone</code></td><td><code>BadgeTone = BadgeTone.Info</code></td><td>Controls the fill bar token</td></tr>
-              <tr><td><code>modifier</code></td><td><code>StyleModifier = StyleModifier.Empty</code></td><td>Applied to the outer column</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3 id="stat-strip">statStrip</h3>
-        <p>
-          Responsive auto-fit strip of <code>StatItem</code> metric cards arranged with
-          <code>grid(columns = RepeatAutoFit(Rem(12.0)), gap = Space.Sm)</code>. Neutral items use
-          <code>SurfaceTone.Surface2</code>; semantic tones map directly to their tinted surfaces.
-        </p>
-
-        <h3 id="data-table">dataTable</h3>
-        <p>
-          Accessible, reactive keyed table composed from <code>surface</code>, <code>grid(columns = columns.map { MinMax(Rem(8.0), Fr(1.0)) })</code>,
-          and <code>keyed</code>. When <code>columns.size &gt; 3</code>, <code>dataTable</code> automatically
-          wraps the table body in <code>scrollBox(maxBlockSize = Rem(28.0), axis = ScrollAxis.Both)</code> so
-          wide tables scroll cleanly without overflow clipping.
-        </p>
-        <div class="table-wrap">
-          <table class="docs-table">
-            <thead>
               <tr>
-                <th>Parameter</th>
-                <th>Type &amp; Default</th>
-                <th>Notes</th>
+                <td><code>donutMeter</code></td>
+                <td><code>id</code>, <code>label</code>, <code>value: Signal&lt;Double&gt; | Double</code>, <code>max = 100.0</code>, <code>centerLabel</code>, <code>detail</code>, <code>tone = Info</code>, <code>size = Px(112)</code></td>
+                <td>Pure-SVG ring gauge using <code>stroke-dasharray</code> / reactive <code>stroke-dashoffset</code> and centered <code>svgText</code> inside <code>&lt;figure&gt;/&lt;figcaption&gt;</code>.</td>
               </tr>
-            </thead>
-            <tbody>
-              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier</td></tr>
-              <tr><td><code>caption</code></td><td><code>String</code></td><td>Non-blank table caption (also attached as <code>aria-label</code>)</td></tr>
-              <tr><td><code>items</code></td><td><code>Signal&lt;List&lt;T&gt;&gt;</code></td><td>Reactive row list signal</td></tr>
-              <tr><td><code>columns</code></td><td><code>List&lt;DataColumn&lt;T&gt;&gt;</code></td><td>Non-empty column definitions</td></tr>
-              <tr><td><code>keyOf</code></td><td><code>(T) -&gt; String</code></td><td>Stable unique key extractor for keyed DOM reconciliation</td></tr>
-              <tr><td><code>emptyText</code></td><td><code>String = "No rows."</code></td><td>Displayed when <code>items</code> is empty</td></tr>
-              <tr><td><code>modifier</code></td><td><code>StyleModifier = StyleModifier.Empty</code></td><td>Applied to outer table surface</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h2 id="workflow-components">Workflow Components</h2>
-
-        <h3 id="workstream-card">workstreamCard</h3>
-        <p>
-          Operational card combining a heading, optional subtitle, reactive <code>statusBadge</code>,
-          <code>progressBar</code>, <code>divider</code>, and Handle-First primary + optional secondary action
-          buttons. Returns <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code> confirming <code>primaryAction</code> was bound.
-        </p>
-        <div class="table-wrap">
-          <table class="docs-table">
-            <thead>
               <tr>
-                <th>Parameter</th>
-                <th>Type &amp; Default</th>
-                <th>Notes</th>
+                <td><code>heroSection</code></td>
+                <td><code>id</code>, <code>title</code>, <code>lead</code>, <code>primaryCta: CtaTrigger&lt;I&gt;?</code>, <code>secondaryCta: CtaTrigger&lt;I&gt;?</code> (<code>CtaTrigger.Action</code> or <code>CtaTrigger.Link</code>), <code>eyebrow</code>, <code>headingLevel = 1</code>, <code>media</code></td>
+                <td>Responsive landing hero with eyebrow badge, display heading, contract-bound button or link CTAs, and optional auto-fit visual slot.</td>
               </tr>
-            </thead>
-            <tbody>
-              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier</td></tr>
-              <tr><td><code>title</code></td><td><code>String</code></td><td>Non-blank card heading (rendered at <code>&lt;h2&gt;</code>)</td></tr>
-              <tr><td><code>subtitle</code></td><td><code>String</code></td><td>Secondary caption (omitted if blank)</td></tr>
-              <tr><td><code>statusLabel</code></td><td><code>Signal&lt;String&gt;</code></td><td>Reactive badge text</td></tr>
-              <tr><td><code>statusTone</code></td><td><code>BadgeTone = BadgeTone.Info</code></td><td>Shared tone for badge and progress bar</td></tr>
-              <tr><td><code>progress</code></td><td><code>Signal&lt;Int&gt;</code></td><td>Completion percentage (<code>0..100</code>)</td></tr>
-              <tr><td><code>primaryAction</code></td><td><code>ActionHandle&lt;I&gt;</code></td><td>Bound to <code>ButtonVariant.Primary</code></td></tr>
-              <tr><td><code>primaryLabel</code></td><td><code>String</code></td><td>Non-blank primary button label</td></tr>
-              <tr><td><code>secondaryAction</code></td><td><code>ActionHandle&lt;I&gt;? = null</code></td><td>Optional secondary action button</td></tr>
-              <tr><td><code>secondaryLabel</code></td><td><code>String? = null</code></td><td>Required non-blank when <code>secondaryAction != null</code></td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3 id="command-bar">commandBar</h3>
-        <p>
-          Search-and-action toolbar rendered inside a <code>&lt;search&gt;</code> landmark surface
-          (<code>SurfaceTone.Surface2</code>), binding a <code>TextFieldHandle&lt;I&gt;</code> via
-          <code>textInput(..., inputType = "search")</code> alongside optional <code>ActionHandle</code> buttons.
-          Returns <code>Bound&lt;TextFieldHandle&lt;I&gt;&gt;</code>.
-        </p>
-        <div class="table-wrap">
-          <table class="docs-table">
-            <thead>
               <tr>
-                <th>Parameter</th>
-                <th>Type &amp; Default</th>
-                <th>Notes</th>
+                <td><code>featureGrid</code></td>
+                <td><code>id</code>, <code>items: List&lt;FeatureItem&gt;</code> (<code>id</code>, <code>title</code>, <code>description</code>, <code>badge</code>, <code>badgeTone</code>, <code>icon</code>), <code>minCardWidth = Rem(16.0)</code>, <code>headingLevel = 3</code></td>
+                <td>Auto-fit <code>grid</code> of <code>&lt;article&gt;</code> capability cards with optional decorative SVG icons and badges.</td>
               </tr>
-            </thead>
-            <tbody>
-              <tr><td><code>id</code></td><td><code>String</code></td><td>Stable node identifier</td></tr>
-              <tr><td><code>searchHandle</code></td><td><code>TextFieldHandle&lt;I&gt;</code></td><td>Bound search field handle</td></tr>
-              <tr><td><code>searchLabel</code></td><td><code>String = "Filter"</code></td><td>Accessible field label &amp; landmark <code>aria-label</code></td></tr>
-              <tr><td><code>searchPlaceholder</code></td><td><code>String = "Search..."</code></td><td>Placeholder hint</td></tr>
-              <tr><td><code>actions</code></td><td><code>List&lt;Pair&lt;ActionHandle&lt;I&gt;, String&gt;&gt; = emptyList()</code></td><td>First button renders as <code>Primary</code>, others as <code>Secondary</code></td></tr>
-              <tr><td><code>modifier</code></td><td><code>StyleModifier = StyleModifier.Empty</code></td><td>Applied to outer <code>&lt;search&gt;</code> surface</td></tr>
+              <tr>
+                <td><code>pricingTierCard</code></td>
+                <td><code>id</code>, <code>tier: PricingTier</code> (<code>id</code>, <code>name</code>, <code>price</code>, <code>billingPeriod</code>, <code>summary</code>, <code>highlightBadge</code>, <code>featured</code>, <code>features</code>), <code>cta: CtaTrigger&lt;I&gt;</code></td>
+                <td>Structured pricing card with reactive price readout, included-features <code>&lt;ul&gt;</code>, elevated featured tone, and contract-bound CTA.</td>
+              </tr>
             </tbody>
           </table>
         </div>
 
-        <h2 id="feedback-and-nav">Feedback &amp; Navigation Components</h2>
-
-        <h3 id="alert-banner">alertBanner</h3>
-        <p>
-          Semantic feedback banner displaying a non-blank <code>title</code> and reactive <code>message</code>
-          (<code>Signal&lt;String&gt;</code> or <code>String</code>) on a tone-matched surface with guaranteed
-          OKLCH ink contrast.
-        </p>
-
-        <h3 id="bottom-action-bar">bottomActionBar</h3>
-        <p>
-          Thumb-friendly sticky action bar rendered inside <code>&lt;nav aria-label="Action bar"&gt;</code>
-          on <code>SurfaceLayer.Sticky</code> with <code>TargetDensity.Comfortable</code> (minimum
-          <code>44px</code> touch targets). Accepts a non-empty <code>actions: List&lt;Pair&lt;ActionHandle&lt;I&gt;, String&gt;&gt;</code>,
-          rendering the first action as <code>ButtonVariant.Primary</code> and subsequent actions as <code>Secondary</code>.
-        </p>
-
-        <h3 id="accordion-group">accordionGroup</h3>
-        <p>
-          Vertical stack of native <code>&lt;details&gt;</code> sections composed from <code>column</code>,
-          <code>surface</code>, and <code>disclosure</code>. Accepts a non-empty list of
-          <code>AccordionItem(id, title, initiallyOpen, content)</code>.
-        </p>
-
-        <h2 id="component-recipes">Complete Kotlin Composition Recipe</h2>
+        <h2 id="component-recipes">Complete Kotlin Composition Recipes</h2>
         <div class="code-block">
           <div class="code-block__header">
-            <span class="code-block__label">DashboardComponents.kt</span>
+            <span class="code-block__label">SortableTableAndFormRecipe.kt</span>
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">column(id = "ops.root", gap = Space.Md) {
-    // Reactive warning banner subscribing to store.gateSummary
-    alertBanner(
-        id = "ops.alert",
-        title = "Canary Gate Active",
-        message = store.gateSummary,
-        tone = BadgeTone.Warning,
-    )
+          <pre><code class="language-kotlin">// 1. Semantic HTML &lt;table&gt; with reactive aria-sort, per-row badges/actions, and actionable empty state
+dataTable(
+    id = "ops.services",
+    caption = "Active Services",
+    handle = contract.services,
+    sortHandle = contract.sortBy,
+    sortDirection = store.sortDirection,
+    columns = listOf(
+        DataTableColumn.text("name", "Service", sortable = true) { it.name },
+        DataTableColumn.custom("status", "Health") { itemSig, _ -&gt;
+            statusBadge("row.badge", itemSig.map { it.healthLabel }, tone = BadgeTone.Success)
+        },
+        DataTableColumn.custom("actions", "Actions", align = CellAlign.End) { _, rowContract -&gt;
+            button("row.promote", rowContract.promote, "Promote", variant = ButtonVariant.Secondary)
+        },
+    ),
+    emptyContent = {
+        emptyState(
+            id = "ops.services.empty",
+            title = "No matching services",
+            description = "Adjust your search filter or clear active chips.",
+            primaryAction = contract.clearFilters,
+            primaryLabel = "Clear Filters",
+        )
+    },
+)
 
-    // Scannable summary KPI bar aligned on CSS Grid
-    statStrip(
-        id = "ops.stats",
-        items = listOf(
-            StatItem("env", "Environment", store.envName, tone = BadgeTone.Info),
-            StatItem("budget", "Token Budget", store.budgetText, detail = store.budgetDetail, tone = BadgeTone.Success),
-            StatItem("rev", "Chronicle", store.revText, tone = BadgeTone.Neutral),
-        ),
-    )
+// 2. Handle-First formCard with automatic SimulatedGuard validation banner &amp; phantom heading progression
+formCard(
+    id = "ops.releaseForm",
+    handle = contract.releaseForm,
+    title = "Create Release",
+    description = "Validated by Chronicle DomainInvariants before submission.",
+    submitAction = contract.submitRelease,
+    submitLabel = "Publish Release",
+    submittingLabel = "Publishing...",
+    cancelAction = contract.resetForm,
+) {
+    // Inside formCard (HeadingSectionScope.AtH2), formSection automatically emits &lt;h3&gt;
+    formSection(id = "ops.releaseForm.meta", title = "Release Metadata") {
+        textInput("rel.version", contract.versionField, label = "Version Tag", placeholder = "v2.4.0")
+        settingToggleCard("rel.canary", "Enable Canary Gate", contract.canaryToggle, description = "Route 10% traffic first.")
+    }
+}
 
-    // Binds search TextFieldHandle + toolbar ActionHandles with safe flex wrapping
-    commandBar(
-        id = "ops.cmd",
-        searchHandle = contract.searchQuery,
-        searchLabel = "Filter Services",
-        searchPlaceholder = "Search by name or owner...",
-        actions = listOf(
-            contract.runScan to "Run Audit Scan",
-            contract.reset to "Reset",
-        ),
-    )
-
-    // Composes surface, heading, statusBadge, progressBar, and primary/secondary button handles
-    workstreamCard(
-        id = "ops.ws",
-        title = "Rollout Pipeline",
-        subtitle = "eu-west-1 canary cluster",
-        statusLabel = store.rolloutStatus,
-        statusTone = BadgeTone.Success,
-        progress = store.rolloutPct,
-        primaryAction = contract.promoteCanary,
-        primaryLabel = "Promote Canary",
-        secondaryAction = contract.rollback,
-        secondaryLabel = "Rollback",
-    )
-
-    // Wrapped in scrollBox (overflow-inline: auto) + KeyedListNode row reconciliation
-    dataTable(
-        id = "ops.table",
-        caption = "Active Services",
-        items = store.services,
-        keyOf = { it.id },
-        columns = listOf(
-            DataColumn("id", "Service") { it.name },
-            DataColumn("owner", "Owner") { it.owner },
-            DataColumn("region", "Region") { it.region },
-            DataColumn("status", "Status") { it.status.name },
-        ),
-    )
-
-    // Renders native &lt;details&gt;/&lt;summary&gt; panels via disclosure()
-    accordionGroup(
-        id = "ops.faq",
-        items = listOf(
-            AccordionItem("policy", "Auto-Rollback Policy", initiallyOpen = true) {
-                text(id = "ops.faq.policy.txt", content = "Transactions exceeding quota roll back atomically.")
-            },
-            AccordionItem("audit", "Semantic Audit Rules") {
-                text(id = "ops.faq.audit.txt", content = "Every projection proves 100% contract handle coverage.")
-            },
-        ),
-    )
+// 3. Zero-JS pure-SVG analytics row (renders identically in JVM SSR and hydrates surgically)
+grid(id = "ops.charts", columns = RepeatAutoFit(Rem(16.0)), gap = Space.Md) {
+    sparkline("ops.latency", label = "P95 Latency", values = store.latencySeries, summary = store.latencySummary, tone = BadgeTone.Info)
+    donutMeter("ops.slo", label = "SLO Budget Remaining", value = store.sloRemainingPct, tone = BadgeTone.Success)
 }</code></pre>
         </div>
 
@@ -464,9 +501,9 @@
             <span class="docs-pager__dir">&larr; Previous</span>
             <span class="docs-pager__title">Layout, Media &amp; Controls</span>
           </a>
-          <a class="docs-pager__link docs-pager__link--next" href="contracts-and-projections.html">
+          <a class="docs-pager__link docs-pager__link--next" href="gallery.html">
             <span class="docs-pager__dir">Next &rarr;</span>
-            <span class="docs-pager__title">Contracts &amp; Projections</span>
+            <span class="docs-pager__title">Live UI Gallery</span>
           </a>
         </nav>
       </article>
@@ -489,6 +526,7 @@
       </div>
       <ul class="footer-links">
         <li><a href="getting-started.html">Getting Started</a></li>
+        <li><a href="gallery.html">Live Gallery</a></li>
         <li><a href="examples.html">Live Applets</a></li>
         <li><a href="../blog/index.html">Engineering Essay</a></li>
         <li><a href="../api/index.html">API KDoc</a></li>
