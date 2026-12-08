@@ -1,5 +1,6 @@
 package dev.blok.docs
 
+import dev.blok.docs.gallery.mountUiGalleryApplet
 import dev.blok.style.ThemeMode
 import kotlinx.browser.document
 import kotlinx.browser.window
@@ -82,6 +83,7 @@ private fun bootDocsApplets() {
                     "projection-swapper" -> mountProjectionSwapperApplet(host, activeSiteTheme)
                     "markup-playground" -> mountMarkupPlaygroundApplet(host, activeSiteTheme)
                     "async-effects" -> mountAsyncEffectsApplet(host, activeSiteTheme)
+                    "ui-gallery" -> mountUiGalleryApplet(host, activeSiteTheme)
                     else -> null
                 }
             } catch (_: Throwable) {

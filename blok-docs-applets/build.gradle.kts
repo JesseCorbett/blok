@@ -13,6 +13,7 @@ kotlin {
                 enabled = false
             }
         }
+        nodejs()
         binaries.executable()
     }
 
