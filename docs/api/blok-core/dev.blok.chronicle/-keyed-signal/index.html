@@ -96,7 +96,7 @@
     <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="index.html">KeyedSignal</a><span class="token operator">&lt;</span><a href="index.html">T</a><span class="token operator">&gt;</span> : <a href="../-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="index.html">T</a><span class="token operator">&gt; </span></div><p class="paragraph">Lightweight O(1) reactive signal for high-frequency or ephemeral UI state (e.g. list item props, live badges, telemetry overlays) that updates dependent <a href="../-computed/index.html">Computed</a>s and bindings without creating an MVCC <a href="../-revision-entry/index.html">RevisionEntry</a>.</p><h4 class="tableheader">Type Parameters</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span><span>T</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Value type held by this keyed signal.</p></div></div></div></div></div></div></div>
   </div>
   <div class="tabbedcontent">
-    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button><button class="section-tab" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION,EXTENSION_PROPERTY,EXTENSION_FUNCTION">Members &amp; Extensions</button></div>
     <div class="tabs-section-body">
       <div data-togglable="PROPERTY">
         <h2 class="tableheader">Properties</h2>
@@ -175,6 +175,21 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="dispose.html"><span class="token function">dispose</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Marks this keyed signal as disposed and removes it from its owning <a href="../-chronicle/index.html">Chronicle</a>. Subsequent calls to <a href="update-value.html">updateValue</a> or <a href="dispose.html">dispose</a> are no-ops.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="470927448%2FFunctions%2F-483618657" anchor-label="map" id="470927448%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-togglable="EXTENSION_FUNCTION" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../map.html"><span><span>map</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="470927448%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="../map.html">S</a><span class="token punctuation">, </span><a href="../map.html">T</a><span class="token operator">&gt; </span><a href="../-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="../map.html">S</a><span class="token operator">&gt;</span><span class="token punctuation">.</span><a href="../map.html"><span class="token function">map</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">label<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span>this.label<span class="token punctuation">, </span></span><span class="parameter ">transform<span class="token operator">: </span><span class="token punctuation">(</span><a href="../map.html">S</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="../map.html">T</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="../map.html">T</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Returns a lightweight reactive <a href="../-signal/index.html">Signal</a> derived by applying <a href="../map.html">transform</a> to each value emitted by this signal, preserving fine-grained dependency tracking across <a href="../-chronicle/index.html">Chronicle</a> bindings, <a href="../-computed/index.html">Computed</a> signals, MVCC overlays, and <a href="index.html">KeyedSignal</a> updates.</p></div></div></div>
                 </div>
               </div>
             </div>

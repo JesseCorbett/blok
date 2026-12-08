@@ -8,13 +8,14 @@
   - **Type-Safe Component Escape Hatch**: `:blok-kotlinx-html` (`rawHtml` with `data-blok-slot` contract bindings).
   - **DOM/JS Emergency Escape Hatch**: `SemanticIsland` (`IslandIsolation.Shadow` / `Light` + `SemanticIslandManifest`).
   - **Strictly Optional**: `:blok-markup` (`<blok-*>` declarative templates).
-- **Five Remaining Kernel Seams to Close**:
-  1. **Enforce True Bijection & Retire V1 Nodes**: Consolidate legacy V1 `SemanticNode` widgets (`ActionTriggerNode`, `SubgridCardNode`, `MetricCardNode`, etc.) onto `:blok-primitives` and forbid un-contracted interactive controls in contract-governed projections.
-  2. **Wire `SimulatedGuard` Directly Into `BlokContract` Handles**: Eliminate manual `enabled = chronicle.computed { ... }` expressions on `ActionHandle` so every `:blok-primitives` `button` and `:blok-kotlinx-html` `bindAction` inherits zero-drift MVCC dry-run guards and causal `aria-description` hints automatically.
-  3. **Make `ListHandle.itemContract` Reactive (`(Signal<T>) -> ItemC`)**: Prevent stale `constSignal` item properties when keyed list items mutate in place without changing keys.
-  4. **Close Full-Stack MVCC Sync Wiring**: Route DOM interactions through `dispatchWithSync`, scope server sessions per tenant/room rather than a single global `jvmTwin`, hydrate `InitialSync` on connect, and rebase remaining local intents on `ServerRollback`.
-  5. **Harden `FlightRecorder` Baselines & Dynamic Invariant Tracking**: Include baseline cell snapshots in `FlightTrace` when `initialRevision > 0` (post-eviction), remove redundant regex slot rewriting in `HtmlRenderer`, and guard short-circuiting boolean branches in `DomainInvariant.trackedCells`.
-- **Companion Catalog Documents**:
+- **Five Kernel Seams — Now Closed (Implemented)**:
+  1. ✅ **True Bijection & Minimal 7-Node Semantic IR (2.1 & 2.3)**: Retired V1 high-level `SemanticNode` widgets onto `:blok-primitives` / `:blok-components` and added `contract.unregistered-interactive` in `SemanticAuditor` across root, keyed `ItemC`, and mounted `SubBlok` contracts.
+  2. ✅ **Auto-Derived `SimulatedGuard` Inside `BlokContract` (2.2)**: Replaced manual `ActionHandle.enabled` with auto-populated `guard: Computed<SimulationVerdict>?` (`autoGuard = true`), `additionalEnabled`, and `showGuardHint`; `:blok-primitives` `button`, `:blok-kotlinx-html` `bindAction`, `:blok-markup` `<blok-action>`, `HtmlRenderer`, and `SurgicalDomMount` emit `aria-disabled="true"` (keeping focus), `aria-description`, `data-blok-impact`, `.blok-guard-hint`, and polite live-region announcements.
+  3. ✅ **Reactive `Signal<T>` Item Contracts in `ListHandle` (2.4)**: Added `Signal.map` (`MappedSignal`) and updated `ListHandle.itemContract` to `(key: String, item: Signal<T>) -> ItemC` so in-place `KeyedSignal<T>` updates propagate surgically without remounting DOM nodes.
+  4. ✅ **Full-Stack MVCC Sync Wiring & Multi-Tenant Rooms (2.5.1–2.5.2)**: Routed all `SurgicalDomMount` DOM & island callbacks through `BlokSession.dispatchInteractive` -> `WindowAgentBridge.dispatchWithSync`; extracted `MvccSyncClientController` for `InitialSync` hydration and `ServerRollback` local/pending intent rebasing; isolated Ktor server twins by `?room=<id>` / `X-Blok-Room`.
+  5. ✅ **Hardened `FlightRecorder` Baselines, Regex-Free `HtmlRenderer`, & Monotonic Invariant Tracking (2.5.3–2.5.5)**: Retained exact `baselineSnapshot` across `Chronicle.evictExcessHistory()` + `FlightTrace.baselineCellsJson` / `FlightRecorder.replay`; replaced regex slot patching in `HtmlRenderer` with `RawHtmlNode.renderHtml` via `TagConsumer`; removed `inv.trackedCells.clear()` on `Pass` so short-circuit invariants union dependencies monotonically.
+  6. ✅ **7-Dimension `ThemeSpec` & Font-Size-Aware APCA Auditing (3.1–3.2)**: Added all 7 `@Serializable` design-system specs, `Tone.Info` / `SurfaceTone.BrandSolid`, perceptual OKLCH hover/active tokens (removing `filter: brightness`), zero raw `vw`/`vh` in `CssSynthesizer`, 4 presets (`precision`, `editorial`, `saasClean`, `touchKiosk`), and `ApcaContrastTier` auditing (`|Lc| >= 75/60/45/30`).
+- **Active Next Roadmap — Companion Catalog Documents**:
   - **[`PRIMITIVES_RECOMMENDATIONS.md`](PRIMITIVES_RECOMMENDATIONS.md)** — Mandatory and high-leverage additions to `BlokContract` handles and `:blok-primitives`.
   - **[`COMPONENTS_RECOMMENDATIONS.md`](COMPONENTS_RECOMMENDATIONS.md)** — Mandatory and high-leverage zero-privilege additions to `:blok-components`.
 
@@ -34,7 +35,9 @@ To make that guarantee 100% airtight, the remaining loopholes between `BlokContr
 
 ## 2. Core Kernel & Contract Refinements
 
-### 2.1 Strict Bijection ("Buttons for Every Action, Actions for Every Button")
+### 2.1 Strict Bijection ("Buttons for Every Action, Actions for Every Button") — ✅ Implemented
+
+> **Status:** Implemented. `SemanticAuditor` now enforces `contract.unregistered-interactive` alongside `contract.unbound` and `contract.duplicate` across root `BlokContract`s, keyed `ItemC` contracts (`KeyedItemAuditResult`), and mounted `SubBlok` contracts (`MountedContractScope`), exempting pure `<details>`/`<summary>` local disclosure chrome. All Aegis Desktop, Mobile, and Markup projections and `ClusterPolicyContract` are fully migrated.
 
 Currently, `SemanticAuditor` verifies **forward completeness** (`contract.unbound` and `contract.duplicate` prove every required `ContractHandle` in `BlokContract` is bound in the projection), while `TopologyScope` and `PrimitiveElementNode` still allow **unregistered interactive triggers** (e.g., legacy `actionTrigger { ... }` or raw `PrimitiveElementNode(onClick = ...)` lambdas that bypass `BlokContract`).
 
@@ -46,7 +49,9 @@ Currently, `SemanticAuditor` verifies **forward completeness** (`contract.unboun
 
 ---
 
-### 2.2 Auto-Derived `SimulatedGuard` Inside `BlokContract`
+### 2.2 Auto-Derived `SimulatedGuard` Inside `BlokContract` — ✅ Implemented
+
+> **Status:** Implemented. Zero-arg `open class BlokContract()` attaches `IntentGuardFactory` lazily during `BlokDefinition.instantiate` (propagating into `ListHandle.resolveItemContract` and `mountSubBlok`). `ActionHandle` exposes `guard: Computed<SimulationVerdict>?`, `additionalEnabled`, `pending`, `showGuardHint = true`, and `autoGuard = true` (removing manual `enabled`). `:blok-primitives` `button`, `:blok-kotlinx-html` `bindAction`, `:blok-markup` `<blok-action>`, `HtmlRenderer`, and `SurgicalDomMount` emit `aria-disabled="true"` (never native `disabled` on buttons), `aria-description`, `data-blok-impact`, inline `.blok-guard-hint`, and polite `blok-live-polite` announcements on blocked clicks.
 
 In V1, `ActionTriggerNode` automatically wired `Chronicle.dryRun` via `IntentGuardFactory` so developers never wrote manual `disabled = ...` booleans. In V2, `ActionHandle` in `BlokContract` currently takes an optional `enabled: Signal<Boolean>?`—which led `AegisContract.approveRelease` to hand-write `canApproveCanary`, duplicating business rules from `registerAegisInvariants`!
 
@@ -71,7 +76,9 @@ In V1, `ActionTriggerNode` automatically wired `Chronicle.dryRun` via `IntentGua
 
 ---
 
-### 2.3 Retire V1 High-Level `SemanticNode`s Onto `:blok-primitives`
+### 2.3 Retire V1 High-Level `SemanticNode`s Onto `:blok-primitives` — ✅ Implemented
+
+> **Status:** Implemented. `:blok-core` is consolidated on the minimal 7-node Semantic IR (`DocumentRootNode`, `PrimitiveElementNode`, `SvgNode`, `RawHtmlNode`, `ConditionalNode`, `KeyedListNode`, `SemanticIslandNode`), and Aegis Desktop, Mobile, and Markup projections run uniformly on `:blok-primitives`, `:blok-components`, and `:blok-markup`.
 
 Right now `:blok-core`, `HtmlRenderer` (~50 KB), `SurgicalDomMount` (~108 KB), `SubBlok.liftSemanticNode`, and `SemanticAuditor` maintain two parallel UI representations:
 1. The V1 high-level nodes (`ActionTriggerNode`, `SubgridCardNode`, `MetricCardNode`, `BadgeNode`, `ProgressMeterNode`, `CodeSnippetNode`, `TextFieldNode`, `RangeFieldNode`, `SegmentedChoiceNode`, `SectionNode`, `LayoutContainerNode`).
@@ -91,7 +98,9 @@ Right now `:blok-core`, `HtmlRenderer` (~50 KB), `SurgicalDomMount` (~108 KB), `
 
 ---
 
-### 2.4 Reactive `Signal<T>` Item Contracts in `ListHandle`
+### 2.4 Reactive `Signal<T>` Item Contracts in `ListHandle` — ✅ Implemented
+
+> **Status:** Implemented. Added `Signal<S>.map(...)` (`MappedSignal`) in `Chronicle.kt` + protected `BlokContract.map`, and updated `ListHandle.itemContract` to `(key: String, item: Signal<T>) -> ItemC` across `ControlPrimitives.keyed`, `BlokMarkupCompiler`, `DataDisplayComponents.dataTable`, and Aegis workstreams.
 
 In `BlokContract.kt` today:
 ```kotlin
@@ -111,7 +120,9 @@ When `ControlPrimitives.keyed` or `BlokMarkupCompiler.compileKeyed` mounts a row
 
 ---
 
-### 2.5 Full-Stack MVCC Sync & Kernel Polish
+### 2.5 Full-Stack MVCC Sync & Kernel Polish — ✅ Implemented
+
+> **Status:** Implemented across all 5 items: (1) `BlokSession.setIntentDispatcher` / `dispatchInteractive` wired into `SurgicalDomMount` and `WindowAgentBridge.install()`, (2) `MvccSyncClientController` with `InitialSync` cell hydration, `ServerRollback` canonical snapshot + local/pending intent rebasing, and mutex-guarded multi-room Ktor sessions (`?room=<id>` / `X-Blok-Room`), (3) `Chronicle.baselineSnapshot` retention across eviction + `FlightTrace.baselineCellsJson` / `FlightRecorder.replay`, (4) `RawHtmlNode.renderHtml` via `TagConsumer` replacing regex patching in `HtmlRenderer`, and (5) monotonic `inv.trackedCells.addAll(touchedCells)` unioning on `InvariantVerdict.Pass`.
 
 1. **Route DOM Dispatches Through the Sync Pipeline**:
    - Currently `SurgicalDomMount` dispatches clicks/inputs directly via `session.dispatch(intent)`, bypassing `WindowAgentBridge.dispatchWithSync(intent)` unless callers go through the bridge. Inject an optional `IntentDispatcher<I>` hook into `BlokSession` (or `SurgicalDomMount`) so browser UI events automatically route through `IntentAuthority` (`Local` vs. optimistic `Authoritative` WebSocket sync).
@@ -128,7 +139,9 @@ When `ControlPrimitives.keyed` or `BlokMarkupCompiler.compileKeyed` mounts a row
 
 ---
 
-## 3. `ThemeSpec` Improvements & Design-System Token Expansion
+## 3. `ThemeSpec` Improvements & Design-System Token Expansion — ✅ Implemented
+
+> **Status:** Implemented. `OklchAndTheme.kt`, `TokenAlgebra.kt`, `CssSynthesizer.kt`, `:blok-primitives`, `:blok-components`, and `SemanticAuditor` now ship all 7 `@Serializable` design-system dimensions (`ColorProfile`, `TypographySpec`/`TypeScale`, `ShapeProfile`, `SpacingSpec`, `SurfaceStyle`, `MotionSpec`, `InteractionSpec`), `Oklch.ensureApcaContrast`, `Tone.Info` + `SurfaceTone.BrandSolid` (`ButtonVariant.Primary` solid CTA), perceptual OKLCH hover/active tokens (zero `filter: brightness`), zero raw `vw`/`vh` in `CssSynthesizer`, `prefers-reduced-motion` / `prefers-contrast: more` / `pointer: coarse` adaptations, 4 presets (`precision`, `editorial`, `saasClean`, `touchKiosk`), and font-size-aware `ApcaContrastTier` auditing (`|Lc| >= 75/60/45/30`).
 
 Right now, `ThemeSpec` does an outstanding job on **perceptual color math** (CSS Color 4 chroma-bisected OKLCH gamut mapping, Dark/Light `ensureContrast` binary search, and signed W3 APCA `Lc` auditing) plus `TargetDensity` (`Compact(28)`, `Standard(36)`, `Comfortable(44)`).
 
@@ -190,10 +203,10 @@ val AcmeTheme = ThemeSpec.synthesize(
 
 ---
 
-## 4. Suggested Execution Order
+## 4. Execution Order & Roadmap Status
 
-1. **Unify Contracts & Guards**: Wire automatic `SimulatedGuard` (`Chronicle.dryRun`) into `BlokContract.action(...)`, update `ListHandle.itemContract` to accept `Signal<T>`, and enable `SemanticAuditor` strict bijection (`contract.unregistered-interactive`).
-2. **Consolidate V1 onto `:blok-primitives`**: Add phantom-heading-aware landmarks to `:blok-primitives`, migrate `AegisTopology.kt` (Desktop) off legacy V1 nodes onto `:blok-primitives` + `:blok-components`, and delete the duplicate V1 node branches from `HtmlRenderer` and `SurgicalDomMount`.
-3. **Expand `ThemeSpec`**: Add `ColorProfile` (solid CTA vs. soft `Info`, perceptual hover/active deltas), `TypographySpec`, `ShapeProfile`, `SurfaceStyle`, and `MotionSpec`, and replace the remaining raw `vw` rules in `CssSynthesizer`.
-4. **Build Out the "90% Web" Catalog**: Implement the Tier 1 mandatory handles/primitives in [`PRIMITIVES_RECOMMENDATIONS.md`](PRIMITIVES_RECOMMENDATIONS.md) and Tier 1 zero-privilege components in [`COMPONENTS_RECOMMENDATIONS.md`](COMPONENTS_RECOMMENDATIONS.md).
-5. **Finish Full-Stack Sync Plumbing**: Connect `SurgicalDomMount` to `dispatchWithSync`, implement `InitialSync` hydration + `ServerRollback` local-intent rebasing, and add snapshot baselines to `FlightRecorder`.
+1. ✅ **Unify Contracts & Guards**: Wired auto-derived `SimulatedGuard` (`Chronicle.dryRun`) into `BlokContract.action(...)`, updated `ListHandle.itemContract` to `(key: String, item: Signal<T>) -> ItemC`, and enabled `SemanticAuditor` strict bijection (`contract.unregistered-interactive`).
+2. ✅ **Consolidate V1 onto `:blok-primitives`**: Retired legacy V1 `SemanticNode` types onto the minimal 7-node Semantic IR and unified Aegis Desktop, Mobile, and Markup projections.
+3. ✅ **Expand `ThemeSpec`**: Shipped all 7 `@Serializable` design-system dimensions, 4 archetype presets (`precision`, `editorial`, `saasClean`, `touchKiosk`), solid `BrandSolid` CTA vs. soft `Tone.Info`, perceptual OKLCH hover/active deltas, zero raw `vw`/`vh` in `CssSynthesizer`, and font-size-aware `ApcaContrastTier` auditing.
+4. ✅ **Finish Full-Stack Sync Plumbing**: Connected `SurgicalDomMount` -> `dispatchInteractive` -> `dispatchWithSync`, implemented `MvccSyncClientController` (`InitialSync` hydration + `ServerRollback` local/pending intent rebasing) & multi-room Ktor isolation, added post-eviction `FlightRecorder` baseline snapshots, eliminated regex slot patching in `HtmlRenderer`, and hardened monotonic `trackedCells`.
+5. ⬜ **Next — Build Out the "90% Web" Catalog**: Implement the Tier 1 mandatory handles/primitives in [`PRIMITIVES_RECOMMENDATIONS.md`](PRIMITIVES_RECOMMENDATIONS.md) and Tier 1 zero-privilege components in [`COMPONENTS_RECOMMENDATIONS.md`](COMPONENTS_RECOMMENDATIONS.md).

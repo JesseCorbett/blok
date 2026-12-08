@@ -136,12 +136,16 @@
           </table>
         </div>
 
-        <h3 id="projection-ssr">Multi-Projection SSR &amp; Client Hydration</h3>
+        <h3 id="projection-ssr">Multi-Projection &amp; Multi-Room SSR + Client Hydration</h3>
         <p>
-          Both the Ktor server (<code>Server.kt</code>) and the browser entrypoint (<code>Main.kt</code>) honor the
-          <code>?projection=desktop|mobile|markup</code> query parameter. On the server, requesting a non-default
-          projection forks the <code>jvmTwin</code> session cleanly without mutating shared state and calls
-          <code>switchProjection(requestedProjection)</code> before calling <code>HtmlRenderer.renderDocument(...)</code>.
+          Both the Ktor server (<code>Server.kt</code> / <code>AgentBridgeRoutes.kt</code>) and the browser entrypoint
+          honor <code>?projection=desktop|mobile|markup</code> and <code>?room=&lt;id&gt;</code> (or header
+          <code>X-Blok-Room</code>, defaulting to <code>"default"</code>). Each room maintains its own mutex-guarded
+          <code>RoomState</code> twin isolating SSR, <code>/agent/*</code>, <code>/mcp</code>, and
+          <code>/agent/ws</code> broadcasts. On the server, requesting a non-default projection forks the room's
+          twin cleanly without mutating shared state and calls <code>switchProjection(requestedProjection)</code>
+          before calling <code>HtmlRenderer.renderDocument(...)</code> (which also re-renders <code>RawHtmlNode</code>
+          slots via <code>TagConsumer</code> with zero regex patching).
         </p>
 
         <div class="code-block">
@@ -176,9 +180,11 @@ mount.hydrate(onToggleCortex = { hud.toggle() }, runtimeMode = RuntimeMode.Devel
         <p>
           When <code>SurgicalDomMount.hydrate()</code> finds <code>[data-blok-root]</code> inside the host element, it
           <strong>never clears <code>innerHTML</code></strong>. Instead, it indexes every <code>[data-blok-node]</code>
-          element in a single pass and attaches fine-grained <code>Chronicle</code> bindings and DOM event listeners
-          directly onto the server-rendered elements. If no SSR root is present (such as on the static <code>/wasm</code>
-          shell), <code>hydrate()</code> falls back seamlessly to <code>mount()</code>.
+          element in a single pass, attaches fine-grained <code>Chronicle</code> bindings and DOM event listeners
+          directly onto the server-rendered elements, and routes all DOM and island interactions through
+          <code>session.dispatchInteractive(...)</code> so installed sync pipelines receive user clicks automatically.
+          If no SSR root is present (such as on the static <code>/wasm</code> shell), <code>hydrate()</code> falls back
+          seamlessly to <code>mount()</code>.
         </p>
 
         <h2 id="mvcc-sync">Dual-Mode Full-Stack MVCC Sync (<code>MvccSyncProtocol</code>)</h2>
@@ -211,16 +217,17 @@ mount.hydrate(onToggleCortex = { hud.toggle() }, runtimeMode = RuntimeMode.Devel
           </div>
         </div>
 
-        <h3 id="sync-protocol-flow">Optimistic Commit vs. Rollback Resolution</h3>
+        <h3 id="sync-protocol-flow">Optimistic Commit, <code>InitialSync</code> Hydration &amp; Event-Sourced Rebase</h3>
         <p>
-          <code>WindowAgentBridge.dispatchWithSync(intent)</code> manages the full bidirectional lifecycle defined in
-          <code>MvccSyncProtocol.kt</code>:
+          <code>WindowAgentBridge.install()</code> registers <code>dispatchWithSync(intent)</code> on
+          <code>BlokSession.setIntentDispatcher(...)</code> and delegates protocol reconciliation to the pure
+          <code>commonMain</code> <code>MvccSyncClientController</code>:
         </p>
         <ol>
-          <li><strong>Local Optimistic Commit:</strong> Records <code>baseRevision</code>, dispatches the intent on the browser <code>Chronicle</code>, and enqueues a <code>PendingServerCommit(txId, baseRevision, intentName, payloadJson)</code>.</li>
-          <li><strong>Server Replay:</strong> Sends <code>SyncEnvelope.ClientIntent</code> over <code>/agent/ws</code>. Ktor's <code>jvmTwin</code> decodes and validates the intent against authoritative server invariants.</li>
-          <li><strong>Canonical Commit (<code>SyncEnvelope.ServerCommit</code>):</strong> Ktor broadcasts the accepted commit to all connected tabs. The originating tab retires its matching <code>PendingServerCommit</code>; sibling tabs replay the intent smoothly inside <code>document.startViewTransition()</code>.</li>
-          <li><strong>Conflict / Invariant Rollback (<code>SyncEnvelope.ServerRollback</code>):</strong> If the authoritative JVM twin rejects the transaction, Ktor sends <code>ServerRollback</code> and <code>WindowAgentBridge</code> rolls the originating client back to <code>pending.baseRevision</code> via <code>chronicle.timeTravel(RevisionId(pending.baseRevision))</code>.</li>
+          <li><strong>Connect &amp; <code>InitialSync</code> Hydration:</strong> Opening <code>/agent/ws?room=&lt;room&gt;</code> sends the room twin's canonical serialized cell snapshot (<code>exportSerializedSnapshot()</code>). <code>MvccSyncClientController</code> hydrates the client <code>Chronicle</code> immediately to match <code>canonicalRevision</code>.</li>
+          <li><strong>Local Optimistic Commit:</strong> DOM clicks/inputs route through <code>session.dispatchInteractive</code> &rarr; <code>dispatchWithSync</code>. Local intents commit at 0ms with zero WS traffic; authoritative intents apply optimistically at 0ms and enqueue a <code>PendingServerCommit</code> while sending <code>SyncEnvelope.ClientIntent</code>.</li>
+          <li><strong>Canonical Commit (<code>SyncEnvelope.ServerCommit</code>):</strong> Ktor validates the intent under the room's mutex and broadcasts the accepted commit to all clients in that room. The originating tab retires its matching pending entry; sibling tabs replay the intent smoothly inside <code>document.startViewTransition()</code>.</li>
+          <li><strong>Conflict / Invariant Rollback (<code>SyncEnvelope.ServerRollback</code>):</strong> If the authoritative room twin rejects the transaction, Ktor replies with <code>ServerRollback</code> carrying <code>canonicalCellsJson</code>. <code>MvccSyncClientController</code> restores the canonical snapshot (falling back to <code>chronicle.timeTravel(...)</code> if absent) and <strong>rebases</strong> all unaffected local and remaining pending optimistic intents in order—preserving user edits that did not conflict!</li>
         </ol>
 
         <div class="code-block">

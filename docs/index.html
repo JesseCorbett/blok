@@ -163,9 +163,11 @@
             </div>
             <h3 class="card__title">Actions for Every Button, Buttons for Every Action</h3>
             <p class="card__body">
-              Declare every capability once in a <code>BlokContract</code> (<code>action</code>, <code>textField</code>,
-              <code>rangeField</code>, <code>choice</code>, <code>overlay</code>, <code>readout</code>, <code>list</code>).
-              <code>SemanticAuditor</code> proves every required handle is bound exactly once across Desktop, Mobile, or custom projections.
+              Declare every capability once in a <code>BlokContract</code> (<code>action</code> with auto-derived
+              <code>SimulatedGuard</code>, <code>textField</code>, <code>rangeField</code>, <code>choice</code>,
+              <code>overlay</code>, <code>readout</code>, reactive <code>list</code>). <code>SemanticAuditor</code>
+              enforces strict bijection (<code>contract.unbound</code>, <code>contract.duplicate</code>,
+              <code>contract.unregistered-interactive</code>) across Desktop, Mobile, Markup, and nested sub-bloks.
             </p>
             <div class="card__footer">
               <a class="card__link" href="docs/contracts-and-projections.html">Contracts &amp; Projections &rarr;</a>
@@ -180,8 +182,10 @@
             <h3 class="card__title">Safe-CSS Primitives, Components &amp; Custom Themes</h3>
             <p class="card__body">
               90% of apps live on <code>:blok-core</code> + <code>:blok-primitives</code> + zero-privilege
-              <code>:blok-components</code> with custom <code>ThemeSpec</code> themes—omitting <code>vw</code>/<code>vh</code>,
-              <code>float</code>, <code>overflow: hidden</code>, and raw <code>z-index</code> so agents can compose real UIs without CSS footguns.
+              <code>:blok-components</code> with 7-dimension <code>ThemeSpec</code> themes (4 presets:
+              <code>precision</code>, <code>editorial</code>, <code>saasClean</code>, <code>touchKiosk</code>),
+              font-size-aware APCA contrast tiers, and zero <code>vw</code>/<code>vh</code>, <code>float</code>,
+              <code>overflow: hidden</code>, or raw <code>z-index</code>.
             </p>
             <div class="card__footer">
               <a class="card__link" href="docs/primitives.html">Inspect Primitives &rarr;</a>
@@ -228,8 +232,8 @@
             <h3 class="card__title">Headless Audits, Chaos Fuzzing, SSR &amp; MCP</h3>
             <p class="card__body">
               Run <code>SemanticAuditor</code>, multi-timeline <code>ChaosExplorer</code>, and <code>AsyncChaosDriver</code>
-              on the JVM at thousands of intents per second. Ship JVM SSR with surgical hydration, MVCC sync,
-              <code>FlightRecorder</code> replays, and native MCP inspection.
+              on the JVM at thousands of intents per second. Ship JVM SSR with surgical hydration, multi-room MVCC sync
+              with rollback rebasing, eviction-safe <code>FlightRecorder</code> replays, and native MCP inspection.
             </p>
             <div class="card__footer">
               <a class="card__link" href="docs/testing-and-chaos.html">Testing &amp; Chaos &rarr;</a>

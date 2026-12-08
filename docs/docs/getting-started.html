@@ -349,12 +349,10 @@ class QuotaContract(store: QuotaStore) : BlokContract() {
         description = "Allocated CPU cores",
     ) { cores -&gt; QuotaIntent.SetCpuCores(cores) }
 
-    // Reactive enabled signal automatically toggles disabled/aria-disabled on bound buttons
+    // Auto-derives SimulatedGuard via Chronicle.dryRun against quota.within-cap — zero duplicated enabled logic!
+    // Bound buttons stay keyboard-focusable with aria-disabled="true", aria-description, and inline .blok-guard-hint.
     val scaleUp: ActionHandle&lt;QuotaIntent&gt; = action(
         id = "quota.scaleUp",
-        enabled = store.chronicle.computed("quota.canScaleUp") {
-            store.cpuCores.value &lt; store.maxCores.value
-        },
         description = "Increment CPU allocation by 2 cores",
     ) { QuotaIntent.ScaleUp }
 

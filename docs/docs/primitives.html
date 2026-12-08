@@ -189,8 +189,8 @@
               </tr>
               <tr>
                 <td><code>RadiusToken</code></td>
-                <td><code>Radii.None</code>, <code>Radii.Sm</code>, <code>Radii.Md</code>, <code>Radii.Lg</code>, <code>Radii.Pill</code></td>
-                <td><code>0</code>, <code>var(--blok-radius-sm..lg)</code>, <code>9999px</code></td>
+                <td><code>Radii.None</code>, <code>Radii.Xs</code>, <code>Radii.Sm</code>, <code>Radii.Md</code>, <code>Radii.Lg</code>, <code>Radii.Xl</code>, <code>Radii.Control</code>, <code>Radii.Surface</code>, <code>Radii.Pill</code></td>
+                <td><code>0</code>, <code>var(--blok-radius-xs..xl/control/surface)</code>, <code>9999px</code></td>
               </tr>
             </tbody>
           </table>
@@ -240,7 +240,7 @@
               </tr>
               <tr>
                 <td><code>SurfaceTone</code></td>
-                <td><code>Canvas</code>, <code>Surface1</code>, <code>Surface2</code>, <code>Elevated</code>, <code>Neutral</code>, <code>Accent</code>, <code>Success</code>, <code>Warning</code>, <code>Danger</code>, <code>Cortex</code></td>
+                <td><code>Canvas</code>, <code>Surface1</code>, <code>Surface2</code>, <code>Elevated</code>, <code>Neutral</code>, <code>Accent</code>, <code>BrandSolid</code>, <code>Info</code>, <code>Success</code>, <code>Warning</code>, <code>Danger</code>, <code>Cortex</code></td>
               </tr>
               <tr>
                 <td><code>SurfaceContext</code></td>
@@ -495,8 +495,8 @@ svg(
               <tr>
                 <td><code>button</code></td>
                 <td><code>ActionHandle&lt;I&gt;</code> &rarr; <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code> (or <code>String</code>), <code>variant: ButtonVariant = Secondary</code> (<code>Primary</code>, <code>Secondary</code>, <code>Danger</code>, <code>Ghost</code>), <code>modifier</code>, <code>guarded: Boolean = false</code></td>
-                <td>Sets <code>type="button"</code>, <code>aria-busy="true"</code> while <code>pending</code>, attaches reactive <code>SimulatedGuard</code> when <code>guarded = true</code>, disables on <code>!enabled || pending</code> (or blocked guard), enforces <code>var(--blok-target-min, 36px)</code>.</td>
+                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code> (or <code>String</code>), <code>variant: ButtonVariant = Secondary</code> (<code>Primary</code> uses solid <code>BrandSolid</code> CTA tokens, <code>Secondary</code>, <code>Danger</code>, <code>Ghost</code>), <code>modifier</code>, <code>guarded: Boolean = handle.autoGuard</code></td>
+                <td>Sets <code>type="button"</code>, <code>aria-busy="true"</code> while <code>pending</code>, consumes <code>handle.guard</code> automatically (emitting focus-preserving <code>aria-disabled="true"</code>, <code>aria-description</code>, <code>data-blok-impact</code>, inline <code>.blok-guard-hint</code>, and polite live-region announcements on blocked clicks), and enforces <code>var(--blok-target-min, 36px)</code>.</td>
               </tr>
               <tr>
                 <td><code>textInput</code></td>
@@ -537,8 +537,8 @@ svg(
               <tr>
                 <td><code>keyed</code></td>
                 <td><code>ListHandle&lt;T, ItemC&gt;</code> &rarr; <code>Bound&lt;ListHandle&lt;T, ItemC&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>emptyText: String = "No items."</code>, <code>renderItem: TopologyScope.(item: T, itemContract: ItemC) -&gt; Unit</code></td>
-                <td>Keyed list reconciliation preserving DOM identity per <code>handle.keyOf(item)</code> and passing typed per-item contracts.</td>
+                <td><code>id</code>, <code>handle</code>, <code>layout: LayoutKind = LayoutKind.Stack</code>, <code>emptyText: String = "No items."</code>, <code>renderItem: TopologyScope.(key: String, item: Signal&lt;T&gt;, itemContract: ItemC) -&gt; Unit</code></td>
+                <td>Keyed list reconciliation preserving DOM identity per <code>handle.keyOf(item)</code>, propagating in-place <code>KeyedSignal&lt;T&gt;</code> updates into <code>itemContract</code> without remounting, and auditing every item contract strictly.</td>
               </tr>
             </tbody>
           </table>
@@ -557,8 +557,8 @@ svg(
     choiceGroup(id = "ctrl.route", handle = c.navRoute, label = "Active View", layout = FlexDirection.Row)
 
     row(id = "ctrl.buttons", gap = Space.Sm) {
-        // guarded = true attaches a reactive SimulatedGuard backed by Chronicle.dryRun
-        button(id = "ctrl.approve", handle = c.approve, label = "Approve Release", variant = ButtonVariant.Primary, guarded = true)
+        // Consumes ActionHandle.guard automatically (autoGuard = true) with BrandSolid CTA + aria-disabled + .blok-guard-hint
+        button(id = "ctrl.approve", handle = c.approve, label = "Approve Release", variant = ButtonVariant.Primary)
         button(id = "ctrl.cancel", handle = c.reset, label = "Reset", variant = ButtonVariant.Danger)
     }
 
@@ -570,14 +570,14 @@ svg(
     // Native top-layer &lt;dialog closedby="any"&gt; synced to OverlayHandle.isOpen
     dialog(id = "ctrl.confirmModal", handle = c.confirmOverlay, title = "Confirm Canary Promotion") {
         text(id = "ctrl.modal.body", content = "Promote verified build to canary?")
-        button(id = "ctrl.modal.go", handle = c.approve, label = "Confirm", variant = ButtonVariant.Primary)
+        button(id = "ctrl.modal.go", handle = c.confirmApprove, label = "Confirm", variant = ButtonVariant.Primary)
     }
 
-    // Keyed list preserves DOM nodes by item key and scopes each row to its own itemContract
-    keyed(id = "ctrl.items", handle = c.workstreams, emptyText = "All queues clear.") { item, itemContract -&gt;
-        row(id = "item.${item.id}", justify = FlexJustify.Between) {
-            text(id = "item.${item.id}.title", handle = itemContract.title)
-            button(id = "item.${item.id}.adv", handle = itemContract.advance, label = "Advance")
+    // Keyed list preserves DOM nodes by key and passes reactive Signal&lt;T&gt; + itemContract to each row
+    keyed(id = "ctrl.items", handle = c.workstreams, emptyText = "All queues clear.") { key, _, itemContract -&gt;
+        row(id = "item.$key", justify = FlexJustify.Between) {
+            text(id = "item.$key.title", handle = itemContract.title)
+            button(id = "item.$key.adv", handle = itemContract.advance, label = "Advance")
         }
     }
 }</code></pre>

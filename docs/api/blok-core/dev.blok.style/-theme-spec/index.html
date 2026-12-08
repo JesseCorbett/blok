@@ -93,24 +93,24 @@
   <div class="breadcrumbs"><a href="../../index.html">blok-core</a><span class="delimiter">/</span><a href="../index.html">dev.blok.style</a><span class="delimiter">/</span><span class="current">ThemeSpec</span></div>
   <div class="cover ">
     <h1 class="cover"><span>Theme</span><wbr><span><span>Spec</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="index.html">ThemeSpec</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>dark<span class="token operator">: </span><a href="../-theme-palette/index.html">ThemePalette</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>light<span class="token operator">: </span><a href="../-theme-palette/index.html">ThemePalette</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>targetDensity<span class="token operator">: </span><a href="../-target-density/index.html">TargetDensity</a><span class="token operator"> = </span>TargetDensity.Standard</span></span><span class="token punctuation">)</span></div><p class="paragraph">Complete dual-mode design-system theme specification containing contrast-verified <a href="dark.html">dark</a> and <a href="light.html">light</a> <a href="../-theme-palette/index.html">ThemePalette</a>s and a default <a href="target-density.html">targetDensity</a>.</p><p class="paragraph">Construct custom themes via <a href="-companion/synthesize.html">ThemeSpec.synthesize</a> or directly with hand-tuned OKLCH palettes, then verify accessibility headlessly via <a href="audit-all-token-contrasts.html">auditAllTokenContrasts</a>.</p></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="index.html">ThemeSpec</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>dark<span class="token operator">: </span><a href="../-theme-palette/index.html">ThemePalette</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>light<span class="token operator">: </span><a href="../-theme-palette/index.html">ThemePalette</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>targetDensity<span class="token operator">: </span><a href="../-target-density/index.html">TargetDensity</a><span class="token operator"> = </span>TargetDensity.Standard<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>colors<span class="token operator">: </span><a href="../-color-profile/index.html">ColorProfile</a><span class="token operator"> = </span>ColorProfile()<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>typography<span class="token operator">: </span><a href="../-typography-spec/index.html">TypographySpec</a><span class="token operator"> = </span>TypographySpec()<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>shape<span class="token operator">: </span><a href="../-shape-profile/index.html">ShapeProfile</a><span class="token operator"> = </span>ShapeProfile.Rounded<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>spacing<span class="token operator">: </span><a href="../-spacing-spec/index.html">SpacingSpec</a><span class="token operator"> = </span>SpacingSpec()<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>surfaceStyle<span class="token operator">: </span><a href="../-surface-style/index.html">SurfaceStyle</a><span class="token operator"> = </span>SurfaceStyle.SubtleShadow<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>borderWidthPx<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator"> = </span>surfaceStyle.defaultBorderWidthPx<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>motion<span class="token operator">: </span><a href="../-motion-spec/index.html">MotionSpec</a><span class="token operator"> = </span>MotionSpec()<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>interaction<span class="token operator">: </span><a href="../-interaction-spec/index.html">InteractionSpec</a><span class="token operator"> = </span>InteractionSpec()</span></span><span class="token punctuation">)</span></div><p class="paragraph">Complete dual-mode design-system theme specification uniting contrast-verified <a href="dark.html">dark</a> and <a href="light.html">light</a> OKLCH <a href="../-theme-palette/index.html">ThemePalette</a>s with full typography, corner shape, spatial rhythm, elevation, motion, interaction delta, and touch-target density specifications.</p><p class="paragraph">Construct custom themes via <a href="-companion/synthesize.html">ThemeSpec.synthesize</a> or one of the built-in archetype presets (<a href="-companion/precision.html">ThemeSpec.precision</a>, <a href="-companion/editorial.html">ThemeSpec.editorial</a>, <a href="-companion/saas-clean.html">ThemeSpec.saasClean</a>, <a href="-companion/touch-kiosk.html">ThemeSpec.touchKiosk</a>), then verify accessibility headlessly via <a href="audit-all-token-contrasts.html">auditAllTokenContrasts</a>.</p><h4 class="tableheader">Throws</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-illegal-argument-exception/index.html"><span>Illegal</span><wbr><span>Argument</span><wbr><span><span>Exception</span></span></a></div></span></div><div><div class="title"><p class="paragraph">if <a href="border-width-px.html">borderWidthPx</a> is not in <code class="lang-kotlin">1..2</code>.</p></div></div></div></div></div></div></div>
   </div>
   <div class="tabbedcontent">
     <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button><button class="section-tab" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION,EXTENSION_PROPERTY,EXTENSION_FUNCTION">Members &amp; Extensions</button></div>
     <div class="tabs-section-body">
       <div data-togglable="CONSTRUCTOR">
         <h2 class="tableheader">Constructors</h2>
-        <div class="table"><a data-name="-510085033%2FConstructors%2F-483618657" anchor-label="ThemeSpec" id="-510085033%2FConstructors%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+        <div class="table"><a data-name="-417223753%2FConstructors%2F-483618657" anchor-label="ThemeSpec" id="-417223753%2FConstructors%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
           <div class="table-row table-row_content" data-togglable="CONSTRUCTOR" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
                   <div><a href="-theme-spec.html"><span>Theme</span><wbr><span><span>Spec</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-510085033%2FConstructors%2F-483618657"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-417223753%2FConstructors%2F-483618657"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">constructor</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">dark<span class="token operator">: </span><a href="../-theme-palette/index.html">ThemePalette</a><span class="token punctuation">, </span></span><span class="parameter ">light<span class="token operator">: </span><a href="../-theme-palette/index.html">ThemePalette</a><span class="token punctuation">, </span></span><span class="parameter ">targetDensity<span class="token operator">: </span><a href="../-target-density/index.html">TargetDensity</a><span class="token operator"> = </span>TargetDensity.Standard</span></span><span class="token punctuation">)</span></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">constructor</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">dark<span class="token operator">: </span><a href="../-theme-palette/index.html">ThemePalette</a><span class="token punctuation">, </span></span><span class="parameter ">light<span class="token operator">: </span><a href="../-theme-palette/index.html">ThemePalette</a><span class="token punctuation">, </span></span><span class="parameter ">targetDensity<span class="token operator">: </span><a href="../-target-density/index.html">TargetDensity</a><span class="token operator"> = </span>TargetDensity.Standard<span class="token punctuation">, </span></span><span class="parameter ">colors<span class="token operator">: </span><a href="../-color-profile/index.html">ColorProfile</a><span class="token operator"> = </span>ColorProfile()<span class="token punctuation">, </span></span><span class="parameter ">typography<span class="token operator">: </span><a href="../-typography-spec/index.html">TypographySpec</a><span class="token operator"> = </span>TypographySpec()<span class="token punctuation">, </span></span><span class="parameter ">shape<span class="token operator">: </span><a href="../-shape-profile/index.html">ShapeProfile</a><span class="token operator"> = </span>ShapeProfile.Rounded<span class="token punctuation">, </span></span><span class="parameter ">spacing<span class="token operator">: </span><a href="../-spacing-spec/index.html">SpacingSpec</a><span class="token operator"> = </span>SpacingSpec()<span class="token punctuation">, </span></span><span class="parameter ">surfaceStyle<span class="token operator">: </span><a href="../-surface-style/index.html">SurfaceStyle</a><span class="token operator"> = </span>SurfaceStyle.SubtleShadow<span class="token punctuation">, </span></span><span class="parameter ">borderWidthPx<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator"> = </span>surfaceStyle.defaultBorderWidthPx<span class="token punctuation">, </span></span><span class="parameter ">motion<span class="token operator">: </span><a href="../-motion-spec/index.html">MotionSpec</a><span class="token operator"> = </span>MotionSpec()<span class="token punctuation">, </span></span><span class="parameter ">interaction<span class="token operator">: </span><a href="../-interaction-spec/index.html">InteractionSpec</a><span class="token operator"> = </span>InteractionSpec()</span></span><span class="token punctuation">)</span></div></div></div>
                 </div>
               </div>
             </div>
@@ -138,7 +138,37 @@
       </div>
       <div data-togglable="PROPERTY">
         <h2 class="tableheader">Properties</h2>
-        <div class="table"><a data-name="-319947505%2FProperties%2F-483618657" anchor-label="dark" id="-319947505%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+        <div class="table"><a data-name="-751405485%2FProperties%2F-483618657" anchor-label="borderWidthPx" id="-751405485%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="border-width-px.html"><span>border</span><wbr><span>Width</span><wbr><span><span>Px</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-751405485%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="border-width-px.html">borderWidthPx</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div><div class="brief "><p class="paragraph">Base border thickness in CSS pixels (<code class="lang-kotlin">1</code> or <code class="lang-kotlin">2</code>).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1687938475%2FProperties%2F-483618657" anchor-label="colors" id="-1687938475%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="colors.html"><span><span>colors</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1687938475%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="colors.html">colors</a><span class="token operator">: </span><a href="../-color-profile/index.html">ColorProfile</a></div><div class="brief "><p class="paragraph">Multi-seed <a href="../-color-profile/index.html">ColorProfile</a> used to synthesize the palettes and OKLCH shadows.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-319947505%2FProperties%2F-483618657" anchor-label="dark" id="-319947505%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
@@ -149,6 +179,21 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="dark.html">dark</a><span class="token operator">: </span><a href="../-theme-palette/index.html">ThemePalette</a></div><div class="brief "><p class="paragraph">Dark-mode <a href="../-theme-palette/index.html">ThemePalette</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-568804125%2FProperties%2F-483618657" anchor-label="interaction" id="-568804125%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="interaction.html"><span><span>interaction</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-568804125%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="interaction.html">interaction</a><span class="token operator">: </span><a href="../-interaction-spec/index.html">InteractionSpec</a></div><div class="brief "><p class="paragraph"><a href="../-interaction-spec/index.html">InteractionSpec</a> governing hover/active lightness shifts and focus rings.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -168,6 +213,21 @@
               </div>
             </div>
           </div>
+<a data-name="1558385359%2FProperties%2F-483618657" anchor-label="motion" id="1558385359%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="motion.html"><span><span>motion</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1558385359%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="motion.html">motion</a><span class="token operator">: </span><a href="../-motion-spec/index.html">MotionSpec</a></div><div class="brief "><p class="paragraph"><a href="../-motion-spec/index.html">MotionSpec</a> governing transition durations, easing, and View Transitions.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
 <a data-name="1616880538%2FProperties%2F-483618657" anchor-label="name" id="1616880538%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
             <div class="main-subrow keyValue ">
@@ -179,6 +239,51 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="name.html">name</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></div><div class="brief "><p class="paragraph">Human-readable theme identifier.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1078682676%2FProperties%2F-483618657" anchor-label="shape" id="1078682676%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="shape.html"><span><span>shape</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1078682676%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="shape.html">shape</a><span class="token operator">: </span><a href="../-shape-profile/index.html">ShapeProfile</a></div><div class="brief "><p class="paragraph"><a href="../-shape-profile/index.html">ShapeProfile</a> governing corner radii and capsule control adaptation.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="589204434%2FProperties%2F-483618657" anchor-label="spacing" id="589204434%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="spacing.html"><span><span>spacing</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="589204434%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="spacing.html">spacing</a><span class="token operator">: </span><a href="../-spacing-spec/index.html">SpacingSpec</a></div><div class="brief "><p class="paragraph"><a href="../-spacing-spec/index.html">SpacingSpec</a> governing spacing steps and container inline max widths.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="247593793%2FProperties%2F-483618657" anchor-label="surfaceStyle" id="247593793%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="surface-style.html"><span>surface</span><wbr><span><span>Style</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="247593793%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="surface-style.html">surfaceStyle</a><span class="token operator">: </span><a href="../-surface-style/index.html">SurfaceStyle</a></div><div class="brief "><p class="paragraph"><a href="../-surface-style/index.html">SurfaceStyle</a> governing border contrast guarantees and OKLCH shadows.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -198,6 +303,21 @@
               </div>
             </div>
           </div>
+<a data-name="-263519370%2FProperties%2F-483618657" anchor-label="typography" id="-263519370%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="typography.html"><span><span>typography</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-263519370%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="typography.html">typography</a><span class="token operator">: </span><a href="../-typography-spec/index.html">TypographySpec</a></div><div class="brief "><p class="paragraph"><a href="../-typography-spec/index.html">TypographySpec</a> governing font stacks, modular fluid scale, and measure.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       <div data-togglable="FUNCTION">
@@ -212,7 +332,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="audit-all-token-contrasts.html"><span class="token function">auditAllTokenContrasts</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-contrast-audit-entry/index.html">ContrastAuditEntry</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Audits every canonical foreground/background and focus-ring token pair across both <a href="dark.html">dark</a> and <a href="light.html">light</a> palettes against WCAG 2.1 and APCA contrast criteria.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="audit-all-token-contrasts.html"><span class="token function">auditAllTokenContrasts</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-contrast-audit-entry/index.html">ContrastAuditEntry</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Audits every canonical foreground/background, solid CTA, hover/active surface, focus-ring, border, and semantic tone pair across both <a href="dark.html">dark</a> and <a href="light.html">light</a> palettes against WCAG 2.1 and APCA contrast criteria.</p></div></div></div>
                 </div>
               </div>
             </div>

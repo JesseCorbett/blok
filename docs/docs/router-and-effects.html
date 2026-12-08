@@ -299,8 +299,8 @@ val unsubEffects = session.instance.onEffectsCommitted { effects -&gt;
                 <td>Recursively lifts callbacks and reactive bindings inside every emitted <code>SemanticNode</code> (<code>PrimitiveElementNode</code> <code>onClick</code>/<code>onInput</code>/<code>onChange</code>/<code>onClose</code>, <code>RawHtmlBinding</code> slots, <code>SvgNode</code>, <code>ConditionalNode</code>, <code>KeyedListNode</code>, and <code>SemanticIslandNode</code>) into <code>ParentIntent</code>.</td>
               </tr>
               <tr>
-                <td><strong>Contract Handle Receipts</strong></td>
-                <td>Propagates child <code>boundHandlesSnapshot()</code> entries back to the parent <code>TopologyScope</code> so <code>BlokContract</code> completeness checks remain intact.</td>
+                <td><strong>Scoped Child <code>BlokContract</code> &amp; Strict Bijection</strong></td>
+                <td>Supports passing a dedicated <code>childContract</code> (recorded as a <code>MountedContractScope</code>) with auto-wired lifted <code>SimulatedGuard</code>s, so <code>SemanticAuditor</code> enforces <code>contract.unbound</code>, <code>contract.duplicate</code>, and <code>contract.unregistered-interactive</code> inside mounted sub-bloks too.</td>
               </tr>
             </tbody>
           </table>
@@ -338,14 +338,15 @@ internal fun TopologyScope.buildClusterPolicySubBlok(
     }
 }
 
-// 2. Mount inside parent TopologyScope
+// 2. Mount inside parent TopologyScope with its own typed ClusterPolicyContract
 mountSubBlok(
     chronicle = chronicle,
     namespace = "policy",
     childStore = store.clusterPolicy,
+    childContract = ClusterPolicyContract(store.clusterPolicy),
     liftIntent = { childIntent: ClusterPolicyIntent -&gt; AegisIntent.ClusterPolicy(childIntent) },
-) { policy -&gt;
-    buildClusterPolicySubBlok(policy)
+) { policy, policyContract -&gt;
+    buildClusterPolicySubBlok(policy, policyContract)
 }</code></pre>
         </div>
 

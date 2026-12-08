@@ -1,0 +1,314 @@
+<!doctype html>
+<html class="no-js" lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
+    <title>MvccSyncClientController</title>
+<link href="../../../images/logo-icon.svg" rel="icon" type="image/svg"><script>var pathToRoot = "../../../";</script>
+    <script>document.documentElement.classList.replace("no-js", "js");</script>
+    <script>const storage = localStorage.getItem("dokka-dark-mode")
+      if (storage == null) {
+        const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (osDarkSchemePreferred === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      } else {
+        const savedDarkMode = JSON.parse(storage)
+        if (savedDarkMode === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      }
+    </script>
+<script type="text/javascript" src="../../../scripts/sourceset_dependencies.js" async></script>
+<link href="../../../styles/style.css" rel="Stylesheet">
+<link href="../../../styles/main.css" rel="Stylesheet">
+<link href="../../../styles/prism.css" rel="Stylesheet">
+<link href="../../../styles/logo-styles.css" rel="Stylesheet">
+<link href="../../../ui-kit/ui-kit.min.css" rel="Stylesheet">
+<script type="text/javascript" src="../../../scripts/safe-local-storage_blocking.js"></script>
+<script type="text/javascript" src="../../../scripts/navigation-loader.js" async></script>
+<script type="text/javascript" src="../../../scripts/platform-content-handler.js" async></script>
+<script type="text/javascript" src="../../../scripts/main.js" defer></script>
+<script type="text/javascript" src="../../../scripts/prism.js" async></script>
+<script type="text/javascript" src="../../../ui-kit/ui-kit.min.js" defer></script></head>
+<body>
+<div class="root">
+    <header class="navigation theme-dark" id="navigation-wrapper" role="banner">
+<a class="library-name--link" href="../../../index.html" tabindex="1">
+                    Blok
+            </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
+        </button>
+        <div class="navigation-controls--break ui-kit_mobile-only"></div>
+        <div class="library-version" id="library-version">0.1.0-experimental
+        </div>
+        <div class="navigation-controls">
+        <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
+                <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true" data-filter=":blok-runtime/commonMain">common</button>
+            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
+                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox" data-role="dropdown-toggle" aria-controls="platform-tags-listbox" aria-haspopup="listbox" aria-expanded="false" aria-label="Toggle source sets"></button>
+                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox" aria-label="Target filter">
+                    <div class="dropdown--header"><span>Target filter</span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close target filter">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                        <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":blok-runtime/commonMain" data-filter=":blok-runtime/commonMain">
+                                <span class="checkbox--icon"></span>
+                                common
+                            </label>
+                        </li>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </ul>
+            <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button" type="button">Switch theme
+            </button>
+            <div class="navigation-controls--btn navigation-controls--btn_search" id="searchBar" role="button">Search in
+                API
+            </div>
+        </div>
+    </header>
+    <div id="container">
+        <nav id="leftColumn" class="sidebar" data-item-type="SECTION" data-item-config="{&quot;defaultSize&quot;: 280, &quot;minSize&quot;: 200, &quot;maxSize&quot;: 400}">
+            <a class="toc--skip-link" href="#main">Skip to content</a>
+            <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list" data-role="dropdown-listbox" aria-label="Table of contents">
+                    <div class="dropdown--header">
+                            <span>
+                                    Blok
+                            </span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                    <div class="sidebar--inner" id="sideMenu"></div>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </nav>
+        <div id="resizer" class="resizer" data-item-type="BAR"></div>
+        <div id="main" data-item-type="SECTION" role="main">
+<div class="main-content" data-page-type="classlike" id="content" pageids="blok-runtime::dev.blok.runtime.sync/MvccSyncClientController///PointingToDeclaration//1094572796">
+  <div class="breadcrumbs"><a href="../../index.html">blok-runtime</a><span class="delimiter">/</span><a href="../index.html">dev.blok.runtime.sync</a><span class="delimiter">/</span><span class="current">MvccSyncClientController</span></div>
+  <div class="cover ">
+    <h1 class="cover"><span>Mvcc</span><wbr><span>Sync</span><wbr><span>Client</span><wbr><span><span>Controller</span></span></h1>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="index.html">MvccSyncClientController</a><span class="token operator">&lt;</span><a href="index.html">Store</a><span class="token punctuation">, </span><a href="index.html">I</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token punctuation">, </span><a href="index.html">E</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../../dev.blok.runtime/-blok-session/index.html">BlokSession</a><span class="token operator">&lt;</span><a href="index.html">Store</a><span class="token punctuation">, </span><a href="index.html">I</a><span class="token punctuation">, </span><a href="index.html">E</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>sessionId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">authorityClassifier<span class="token operator">: </span><span class="token punctuation">(</span><a href="index.html">I</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="../-intent-authority/index.html">IntentAuthority</a><span class="token operator"> = </span>{ IntentAuthority.Local }<span class="token punctuation">, </span></span><span class="parameter ">sendClientIntent<span class="token operator">: </span><span class="token punctuation">(</span><a href="../-sync-envelope/-client-intent/index.html">SyncEnvelope.ClientIntent</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token operator"> = </span>{}<span class="token punctuation">, </span></span><span class="parameter ">onStateChanged<span class="token operator">: </span><span class="token punctuation">(</span>status<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span>pendingCount<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token operator"> = </span>{ _, _ -&gt; }<span class="token punctuation">, </span></span><span class="parameter ">runWithTransition<span class="token operator">: </span><span class="token punctuation">(</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token operator"> = </span>{ it() }<span class="token punctuation">, </span></span><span class="parameter ">maxTrackedLocalIntents<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator"> = </span><span class="token constant">256</span></span></span><span class="token punctuation">)</span></div><p class="paragraph">Platform-agnostic (<code class="lang-kotlin">commonMain</code>) client state machine coordinating full-stack MVCC synchronization between a local <a href="../../dev.blok.runtime/-blok-session/index.html">BlokSession</a> and an authoritative <code class="lang-kotlin">/agent/ws</code> server.</p><p class="paragraph">Responsibilities:</p><ol><li><p class="paragraph">Routes <a href="../-intent-authority/-local/index.html">IntentAuthority.Local</a> intents to immediate 0ms local commits while journaling them     so subsequent authoritative rollbacks preserve local UI state.</p></li><li><p class="paragraph">Routes <a href="../-intent-authority/-authoritative/index.html">IntentAuthority.Authoritative</a> intents to immediate 0ms optimistic commits, enqueues     <a href="../-pending-server-commit/index.html">PendingServerCommit</a> records, and emits <a href="../-sync-envelope/-client-intent/index.html">SyncEnvelope.ClientIntent</a> messages via <a href="../../../blok-runtime/dev.blok.runtime.sync/-mvcc-sync-client-controller/send-client-intent.html">sendClientIntent</a>.</p></li><li><p class="paragraph">Hydrates <a href="../-sync-envelope/-initial-sync/index.html">SyncEnvelope.InitialSync</a> snapshots onto the local <a href="../../../blok-core/dev.blok.chronicle/-chronicle/index.html">dev.blok.chronicle.Chronicle</a> via     <a href="../../../blok-core/dev.blok.chronicle/-chronicle/import-serialized-snapshot.html">dev.blok.chronicle.Chronicle.importSerializedSnapshot</a>, rebasing any pre-connect local/pending intents.</p></li><li><p class="paragraph">Applies peer <a href="../-sync-envelope/-server-commit/index.html">SyncEnvelope.ServerCommit</a> broadcasts and acknowledges own pending commits.</p></li><li><p class="paragraph">Performs event-sourced rebasing on <a href="../-sync-envelope/-server-rollback/index.html">SyncEnvelope.ServerRollback</a>: hydrates canonical state     (or rewinds to the rejected transaction's base revision when no canonical snapshot is provided),     drops the rejected transaction, and replays all remaining local and pending optimistic intents     in chronological order.</p></li></ol><h4 class="tableheader">Parameters</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span>authority</span><wbr><span><span>Classifier</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Classifies each intent as <a href="../-intent-authority/-local/index.html">IntentAuthority.Local</a> or <a href="../-intent-authority/-authoritative/index.html">IntentAuthority.Authoritative</a>.</p></div></div></div></div><div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span>send</span><wbr><span>Client</span><wbr><span><span>Intent</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Transport hook invoked when an optimistic <a href="../-sync-envelope/-client-intent/index.html">SyncEnvelope.ClientIntent</a> should be sent.</p></div></div></div></div><div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span>on</span><wbr><span>State</span><wbr><span><span>Changed</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Optional callback notified whenever <a href="sync-status.html">syncStatus</a> or <a href="pending-commits.html">pendingCommits</a> changes.</p></div></div></div></div><div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span>run</span><wbr><span>With</span><wbr><span><span>Transition</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Wrapper invoked around incoming remote sync mutations (e.g., View Transitions).</p></div></div></div></div><div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span>max</span><wbr><span>Tracked</span><wbr><span>Local</span><wbr><span><span>Intents</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Maximum number of local intents retained in the rebase journal to bound memory.</p></div></div></div></div></div><h4 class="tableheader">Type Parameters</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span><span>Store</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Domain store type of <a href="../../../blok-runtime/dev.blok.runtime.sync/-mvcc-sync-client-controller/session.html">session</a>.</p></div></div></div></div><div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span><span>I</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Typed domain intent hierarchy of <a href="../../../blok-runtime/dev.blok.runtime.sync/-mvcc-sync-client-controller/session.html">session</a>.</p></div></div></div></div><div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span><span>E</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Typed async effect hierarchy of <a href="../../../blok-runtime/dev.blok.runtime.sync/-mvcc-sync-client-controller/session.html">session</a>.</p></div></div></div></div></div></div></div>
+  </div>
+  <div class="tabbedcontent">
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
+    <div class="tabs-section-body">
+      <div data-togglable="CONSTRUCTOR">
+        <h2 class="tableheader">Constructors</h2>
+        <div class="table"><a data-name="-889518296%2FConstructors%2F1094572796" anchor-label="MvccSyncClientController" id="-889518296%2FConstructors%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-togglable="CONSTRUCTOR" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-mvcc-sync-client-controller.html"><span>Mvcc</span><wbr><span>Sync</span><wbr><span>Client</span><wbr><span><span>Controller</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-889518296%2FConstructors%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">constructor</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../../dev.blok.runtime/-blok-session/index.html">BlokSession</a><span class="token operator">&lt;</span><a href="index.html">Store</a><span class="token punctuation">, </span><a href="index.html">I</a><span class="token punctuation">, </span><a href="index.html">E</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">sessionId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">authorityClassifier<span class="token operator">: </span><span class="token punctuation">(</span><a href="index.html">I</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="../-intent-authority/index.html">IntentAuthority</a><span class="token operator"> = </span>{ IntentAuthority.Local }<span class="token punctuation">, </span></span><span class="parameter ">sendClientIntent<span class="token operator">: </span><span class="token punctuation">(</span><a href="../-sync-envelope/-client-intent/index.html">SyncEnvelope.ClientIntent</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token operator"> = </span>{}<span class="token punctuation">, </span></span><span class="parameter ">onStateChanged<span class="token operator">: </span><span class="token punctuation">(</span>status<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span>pendingCount<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token operator"> = </span>{ _, _ -&gt; }<span class="token punctuation">, </span></span><span class="parameter ">runWithTransition<span class="token operator">: </span><span class="token punctuation">(</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a><span class="token operator"> = </span>{ it() }<span class="token punctuation">, </span></span><span class="parameter ">maxTrackedLocalIntents<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator"> = </span><span class="token constant">256</span></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="PROPERTY">
+        <h2 class="tableheader">Properties</h2>
+        <div class="table"><a data-name="-298902791%2FProperties%2F1094572796" anchor-label="lastCanonicalRevision" id="-298902791%2FProperties%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="last-canonical-revision.html"><span>last</span><wbr><span>Canonical</span><wbr><span><span>Revision</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-298902791%2FProperties%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">var </span><a href="last-canonical-revision.html">lastCanonicalRevision</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></div><div class="brief "><p class="paragraph">Most recently observed authoritative server MVCC revision.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1470158435%2FProperties%2F1094572796" anchor-label="pendingCommits" id="1470158435%2FProperties%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="pending-commits.html"><span>pending</span><wbr><span><span>Commits</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1470158435%2FProperties%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="pending-commits.html">pendingCommits</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-pending-server-commit/index.html">PendingServerCommit</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Snapshot list of optimistic authoritative client transactions currently awaiting a <a href="../-sync-envelope/-server-commit/index.html">SyncEnvelope.ServerCommit</a> or <a href="../-sync-envelope/-server-rollback/index.html">SyncEnvelope.ServerRollback</a> from the server.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1384071135%2FProperties%2F1094572796" anchor-label="sessionId" id="-1384071135%2FProperties%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="session-id.html"><span>session</span><wbr><span><span>Id</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1384071135%2FProperties%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="session-id.html">sessionId</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></div><div class="brief "><p class="paragraph">Unique client tab session identifier used for transaction IDs and peer filtering.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1912539397%2FProperties%2F1094572796" anchor-label="syncStatus" id="-1912539397%2FProperties%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="sync-status.html"><span>sync</span><wbr><span><span>Status</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1912539397%2FProperties%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">var </span><a href="sync-status.html">syncStatus</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></div><div class="brief "><p class="paragraph">Current synchronization status label (<code class="lang-kotlin">"Local"</code>, <code class="lang-kotlin">"Synced"</code>, or <code class="lang-kotlin">"Pending"</code>).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="86514208%2FProperties%2F1094572796" anchor-label="trackedLocalIntentCount" id="86514208%2FProperties%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="tracked-local-intent-count.html"><span>tracked</span><wbr><span>Local</span><wbr><span>Intent</span><wbr><span><span>Count</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="86514208%2FProperties%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="tracked-local-intent-count.html">trackedLocalIntentCount</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div><div class="brief "><p class="paragraph">Count of client-local (<a href="../-intent-authority/-local/index.html">IntentAuthority.Local</a>) intents currently tracked in the rebase journal so they survive authoritative <a href="../-sync-envelope/-server-rollback/index.html">SyncEnvelope.ServerRollback</a> rewinds.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="FUNCTION">
+        <h2 class="tableheader">Functions</h2>
+        <div class="table"><a data-name="1969430396%2FFunctions%2F1094572796" anchor-label="attachToSession" id="1969430396%2FFunctions%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="attach-to-session.html"><span>attach</span><wbr><span>To</span><wbr><span><span>Session</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1969430396%2FFunctions%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="attach-to-session.html"><span class="token function">attachToSession</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Installs <a href="dispatch-with-sync.html">dispatchWithSync</a> as <a href="../../../blok-runtime/dev.blok.runtime.sync/-mvcc-sync-client-controller/session.html">session</a>'s interactive <a href="../../dev.blok.runtime/-intent-dispatcher/index.html">IntentDispatcher</a> so all DOM events dispatched through <a href="../../dev.blok.runtime/-blok-session/dispatch-interactive.html">BlokSession.dispatchInteractive</a> flow through this sync pipeline.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2093289351%2FFunctions%2F1094572796" anchor-label="detachFromSession" id="-2093289351%2FFunctions%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="detach-from-session.html"><span>detach</span><wbr><span>From</span><wbr><span><span>Session</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2093289351%2FFunctions%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="detach-from-session.html"><span class="token function">detachFromSession</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Clears <a href="../../../blok-runtime/dev.blok.runtime.sync/-mvcc-sync-client-controller/session.html">session</a>'s interactive <a href="../../dev.blok.runtime/-intent-dispatcher/index.html">IntentDispatcher</a>, restoring direct local dispatch.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2107511046%2FFunctions%2F1094572796" anchor-label="dispatchWithSync" id="-2107511046%2FFunctions%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="dispatch-with-sync.html"><span>dispatch</span><wbr><span>With</span><wbr><span><span>Sync</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2107511046%2FFunctions%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="dispatch-with-sync.html"><span class="token function">dispatchWithSync</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">intent<span class="token operator">: </span><a href="index.html">I</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../dev.blok.runtime/-dispatch-response-dto/index.html">DispatchResponseDto</a></div><div class="brief "><p class="paragraph">Dispatches <a href="dispatch-with-sync.html">intent</a> according to <a href="../../../blok-runtime/dev.blok.runtime.sync/-mvcc-sync-client-controller/authority-classifier.html">authorityClassifier</a>:</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1939649513%2FFunctions%2F1094572796" anchor-label="handleEnvelope" id="-1939649513%2FFunctions%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="handle-envelope.html"><span>handle</span><wbr><span><span>Envelope</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1939649513%2FFunctions%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="handle-envelope.html"><span class="token function">handleEnvelope</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">envelope<span class="token operator">: </span><a href="../-sync-envelope/index.html">SyncEnvelope</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Processes an incoming <a href="../-sync-envelope/index.html">SyncEnvelope</a> received from the authoritative server.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-369259672%2FFunctions%2F1094572796" anchor-label="onConnected" id="-369259672%2FFunctions%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="on-connected.html"><span>on</span><wbr><span><span>Connected</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-369259672%2FFunctions%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="on-connected.html"><span class="token function">onConnected</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Notifies the controller that the underlying sync transport has connected.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1665128142%2FFunctions%2F1094572796" anchor-label="onDisconnected" id="1665128142%2FFunctions%2F1094572796" data-filterable-set=":blok-runtime/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-runtime/commonMain" data-filterable-set=":blok-runtime/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="on-disconnected.html"><span>on</span><wbr><span><span>Disconnected</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1665128142%2FFunctions%2F1094572796"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-runtime/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="on-disconnected.html"><span class="token function">onDisconnected</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Notifies the controller that the underlying sync transport has disconnected.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    <div class="footer">
+        <div class="footer--container">
+            <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+            <div class="footer--content">
+                <div>
+                    <span>Generated by </span>
+                    <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                        Dokka
+                    </a>
+                    <div>© 2026 Copyright</div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -153,7 +153,7 @@
             <tbody>
               <tr>
                 <td><code>ActionHandle&lt;I&gt;</code></td>
-                <td><code>action(id, enabled = null, pending = null, required = true, description = "", intent: () -&gt; I)</code></td>
+                <td><code>action(id, additionalEnabled = null, pending = null, showGuardHint = true, autoGuard = true, required = true, description = "", intent: () -&gt; I)</code> — auto-populates <code>guard: Computed&lt;SimulationVerdict&gt;?</code> via <code>Chronicle.dryRun</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>button</code>, <code>workstreamCard</code>, <code>bottomActionBar</code>, <code>bindAction</code>, <code>&lt;blok-action&gt;</code></td>
               </tr>
@@ -189,7 +189,7 @@
               </tr>
               <tr>
                 <td><code>ListHandle&lt;T, ItemC&gt;</code></td>
-                <td><code>list(id, items: Signal&lt;List&lt;T&gt;&gt;, keyOf: (T) -&gt; String, required = true, description = "", itemContract: (T) -&gt; ItemC)</code></td>
+                <td><code>list(id, items: Signal&lt;List&lt;T&gt;&gt;, keyOf: (T) -&gt; String, required = true, description = "", itemContract: (key: String, item: Signal&lt;T&gt;) -&gt; ItemC)</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>keyed</code>, <code>&lt;blok-keyed&gt;</code></td>
               </tr>
@@ -213,16 +213,20 @@
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">class ReleaseItemContract(item: ServiceRelease) : BlokContract() {
-    // Item-level contract instantiated for each entry rendered by keyed(...)
-    val title = readout("item.title", constSignal(item.name))
-    val promote = action("item.promote", enabled = constSignal(item.ready)) {
-        ReleaseIntent.PromoteService(item.id)
+          <pre><code class="language-kotlin">class ReleaseItemContract(
+    key: String,
+    item: Signal&lt;ServiceRelease&gt;,
+) : BlokContract() {
+    // Reactive per-item contract: in-place KeyedSignal updates patch text &amp; guards without remounting!
+    val title = readout("item.title.$key", item.map { it.name })
+    // guard is auto-derived via Chronicle.dryRun when autoGuard = true (default)
+    val promote = action("item.promote.$key") {
+        ReleaseIntent.PromoteService(key)
     }
 }
 
 class ReleaseContract(store: ReleaseStore) : BlokContract() {
-    // Text & numeric controls bind bi-directionally through typed handles
+    // Text &amp; numeric controls bind bi-directionally through typed handles
     val search = textField("release.search", store.query, description = "Filter services") {
         ReleaseIntent.SetQuery(it)
     }
@@ -235,10 +239,10 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
         options = Environment.entries.map { ChoiceHandleOption(it, it.label, it.name.lowercase()) },
     ) { ReleaseIntent.SelectEnv(it) }
 
-    // pending drives aria-busy + disabled while an async effect is running
+    // Auto-derives SimulatedGuard from Chronicle invariants (no manual enabled boolean drift!);
+    // pending drives aria-busy + aria-disabled while an async effect is running
     val approve = action(
         id = "release.approve",
-        enabled = store.canApprove,
         pending = store.isPromoting,
         description = "Approve release promotion",
     ) { ReleaseIntent.Approve }
@@ -254,12 +258,12 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
     // Required readout with allowMultipleBindings = true
     val summary = readout("release.summary", store.summaryText, required = true)
 
-    // ListHandle links collection identity (keyOf) to a per-row itemContract
+    // ListHandle links collection identity (keyOf) to a reactive per-row itemContract(key, Signal&lt;T&gt;)
     val services = list(
         id = "release.services",
         items = store.visibleServices,
         keyOf = { it.id },
-    ) { item -&gt; ReleaseItemContract(item) }
+    ) { key, itemSignal -&gt; ReleaseItemContract(key, itemSignal) }
 }</code></pre>
         </div>
 
@@ -327,8 +331,9 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
         <p>
           During tests or CI checks, call <code>SemanticAuditor.auditAllProjections(instance)</code> to build
           and verify <em>every</em> registered projection in <code>instance.availableProjections</code>.
-          When a <code>BlokContract</code> is attached, <code>SemanticAuditor.audit</code> enforces two
-          contract-specific rules on top of accessibility and OKLCH/APCA checks:
+          When a <code>BlokContract</code> is attached, <code>SemanticAuditor.audit</code> enforces strict
+          bijective contract accounting across root, keyed item (<code>ItemC</code>), and mounted
+          <code>SubBlok</code> contracts on top of accessibility and font-size-aware OKLCH/APCA checks:
         </p>
 
         <div class="table-wrap">
@@ -343,12 +348,17 @@ class ReleaseContract(store: ReleaseStore) : BlokContract() {
             <tbody>
               <tr>
                 <td><code>contract.unbound</code></td>
-                <td>A handle with <code>required == true</code> has zero recorded bindings in <code>root.boundHandles</code> for that projection.</td>
+                <td>A handle with <code>required == true</code> has zero recorded bindings in its contract scope (root, keyed <code>ItemC</code>, or mounted <code>SubBlok</code>).</td>
                 <td><code>AuditSeverity.Error</code></td>
               </tr>
               <tr>
                 <td><code>contract.duplicate</code></td>
-                <td>A handle with <code>allowMultipleBindings == false</code> (any control handle, list, or overlay) was bound more than once in the same projection.</td>
+                <td>A handle with <code>allowMultipleBindings == false</code> (any control handle, list, or overlay) was bound more than once in the same contract scope.</td>
+                <td><code>AuditSeverity.Error</code></td>
+              </tr>
+              <tr>
+                <td><code>contract.unregistered-interactive</code></td>
+                <td>An interactive primitive or <code>rawHtml</code> action/input/choice binding does not reference a handle registered on the active <code>BlokContract</code> (pure non-mutating <code>&lt;details&gt;</code>/<code>&lt;summary&gt;</code> disclosure chrome is exempted).</td>
                 <td><code>AuditSeverity.Error</code></td>
               </tr>
             </tbody>

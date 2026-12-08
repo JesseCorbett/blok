@@ -145,15 +145,15 @@
               </tr>
               <tr>
                 <td><code>visual.oklch-contrast</code> &amp; <code>primitive.contrast</code></td>
-                <td>All synthesized theme pairs pass WCAG <code>&gt;= 4.5:1</code> and primitive <code>SurfaceContext</code> pairs meet minimum APCA <code>|Lc| &gt;= 30.0</code>.</td>
+                <td>All synthesized theme pairs (including <code>BrandSolid</code>, <code>Info</code>, hover/active states, and bordered surfaces) pass WCAG + APCA thresholds, and primitive <code>SurfaceContext</code> pairs meet font-size-aware <code>ApcaContrastTier</code> thresholds (<code>|Lc| &gt;= 75</code> body/caption, <code>&gt;= 60</code> UI/controls/h3&ndash;h6, <code>&gt;= 45</code> h1&ndash;h2, <code>&gt;= 30</code> non-text).</td>
               </tr>
               <tr>
                 <td><code>visual.target-size</code></td>
                 <td>Target sizes meet WCAG 2.5.8 minimum <code>24px</code> &mdash; checked from <code>TargetDensity.minTargetPx</code> headlessly or real browser <code>measuredTargets</code> bounding rects.</td>
               </tr>
               <tr>
-                <td><code>contract.unbound</code> &amp; <code>contract.duplicate</code></td>
-                <td>All required <code>BlokContract</code> handles are bound, and single-binding handles are never bound twice.</td>
+                <td><code>contract.unbound</code>, <code>contract.duplicate</code> &amp; <code>contract.unregistered-interactive</code></td>
+                <td>Strict bijection across root, keyed item (<code>ItemC</code>), and mounted <code>SubBlok</code> contracts: every required handle is bound, single-binding handles are never bound twice, and every interactive primitive or <code>rawHtml</code> action/input/choice binding references a registered handle.</td>
               </tr>
             </tbody>
           </table>
@@ -255,12 +255,15 @@ val chaosReport = driver.fuzz(
 assertTrue(chaosReport.passed, chaosReport.failureReason)</code></pre>
         </div>
 
-        <h2 id="flight-recorder"><code>FlightRecorder</code> &amp; Regression Replay</h2>
+        <h2 id="flight-recorder"><code>FlightRecorder</code> &amp; Eviction-Safe Regression Replay</h2>
         <p>
           Every committed transaction in <code>Chronicle</code> carries its <code>RevisionId</code>,
-          <code>intentName</code>, and serialized <code>intentPayloadJson</code>. <code>FlightRecorder</code> exports
-          any session's history into a portable <code>FlightTrace</code> JSON document and compiles it straight back
-          into an executable <code>BlokScenario</code> via <code>FlightRecorder.toScenario(...)</code>:
+          <code>intentName</code>, and serialized <code>intentPayloadJson</code>. Whenever
+          <code>ChronicleConfig.maxHistoryEntries</code> evicts early revisions (<code>initialRevision &gt; 0</code>),
+          <code>Chronicle</code> preserves an exact pre-eviction <code>baselineSnapshot</code> and
+          <code>FlightRecorder</code> embeds it in <code>FlightTrace.baselineCellsJson</code>. Both
+          <code>FlightRecorder.replay(...)</code> and <code>FlightRecorder.toScenario(...)</code> hydrate that baseline
+          state before replaying every recorded intent deterministically:
         </p>
 
         <div class="code-block">
@@ -270,16 +273,24 @@ assertTrue(chaosReport.passed, chaosReport.failureReason)</code></pre>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
           <pre><code class="language-kotlin">// Export from a browser tab, MCP tool (blok_export_flight_recorder), or AgentCortexHud
+// Automatically includes baselineCellsJson when history eviction occurred (initialRevision &gt; 0)
 val traceJson: String = FlightRecorder.exportJson(liveSession)
 
-// Compile into a deterministic commonTest regression scenario
+// Option 1: Direct baseline-hydrating replay with post-replay state inspection
+val replayResult = FlightRecorder.replay(
+    definition = AegisMissionBlok.definition,
+    traceJson = traceJson,
+    name = "Prod Incident #42 Replay",
+)
+
+// Option 2: Compile into a deterministic commonTest BlokScenario (hydrates BlokStore baselines automatically)
 val replayScenario = FlightRecorder.toScenario&lt;AegisStore, AegisIntent&gt;(
     traceJson = traceJson,
     intentCodec = AegisMissionBlok.definition.intentCodec,
-    name = "Prod Incident #42 Replay",
+    name = "Prod Incident #42 Scenario",
 )
-val result = ScenarioRunner.run(AegisMissionBlok.definition, replayScenario)
-assertTrue(result.passed)</code></pre>
+val result = ScenarioRunner.runScenario(AegisMissionBlok.definition, replayScenario)
+assertTrue(replayResult.passed &amp;&amp; result.passed)</code></pre>
         </div>
 
         <h2 id="agent-cortex-hud">In-Browser Inspection with <code>AgentCortexHud</code></h2>

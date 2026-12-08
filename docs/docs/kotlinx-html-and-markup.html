@@ -130,8 +130,11 @@
           <li>
             <strong><code>RawHtmlBindingScope</code></strong> allocates deterministic
             <code>data-blok-slot="slot-0"</code>, <code>slot-1</code>, &hellip; markers on bound tags,
-            collects <code>RawHtmlBinding</code> descriptors for SSR + <code>SurgicalDomMount</code>,
-            and records every bound <code>HandleId</code> on the enclosing <code>TopologyScope</code>.
+            collects <code>RawHtmlBinding</code> descriptors for <code>SurgicalDomMount</code>, attaches a
+            regex-free <code>TagConsumer</code> SSR re-renderer (<code>RawHtmlNode.renderHtml</code>) so
+            all slots—including <code>ClassToggleBinding</code>—render fresh server HTML directly from
+            <code>Chronicle</code> signals, and records every bound <code>HandleId</code> on the enclosing
+            <code>TopologyScope</code>.
           </li>
           <li>
             <strong><code>RawHtmlContext</code></strong> (<code>bindingContext</code>) exposes receiver-ergonomic
@@ -174,7 +177,7 @@
               <tr>
                 <td><code>bindAction(handle)</code></td>
                 <td><code>bindAction(scope, handle)</code> &rarr; <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code></td>
-                <td>Registers <code>ActionBinding</code>, sets SSR <code>disabled</code> / <code>aria-busy="true"</code>, records handle.</td>
+                <td>Registers <code>ActionBinding</code>, consumes auto-derived <code>handle.guard</code> (emitting focus-preserving <code>aria-disabled="true"</code>, <code>aria-description</code>, <code>data-blok-impact</code>, <code>data-blok-guard-status</code>, <code>data-blok-guard-hint</code>, and <code>aria-busy="true"</code>), records handle.</td>
               </tr>
               <tr>
                 <td><code>bindInput(handle)</code></td>
@@ -329,7 +332,7 @@ scope.withSurface(theme.contextFor(SurfaceTone.Surface1)) {
               <tr>
                 <td><code>&lt;blok-keyed&gt;</code></td>
                 <td><code>bind</code> (required), <code>empty</code></td>
-                <td>Emits <code>KeyedListNode</code> bound to <code>ListHandle</code>, validating inner directives against <code>itemContract(item)</code>.</td>
+                <td>Emits <code>KeyedListNode</code> bound to <code>ListHandle</code>, validating inner directives against reactive <code>itemContract(key, Signal&lt;T&gt;)</code> and auditing per-item contract completeness.</td>
               </tr>
               <tr>
                 <td><code>{{handle.id}}</code></td>
