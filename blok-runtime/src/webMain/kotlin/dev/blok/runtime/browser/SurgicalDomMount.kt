@@ -2,9 +2,10 @@ package dev.blok.runtime.browser
 
 import dev.blok.chronicle.BindingHandle
 import dev.blok.chronicle.Chronicle
-import dev.blok.chronicle.Signal
+import dev.blok.chronicle.KeyedSignal
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.runtime.BlokSession
+import dev.blok.runtime.dom.DomAdapter
 import dev.blok.style.CssSynthesizer
 import dev.blok.style.ThemeMode
 import dev.blok.topology.ActionTriggerNode
@@ -29,12 +30,199 @@ import dev.blok.topology.SubgridCardNode
 import dev.blok.topology.TextFieldNode
 import dev.blok.topology.TextNode
 import kotlinx.browser.document
+import kotlinx.browser.window
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLDialogElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.HTMLProgressElement
+import org.w3c.dom.MessageEvent
+import org.w3c.dom.Node
+import org.w3c.dom.events.MouseEvent
+
+/**
+ * Browser-DOM extension of [DomAdapter] adding W3C DOM node operations shared across `jsMain` and `wasmJsMain`.
+ */
+interface BrowserDomAdapter : DomAdapter {
+    fun atomicMoveOrInsert(parent: Element, child: Node, reference: Node?)
+    fun wireDialogLightDismissFallback(dialog: HTMLDialogElement)
+    fun wireInvokerCommandFallback(button: HTMLButtonElement, targetId: String, command: String)
+    fun extractMessageText(event: MessageEvent): String?
+}
+
+expect fun platformDomAdapter(): BrowserDomAdapter
+
+/**
+ * Shared `webMain` DOM/Browser logic factored out from `JsDomAdapter` and `WasmDomAdapter` so only
+ * platform-specific JS interop hooks live in `jsMain` / `wasmJsMain`.
+ */
+abstract class AbstractWebDomAdapter : BrowserDomAdapter {
+    protected abstract fun hasNativeClosedBy(): Boolean
+    protected abstract fun hasNativeInvokers(): Boolean
+    protected abstract fun hasNativePopover(): Boolean
+    protected abstract fun nativeTogglePopover(target: HTMLElement)
+    protected abstract fun nativeShowPopover(target: HTMLElement)
+    protected abstract fun nativeHidePopover(target: HTMLElement)
+    protected abstract fun generateSessionId(): String
+    protected abstract fun getQueryParam(search: String, name: String): String?
+    protected abstract fun encodeUriComponent(value: String): String
+
+    protected fun routeFocus(focusAfterId: String?) {
+        if (focusAfterId == null) return
+        val el = document.getElementById(focusAfterId) as? HTMLElement ?: return
+        el.focus()
+    }
+
+    override fun wireDialogLightDismissFallback(dialog: HTMLDialogElement) {
+        dialog.setAttribute("closedby", "any")
+        if (!hasNativeClosedBy()) {
+            dialog.addEventListener("click", { event ->
+                if (event.target !== dialog) return@addEventListener
+                val mouse = event as? MouseEvent ?: return@addEventListener
+                val rect = dialog.getBoundingClientRect()
+                val insideContent =
+                    rect.top <= mouse.clientY &&
+                        mouse.clientY <= rect.top + rect.height &&
+                        rect.left <= mouse.clientX &&
+                        mouse.clientX <= rect.left + rect.width
+                if (!insideContent) {
+                    dialog.close()
+                }
+            })
+        }
+    }
+
+    override fun wireInvokerCommandFallback(
+        button: HTMLButtonElement,
+        targetId: String,
+        command: String,
+    ) {
+        button.setAttribute("commandfor", targetId)
+        button.setAttribute("command", command)
+        if (!hasNativeInvokers()) {
+            button.addEventListener("click", {
+                val target = document.getElementById(targetId) as? HTMLElement ?: return@addEventListener
+                when (command) {
+                    "show-modal" -> {
+                        val dlg = target as? HTMLDialogElement
+                        if (dlg != null && !dlg.open) dlg.showModal()
+                    }
+                    "close" -> {
+                        val dlg = target as? HTMLDialogElement
+                        if (dlg != null && dlg.open) dlg.close()
+                    }
+                    "toggle-popover" -> togglePopoverFallback(target, button)
+                    "show-popover" -> showPopoverFallback(target, button)
+                    "hide-popover" -> hidePopoverFallback(target, button)
+                }
+            })
+        }
+    }
+
+    private fun togglePopoverFallback(target: HTMLElement, invoker: HTMLButtonElement) {
+        if (hasNativePopover()) {
+            nativeTogglePopover(target)
+            val isOpen = target.matches(":popover-open")
+            invoker.setAttribute("aria-expanded", isOpen.toString())
+        } else {
+            val isOpen = target.classList.toggle(":popover-open")
+            invoker.setAttribute("aria-expanded", isOpen.toString())
+        }
+    }
+
+    private fun showPopoverFallback(target: HTMLElement, invoker: HTMLButtonElement) {
+        if (hasNativePopover()) {
+            nativeShowPopover(target)
+        } else {
+            target.classList.add(":popover-open")
+        }
+        invoker.setAttribute("aria-expanded", "true")
+    }
+
+    private fun hidePopoverFallback(target: HTMLElement, invoker: HTMLButtonElement) {
+        if (hasNativePopover()) {
+            nativeHidePopover(target)
+        } else {
+            target.classList.remove(":popover-open")
+        }
+        invoker.setAttribute("aria-expanded", "false")
+    }
+
+    override fun measureInteractiveTargets(): Map<String, dev.blok.runtime.TargetRectDto> {
+        val result = linkedMapOf<String, dev.blok.runtime.TargetRectDto>()
+        val nodes = document.querySelectorAll("[data-blok-node]")
+        for (i in 0 until nodes.length) {
+            val el = nodes.item(i) as? Element ?: continue
+            val nodeId = el.getAttribute("data-blok-node")?.takeIf { it.isNotBlank() } ?: continue
+            val control: Element? = when {
+                el.matches("button, input, select, textarea") -> el
+                el.classList.contains("blok-field") -> el.querySelector("input, select, textarea")
+                else -> null
+            }
+            if (control != null) {
+                val rect = control.getBoundingClientRect()
+                if (rect.width > 0.0 || rect.height > 0.0) {
+                    result[nodeId] = dev.blok.runtime.TargetRectDto(width = rect.width, height = rect.height)
+                }
+            }
+        }
+        return result
+    }
+
+    override fun resolveSessionIdAndWsUrl(baseWsPath: String): Pair<String, String> {
+        val sessionId = generateSessionId()
+        val protocol = if (window.location.protocol == "https:") "wss:" else "ws:"
+        val host = window.location.host
+        if (host.isBlank()) return sessionId to ""
+        val token = resolveAuthToken()
+        val cleanPath = if (baseWsPath.startsWith("/")) baseWsPath else "/$baseWsPath"
+        val wsUrl = buildString {
+            append("$protocol//$host$cleanPath?sessionId=${encodeUriComponent(sessionId)}")
+            if (token != null) {
+                append("&token=${encodeUriComponent(token)}")
+            }
+        }
+        return sessionId to wsUrl
+    }
+
+    private fun resolveAuthToken(): String? {
+        val fromQuery = runCatching {
+            val search = window.location.search
+            if (search.isNotBlank()) {
+                getQueryParam(search, "token")?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+        }.getOrNull()
+        if (fromQuery != null) return fromQuery
+
+        val fromMeta = runCatching {
+            document.querySelector("meta[name='blok-agent-token']")
+                ?.getAttribute("content")
+                ?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+        if (fromMeta != null) return fromMeta
+
+        return runCatching {
+            (window.localStorage.getItem("blok_agent_token")
+                ?: window.localStorage.getItem("blok.agent.token"))
+                ?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+    }
+
+    override fun historyPushState(path: String) {
+        window.history.pushState(null, "", path)
+    }
+
+    override fun onPopState(callback: (String) -> Unit) {
+        window.addEventListener("popstate", {
+            callback(window.location.pathname)
+        })
+    }
+
+    override fun currentPathname(): String = window.location.pathname
+}
 
 /**
  * Zero-VDOM surgical browser DOM applier.
@@ -45,6 +233,7 @@ import org.w3c.dom.HTMLProgressElement
 class SurgicalDomMount<Store, I : Any, E : Any>(
     private val session: BlokSession<Store, I, E>,
     private val host: Element,
+    private val dom: BrowserDomAdapter = platformDomAdapter(),
 ) {
     private class HandleScope(
         val handles: MutableList<BindingHandle> = mutableListOf(),
@@ -223,7 +412,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         el.setAttribute("data-blok-node", dlg.id.value)
         val titleId = "${dlg.id.value}-title"
         el.setAttribute("aria-labelledby", titleId)
-        ModernDomInterop.wireDialogLightDismissFallback(el)
+        dom.wireDialogLightDismissFallback(el)
 
         val inner = document.createElement("div") as HTMLElement
         inner.className = "blok-stack"
@@ -245,7 +434,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         closeBtn.setAttribute("data-tone", "neutral")
         closeBtn.setAttribute("aria-label", "Close dialog")
         closeBtn.textContent = "Close"
-        ModernDomInterop.wireInvokerCommandFallback(closeBtn, dlg.id.value, "close")
+        dom.wireInvokerCommandFallback(closeBtn, dlg.id.value, "close")
         headRow.appendChild(closeBtn)
 
         inner.appendChild(headRow)
@@ -489,7 +678,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
                 btn.type = "button"
                 btn.className = "blok-btn"
                 btn.setAttribute("data-blok-node", node.id.value)
-                ModernDomInterop.wireInvokerCommandFallback(btn, node.targetDialogId, node.command.htmlCommand)
+                dom.wireInvokerCommandFallback(btn, node.targetDialogId, node.command.htmlCommand)
                 scopeHandles += chronicle.subscribeBinding(nextBindingId("dlginv.${node.id.value}")) {
                     btn.textContent = node.label.value
                     btn.setAttribute("aria-label", node.accessibleName.value)
@@ -510,7 +699,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
                 btn.type = "button"
                 btn.className = "blok-btn"
                 btn.setAttribute("data-blok-node", node.id.value)
-                ModernDomInterop.wireInvokerCommandFallback(btn, node.targetPopoverId, node.command.htmlCommand)
+                dom.wireInvokerCommandFallback(btn, node.targetPopoverId, node.command.htmlCommand)
                 scopeHandles += chronicle.subscribeBinding(nextBindingId("popinv.${node.id.value}")) {
                     btn.textContent = node.label.value
                     btn.setAttribute("aria-label", node.accessibleName.value)
@@ -594,7 +783,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
             }
             @Suppress("UNCHECKED_CAST")
             val typed = node as ActionTriggerNode<I>
-            ModernDomInterop.runWithViewTransition(
+            dom.runWithViewTransition(
                 enabled = node.useViewTransition,
                 focusAfterId = node.focusAfterId,
             ) {
@@ -756,7 +945,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
             btn.textContent = opt.label
             btn.setAttribute("aria-label", opt.accessibleName)
             btn.addEventListener("click", {
-                ModernDomInterop.runWithViewTransition(enabled = typed.useViewTransition) {
+                dom.runWithViewTransition(enabled = typed.useViewTransition) {
                     session.dispatch(typed.onSelectIntent(opt.value))
                 }
             })
@@ -820,8 +1009,8 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     }
 
     /**
-     * Keyed list reconciler using atomic `Element.moveBefore()` to preserve focus,
-     * animations, and internal element state during sort/filter reordering!
+     * Keyed list reconciler using O(1) [KeyedSignal] per item and atomic `Element.moveBefore()`
+     * to preserve focus, animations, and internal element state during sort/filter reordering.
      */
     private fun mountKeyedList(
         node: KeyedListNode<*>,
@@ -846,18 +1035,19 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         container.appendChild(emptyEl)
 
         class MountedKeyedItem(
-            var latestValue: Any?,
+            val signal: KeyedSignal<Any?>,
             val element: HTMLElement,
             val itemScope: HandleScope,
         )
 
         val mounted = linkedMapOf<String, MountedKeyedItem>()
-        val itemByKey = hashMapOf<String, Any?>()
 
         scopeHandles.onDispose {
-            mounted.values.forEach { it.itemScope.disposeAll() }
+            mounted.values.forEach { entry ->
+                entry.signal.dispose()
+                entry.itemScope.disposeAll()
+            }
             mounted.clear()
-            itemByKey.clear()
         }
 
         scopeHandles += chronicle.subscribeBinding(nextBindingId("keyed.${typed.id.value}")) {
@@ -865,47 +1055,40 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
             val desiredKeys = currentItems.map { typed.keyOf(it) }
             val desiredSet = desiredKeys.toSet()
 
-            // Remove vanished keys & dispose their surgical bindings
+            // Remove vanished keys & dispose their KeyedSignal + surgical bindings
             val removedKeys = mounted.keys.filter { it !in desiredSet }
             for (rk in removedKeys) {
-                itemByKey.remove(rk)
                 val entry = mounted.remove(rk) ?: continue
+                entry.signal.dispose()
                 entry.itemScope.disposeAll()
                 entry.element.parentNode?.removeChild(entry.element)
             }
 
-            // Update O(1) lookup table once per list change
-            for (idx in currentItems.indices) {
-                itemByKey[desiredKeys[idx]] = currentItems[idx]
-            }
-
             emptyEl.hidden = currentItems.isNotEmpty()
 
-            // Create or update items, then atomically position in exact order with moveBefore()
-            var anchor: org.w3c.dom.Node? = null
+            // Create or update items in O(1), then atomically position in exact order with moveBefore()
+            var anchor: Node? = null
             for (idx in currentItems.indices.reversed()) {
                 val item = currentItems[idx]
                 val key = desiredKeys[idx]
                 val existing = mounted[key]
                 val el = if (existing != null) {
-                    existing.latestValue = item
+                    existing.signal.updateValue(item)
                     existing.element
                 } else {
-                    val itemCellSig = chronicle.computed(
+                    val itemSignal = chronicle.keyedSignal(
                         id = "${typed.id.value}.item.$key",
+                        initial = item,
                         label = "KeyedItem($key)",
-                    ) {
-                        typed.items.value
-                        if (itemByKey.containsKey(key)) itemByKey[key] else item
-                    }
+                    )
                     val itemScope = HandleScope()
-                    val semNode = typed.renderItem(key, itemCellSig)
+                    val semNode = typed.renderItem(key, itemSignal)
                     val mountedEl = mountNode(semNode, itemScope)
                     mountedEl.setAttribute("data-blok-key", key)
-                    mounted[key] = MountedKeyedItem(item, mountedEl, itemScope)
+                    mounted[key] = MountedKeyedItem(itemSignal, mountedEl, itemScope)
                     mountedEl
                 }
-                ModernDomInterop.atomicMoveOrInsert(container, el, anchor)
+                dom.atomicMoveOrInsert(container, el, anchor)
                 anchor = el
             }
         }

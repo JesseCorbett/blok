@@ -3,6 +3,7 @@ package dev.blok.runtime.browser
 import dev.blok.chronicle.CausalProofNode
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.ChaosRequestDto
+import dev.blok.runtime.dom.DomAdapter
 import kotlinx.browser.document
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLElement
@@ -18,6 +19,7 @@ import org.w3c.dom.HTMLSelectElement
 class AgentCortexHud<Store, I : Any, E : Any>(
     private val session: BlokSession<Store, I, E>,
     private val host: HTMLElement,
+    private val dom: DomAdapter = platformDomAdapter(),
 ) {
     private var drawer: HTMLElement? = null
     private var body: HTMLElement? = null
@@ -183,14 +185,13 @@ class AgentCortexHud<Store, I : Any, E : Any>(
 
         // 5. MVCC Revision Timeline & One-Click Time-Travel
         val timelineCard = card("MVCC Chronicle Timeline (Click to Time-Travel)")
-        val rev0Row = revRow(0L, "Initial Baseline", 0, snap.revision == 0L)
+        val rev0Row = revRow(0L, "Initial Baseline", snap.revision == 0L)
         timelineCard.appendChild(rev0Row)
         for (entry in snap.history.takeLast(12).reversed()) {
             timelineCard.appendChild(
                 revRow(
                     rev = entry.revision.value,
                     label = "${entry.intentName} (${entry.mutatedCells.size} cells, ${entry.bindingPatches} patches)",
-                    patches = entry.bindingPatches,
                     isActive = snap.revision == entry.revision.value,
                 ),
             )
@@ -198,7 +199,7 @@ class AgentCortexHud<Store, I : Any, E : Any>(
         container.appendChild(timelineCard)
     }
 
-    private fun revRow(rev: Long, label: String, patches: Int, isActive: Boolean): HTMLElement {
+    private fun revRow(rev: Long, label: String, isActive: Boolean): HTMLElement {
         val row = document.createElement("div") as HTMLElement
         row.className = "blok-rev-row"
         row.setAttribute("data-active", isActive.toString())
@@ -212,7 +213,7 @@ class AgentCortexHud<Store, I : Any, E : Any>(
         jumpBtn.setAttribute("aria-label", "Time travel to revision $rev")
         jumpBtn.textContent = if (isActive) "Active" else "Jump"
         jumpBtn.addEventListener("click", {
-            ModernDomInterop.runWithViewTransition(enabled = true) {
+            dom.runWithViewTransition(enabled = true) {
                 session.timeTravel(rev, source = "browser-hud")
             }
             render()
