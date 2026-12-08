@@ -43,9 +43,14 @@ class BlokSession<Store, I : Any, E : Any>(
     val store: Store get() = instance.store
     val root: DocumentRootNode get() = instance.root
 
-    fun snapshot(source: String = "headless"): AgentSnapshot {
-        val tree = SemanticAuditor.evaluateTree(root, chronicle)
-        val audit = SemanticAuditor.audit(root, chronicle, definition.theme)
+    fun snapshot(
+        source: String = "headless",
+        sessionId: String = "default",
+        measuredTargets: Map<String, TargetRectDto> = emptyMap(),
+    ): AgentSnapshot {
+        val tree = SemanticAuditor.evaluateTree(root, chronicle, definition.theme.targetDensity)
+        val measuredPairs = measuredTargets.mapValues { (_, rect) -> rect.width to rect.height }
+        val audit = SemanticAuditor.audit(root, chronicle, definition.theme, measuredTargets = measuredPairs)
         val currentViolations = chronicle.auditCurrentInvariants().associateBy { it.invariantId }
         val invStatuses = chronicle.registeredInvariants.map { inv ->
             val v = currentViolations[inv.id]
@@ -82,6 +87,8 @@ class BlokSession<Store, I : Any, E : Any>(
             history = chronicle.history,
             intentCatalog = catalog,
             semanticTree = tree,
+            sessionId = sessionId,
+            measuredTargets = measuredTargets,
         )
     }
 
@@ -301,9 +308,14 @@ class BlokSession<Store, I : Any, E : Any>(
         )
     }
 
-    fun timeTravel(revision: Long, source: String = "headless"): AgentSnapshot {
+    fun timeTravel(
+        revision: Long,
+        source: String = "headless",
+        sessionId: String = "default",
+        measuredTargets: Map<String, TargetRectDto> = emptyMap(),
+    ): AgentSnapshot {
         chronicle.timeTravel(RevisionId(revision))
-        return snapshot(source)
+        return snapshot(source = source, sessionId = sessionId, measuredTargets = measuredTargets)
     }
 
     fun runChaos(request: ChaosRequestDto = ChaosRequestDto()): ChaosReport {
@@ -341,7 +353,13 @@ class BlokSession<Store, I : Any, E : Any>(
                 is SubgridCardNode -> (node.headerBadges + node.body + node.actions).firstNotNullOfOrNull { search(it) }
                 is ModalDialogNode -> node.children.firstNotNullOfOrNull { search(it) }
                 is PopoverNode -> node.children.firstNotNullOfOrNull { search(it) }
-                is ConditionalNode -> node.content.firstNotNullOfOrNull { search(it) }
+                is ConditionalNode -> {
+                    if (chronicle.readNow { node.condition.value }) {
+                        node.content.firstNotNullOfOrNull { search(it) }
+                    } else {
+                        null
+                    }
+                }
                 is KeyedListNode<*> -> {
                     @Suppress("UNCHECKED_CAST")
                     val typed = node as KeyedListNode<Any?>

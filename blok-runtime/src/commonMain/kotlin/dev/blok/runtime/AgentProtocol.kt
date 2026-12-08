@@ -26,6 +26,19 @@ data class IntentCatalogEntryDto(
 )
 
 @Serializable
+data class TargetRectDto(
+    val width: Double,
+    val height: Double,
+)
+
+@Serializable
+data class BrowserSessionInfoDto(
+    val sessionId: String,
+    val connectedAtMs: Long,
+    val userAgent: String = "browser",
+)
+
+@Serializable
 data class AgentSnapshot(
     val blokId: String,
     val source: String,
@@ -40,6 +53,8 @@ data class AgentSnapshot(
     val history: List<RevisionEntry>,
     val intentCatalog: List<IntentCatalogEntryDto>,
     val semanticTree: EvaluatedSemanticNode,
+    val sessionId: String = "default",
+    val measuredTargets: Map<String, TargetRectDto> = emptyMap(),
 )
 
 @Serializable

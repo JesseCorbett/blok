@@ -46,9 +46,29 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     private val session: BlokSession<Store, I, E>,
     private val host: Element,
 ) {
+    private class HandleScope(
+        val handles: MutableList<BindingHandle> = mutableListOf(),
+        val cleanups: MutableList<() -> Unit> = mutableListOf(),
+    ) {
+        operator fun plusAssign(handle: BindingHandle) {
+            handles.add(handle)
+        }
+
+        fun onDispose(cleanup: () -> Unit) {
+            cleanups.add(cleanup)
+        }
+
+        fun disposeAll() {
+            handles.forEach { it.dispose() }
+            handles.clear()
+            cleanups.forEach { it() }
+            cleanups.clear()
+        }
+    }
+
     private val chronicle: Chronicle = session.chronicle
     private val root: DocumentRootNode = session.root
-    private val handles = mutableListOf<BindingHandle>()
+    private val handles = HandleScope()
     private var politeRegion: HTMLElement? = null
     private var assertiveRegion: HTMLElement? = null
     private var cortexToggleCallback: (() -> Unit)? = null
@@ -57,6 +77,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
     private fun nextBindingId(prefix: String): String = "$prefix#${++seq}"
 
     fun mount(onToggleCortex: (() -> Unit)? = null) {
+        handles.disposeAll()
         cortexToggleCallback = onToggleCortex
         injectSynthesizedStyles()
         document.documentElement?.setAttribute("lang", "en")
@@ -195,7 +216,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         styleEl.textContent = CssSynthesizer.synthesize(session.definition.theme)
     }
 
-    private fun mountDialog(dlg: ModalDialogNode, scopeHandles: MutableList<BindingHandle>): HTMLElement {
+    private fun mountDialog(dlg: ModalDialogNode, scopeHandles: HandleScope): HTMLElement {
         val el = document.createElement("dialog") as HTMLDialogElement
         el.id = dlg.id.value
         el.className = "blok-dialog"
@@ -254,7 +275,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         return el
     }
 
-    private fun mountPopover(pop: PopoverNode, scopeHandles: MutableList<BindingHandle>): HTMLElement {
+    private fun mountPopover(pop: PopoverNode, scopeHandles: HandleScope): HTMLElement {
         val el = document.createElement("div") as HTMLElement
         el.id = pop.id.value
         el.className = "blok-popover"
@@ -267,7 +288,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         return el
     }
 
-    private fun mountNode(node: SemanticNode, scopeHandles: MutableList<BindingHandle>): HTMLElement {
+    private fun mountNode(node: SemanticNode, scopeHandles: HandleScope): HTMLElement {
         return when (node) {
             is SectionNode -> {
                 val sec = document.createElement("section") as HTMLElement
@@ -511,7 +532,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
 
     private fun mountActionTrigger(
         node: ActionTriggerNode<*>,
-        scopeHandles: MutableList<BindingHandle>,
+        scopeHandles: HandleScope,
     ): HTMLElement {
         val wrap = document.createElement("div") as HTMLElement
         wrap.className = "blok-button-wrap"
@@ -594,7 +615,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
 
     private fun mountTextField(
         node: TextFieldNode<*>,
-        scopeHandles: MutableList<BindingHandle>,
+        scopeHandles: HandleScope,
     ): HTMLElement {
         val wrap = document.createElement("div") as HTMLElement
         wrap.className = "blok-field"
@@ -666,7 +687,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
 
     private fun mountRangeField(
         node: RangeFieldNode<*>,
-        scopeHandles: MutableList<BindingHandle>,
+        scopeHandles: HandleScope,
     ): HTMLElement {
         val wrap = document.createElement("div") as HTMLElement
         wrap.className = "blok-field"
@@ -718,7 +739,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
 
     private fun mountSegmentedChoice(
         node: SegmentedChoiceNode<*, *>,
-        scopeHandles: MutableList<BindingHandle>,
+        scopeHandles: HandleScope,
     ): HTMLElement {
         @Suppress("UNCHECKED_CAST")
         val typed = node as SegmentedChoiceNode<Any?, I>
@@ -735,7 +756,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
             btn.textContent = opt.label
             btn.setAttribute("aria-label", opt.accessibleName)
             btn.addEventListener("click", {
-                ModernDomInterop.runWithViewTransition(enabled = true) {
+                ModernDomInterop.runWithViewTransition(enabled = typed.useViewTransition) {
                     session.dispatch(typed.onSelectIntent(opt.value))
                 }
             })
@@ -754,16 +775,46 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
 
     private fun mountConditional(
         node: ConditionalNode,
-        scopeHandles: MutableList<BindingHandle>,
+        scopeHandles: HandleScope,
     ): HTMLElement {
         val wrap = document.createElement("div") as HTMLElement
         wrap.className = "blok-stack"
         wrap.setAttribute("data-blok-node", node.id.value)
-        for (child in node.content) {
-            wrap.appendChild(mountNode(child, scopeHandles))
+
+        if (node.keepAlive) {
+            for (child in node.content) {
+                wrap.appendChild(mountNode(child, scopeHandles))
+            }
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("cond.${node.id.value}")) {
+                wrap.hidden = !node.condition.value
+            }
+            return wrap
         }
+
+        var childScope: HandleScope? = null
+        scopeHandles.onDispose {
+            childScope?.disposeAll()
+            childScope = null
+        }
+
         scopeHandles += chronicle.subscribeBinding(nextBindingId("cond.${node.id.value}")) {
-            wrap.hidden = !node.condition.value
+            if (node.condition.value) {
+                if (childScope == null) {
+                    val mountedScope = HandleScope()
+                    for (child in node.content) {
+                        wrap.appendChild(mountNode(child, mountedScope))
+                    }
+                    childScope = mountedScope
+                }
+                wrap.hidden = false
+            } else {
+                childScope?.let {
+                    it.disposeAll()
+                    childScope = null
+                    wrap.textContent = ""
+                }
+                wrap.hidden = true
+            }
         }
         return wrap
     }
@@ -774,7 +825,7 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
      */
     private fun mountKeyedList(
         node: KeyedListNode<*>,
-        scopeHandles: MutableList<BindingHandle>,
+        scopeHandles: HandleScope,
     ): HTMLElement {
         @Suppress("UNCHECKED_CAST")
         val typed = node as KeyedListNode<Any?>
@@ -797,10 +848,17 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
         class MountedKeyedItem(
             var latestValue: Any?,
             val element: HTMLElement,
-            val itemHandles: MutableList<BindingHandle>,
+            val itemScope: HandleScope,
         )
 
         val mounted = linkedMapOf<String, MountedKeyedItem>()
+        val itemByKey = hashMapOf<String, Any?>()
+
+        scopeHandles.onDispose {
+            mounted.values.forEach { it.itemScope.disposeAll() }
+            mounted.clear()
+            itemByKey.clear()
+        }
 
         scopeHandles += chronicle.subscribeBinding(nextBindingId("keyed.${typed.id.value}")) {
             val currentItems = typed.items.value
@@ -810,9 +868,15 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
             // Remove vanished keys & dispose their surgical bindings
             val removedKeys = mounted.keys.filter { it !in desiredSet }
             for (rk in removedKeys) {
+                itemByKey.remove(rk)
                 val entry = mounted.remove(rk) ?: continue
-                entry.itemHandles.forEach { it.dispose() }
+                entry.itemScope.disposeAll()
                 entry.element.parentNode?.removeChild(entry.element)
+            }
+
+            // Update O(1) lookup table once per list change
+            for (idx in currentItems.indices) {
+                itemByKey[desiredKeys[idx]] = currentItems[idx]
             }
 
             emptyEl.hidden = currentItems.isNotEmpty()
@@ -831,14 +895,14 @@ class SurgicalDomMount<Store, I : Any, E : Any>(
                         id = "${typed.id.value}.item.$key",
                         label = "KeyedItem($key)",
                     ) {
-                        val listNow = typed.items.value
-                        listNow.firstOrNull { typed.keyOf(it) == key } ?: item
+                        typed.items.value
+                        if (itemByKey.containsKey(key)) itemByKey[key] else item
                     }
-                    val itemHandles = mutableListOf<BindingHandle>()
+                    val itemScope = HandleScope()
                     val semNode = typed.renderItem(key, itemCellSig)
-                    val mountedEl = mountNode(semNode, itemHandles)
+                    val mountedEl = mountNode(semNode, itemScope)
                     mountedEl.setAttribute("data-blok-key", key)
-                    mounted[key] = MountedKeyedItem(item, mountedEl, itemHandles)
+                    mounted[key] = MountedKeyedItem(item, mountedEl, itemScope)
                     mountedEl
                 }
                 ModernDomInterop.atomicMoveOrInsert(container, el, anchor)

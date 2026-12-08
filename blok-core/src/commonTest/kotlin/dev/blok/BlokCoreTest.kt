@@ -1,7 +1,10 @@
 package dev.blok
 
 import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.ChronicleConfig
+import dev.blok.chronicle.CoalescePolicy
 import dev.blok.chronicle.InvariantVerdict
+import dev.blok.chronicle.RevisionId
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.chronicle.TransactionOutcome
 import dev.blok.chronicle.constSignal
@@ -138,6 +141,7 @@ class BlokCoreTest {
         assertTrue(report.passed, "Valid Blok should pass ChaosExplorer: ${report.failure}")
         assertEquals(35 * 15, report.totalStepsExecuted)
         assertTrue(report.guardRejectedIntents > 0, "Fuzzer should exercise invariant-rejected paths")
+        assertTrue(report.uniqueStatesVisited > 1, "ChaosExplorer must track unique visited state fingerprints")
 
         // Now build a deliberately flawed Blok with ambiguous duplicate button names
         val flawedDef = buildCounterBlok(ambiguousButtonNames = true)
@@ -147,7 +151,199 @@ class BlokCoreTest {
         assertTrue(flawedReport.failure.reason.contains("a11y.disambiguated-actions"))
     }
 
-    private fun buildCounterBlok(ambiguousButtonNames: Boolean = false): BlokDefinition<CounterStore, CounterIntent, Unit> {
+    @Test
+    fun boundedRingBufferEvictsOldRevisionsAndTimeTravelReconstructsFromCheckpoints() {
+        val chronicle = Chronicle(
+            config = ChronicleConfig(maxHistoryEntries = 6, checkpointInterval = 3),
+        )
+        val counter = chronicle.cell("counter", 0)
+        val mirror = chronicle.cell("mirror", 0)
+
+        for (step in 1..10) {
+            val outcome = chronicle.transact("Step$step") {
+                counter.set(step)
+                if (step % 2 == 0) mirror.set(step * 10)
+            }
+            assertTrue(outcome is TransactionOutcome.Committed)
+        }
+
+        assertEquals(6, chronicle.historySize())
+        assertTrue(chronicle.checkpointCount() in 1..4)
+        assertEquals(5L, chronicle.history.first().revision.value)
+        assertEquals(10L, chronicle.history.last().revision.value)
+
+        // Evicted revisions (0..4) must not be reachable
+        for (evicted in 0L..4L) {
+            assertFalse(chronicle.timeTravel(RevisionId(evicted)), "Revision $evicted should be evicted")
+        }
+
+        // All retained revisions (5..10) reconstruct exact values & origins from prior checkpoint + deltas
+        val expectedMirrors = mapOf(
+            5L to 40,
+            6L to 60,
+            7L to 60,
+            8L to 80,
+            9L to 80,
+            10L to 100,
+        )
+        for (rev in listOf(7L, 5L, 10L, 6L, 9L, 8L)) {
+            assertTrue(chronicle.timeTravel(RevisionId(rev)), "Revision $rev should be retained")
+            assertEquals(rev.toInt(), chronicle.readNow { counter.value })
+            assertEquals(expectedMirrors[rev], chronicle.readNow { mirror.value })
+            assertEquals("Step$rev", chronicle.inspectCells().first { it.cellId.value == "counter" }.lastOrigin?.intentName)
+        }
+
+        // Also test maxHistoryEntries < checkpointInterval (anchor checkpoint advances across evictions)
+        val smallWindow = Chronicle(
+            config = ChronicleConfig(maxHistoryEntries = 3, checkpointInterval = 10),
+        )
+        val item = smallWindow.cell("item", 0)
+        for (i in 1..12) {
+            smallWindow.transact("Set$i") { item.set(i) }
+        }
+        assertEquals(3, smallWindow.historySize())
+        assertTrue(smallWindow.checkpointCount() >= 1)
+        assertFalse(smallWindow.timeTravel(RevisionId(9L)))
+        assertTrue(smallWindow.timeTravel(RevisionId(10L)))
+        assertEquals(10, smallWindow.readNow { item.value })
+        assertTrue(smallWindow.timeTravel(RevisionId(12L)))
+        assertEquals(12, smallWindow.readNow { item.value })
+    }
+
+    @Test
+    fun coalescingMergesRapidTransactionsWhileUpdatingBindingsImmediately() {
+        val chronicle = Chronicle()
+        val slider = chronicle.cell("slider", 0)
+        val observed = mutableListOf<Int>()
+        val handle = chronicle.subscribeBinding("slider.obs") {
+            observed += slider.value
+        }
+        assertEquals(listOf(0), observed)
+
+        chronicle.transact("Init") { slider.set(1) }
+        assertEquals(1L, chronicle.currentRevision.value)
+
+        // Consecutive coalesced transactions within window merge into rev#2
+        val policy = CoalescePolicy(key = "slider.drag", windowMs = 10_000L)
+        chronicle.transact("Drag", """{"v":2}""", coalescePolicy = policy) { slider.set(2) }
+        chronicle.transact("Drag", """{"v":3}""", coalescePolicy = policy) { slider.set(3) }
+        chronicle.transact("Drag", """{"v":4}""", coalescePolicy = policy) { slider.set(4) }
+
+        assertEquals(2L, chronicle.currentRevision.value)
+        assertEquals(2, chronicle.historySize())
+        // Surgical binding ran immediately for every single update (0 -> 1 -> 2 -> 3 -> 4)
+        assertEquals(listOf(0, 1, 2, 3, 4), observed)
+
+        val mergedEntry = chronicle.history.last()
+        val delta = mergedEntry.mutatedCells.single()
+        assertEquals("1", delta.before)
+        assertEquals("4", delta.after)
+        assertEquals("1", slider.lastOrigin?.previousValueRepr)
+        assertEquals("4", slider.lastOrigin?.newValueRepr)
+
+        // Different coalesce key or expired window creates a new revision
+        chronicle.transact("Other", coalescePolicy = CoalescePolicy("other", windowMs = 10_000L)) { slider.set(5) }
+        assertEquals(3L, chronicle.currentRevision.value)
+        chronicle.transact("Expired", coalescePolicy = CoalescePolicy("other", windowMs = -1L)) { slider.set(6) }
+        assertEquals(4L, chronicle.currentRevision.value)
+
+        assertTrue(chronicle.timeTravel(RevisionId(1L)))
+        assertEquals(1, chronicle.readNow { slider.value })
+        assertTrue(chronicle.timeTravel(RevisionId(2L)))
+        assertEquals(4, chronicle.readNow { slider.value })
+        handle.dispose()
+
+        // Verify BlokDefinition coalescePolicy wiring through BlokInstance.dispatch
+        val def = buildCounterBlok(
+            coalescePolicy = { intent ->
+                if (intent is CounterIntent.Add) CoalescePolicy("counter.add", windowMs = 10_000L) else null
+            },
+        )
+        val instance = def.instantiate()
+        instance.dispatch(CounterIntent.Add(2))
+        instance.dispatch(CounterIntent.Add(2))
+        assertEquals(1L, instance.chronicle.currentRevision.value)
+        assertEquals(4, instance.chronicle.readNow { instance.store.count.value })
+        instance.dispatch(CounterIntent.ToggleTheme)
+        assertEquals(2L, instance.chronicle.currentRevision.value)
+    }
+
+    @Test
+    fun dependencyIndexedInvariantsSkipUnrelatedTransactions() {
+        val chronicle = Chronicle()
+        val cellA = chronicle.cell("a", 0)
+        val cellB = chronicle.cell("b", 0)
+
+        chronicle.registerInvariant("inv.a", "a >= 0") {
+            if (cellA.value >= 0) InvariantVerdict.Pass else InvariantVerdict.Fail("a < 0")
+        }
+        chronicle.registerInvariant("inv.b", "b >= 0") {
+            if (cellB.value >= 0) InvariantVerdict.Pass else InvariantVerdict.Fail("b < 0")
+        }
+
+        // First transaction: both invariants have empty trackedCells -> both run (2 evaluations)
+        chronicle.transact("UpdateA1") { cellA.set(1) }
+        assertEquals(2L, chronicle.invariantEvaluationsCount)
+
+        // Second transaction touching only cellA: inv.b skipped -> only 1 evaluation
+        chronicle.transact("UpdateA2") { cellA.set(2) }
+        assertEquals(3L, chronicle.invariantEvaluationsCount)
+
+        // dryRun touching only cellB: inv.a skipped -> only 1 evaluation
+        val dry = chronicle.dryRun("DryB") { cellB.set(5) }
+        assertTrue(dry is SimulationVerdict.Allowed)
+        assertEquals(4L, chronicle.invariantEvaluationsCount)
+
+        // auditCurrentInvariants evaluates ALL invariants regardless of overlay
+        val auditViolations = chronicle.auditCurrentInvariants()
+        assertTrue(auditViolations.isEmpty())
+        assertEquals(6L, chronicle.invariantEvaluationsCount)
+    }
+
+    @Test
+    fun graphDisposalAndKeyedSignalBypassMvccAndNotifySurgicalBindings() {
+        val chronicle = Chronicle()
+        val row1 = chronicle.keyedSignal("row.1", "alpha")
+        val row2 = chronicle.keyedSignal("row.2", "beta")
+        val derived1 = chronicle.computed("derived.row1") { "item:${row1.value}" }
+
+        assertEquals(1, chronicle.activeComputedCount())
+        assertEquals(2, chronicle.activeKeyedSignalCount())
+
+        val seenRow1 = mutableListOf<String>()
+        val seenRow2 = mutableListOf<String>()
+        val h1 = chronicle.subscribeBinding("bind.row1") { seenRow1 += derived1.value }
+        val h2 = chronicle.subscribeBinding("bind.row2") { seenRow2 += row2.value }
+
+        assertEquals(listOf("item:alpha"), seenRow1)
+        assertEquals(listOf("beta"), seenRow2)
+
+        // KeyedSignal updateValue triggers dependent computed & binding without MVCC history entry
+        val patches = row1.updateValue("alpha-2")
+        assertEquals(1, patches)
+        assertEquals(0, chronicle.historySize())
+        assertEquals(0L, chronicle.currentRevision.value)
+        assertEquals(listOf("item:alpha", "item:alpha-2"), seenRow1)
+        assertEquals(listOf("beta"), seenRow2)
+
+        // Disposing computed and keyed signal cleans up Chronicle registries
+        assertTrue(chronicle.disposeComputed(derived1.id))
+        assertFalse(chronicle.disposeComputed(derived1.id))
+        assertEquals(0, chronicle.activeComputedCount())
+
+        row1.dispose()
+        assertEquals(1, chronicle.activeKeyedSignalCount())
+        assertEquals(0, row1.updateValue("alpha-3"))
+
+        h1.dispose()
+        h2.dispose()
+        row2.dispose()
+    }
+
+    private fun buildCounterBlok(
+        ambiguousButtonNames: Boolean = false,
+        coalescePolicy: (CounterIntent) -> CoalescePolicy? = { null },
+    ): BlokDefinition<CounterStore, CounterIntent, Unit> {
         val codec = JsonIntentCodec(
             serializer = CounterIntent.serializer(),
             nameOf = {
@@ -209,6 +405,7 @@ class BlokCoreTest {
                     }
                 }
             },
+            coalescePolicy = coalescePolicy,
         )
     }
 

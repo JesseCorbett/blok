@@ -3,6 +3,8 @@ package dev.blok.chronicle
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * A reactive value source tracked by [Chronicle].
@@ -82,10 +84,41 @@ class Computed<T> internal constructor(
     internal var dirty: Boolean = true
     internal val upstreamSignals: MutableSet<Signal<*>> = linkedSetOf()
     internal val upstreamCellIds: MutableSet<CellId> = linkedSetOf()
+    internal val upstreamSignalIds: MutableSet<String> = linkedSetOf()
 
     override fun currentUntracked(): T = chronicle.evaluateComputedUntracked(this)
 
     internal fun formatCurrent(): String = formatter(currentUntracked())
+}
+
+/**
+ * Lightweight O(1) reactive signal for high-frequency or keyed UI state (e.g. list item props)
+ * that updates dependent [Computed]s and bindings without creating an MVCC [RevisionEntry].
+ */
+class KeyedSignal<T> internal constructor(
+    internal val chronicle: Chronicle,
+    val id: String,
+    override val label: String,
+    initialValue: T,
+) : Signal<T> {
+    override val signalId: String get() = "keyed:$id"
+    internal var rawValue: T = initialValue
+    internal var disposed: Boolean = false
+
+    override fun currentUntracked(): T = rawValue
+
+    fun updateValue(newValue: T): Int {
+        if (disposed) return 0
+        if (rawValue == newValue) return 0
+        rawValue = newValue
+        return chronicle.notifySignalChanged(signalId)
+    }
+
+    fun dispose() {
+        if (disposed) return
+        disposed = true
+        chronicle.disposeKeyedSignal(id)
+    }
 }
 
 /**
@@ -95,6 +128,7 @@ data class DomainInvariant(
     val id: String,
     val description: String,
     val check: ReadScope.() -> InvariantVerdict,
+    val trackedCells: MutableSet<CellId> = linkedSetOf(),
 )
 
 /**
@@ -111,7 +145,16 @@ private class BindingEntry(
     val id: String,
     val run: ReadScope.() -> Unit,
     val subscribedCells: MutableSet<CellId> = linkedSetOf(),
+    val subscribedSignalIds: MutableSet<String> = linkedSetOf(),
     var active: Boolean = true,
+)
+
+internal data class RawCellChange(
+    val cellId: CellId,
+    val beforeRaw: Any?,
+    val afterRaw: Any?,
+    val beforeOrigin: CausalOrigin?,
+    val afterOrigin: CausalOrigin?,
 )
 
 private data class RevisionSnapshot(
@@ -127,14 +170,25 @@ private data class RevisionSnapshot(
 class Chronicle(
     val timelineId: TimelineId = TimelineId("main"),
     val json: Json = Json { encodeDefaults = true; ignoreUnknownKeys = true },
+    val config: ChronicleConfig = ChronicleConfig(),
 ) {
+    private val maxHistoryEntries: Int = config.maxHistoryEntries.coerceAtLeast(1)
+    private val checkpointInterval: Int = config.checkpointInterval.coerceAtLeast(1)
+
     private val cells: MutableMap<CellId, Cell<Any?>> = linkedMapOf()
     private val computeds: MutableMap<ComputedId, Computed<Any?>> = linkedMapOf()
+    private val keyedSignals: MutableMap<String, KeyedSignal<Any?>> = linkedMapOf()
     private val invariants: MutableList<DomainInvariant> = mutableListOf()
     private val bindings: MutableMap<String, BindingEntry> = linkedMapOf()
-    private val revisionSnapshots: MutableMap<RevisionId, RevisionSnapshot> = linkedMapOf()
-    private val historyLog: MutableList<RevisionEntry> = mutableListOf()
+    private val checkpoints: MutableMap<RevisionId, RevisionSnapshot> = linkedMapOf()
+    private val rawDeltasByRevision: MutableMap<RevisionId, MutableList<RawCellChange>> = linkedMapOf()
+    private val historyLog: ArrayDeque<RevisionEntry> = ArrayDeque()
     private val revisionListeners: MutableList<(RevisionId) -> Unit> = mutableListOf()
+
+    private var minRetainedRevision: Long = 0L
+    private var latestKnownRevision: RevisionId = RevisionId(0L)
+    private var lastCoalesceKey: String? = null
+    private var lastCoalesceMark: TimeMark? = null
 
     var currentRevision: RevisionId = RevisionId(0L)
         private set
@@ -142,9 +196,16 @@ class Chronicle(
         private set
     var rejectedTransactionCount: Long = 0L
         private set
+    var invariantEvaluationsCount: Long = 0L
+        private set
 
     val history: List<RevisionEntry> get() = historyLog.toList()
     val registeredInvariants: List<DomainInvariant> get() = invariants.toList()
+
+    fun historySize(): Int = historyLog.size
+    fun checkpointCount(): Int = checkpoints.size
+    fun activeComputedCount(): Int = computeds.size
+    fun activeKeyedSignalCount(): Int = keyedSignals.size
 
     fun <T> cell(
         id: String,
@@ -185,6 +246,36 @@ class Chronicle(
         return node
     }
 
+    fun disposeComputed(id: ComputedId): Boolean {
+        val removed = computeds.remove(id) ?: return false
+        removed.upstreamSignals.clear()
+        removed.upstreamCellIds.clear()
+        removed.upstreamSignalIds.clear()
+        removed.cachedValue = null
+        removed.hasValue = false
+        removed.dirty = true
+        return true
+    }
+
+    fun <T> keyedSignal(
+        id: String,
+        initial: T,
+        label: String = id,
+    ): KeyedSignal<T> {
+        val signal = KeyedSignal(this, id, label, initial)
+        @Suppress("UNCHECKED_CAST")
+        keyedSignals[id] = signal as KeyedSignal<Any?>
+        return signal
+    }
+
+    internal fun disposeKeyedSignal(id: String): Boolean {
+        return keyedSignals.remove(id) != null
+    }
+
+    internal fun notifySignalChanged(signalId: String): Int {
+        return invalidateAndNotifySignals(setOf(signalId))
+    }
+
     fun registerInvariant(
         id: String,
         description: String,
@@ -221,13 +312,17 @@ class Chronicle(
     private fun runBinding(entry: BindingEntry) {
         if (!entry.active) return
         val trackedCells = linkedSetOf<CellId>()
+        val trackedSignalIds = linkedSetOf<String>()
         val scope = TrackingReadScope(
             onCellRead = { trackedCells.add(it) },
+            onSignalIdRead = { trackedSignalIds.add(it) },
             onSignalRead = {},
         )
         entry.run.invoke(scope)
         entry.subscribedCells.clear()
         entry.subscribedCells.addAll(trackedCells)
+        entry.subscribedSignalIds.clear()
+        entry.subscribedSignalIds.addAll(trackedSignalIds)
     }
 
     internal fun <T> evaluateComputedUntracked(node: Computed<T>): T {
@@ -237,8 +332,10 @@ class Chronicle(
         }
         val readSignals = linkedSetOf<Signal<*>>()
         val readCells = linkedSetOf<CellId>()
+        val readSignalIds = linkedSetOf<String>()
         val scope = TrackingReadScope(
             onCellRead = { readCells.add(it) },
+            onSignalIdRead = { readSignalIds.add(it) },
             onSignalRead = { readSignals.add(it) },
         )
         val result = node.compute.invoke(scope)
@@ -249,16 +346,19 @@ class Chronicle(
         node.upstreamSignals.addAll(readSignals)
         node.upstreamCellIds.clear()
         node.upstreamCellIds.addAll(readCells)
+        node.upstreamSignalIds.clear()
+        node.upstreamSignalIds.addAll(readSignalIds)
         return result
     }
 
     /**
-     * Executes an atomic MVCC transaction. Evaluates all domain invariants against the tentative
+     * Executes an atomic MVCC transaction. Evaluates relevant domain invariants against the tentative
      * overlay BEFORE committing; rolls back cleanly with zero DOM patches on any violation.
      */
     fun transact(
         intentName: String,
         intentPayloadJson: String = "{}",
+        coalescePolicy: CoalescePolicy? = null,
         mutate: WriteScope.() -> Unit,
     ): TransactionOutcome {
         captureInitialBaselineIfEmpty()
@@ -270,30 +370,128 @@ class Chronicle(
         )
         writeScope.mutate()
 
-        val violations = evaluateInvariantsAgainstOverlay(parentReadScope = null, overlay = overlay)
+        val violations = evaluateInvariantsAgainstOverlay(
+            parentReadScope = null,
+            overlay = overlay,
+            forceAll = false,
+            isDryRun = false,
+        )
         if (violations.isNotEmpty()) {
             rejectedTransactionCount++
             return TransactionOutcome.Rejected(violations)
         }
 
         val deltas = computeDeltas(overlay)
+        val topEntry = historyLog.lastOrNull()
+        val canCoalesce = coalescePolicy != null &&
+            topEntry != null &&
+            topEntry.revision == currentRevision &&
+            lastCoalesceKey == coalescePolicy.key &&
+            lastCoalesceMark != null &&
+            lastCoalesceMark!!.elapsedNow().inWholeMilliseconds <= coalescePolicy.windowMs
+
+        if (canCoalesce && topEntry != null) {
+            val targetRev = topEntry.revision
+            val existingChanges = rawDeltasByRevision.getOrPut(targetRev) { mutableListOf() }
+            val existingByCell = existingChanges.associateBy { it.cellId }.toMutableMap()
+            val existingDeltasByCell = topEntry.mutatedCells.associateBy { it.cellId }.toMutableMap()
+
+            for (delta in deltas) {
+                val cell = cells[delta.cellId] ?: continue
+                val prevRaw = cell.rawValue
+                val prevOrigin = cell.lastOrigin
+                val proposedRaw = overlay[delta.cellId]
+
+                val priorChange = existingByCell[delta.cellId]
+                val priorDelta = existingDeltasByCell[delta.cellId]
+                val originalBeforeRepr = priorDelta?.before ?: delta.before
+                val originalBeforeRaw = priorChange?.beforeRaw ?: prevRaw
+                val originalBeforeOrigin = priorChange?.beforeOrigin ?: prevOrigin
+
+                val newOrigin = CausalOrigin(
+                    revision = targetRev,
+                    intentName = intentName,
+                    intentSummary = intentPayloadJson,
+                    previousValueRepr = originalBeforeRepr,
+                    newValueRepr = delta.after,
+                )
+                cell.rawValue = proposedRaw
+                cell.lastOrigin = newOrigin
+
+                existingByCell[delta.cellId] = RawCellChange(
+                    cellId = delta.cellId,
+                    beforeRaw = originalBeforeRaw,
+                    afterRaw = proposedRaw,
+                    beforeOrigin = originalBeforeOrigin,
+                    afterOrigin = newOrigin,
+                )
+                existingDeltasByCell[delta.cellId] = CellDelta(
+                    cellId = delta.cellId,
+                    before = originalBeforeRepr,
+                    after = delta.after,
+                )
+            }
+
+            rawDeltasByRevision[targetRev] = existingByCell.values.toMutableList()
+            val mergedCellDeltas = existingDeltasByCell.values.toList()
+            if (targetRev in checkpoints) {
+                checkpoints[targetRev] = captureSnapshot()
+            }
+
+            val changedCellIds = deltas.map { it.cellId }.toSet()
+            val patchCount = invalidateAndNotify(changedCellIds)
+
+            val updatedEntry = topEntry.copy(
+                intentName = intentName,
+                intentPayloadJson = intentPayloadJson,
+                mutatedCells = mergedCellDeltas,
+                bindingPatches = topEntry.bindingPatches + patchCount,
+            )
+            historyLog[historyLog.lastIndex] = updatedEntry
+            lastCoalesceKey = coalescePolicy!!.key
+            lastCoalesceMark = TimeSource.Monotonic.markNow()
+            revisionListeners.toList().forEach { it(targetRev) }
+            return TransactionOutcome.Committed(updatedEntry)
+        }
+
         val nextRev = currentRevision.inc()
         val parentRev = currentRevision
+        if (nextRev <= latestKnownRevision) {
+            truncateFutureRevisions(nextRev)
+        }
 
+        val rawChanges = mutableListOf<RawCellChange>()
         for (delta in deltas) {
             val cell = cells[delta.cellId] ?: continue
-            cell.rawValue = overlay[delta.cellId]
-            cell.lastOrigin = CausalOrigin(
+            val beforeRaw = cell.rawValue
+            val beforeOrigin = cell.lastOrigin
+            val afterRaw = overlay[delta.cellId]
+            val afterOrigin = CausalOrigin(
                 revision = nextRev,
                 intentName = intentName,
                 intentSummary = intentPayloadJson,
                 previousValueRepr = delta.before,
                 newValueRepr = delta.after,
             )
+            cell.rawValue = afterRaw
+            cell.lastOrigin = afterOrigin
+            rawChanges.add(
+                RawCellChange(
+                    cellId = delta.cellId,
+                    beforeRaw = beforeRaw,
+                    afterRaw = afterRaw,
+                    beforeOrigin = beforeOrigin,
+                    afterOrigin = afterOrigin,
+                ),
+            )
         }
 
         currentRevision = nextRev
-        snapshotCurrentState(nextRev)
+        latestKnownRevision = nextRev
+        rawDeltasByRevision[nextRev] = rawChanges
+        if (nextRev.value % checkpointInterval == 0L) {
+            checkpoints[nextRev] = captureSnapshot()
+        }
 
         val changedCellIds = deltas.map { it.cellId }.toSet()
         val patchCount = invalidateAndNotify(changedCellIds)
@@ -307,7 +505,12 @@ class Chronicle(
             mutatedCells = deltas,
             bindingPatches = patchCount,
         )
-        historyLog.add(entry)
+        historyLog.addLast(entry)
+        evictExcessHistory()
+
+        lastCoalesceKey = coalescePolicy?.key
+        lastCoalesceMark = if (coalescePolicy != null) TimeSource.Monotonic.markNow() else null
+
         revisionListeners.toList().forEach { it(nextRev) }
         return TransactionOutcome.Committed(entry)
     }
@@ -332,7 +535,12 @@ class Chronicle(
         )
         writeScope.mutate()
 
-        val violations = evaluateInvariantsAgainstOverlay(parentReadScope = parentReadScope, overlay = overlay)
+        val violations = evaluateInvariantsAgainstOverlay(
+            parentReadScope = parentReadScope,
+            overlay = overlay,
+            forceAll = false,
+            isDryRun = true,
+        )
         if (violations.isNotEmpty()) {
             return SimulationVerdict.Blocked(violations)
         }
@@ -350,22 +558,45 @@ class Chronicle(
      * Evaluates all current domain invariants against the committed state.
      */
     fun auditCurrentInvariants(): List<InvariantViolation> {
-        return evaluateInvariantsAgainstOverlay(parentReadScope = null, overlay = emptyMap())
+        return evaluateInvariantsAgainstOverlay(
+            parentReadScope = null,
+            overlay = emptyMap(),
+            forceAll = true,
+            isDryRun = false,
+        )
     }
 
     /**
-     * Restores the Chronicle to any historical revision and surgically updates affected bindings.
+     * Restores the Chronicle to any retained historical revision from the nearest prior checkpoint
+     * plus forward sparse deltas, and surgically updates affected bindings.
      */
     fun timeTravel(targetRevision: RevisionId): Boolean {
-        val snapshot = revisionSnapshots[targetRevision] ?: return false
+        if (targetRevision.value < minRetainedRevision || targetRevision > latestKnownRevision) {
+            return false
+        }
+        val cpEntry = checkpoints.entries
+            .filter { it.key <= targetRevision }
+            .maxByOrNull { it.key }
+            ?: return false
+
+        val values = cpEntry.value.values.toMutableMap()
+        val origins = cpEntry.value.origins.toMutableMap()
+        for (revNum in (cpEntry.key.value + 1L)..targetRevision.value) {
+            val changes = rawDeltasByRevision[RevisionId(revNum)] ?: return false
+            for (change in changes) {
+                values[change.cellId] = change.afterRaw
+                origins[change.cellId] = change.afterOrigin
+            }
+        }
+
         val changedIds = linkedSetOf<CellId>()
-        for ((cellId, targetVal) in snapshot.values) {
+        for ((cellId, targetVal) in values) {
             val cell = cells[cellId] ?: continue
             if (cell.rawValue != targetVal) {
                 cell.rawValue = targetVal
                 changedIds.add(cellId)
             }
-            cell.lastOrigin = snapshot.origins[cellId]
+            cell.lastOrigin = origins[cellId]
         }
         currentRevision = targetRevision
         invalidateAndNotify(changedIds)
@@ -390,8 +621,14 @@ class Chronicle(
             cell.lastOrigin = pair.second
         }
         currentRevision = baseRevision
-        revisionSnapshots.clear()
-        snapshotCurrentState(baseRevision)
+        minRetainedRevision = baseRevision.value
+        latestKnownRevision = baseRevision
+        lastCoalesceKey = null
+        lastCoalesceMark = null
+        historyLog.clear()
+        rawDeltasByRevision.clear()
+        checkpoints.clear()
+        checkpoints[baseRevision] = captureSnapshot()
         invalidateAllComputeds()
     }
 
@@ -408,7 +645,7 @@ class Chronicle(
     }
 
     /**
-     * Backward causal DAG traversal explaining why any Signal (Cell or Computed) holds its value.
+     * Backward causal DAG traversal explaining why any Signal (Cell, Computed, or KeyedSignal) holds its value.
      */
     fun explainSignal(signal: Signal<*>, maxDepth: Int = 5): CausalProofNode {
         return when (signal) {
@@ -434,6 +671,12 @@ class Chronicle(
                     upstream = children,
                 )
             }
+            is KeyedSignal<*> -> CausalProofNode(
+                kind = "KeyedSignal",
+                id = signal.id,
+                label = signal.label,
+                currentValue = signal.rawValue.toString(),
+            )
             else -> CausalProofNode(
                 kind = "Constant",
                 id = signal.signalId,
@@ -446,9 +689,15 @@ class Chronicle(
     private fun evaluateInvariantsAgainstOverlay(
         parentReadScope: ReadScope?,
         overlay: Map<CellId, Any?>,
+        forceAll: Boolean = false,
+        isDryRun: Boolean = false,
     ): List<InvariantViolation> {
         val violations = mutableListOf<InvariantViolation>()
         for (inv in invariants) {
+            if (!forceAll && inv.trackedCells.isNotEmpty() && inv.trackedCells.none { it in overlay }) {
+                continue
+            }
+            invariantEvaluationsCount++
             val touchedCells = linkedSetOf<CellId>()
             val scope = OverlayReadScope(
                 parentReadScope = parentReadScope,
@@ -456,15 +705,25 @@ class Chronicle(
                 recordedCells = touchedCells,
             )
             when (val verdict = inv.check.invoke(scope)) {
-                is InvariantVerdict.Pass -> Unit
-                is InvariantVerdict.Fail -> violations.add(
-                    InvariantViolation(
-                        invariantId = inv.id,
-                        description = inv.description,
-                        message = verdict.message,
-                        implicatedCells = touchedCells.toList(),
-                    ),
-                )
+                is InvariantVerdict.Pass -> {
+                    if (!isDryRun) {
+                        inv.trackedCells.clear()
+                        inv.trackedCells.addAll(touchedCells)
+                    } else {
+                        inv.trackedCells.addAll(touchedCells)
+                    }
+                }
+                is InvariantVerdict.Fail -> {
+                    inv.trackedCells.addAll(touchedCells)
+                    violations.add(
+                        InvariantViolation(
+                            invariantId = inv.id,
+                            description = inv.description,
+                            message = verdict.message,
+                            implicatedCells = touchedCells.toList(),
+                        ),
+                    )
+                }
             }
         }
         return violations
@@ -495,14 +754,20 @@ class Chronicle(
 
     private fun invalidateAndNotify(changedCells: Set<CellId>): Int {
         if (changedCells.isEmpty()) return 0
+        val signalIds = changedCells.mapTo(linkedSetOf()) { "cell:${it.value}" }
+        return invalidateAndNotifySignals(signalIds)
+    }
+
+    private fun invalidateAndNotifySignals(changedSignalIds: Set<String>): Int {
+        if (changedSignalIds.isEmpty()) return 0
         for (computed in computeds.values) {
-            if (!computed.hasValue || computed.upstreamCellIds.any { it in changedCells }) {
+            if (!computed.hasValue || computed.upstreamSignalIds.any { it in changedSignalIds }) {
                 computed.dirty = true
             }
         }
         var patches = 0
         for (entry in bindings.values.toList()) {
-            if (entry.active && entry.subscribedCells.any { it in changedCells }) {
+            if (entry.active && entry.subscribedSignalIds.any { it in changedSignalIds }) {
                 runBinding(entry)
                 patches++
             }
@@ -512,22 +777,60 @@ class Chronicle(
     }
 
     private fun captureInitialBaseline() {
-        if (currentRevision == RevisionId(0L)) {
-            snapshotCurrentState(RevisionId(0L))
+        if (currentRevision == RevisionId(0L) && minRetainedRevision == 0L) {
+            checkpoints[RevisionId(0L)] = captureSnapshot()
         }
     }
 
     private fun captureInitialBaselineIfEmpty() {
-        if (RevisionId(0L) !in revisionSnapshots) {
-            snapshotCurrentState(RevisionId(0L))
+        if (checkpoints.isEmpty()) {
+            checkpoints[currentRevision] = captureSnapshot()
         }
     }
 
-    private fun snapshotCurrentState(rev: RevisionId) {
-        revisionSnapshots[rev] = RevisionSnapshot(
+    private fun captureSnapshot(): RevisionSnapshot {
+        return RevisionSnapshot(
             values = cells.mapValues { (_, cell) -> cell.rawValue },
             origins = cells.mapValues { (_, cell) -> cell.lastOrigin },
         )
+    }
+
+    private fun truncateFutureRevisions(fromInclusive: RevisionId) {
+        while (historyLog.isNotEmpty() && historyLog.last().revision >= fromInclusive) {
+            val removed = historyLog.removeLast()
+            rawDeltasByRevision.remove(removed.revision)
+        }
+        checkpoints.keys.removeAll { it >= fromInclusive }
+    }
+
+    private fun evictExcessHistory() {
+        while (historyLog.size > maxHistoryEntries) {
+            val evictedEntry = historyLog.removeFirst()
+            val evictedRev = evictedEntry.revision
+            val evictedChanges = rawDeltasByRevision.remove(evictedRev).orEmpty()
+            val newFirstRetained = historyLog.firstOrNull()?.revision
+            minRetainedRevision = newFirstRetained?.value ?: latestKnownRevision.value
+
+            if (newFirstRetained != null && newFirstRetained in checkpoints) {
+                checkpoints.keys.removeAll { it < newFirstRetained }
+                rawDeltasByRevision.remove(newFirstRetained)
+            } else if (evictedRev in checkpoints) {
+                checkpoints.keys.removeAll { it < evictedRev }
+            } else {
+                val priorAnchorRev = checkpoints.keys.filter { it < evictedRev }.maxOrNull()
+                val priorSnapshot = if (priorAnchorRev != null) checkpoints[priorAnchorRev] else null
+                if (priorSnapshot != null) {
+                    val nextValues = priorSnapshot.values.toMutableMap()
+                    val nextOrigins = priorSnapshot.origins.toMutableMap()
+                    for (change in evictedChanges) {
+                        nextValues[change.cellId] = change.afterRaw
+                        nextOrigins[change.cellId] = change.afterOrigin
+                    }
+                    checkpoints.keys.removeAll { it < evictedRev }
+                    checkpoints[evictedRev] = RevisionSnapshot(nextValues, nextOrigins)
+                }
+            }
+        }
     }
 
     private inner class DirectReadScope : ReadScope {
@@ -535,12 +838,14 @@ class Chronicle(
             get() = when (this) {
                 is Cell<T> -> this.rawValue
                 is Computed<T> -> evaluateComputedUntracked(this)
+                is KeyedSignal<T> -> this.rawValue
                 else -> this.currentUntracked()
             }
     }
 
     private inner class TrackingReadScope(
         private val onCellRead: (CellId) -> Unit,
+        private val onSignalIdRead: (String) -> Unit,
         private val onSignalRead: (Signal<*>) -> Unit,
     ) : ReadScope {
         override val <T> Signal<T>.value: T
@@ -548,13 +853,21 @@ class Chronicle(
                 is Cell<T> -> {
                     onSignalRead(this)
                     onCellRead(this.id)
+                    onSignalIdRead(this.signalId)
                     this.rawValue
                 }
                 is Computed<T> -> {
                     onSignalRead(this)
+                    onSignalIdRead(this.signalId)
                     val evaluated = evaluateComputedUntracked(this)
                     this.upstreamCellIds.forEach(onCellRead)
+                    this.upstreamSignalIds.forEach(onSignalIdRead)
                     evaluated
+                }
+                is KeyedSignal<T> -> {
+                    onSignalRead(this)
+                    onSignalIdRead(this.signalId)
+                    this.rawValue
                 }
                 else -> this.currentUntracked()
             }

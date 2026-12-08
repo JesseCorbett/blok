@@ -125,3 +125,15 @@ data class CellSnapshotInfo(
     val valueRepr: String,
     val lastOrigin: CausalOrigin? = null,
 )
+
+@Serializable
+data class ChronicleConfig(
+    val maxHistoryEntries: Int = 256,
+    val checkpointInterval: Int = 32,
+)
+
+@Serializable
+data class CoalescePolicy(
+    val key: String,
+    val windowMs: Long = 400L,
+)

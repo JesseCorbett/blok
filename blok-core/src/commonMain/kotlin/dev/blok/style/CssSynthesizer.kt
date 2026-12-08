@@ -83,6 +83,7 @@ object CssSynthesizer {
   :root[data-blok-theme="dark"] {
     color-scheme: dark;
 $darkVars
+    --blok-target-min: ${theme.targetDensity.minTargetPx}px;
     --blok-space-1: 0.25rem;
     --blok-space-2: 0.5rem;
     --blok-space-3: 0.75rem;
@@ -174,6 +175,20 @@ $lightVars
     border-radius: var(--blok-radius-lg);
     padding: var(--blok-space-4);
     min-inline-size: 0;
+  }
+  @supports (grid-template-rows: subgrid) {
+    .blok-card-subgrid-host {
+      grid-auto-rows: auto;
+      row-gap: var(--blok-space-3);
+      column-gap: var(--blok-space-4);
+    }
+    .blok-subgrid-card {
+      grid-row: span 3;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      grid-template-rows: subgrid;
+      row-gap: var(--blok-space-3);
+    }
   }
   @container card (inline-size > 360px) {
     .blok-card-actions {
@@ -286,8 +301,8 @@ $lightVars
     align-items: safe center;
     justify-content: center;
     gap: 0.45rem;
-    min-block-size: 2.25rem;
-    min-inline-size: 2.25rem;
+    min-block-size: var(--blok-target-min, 36px);
+    min-inline-size: var(--blok-target-min, 36px);
     padding-inline: 0.9rem;
     padding-block: 0.45rem;
     border-radius: var(--blok-radius-md);

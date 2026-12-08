@@ -1,6 +1,7 @@
 package dev.blok.spec
 
 import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.CoalescePolicy
 import dev.blok.chronicle.Computed
 import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.ReadScope
@@ -89,6 +90,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
     val themeModeSignal: (Store) -> Signal<ThemeMode>,
     val buildTopology: DocumentBuilder<I>.(Store) -> Unit,
     val scenarios: List<BlokScenario<Store, I>> = emptyList(),
+    val coalescePolicy: (I) -> CoalescePolicy? = { null },
 ) {
     fun instantiate(
         chronicle: Chronicle = Chronicle(),
@@ -148,8 +150,13 @@ class BlokInstance<Store, I : Any, E : Any>(
     fun dispatch(intent: I): TransactionOutcome {
         val name = definition.intentCodec.intentName(intent)
         val payload = definition.intentCodec.encodePayload(intent)
+        val policy = definition.coalescePolicy(intent)
         var pendingEffects: List<E> = emptyList()
-        val outcome = chronicle.transact(intentName = name, intentPayloadJson = payload) {
+        val outcome = chronicle.transact(
+            intentName = name,
+            intentPayloadJson = payload,
+            coalescePolicy = policy,
+        ) {
             pendingEffects = definition.transition(this, store, intent)
         }
         if (outcome is TransactionOutcome.Committed && pendingEffects.isNotEmpty()) {
@@ -162,6 +169,7 @@ class BlokInstance<Store, I : Any, E : Any>(
         val forkedChronicle = Chronicle(
             timelineId = dev.blok.chronicle.TimelineId(branchName),
             json = chronicle.json,
+            config = chronicle.config,
         )
         return definition.instantiate(chronicle = forkedChronicle, hydrateFrom = chronicle)
     }

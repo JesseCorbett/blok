@@ -452,6 +452,7 @@ open class FlowScope<H : HeadingLevel, I : Any>(
         groupLabel: String,
         selected: Signal<T>,
         options: List<SegmentedOption<T>>,
+        useViewTransition: Boolean = false,
         onSelect: (T) -> I,
     ) {
         children.add(
@@ -461,6 +462,7 @@ open class FlowScope<H : HeadingLevel, I : Any>(
                 selected = selected,
                 options = options,
                 onSelectIntent = onSelect,
+                useViewTransition = useViewTransition,
             ),
         )
     }
@@ -468,10 +470,11 @@ open class FlowScope<H : HeadingLevel, I : Any>(
     fun showWhen(
         id: String,
         condition: Signal<Boolean>,
+        keepAlive: Boolean = false,
         block: FlowScope<H, I>.() -> Unit,
     ) {
         val inner = FlowScope(headingLevel, guardFactory, registeredPopovers).apply(block)
-        children.add(ConditionalNode(NodeId(id), condition, inner.buildChildren()))
+        children.add(ConditionalNode(NodeId(id), condition, inner.buildChildren(), keepAlive = keepAlive))
     }
 }
 

@@ -9,11 +9,17 @@ import dev.blok.spec.JsonIntentCodec
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import dev.blok.style.Tone
+import dev.blok.topology.ConditionalNode
+import dev.blok.topology.SectionNode
+import dev.blok.topology.SegmentedChoiceNode
+import dev.blok.topology.SegmentedOption
 import dev.blok.topology.section
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @Serializable
@@ -105,5 +111,107 @@ class BlokSessionTest {
         assertTrue("btn.deploy" in sim.semanticDiff.newlyUnlockedActions)
         assertEquals(0L, session.chronicle.currentRevision.value, "Speculative simulation must NOT mutate live revision")
         assertFalse(session.chronicle.readNow { session.store.approved.value })
+    }
+
+    @Test
+    fun conditionalNodeDefaultsToLazyAndSnapshotTracksSessionAndTargets() {
+        val codec = JsonIntentCodec(
+            serializer = GateIntent.serializer(),
+            nameOf = {
+                when (it) {
+                    GateIntent.ApproveGate -> "ApproveGate"
+                    GateIntent.Deploy -> "Deploy"
+                }
+            },
+        )
+        val def = BlokDefinition<GateStore, GateIntent, Unit>(
+            id = "blok.cond.test",
+            description = "Conditional and snapshot metadata test",
+            theme = ThemeSpec.synthesize(),
+            intentCodec = codec,
+            createStore = { GateStore(it) },
+            intentDescriptors = listOf(
+                IntentDescriptor("ApproveGate", "Approve") { listOf(GateIntent.ApproveGate) },
+                IntentDescriptor("Deploy", "Deploy") { listOf(GateIntent.Deploy) },
+            ),
+            registerInvariants = { _, _ -> },
+            transition = { store, intent ->
+                when (intent) {
+                    GateIntent.ApproveGate -> store.approved.set(true)
+                    GateIntent.Deploy -> store.deployed.set(true)
+                }
+                emptyList()
+            },
+            titleSignal = { constSignal("Cond Test") },
+            themeModeSignal = { it.theme },
+            buildTopology = { store ->
+                main(title = constSignal("Cond Control")) {
+                    section("sec.main", "Main") {
+                        showWhen("cond.lazy", store.approved) {
+                            actionTrigger("btn.deploy", "Deploy", tone = Tone.Accent) { GateIntent.Deploy }
+                        }
+                        showWhen("cond.keep", store.approved, keepAlive = true) {
+                            text("txt.kept", "Kept alive")
+                        }
+                        segmentedChoice(
+                            id = "choice.theme",
+                            groupLabel = "Theme",
+                            selected = store.theme,
+                            options = listOf(
+                                SegmentedOption(ThemeMode.Dark, "Dark"),
+                                SegmentedOption(ThemeMode.Light, "Light"),
+                            ),
+                            onSelect = { GateIntent.ApproveGate },
+                        )
+                    }
+                }
+            },
+        )
+
+        val session = BlokSession(def)
+        val section = assertIs<SectionNode>(session.root.main.children.single())
+        val lazyNode = assertIs<ConditionalNode>(section.children[0])
+        val keepAliveNode = assertIs<ConditionalNode>(section.children[1])
+        val choiceNode = assertIs<SegmentedChoiceNode<*, *>>(section.children[2])
+
+        assertFalse(lazyNode.keepAlive, "ConditionalNode should default to keepAlive = false")
+        assertTrue(keepAliveNode.keepAlive, "ConditionalNode should preserve keepAlive = true when specified")
+        assertFalse(choiceNode.useViewTransition, "SegmentedChoiceNode should default to useViewTransition = false")
+
+        val defaultSnap = session.snapshot()
+        assertEquals("default", defaultSnap.sessionId)
+        assertTrue(defaultSnap.measuredTargets.isEmpty())
+        assertFalse(session.explain("btn.deploy").found, "Lazy conditional children are hidden when condition is false")
+
+        session.dispatch(GateIntent.ApproveGate)
+        assertTrue(session.explain("btn.deploy").found, "Lazy conditional children appear once condition becomes true")
+
+        val browserSnap = session.snapshot(
+            source = "browser-live",
+            sessionId = "tab-abc123",
+            measuredTargets = mapOf("btn.deploy" to TargetRectDto(width = 132.5, height = 40.0)),
+        )
+        assertEquals("tab-abc123", browserSnap.sessionId)
+        assertEquals(TargetRectDto(132.5, 40.0), browserSnap.measuredTargets["btn.deploy"])
+        assertTrue(browserSnap.audit.passed)
+
+        val undersizedSnap = session.snapshot(
+            source = "browser-live",
+            sessionId = "tab-abc123",
+            measuredTargets = mapOf("btn.deploy" to TargetRectDto(width = 20.0, height = 20.0)),
+        )
+        assertFalse(undersizedSnap.audit.passed)
+        assertTrue(undersizedSnap.audit.violations.any { it.ruleId == "visual.target-size" && it.nodeId == "btn.deploy" })
+
+        val wireJson = Json { encodeDefaults = true; ignoreUnknownKeys = true }
+        val decoded = wireJson.decodeFromString(
+            AgentSnapshot.serializer(),
+            wireJson.encodeToString(AgentSnapshot.serializer(), browserSnap),
+        )
+        assertEquals("tab-abc123", decoded.sessionId)
+        assertEquals(TargetRectDto(132.5, 40.0), decoded.measuredTargets["btn.deploy"])
+
+        val sessionInfo = BrowserSessionInfoDto(sessionId = "tab-abc123", connectedAtMs = 1700000000000L)
+        assertEquals("browser", sessionInfo.userAgent)
     }
 }

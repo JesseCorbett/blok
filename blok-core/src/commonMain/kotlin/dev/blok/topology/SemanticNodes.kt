@@ -247,10 +247,12 @@ data class SegmentedChoiceNode<T, I : Any>(
     val selected: Signal<T>,
     val options: List<SegmentedOption<T>>,
     val onSelectIntent: (T) -> I,
+    val useViewTransition: Boolean = false,
 ) : SemanticNode
 
 data class ConditionalNode(
     override val id: NodeId,
     val condition: Signal<Boolean>,
     val content: List<SemanticNode>,
+    val keepAlive: Boolean = false,
 ) : SemanticNode

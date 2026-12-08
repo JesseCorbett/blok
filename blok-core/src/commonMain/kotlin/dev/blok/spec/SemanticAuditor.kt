@@ -3,7 +3,9 @@ package dev.blok.spec
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.style.ContrastAuditEntry
+import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeSpec
+import kotlin.math.min
 import dev.blok.topology.ActionTriggerNode
 import dev.blok.topology.BadgeNode
 import dev.blok.topology.CodeSnippetNode
@@ -66,7 +68,11 @@ data class SemanticAuditReport(
  */
 object SemanticAuditor {
 
-    fun evaluateTree(root: DocumentRootNode, chronicle: Chronicle): EvaluatedSemanticNode {
+    fun evaluateTree(
+        root: DocumentRootNode,
+        chronicle: Chronicle,
+        targetDensity: TargetDensity = TargetDensity.Standard,
+    ): EvaluatedSemanticNode {
         return chronicle.readNow {
             val docChildren = mutableListOf<EvaluatedSemanticNode>()
             root.header?.let { h ->
@@ -75,7 +81,7 @@ object SemanticAuditor {
                         id = h.id.value,
                         kind = "HeaderLandmark",
                         role = "banner",
-                        children = h.children.flatMap { evalNode(it) },
+                        children = h.children.flatMap { evalNode(it, targetDensity) },
                     ),
                 )
             }
@@ -86,7 +92,7 @@ object SemanticAuditor {
                     role = "main",
                     label = root.main.title.value,
                     headingRank = 1,
-                    children = root.main.children.flatMap { evalNode(it) },
+                    children = root.main.children.flatMap { evalNode(it, targetDensity) },
                 ),
             )
             root.footer?.let { f ->
@@ -95,7 +101,7 @@ object SemanticAuditor {
                         id = f.id.value,
                         kind = "FooterLandmark",
                         role = "contentinfo",
-                        children = f.children.flatMap { evalNode(it) },
+                        children = f.children.flatMap { evalNode(it, targetDensity) },
                     ),
                 )
             }
@@ -109,7 +115,7 @@ object SemanticAuditor {
                         label = dialog.title.value,
                         accessibleName = dialog.title.value,
                         valueText = if (isOpen) "open" else "closed",
-                        children = if (isOpen) dialog.children.flatMap { evalNode(it) } else emptyList(),
+                        children = if (isOpen) dialog.children.flatMap { evalNode(it, targetDensity) } else emptyList(),
                     ),
                 )
             }
@@ -120,7 +126,7 @@ object SemanticAuditor {
                         kind = "PopoverSurface",
                         role = "region",
                         accessibleName = popover.accessibleLabel,
-                        children = popover.children.flatMap { evalNode(it) },
+                        children = popover.children.flatMap { evalNode(it, targetDensity) },
                     ),
                 )
             }
@@ -135,7 +141,10 @@ object SemanticAuditor {
         }
     }
 
-    private fun dev.blok.chronicle.ReadScope.evalNode(node: SemanticNode): List<EvaluatedSemanticNode> {
+    private fun dev.blok.chronicle.ReadScope.evalNode(
+        node: SemanticNode,
+        targetDensity: TargetDensity,
+    ): List<EvaluatedSemanticNode> {
         return when (node) {
             is DocumentRootNode -> emptyList()
             is dev.blok.topology.HeaderLandmarkNode -> emptyList()
@@ -150,7 +159,7 @@ object SemanticAuditor {
                     role = "section",
                     label = node.heading.value,
                     headingRank = node.headingLevel,
-                    children = node.children.flatMap { evalNode(it) },
+                    children = node.children.flatMap { evalNode(it, targetDensity) },
                 ),
             )
             is LayoutContainerNode -> listOf(
@@ -158,7 +167,7 @@ object SemanticAuditor {
                     id = node.id.value,
                     kind = "Layout:${node.kind.name}",
                     role = if (node.kind == dev.blok.topology.LayoutKind.SearchLandmark) "search" else "group",
-                    children = node.children.flatMap { evalNode(it) },
+                    children = node.children.flatMap { evalNode(it, targetDensity) },
                 ),
             )
             is SubgridCardNode -> listOf(
@@ -169,7 +178,7 @@ object SemanticAuditor {
                     label = node.title.value,
                     headingRank = node.headingLevel,
                     tone = node.tone.value.name,
-                    children = (node.headerBadges + node.body + node.actions).flatMap { evalNode(it) },
+                    children = (node.headerBadges + node.body + node.actions).flatMap { evalNode(it, targetDensity) },
                 ),
             )
             is KeyedListNode<*> -> {
@@ -179,7 +188,7 @@ object SemanticAuditor {
                 val rendered = list.map { item ->
                     val key = typed.keyOf(item)
                     val built = typed.renderItem(key, dev.blok.chronicle.constSignal(item))
-                    evalNode(built)
+                    evalNode(built, targetDensity)
                 }.flatten()
                 listOf(
                     EvaluatedSemanticNode(
@@ -254,7 +263,7 @@ object SemanticAuditor {
                         guardReason = (verdict as? SimulationVerdict.Blocked)?.primaryReason,
                         predictedImpact = (verdict as? SimulationVerdict.Allowed)?.summary,
                         tone = node.tone.value.name,
-                        minTargetPx = 36,
+                        minTargetPx = targetDensity.minTargetPx,
                     ),
                 )
             }
@@ -266,7 +275,7 @@ object SemanticAuditor {
                     label = node.label.value,
                     accessibleName = node.accessibleName.value,
                     tone = node.tone.value.name,
-                    minTargetPx = 36,
+                    minTargetPx = targetDensity.minTargetPx,
                 ),
             )
             is PopoverInvokerNode -> listOf(
@@ -277,7 +286,7 @@ object SemanticAuditor {
                     label = node.label.value,
                     accessibleName = node.accessibleName.value,
                     tone = node.tone.value.name,
-                    minTargetPx = 36,
+                    minTargetPx = targetDensity.minTargetPx,
                 ),
             )
             is TextFieldNode<*> -> listOf(
@@ -288,7 +297,7 @@ object SemanticAuditor {
                     label = node.label,
                     accessibleName = node.label,
                     valueText = node.value.value,
-                    minTargetPx = 38,
+                    minTargetPx = targetDensity.minTargetPx,
                 ),
             )
             is RangeFieldNode<*> -> listOf(
@@ -299,7 +308,7 @@ object SemanticAuditor {
                     label = node.label,
                     accessibleName = node.label,
                     valueText = node.value.value.toString(),
-                    minTargetPx = 36,
+                    minTargetPx = targetDensity.minTargetPx,
                 ),
             )
             is SegmentedChoiceNode<*, *> -> {
@@ -319,14 +328,14 @@ object SemanticAuditor {
                                 label = opt.label,
                                 accessibleName = opt.accessibleName,
                                 valueText = if (opt.value == selected) "pressed" else "unpressed",
-                                minTargetPx = 32,
+                                minTargetPx = targetDensity.minTargetPx,
                             )
                         },
                     ),
                 )
             }
             is ConditionalNode -> {
-                if (node.condition.value) node.content.flatMap { evalNode(it) } else emptyList()
+                if (node.condition.value) node.content.flatMap { evalNode(it, targetDensity) } else emptyList()
             }
         }
     }
@@ -335,17 +344,29 @@ object SemanticAuditor {
         root: DocumentRootNode,
         chronicle: Chronicle,
         theme: ThemeSpec,
+        measuredTargets: Map<String, Pair<Double, Double>> = emptyMap(),
     ): SemanticAuditReport {
-        val tree = evaluateTree(root, chronicle)
+        val tree = evaluateTree(root, chronicle, theme.targetDensity)
         val violations = mutableListOf<AuditViolation>()
         var totalNodes = 0
         var interactiveNodes = 0
         var mainCount = 0
-        val seenButtonNamesInMain = mutableMapOf<String, String>()
+        val seenButtonsByScope = mutableMapOf<String, MutableMap<String, String>>()
 
-        fun walk(node: EvaluatedSemanticNode, lastHeadingRank: Int, insideDialog: Boolean) {
+        fun walk(
+            node: EvaluatedSemanticNode,
+            lastHeadingRank: Int,
+            insideDialog: Boolean,
+            scopeId: String,
+        ) {
             totalNodes++
             if (node.kind == "MainLandmark") mainCount++
+
+            val nodeScopeId = when (node.kind) {
+                "ModalDialog" -> "dialog:${node.id}"
+                "PopoverSurface" -> "popover:${node.id}"
+                else -> scopeId
+            }
 
             var currentHeading = lastHeadingRank
             val rank = node.headingRank
@@ -385,39 +406,54 @@ object SemanticAuditor {
                         ),
                     )
                 }
-                val targetPx = node.minTargetPx ?: 0
-                if (targetPx < 24) {
-                    violations.add(
-                        AuditViolation(
-                            ruleId = "visual.target-size",
-                            nodeId = node.id,
-                            message = "Interactive target size ${targetPx}px is below WCAG 2.5.8 minimum 24px.",
-                        ),
-                    )
+                val measured = measuredTargets[node.id]
+                if (measured != null) {
+                    val minSide = min(measured.first, measured.second)
+                    if (minSide < 24.0) {
+                        violations.add(
+                            AuditViolation(
+                                ruleId = "visual.target-size",
+                                nodeId = node.id,
+                                message = "Measured interactive target size ${measured.first}x${measured.second}px (min=${minSide}px) is below WCAG 2.5.8 minimum 24px.",
+                            ),
+                        )
+                    }
+                } else {
+                    val targetPx = node.minTargetPx ?: theme.targetDensity.minTargetPx
+                    if (targetPx < 24) {
+                        violations.add(
+                            AuditViolation(
+                                ruleId = "visual.target-size",
+                                nodeId = node.id,
+                                message = "Interactive target size ${targetPx}px is below WCAG 2.5.8 minimum 24px.",
+                            ),
+                        )
+                    }
                 }
-                if (node.role == "button" && !insideDialog && acc.isNotBlank()) {
-                    val existing = seenButtonNamesInMain[acc.lowercase()]
+                if (node.role == "button" && acc.isNotBlank()) {
+                    val seenInScope = seenButtonsByScope.getOrPut(nodeScopeId) { mutableMapOf() }
+                    val existing = seenInScope[acc.lowercase()]
                     if (existing != null && existing != node.id) {
                         violations.add(
                             AuditViolation(
                                 ruleId = "a11y.disambiguated-actions",
                                 nodeId = node.id,
-                                message = "Ambiguous accessible button name '$acc' shared between '$existing' and '${node.id}'.",
+                                message = "Ambiguous accessible button name '$acc' shared between '$existing' and '${node.id}' in scope '$nodeScopeId'.",
                             ),
                         )
                     } else {
-                        seenButtonNamesInMain[acc.lowercase()] = node.id
+                        seenInScope[acc.lowercase()] = node.id
                     }
                 }
             }
 
             val childInDialog = insideDialog || node.kind == "ModalDialog"
             for (child in node.children) {
-                walk(child, currentHeading, childInDialog)
+                walk(child, currentHeading, childInDialog, nodeScopeId)
             }
         }
 
-        walk(tree, lastHeadingRank = 0, insideDialog = false)
+        walk(tree, lastHeadingRank = 0, insideDialog = false, scopeId = "main")
 
         if (mainCount != 1) {
             violations.add(

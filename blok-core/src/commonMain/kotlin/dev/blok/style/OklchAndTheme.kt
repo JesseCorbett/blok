@@ -27,6 +27,13 @@ enum class Tone {
 }
 
 @Serializable
+enum class TargetDensity(val minTargetPx: Int) {
+    Compact(28),
+    Standard(36),
+    Comfortable(44),
+}
+
+@Serializable
 data class Srgb(
     val r: Double,
     val g: Double,
@@ -70,22 +77,41 @@ data class Oklch(
     val h: Double,
     val alpha: Double = 1.0,
 ) {
+    /**
+     * Converts OKLCH to sRGB using CSS Color 4 chroma-reduction gamut mapping
+     * (binary search on chroma `c` down toward 0 when raw linear RGB falls outside `[0.0, 1.0]`),
+     * preserving perceptual lightness `L` and hue `h` rather than clipping channels naively.
+     */
     fun toSrgb(): Srgb {
-        val hRad = h * PI / 180.0
-        val a = c * cos(hRad)
-        val b = c * sin(hRad)
+        val targetL = l.coerceIn(0.0, 1.0)
+        if (targetL <= 0.0) return Srgb(0.0, 0.0, 0.0)
+        if (targetL >= 1.0) return Srgb(1.0, 1.0, 1.0)
 
-        val lPrime = l + 0.3963377774 * a + 0.2158037573 * b
-        val mPrime = l - 0.1055613458 * a - 0.0638541728 * b
-        val sPrime = l - 0.0894841775 * a - 1.2914855480 * b
-
-        val l3 = lPrime * lPrime * lPrime
-        val m3 = mPrime * mPrime * mPrime
-        val s3 = sPrime * sPrime * sPrime
-
-        val linR = +4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3
-        val linG = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3
-        val linB = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3
+        val safeC = max(0.0, c)
+        var (linR, linG, linB) = oklchToLinearRgb(targetL, safeC, h)
+        if (safeC > 0.0 && !inLinearGamut(linR, linG, linB)) {
+            var lo = 0.0
+            var hi = safeC
+            val neutral = (targetL * targetL * targetL).coerceIn(0.0, 1.0)
+            var bestR = neutral
+            var bestG = neutral
+            var bestB = neutral
+            repeat(40) {
+                val mid = (lo + hi) * 0.5
+                val (mr, mg, mb) = oklchToLinearRgb(targetL, mid, h)
+                if (inLinearGamut(mr, mg, mb)) {
+                    lo = mid
+                    bestR = mr
+                    bestG = mg
+                    bestB = mb
+                } else {
+                    hi = mid
+                }
+            }
+            linR = bestR
+            linG = bestG
+            linB = bestB
+        }
 
         return Srgb(
             r = linearToSrgb(linR),
@@ -102,6 +128,38 @@ data class Oklch(
         val hi = max(l1, l2)
         val lo = min(l1, l2)
         return (hi + 0.05) / (lo + 0.05)
+    }
+
+    /**
+     * Computes pure-Kotlin APCA (W3 0.0.98G-4g) perceptual lightness contrast `Lc`,
+     * treating `this` as foreground/text against [against] as background.
+     * Positive `Lc` indicates dark text on light background; negative indicates light on dark.
+     */
+    fun apcaContrast(against: Oklch): Double {
+        val fg = toSrgb()
+        val bg = against.toSrgb()
+
+        val yTxtRaw = 0.2126729 * fg.r.coerceIn(0.0, 1.0).pow(2.4) +
+            0.7151522 * fg.g.coerceIn(0.0, 1.0).pow(2.4) +
+            0.0721750 * fg.b.coerceIn(0.0, 1.0).pow(2.4)
+        val yBgRaw = 0.2126729 * bg.r.coerceIn(0.0, 1.0).pow(2.4) +
+            0.7151522 * bg.g.coerceIn(0.0, 1.0).pow(2.4) +
+            0.0721750 * bg.b.coerceIn(0.0, 1.0).pow(2.4)
+
+        val yTxt = apcaSoftClamp(yTxtRaw)
+        val yBg = apcaSoftClamp(yBgRaw)
+        if (abs(yBg - yTxt) < 0.0005) return 0.0
+
+        val sapc: Double
+        val outputContrast: Double
+        if (yBg > yTxt) {
+            sapc = (yBg.pow(0.56) - yTxt.pow(0.57)) * 1.14
+            outputContrast = if (sapc < 0.1) 0.0 else sapc - 0.027
+        } else {
+            sapc = (yBg.pow(0.65) - yTxt.pow(0.62)) * 1.14
+            outputContrast = if (sapc > -0.1) 0.0 else sapc + 0.027
+        }
+        return outputContrast * 100.0
     }
 
     /**
@@ -147,6 +205,31 @@ data class Oklch(
     }
 
     companion object {
+        private fun oklchToLinearRgb(l: Double, c: Double, h: Double): Triple<Double, Double, Double> {
+            val hRad = h * PI / 180.0
+            val a = c * cos(hRad)
+            val b = c * sin(hRad)
+
+            val lPrime = l + 0.3963377774 * a + 0.2158037573 * b
+            val mPrime = l - 0.1055613458 * a - 0.0638541728 * b
+            val sPrime = l - 0.0894841775 * a - 1.2914855480 * b
+
+            val l3 = lPrime * lPrime * lPrime
+            val m3 = mPrime * mPrime * mPrime
+            val s3 = sPrime * sPrime * sPrime
+
+            val linR = +4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3
+            val linG = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3
+            val linB = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3
+            return Triple(linR, linG, linB)
+        }
+
+        private fun inLinearGamut(r: Double, g: Double, b: Double): Boolean =
+            r in 0.0..1.0 && g in 0.0..1.0 && b in 0.0..1.0
+
+        private fun apcaSoftClamp(y: Double): Double =
+            if (y > 0.022) y else y + (0.022 - y).pow(1.414)
+
         private fun linearToSrgb(x: Double): Double {
             val c = x.coerceIn(0.0, 1.0)
             return if (c <= 0.0031308) 12.92 * c else 1.055 * c.pow(1.0 / 2.4) - 0.055
@@ -185,6 +268,7 @@ data class ContrastAuditEntry(
     val ratio: Double,
     val requiredRatio: Double,
     val passed: Boolean,
+    val apcaLc: Double = 0.0,
 )
 
 @Serializable
@@ -192,6 +276,7 @@ data class ThemeSpec(
     val name: String,
     val dark: ThemePalette,
     val light: ThemePalette,
+    val targetDensity: TargetDensity = TargetDensity.Standard,
 ) {
     fun paletteFor(mode: ThemeMode): ThemePalette = when (mode) {
         ThemeMode.Dark -> dark
@@ -223,6 +308,7 @@ data class ThemeSpec(
         minRatio: Double,
     ): ContrastAuditEntry {
         val ratio = ((fg.contrastRatio(bg) * 100.0).roundToInt() / 100.0)
+        val apcaLc = ((fg.apcaContrast(bg) * 10.0).roundToInt() / 10.0)
         return ContrastAuditEntry(
             mode = mode,
             pairName = name,
@@ -231,6 +317,7 @@ data class ThemeSpec(
             ratio = ratio,
             requiredRatio = minRatio,
             passed = ratio >= minRatio,
+            apcaLc = apcaLc,
         )
     }
 
@@ -242,10 +329,11 @@ data class ThemeSpec(
             name: String = "Blok Precision",
             brandHue: Double = 250.0,
             cortexHue: Double = 305.0,
+            targetDensity: TargetDensity = TargetDensity.Standard,
         ): ThemeSpec {
             val dark = buildPalette(ThemeMode.Dark, brandHue, cortexHue)
             val light = buildPalette(ThemeMode.Light, brandHue, cortexHue)
-            return ThemeSpec(name = name, dark = dark, light = light)
+            return ThemeSpec(name = name, dark = dark, light = light, targetDensity = targetDensity)
         }
 
         private fun buildPalette(mode: ThemeMode, brandHue: Double, cortexHue: Double): ThemePalette {

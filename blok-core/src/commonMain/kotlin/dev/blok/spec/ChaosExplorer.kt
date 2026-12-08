@@ -1,8 +1,11 @@
 package dev.blok.spec
 
+import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.TransactionOutcome
 import kotlinx.serialization.Serializable
 import kotlin.time.TimeSource
+
+typealias StateFingerprint = Long
 
 @Serializable
 data class ChaosFailureTrace(
@@ -24,6 +27,12 @@ data class ChaosReport(
     val intentsPerSecond: Long,
     val intentCoverage: Map<String, Int>,
     val failure: ChaosFailureTrace? = null,
+    val uniqueStatesVisited: Int = 0,
+)
+
+private data class StepVerificationResult(
+    val accepted: Boolean,
+    val failureReason: String? = null,
 )
 
 /**
@@ -55,13 +64,19 @@ object ChaosExplorer {
         var accepted = 0
         var rejected = 0
         val coverage = linkedMapOf<String, Int>()
+        val visitedStates = linkedSetOf<StateFingerprint>()
+        val stateIntentCounts = hashMapOf<StateFingerprint, MutableMap<String, Int>>()
         val baseInstance = definition.instantiate()
+        visitedStates.add(computeStateFingerprint(baseInstance.chronicle))
 
         for (t in 0 until timelines) {
             val branch = baseInstance.fork("chaos-$t")
             val trace = mutableListOf<I>()
 
             for (step in 0 until stepsPerTimeline) {
+                val currentFingerprint = computeStateFingerprint(branch.chronicle)
+                visitedStates.add(currentFingerprint)
+
                 val candidates = mutableListOf<I>()
                 branch.chronicle.readNow {
                     for (desc in definition.intentDescriptors) {
@@ -70,73 +85,49 @@ object ChaosExplorer {
                 }
                 if (candidates.isEmpty()) break
 
-                val chosen = candidates[nextInt(candidates.size)]
+                val countsForState = stateIntentCounts.getOrPut(currentFingerprint) { hashMapOf() }
+                val minLocalCount = candidates.minOf {
+                    countsForState[definition.intentCodec.intentName(it)] ?: 0
+                }
+                val pool = if (nextInt(10) < 8) {
+                    candidates.filter {
+                        (countsForState[definition.intentCodec.intentName(it)] ?: 0) == minLocalCount
+                    }
+                } else {
+                    candidates
+                }
+                val chosen = pool[nextInt(pool.size)]
                 val intentName = definition.intentCodec.intentName(chosen)
+                countsForState[intentName] = (countsForState[intentName] ?: 0) + 1
                 coverage[intentName] = (coverage[intentName] ?: 0) + 1
                 trace.add(chosen)
                 totalSteps++
 
-                val snapshotBefore = branch.chronicle.inspectCells().map { it.cellId to it.valueRepr }
-                val outcome = branch.dispatch(chosen)
+                val shouldAudit = (step + 1) % auditEveryNSteps == 0 || step == stepsPerTimeline - 1
+                val verification = verifyStep(
+                    definition = definition,
+                    instance = branch,
+                    intent = chosen,
+                    runSemanticAudit = shouldAudit,
+                )
+                if (verification.accepted) accepted++ else rejected++
+                visitedStates.add(computeStateFingerprint(branch.chronicle))
 
-                when (outcome) {
-                    is TransactionOutcome.Committed -> {
-                        accepted++
-                        val invViolations = branch.chronicle.auditCurrentInvariants()
-                        if (invViolations.isNotEmpty()) {
-                            return buildFailureReport(
-                                definition = definition,
-                                seed = seed,
-                                timelines = t + 1,
-                                totalSteps = totalSteps,
-                                accepted = accepted,
-                                rejected = rejected,
-                                mark = mark,
-                                coverage = coverage,
-                                timelineIndex = t,
-                                reason = "Post-commit domain invariant violation: ${invViolations.first().invariantId} - ${invViolations.first().message}",
-                                trace = trace,
-                            )
-                        }
-                    }
-                    is TransactionOutcome.Rejected -> {
-                        rejected++
-                        val snapshotAfter = branch.chronicle.inspectCells().map { it.cellId to it.valueRepr }
-                        if (snapshotBefore != snapshotAfter) {
-                            return buildFailureReport(
-                                definition = definition,
-                                seed = seed,
-                                timelines = t + 1,
-                                totalSteps = totalSteps,
-                                accepted = accepted,
-                                rejected = rejected,
-                                mark = mark,
-                                coverage = coverage,
-                                timelineIndex = t,
-                                reason = "Rejected MVCC transaction leaked state mutation!",
-                                trace = trace,
-                            )
-                        }
-                    }
-                }
-
-                if ((step + 1) % auditEveryNSteps == 0 || step == stepsPerTimeline - 1) {
-                    val audit = SemanticAuditor.audit(branch.root, branch.chronicle, definition.theme)
-                    if (!audit.passed) {
-                        return buildFailureReport(
-                            definition = definition,
-                            seed = seed,
-                            timelines = t + 1,
-                            totalSteps = totalSteps,
-                            accepted = accepted,
-                            rejected = rejected,
-                            mark = mark,
-                            coverage = coverage,
-                            timelineIndex = t,
-                            reason = "Semantic/A11y/Contrast audit violation: ${audit.violations.first().ruleId} - ${audit.violations.first().message}",
-                            trace = trace,
-                        )
-                    }
+                if (verification.failureReason != null) {
+                    return buildFailureReport(
+                        definition = definition,
+                        seed = seed,
+                        timelines = t + 1,
+                        totalSteps = totalSteps,
+                        accepted = accepted,
+                        rejected = rejected,
+                        mark = mark,
+                        coverage = coverage,
+                        uniqueStatesVisited = visitedStates.size,
+                        timelineIndex = t,
+                        reason = verification.failureReason,
+                        trace = trace,
+                    )
                 }
             }
         }
@@ -154,6 +145,74 @@ object ChaosExplorer {
             intentsPerSecond = throughput,
             intentCoverage = coverage,
             failure = null,
+            uniqueStatesVisited = visitedStates.size,
+        )
+    }
+
+    private fun computeStateFingerprint(chronicle: Chronicle): StateFingerprint {
+        var hash = -3750763034362895579L // FNV-1a 64-bit offset basis
+        val prime = 1099511628211L
+        val cells = chronicle.inspectCells().sortedBy { it.cellId.value }
+        for (cell in cells) {
+            for (ch in cell.cellId.value) {
+                hash = hash xor ch.code.toLong()
+                hash *= prime
+            }
+            hash = hash xor 0x1FL
+            hash *= prime
+            for (ch in cell.valueRepr) {
+                hash = hash xor ch.code.toLong()
+                hash *= prime
+            }
+            hash = hash xor 0x1EL
+            hash *= prime
+        }
+        return hash
+    }
+
+    private fun <Store, I : Any, E : Any> verifyStep(
+        definition: BlokDefinition<Store, I, E>,
+        instance: BlokInstance<Store, I, E>,
+        intent: I,
+        runSemanticAudit: Boolean,
+    ): StepVerificationResult {
+        val snapshotBefore = instance.chronicle.inspectCells().map { it.cellId to it.valueRepr }
+        val outcome = instance.dispatch(intent)
+
+        when (outcome) {
+            is TransactionOutcome.Committed -> {
+                val invViolations = instance.chronicle.auditCurrentInvariants()
+                if (invViolations.isNotEmpty()) {
+                    return StepVerificationResult(
+                        accepted = true,
+                        failureReason = "Post-commit domain invariant violation: ${invViolations.first().invariantId} - ${invViolations.first().message}",
+                    )
+                }
+            }
+            is TransactionOutcome.Rejected -> {
+                val snapshotAfter = instance.chronicle.inspectCells().map { it.cellId to it.valueRepr }
+                if (snapshotBefore != snapshotAfter) {
+                    return StepVerificationResult(
+                        accepted = false,
+                        failureReason = "Rejected MVCC transaction leaked state mutation!",
+                    )
+                }
+            }
+        }
+
+        if (runSemanticAudit) {
+            val audit = SemanticAuditor.audit(instance.root, instance.chronicle, definition.theme)
+            if (!audit.passed) {
+                return StepVerificationResult(
+                    accepted = outcome is TransactionOutcome.Committed,
+                    failureReason = "Semantic/A11y/Contrast audit violation: ${audit.violations.first().ruleId} - ${audit.violations.first().message}",
+                )
+            }
+        }
+
+        return StepVerificationResult(
+            accepted = outcome is TransactionOutcome.Committed,
+            failureReason = null,
         )
     }
 
@@ -166,6 +225,7 @@ object ChaosExplorer {
         rejected: Int,
         mark: kotlin.time.TimeMark,
         coverage: Map<String, Int>,
+        uniqueStatesVisited: Int,
         timelineIndex: Int,
         reason: String,
         trace: List<I>,
@@ -190,6 +250,7 @@ object ChaosExplorer {
                     "${definition.intentCodec.intentName(it)}(${definition.intentCodec.encodePayload(it)})"
                 },
             ),
+            uniqueStatesVisited = uniqueStatesVisited,
         )
     }
 
@@ -219,12 +280,13 @@ object ChaosExplorer {
     ): Boolean {
         val inst = definition.instantiate()
         for (intent in trace) {
-            val outcome = inst.dispatch(intent)
-            if (outcome is TransactionOutcome.Committed && inst.chronicle.auditCurrentInvariants().isNotEmpty()) {
-                return true
-            }
-            val audit = SemanticAuditor.audit(inst.root, inst.chronicle, definition.theme)
-            if (!audit.passed) return true
+            val verification = verifyStep(
+                definition = definition,
+                instance = inst,
+                intent = intent,
+                runSemanticAudit = true,
+            )
+            if (verification.failureReason != null) return true
         }
         return false
     }
