@@ -106,10 +106,10 @@ internal fun TopologyScope.galleryCard(
     ) {
         surface(
             id = id,
-            tone = SurfaceTone.Surface1,
-            padding = Space.Md,
-            radius = Radii.Md,
-            bordered = true,
+            tone = SurfaceTone.Canvas,
+            padding = Space.None,
+            radius = Radii.None,
+            bordered = false,
             tag = "section",
             ariaLabel = title,
         ) {
@@ -145,6 +145,7 @@ internal fun TopologyScope.galleryCard(
                     tone = SurfaceTone.Surface2,
                     padding = Space.Sm,
                     radius = Radii.Sm,
+                    bordered = false,
                     tag = "div",
                 ) {
                     column(id = "$id.specs.col", gap = Space.Xs) {
@@ -193,6 +194,8 @@ internal fun TopologyScope.galleryCard(
                         language = "kotlin",
                     )
                 }
+
+                divider(id = "$id.sep")
             }
         }
     }
@@ -611,7 +614,7 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
                         }
                     },
                 ) {
-                    text("prim.mainshell.body", "Live <main> landmark emitted by mainShell (100dvh grid shell). Only 1 <main> exists in the document.")
+                    text("prim.mainshell.body", "Live <main> landmark emitted by mainShell (100dvh grid shell). Part 2's appShell preview is on standby so the document maintains a single <main> landmark.")
                 }
             }
 
@@ -623,11 +626,11 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
                     row("prim.mainshell.standby.row", justify = FlexJustify.Between, align = FlexAlign.Center) {
                         text(
                             "prim.mainshell.standby.t",
-                            "a11y.single-main active: appShell currently owns the single <main> landmark.",
+                            "On standby (WCAG a11y.single-main): Part 2's appShell preview currently holds the page's single <main> landmark. Click below to hand <main> to mainShell.",
                             tone = TextTone.Secondary,
                             emphasis = TextEmphasis.Caption,
                         )
-                        button("prim.mainshell.btn.activate", c.activateMainShellPreview, "Mount Live mainShell", variant = ButtonVariant.Secondary)
+                        button("prim.mainshell.btn.activate", c.activateMainShellPreview, "Mount Live mainShell (<main>)", variant = ButtonVariant.Primary)
                     }
                 }
             }

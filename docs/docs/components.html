@@ -18,7 +18,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="../assets/theme.css?v=6">
+  <link rel="stylesheet" href="../assets/theme.css?v=8">
   <script defer src="../assets/site.js"></script>
 </head>
 <body>
@@ -127,21 +127,27 @@
           zero <code>BlokInternal</code> opt-ins across all 44 components.
         </p>
 
-        <div class="stack-diagram" aria-label="Blok UI composition stack">
-          <div class="stack-layer stack-layer--primitives">
-            <span class="stack-layer__name">:blok-components</span>
-            <span class="stack-layer__role">44 Zero-Privilege Compositions</span>
-            <span class="stack-layer__desc">Pure Kotlin extensions on <code>TopologyScope</code> composed solely of public <code>:blok-primitives</code> and <code>BlokContract</code> handles, with zero <code>BlokInternal</code> access.</span>
+        <div class="stack-diagram" role="list" aria-label="Blok UI composition stack">
+          <div class="stack-layer stack-layer--primitives" role="listitem">
+            <div>
+              <div class="stack-layer__name">:blok-components</div>
+              <div class="stack-layer__role">44 Zero-Privilege Compositions</div>
+            </div>
+            <p class="stack-layer__desc">Pure Kotlin extensions on <code>TopologyScope</code> composed solely of public <code>:blok-primitives</code> and <code>BlokContract</code> handles, with zero <code>BlokInternal</code> access.</p>
           </div>
-          <div class="stack-layer stack-layer--escape">
-            <span class="stack-layer__name">:blok-primitives</span>
-            <span class="stack-layer__role">48 Token-Governed Primitives</span>
-            <span class="stack-layer__desc">Emits audited <code>PrimitiveElementNode</code>, <code>SvgNode</code>, and <code>KeyedListNode</code> trees with <code>SurfaceContext</code> and <code>Bound&lt;H&gt;</code> receipts.</span>
+          <div class="stack-layer stack-layer--escape" role="listitem">
+            <div>
+              <div class="stack-layer__name">:blok-primitives</div>
+              <div class="stack-layer__role">48 Token-Governed Primitives</div>
+            </div>
+            <p class="stack-layer__desc">Emits audited <code>PrimitiveElementNode</code>, <code>SvgNode</code>, and <code>KeyedListNode</code> trees with <code>SurfaceContext</code> and <code>Bound&lt;H&gt;</code> receipts.</p>
           </div>
-          <div class="stack-layer stack-layer--core">
-            <span class="stack-layer__name">:blok-core</span>
-            <span class="stack-layer__role">Chronicle + 13 Handles + Audit</span>
-            <span class="stack-layer__desc">Tracks MVCC state (<code>Signal.map</code>, <code>combine</code>), validates <code>BlokContract</code> bindings, and proves OKLCH / APCA contrast and WCAG landmarks headlessly.</span>
+          <div class="stack-layer stack-layer--core" role="listitem">
+            <div>
+              <div class="stack-layer__name">:blok-core</div>
+              <div class="stack-layer__role">Chronicle + 13 Handles + Audit</div>
+            </div>
+            <p class="stack-layer__desc">Tracks MVCC state (<code>Signal.map</code>, <code>combine</code>), validates <code>BlokContract</code> bindings, and proves OKLCH / APCA contrast and WCAG landmarks headlessly.</p>
           </div>
         </div>
 

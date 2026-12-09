@@ -68,21 +68,30 @@ object JsDomAdapter : AbstractWebDomAdapter() {
 
     override fun hasNativeInvokers(): Boolean = js("'commandForElement' in HTMLButtonElement.prototype") as Boolean
 
-    override fun hasNativePopover(): Boolean = js("Object.hasOwn(HTMLElement.prototype, 'popover')") as Boolean
+    override fun hasNativePopover(): Boolean = js("'popover' in HTMLElement.prototype && typeof HTMLElement.prototype.showPopover === 'function'") as Boolean
 
     override fun nativeTogglePopover(target: HTMLElement) {
         val dyn: dynamic = target
-        dyn.togglePopover()
+        try {
+            if (jsTypeOf(dyn.togglePopover) == "function") dyn.togglePopover()
+        } catch (_: Throwable) {
+        }
     }
 
     override fun nativeShowPopover(target: HTMLElement) {
         val dyn: dynamic = target
-        dyn.showPopover()
+        try {
+            if (jsTypeOf(dyn.showPopover) == "function") dyn.showPopover()
+        } catch (_: Throwable) {
+        }
     }
 
     override fun nativeHidePopover(target: HTMLElement) {
         val dyn: dynamic = target
-        dyn.hidePopover()
+        try {
+            if (jsTypeOf(dyn.hidePopover) == "function") dyn.hidePopover()
+        } catch (_: Throwable) {
+        }
     }
 
     override fun extractMessageText(event: MessageEvent): String? = event.data as? String

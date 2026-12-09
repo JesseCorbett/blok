@@ -58,16 +58,16 @@ private fun jsHasNativeInvokers(): Boolean =
     js("'commandForElement' in HTMLButtonElement.prototype")
 
 private fun jsHasNativePopover(): Boolean =
-    js("Object.hasOwn(HTMLElement.prototype, 'popover')")
+    js("'popover' in HTMLElement.prototype && typeof HTMLElement.prototype.showPopover === 'function'")
 
 private fun jsTogglePopover(target: HTMLElement): Unit =
-    js("target.togglePopover()")
+    js("(function() { try { if (target && typeof target.togglePopover === 'function') target.togglePopover(); } catch (e) {} })()")
 
 private fun jsShowPopover(target: HTMLElement): Unit =
-    js("target.showPopover()")
+    js("(function() { try { if (target && typeof target.showPopover === 'function') target.showPopover(); } catch (e) {} })()")
 
 private fun jsHidePopover(target: HTMLElement): Unit =
-    js("target.hidePopover()")
+    js("(function() { try { if (target && typeof target.hidePopover === 'function') target.hidePopover(); } catch (e) {} })()")
 
 private fun jsExtractStringOrNull(value: JsAny?): String? =
     js("typeof value === 'string' ? value : null")

@@ -31,6 +31,7 @@ import dev.blok.primitives.surface
 import dev.blok.primitives.text
 import dev.blok.primitives.visuallyHidden
 import dev.blok.style.Auto
+import dev.blok.style.Fixed
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexDirection
 import dev.blok.style.FlexJustify
@@ -227,9 +228,16 @@ fun TopologyScope.appShell(
                 ) {
                     val hasSidebar = sidebar != null
                     if (hasSidebar) {
+                        val bodyColumns = sidebarOpen.map(label = "$id.body.cols") { open ->
+                            if (open) {
+                                listOf(Fixed(sidebarWidth), MinMax(Space.None, Fr(1.0)))
+                            } else {
+                                listOf(MinMax(Space.None, Fr(1.0)))
+                            }
+                        }
                         grid(
                             id = "$id.body",
-                            columns = listOf(Auto, MinMax(Space.None, Fr(1.0))),
+                            columns = bodyColumns,
                             gap = Space.Lg,
                             align = FlexAlign.Start,
                         ) {
@@ -238,17 +246,12 @@ fun TopologyScope.appShell(
                                 condition = sidebarOpen,
                                 keepAlive = true,
                             ) {
-                                containerBox(
-                                    id = "$id.sidebar.box",
-                                    maxInlineSize = sidebarWidth,
-                                ) {
-                                    aside(
-                                        id = "$id.sidebar",
-                                        ariaLabel = sidebarLabel,
-                                        tone = SurfaceTone.Surface1,
-                                        content = sidebar,
-                                    )
-                                }
+                                aside(
+                                    id = "$id.sidebar",
+                                    ariaLabel = sidebarLabel,
+                                    tone = SurfaceTone.Surface1,
+                                    content = sidebar,
+                                )
                             }
                             if (detail != null) {
                                 grid(
@@ -336,9 +339,16 @@ fun TopologyScope.appShell(
                     }
 
                     if (sidebar != null) {
+                        val bodyColumns = sidebarOpen.map(label = "$id.body.cols") { open ->
+                            if (open) {
+                                listOf(Fixed(sidebarWidth), MinMax(Space.None, Fr(1.0)))
+                            } else {
+                                listOf(MinMax(Space.None, Fr(1.0)))
+                            }
+                        }
                         grid(
                             id = "$id.body",
-                            columns = listOf(Auto, MinMax(Space.None, Fr(1.0))),
+                            columns = bodyColumns,
                             gap = Space.Lg,
                             align = FlexAlign.Start,
                         ) {
@@ -347,17 +357,12 @@ fun TopologyScope.appShell(
                                 condition = sidebarOpen,
                                 keepAlive = true,
                             ) {
-                                containerBox(
-                                    id = "$id.sidebar.box",
-                                    maxInlineSize = sidebarWidth,
-                                ) {
-                                    aside(
-                                        id = "$id.sidebar",
-                                        ariaLabel = sidebarLabel,
-                                        tone = SurfaceTone.Surface1,
-                                        content = sidebar,
-                                    )
-                                }
+                                aside(
+                                    id = "$id.sidebar",
+                                    ariaLabel = sidebarLabel,
+                                    tone = SurfaceTone.Surface1,
+                                    content = sidebar,
+                                )
                             }
                             renderSplitPanes()
                         }

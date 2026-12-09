@@ -131,6 +131,34 @@ interface BrowserDomAdapter : DomAdapter {
     fun wireInvokerCommandFallback(button: HTMLButtonElement, targetId: String, command: String)
 
     /**
+     * Opens a `[popover]` element into the browser top layer via `showPopover()` when supported,
+     * falling back to the `:popover-open` class otherwise.
+     *
+     * @param target Popover host [HTMLElement].
+     */
+    @BlokInternal
+    fun showPopover(target: HTMLElement)
+
+    /**
+     * Hides an open `[popover]` element via `hidePopover()` when supported, falling back to
+     * removing the `:popover-open` class otherwise.
+     *
+     * @param target Popover host [HTMLElement].
+     */
+    @BlokInternal
+    fun hidePopover(target: HTMLElement)
+
+    /**
+     * Reports whether a `[popover]` element is currently open (`:popover-open` pseudo-class or
+     * `.\\:popover-open` fallback class).
+     *
+     * @param target Popover host [HTMLElement].
+     * @return `true` if [target] is currently showing as a popover.
+     */
+    @BlokInternal
+    fun isPopoverOpen(target: HTMLElement): Boolean
+
+    /**
      * Extracts a UTF-8 text payload from a WebSocket [MessageEvent], returning `null` if the
      * message frame is not a string.
      *
@@ -318,21 +346,47 @@ abstract class AbstractWebDomAdapter : BrowserDomAdapter {
         }
     }
 
-    private fun showPopoverFallback(target: HTMLElement, invoker: HTMLButtonElement) {
+    override fun isPopoverOpen(target: HTMLElement): Boolean {
+        return if (hasNativePopover()) {
+            runCatching { target.matches(":popover-open") }.getOrDefault(false)
+        } else {
+            target.classList.contains(":popover-open")
+        }
+    }
+
+    override fun showPopover(target: HTMLElement) {
         if (hasNativePopover()) {
-            nativeShowPopover(target)
+            if (!isPopoverOpen(target)) {
+                try {
+                    nativeShowPopover(target)
+                } catch (_: Throwable) {
+                }
+            }
         } else {
             target.classList.add(":popover-open")
         }
+    }
+
+    override fun hidePopover(target: HTMLElement) {
+        if (hasNativePopover()) {
+            if (isPopoverOpen(target)) {
+                try {
+                    nativeHidePopover(target)
+                } catch (_: Throwable) {
+                }
+            }
+        } else {
+            target.classList.remove(":popover-open")
+        }
+    }
+
+    private fun showPopoverFallback(target: HTMLElement, invoker: HTMLButtonElement) {
+        showPopover(target)
         invoker.setAttribute("aria-expanded", "true")
     }
 
     private fun hidePopoverFallback(target: HTMLElement, invoker: HTMLButtonElement) {
-        if (hasNativePopover()) {
-            nativeHidePopover(target)
-        } else {
-            target.classList.remove(":popover-open")
-        }
+        hidePopover(target)
         invoker.setAttribute("aria-expanded", "false")
     }
 
@@ -608,6 +662,8 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     private var lastRuntimeMode: RuntimeMode = RuntimeMode.Development
     private var projectionUnsub: (() -> Unit)? = null
     private var seq = 0
+    private val openAnchoredPopoverStates: MutableSet<String> = mutableSetOf()
+    private val pointerDownOpenAnchors: MutableSet<String> = mutableSetOf()
 
     private val VOID_HTML_TAGS: Set<String> = setOf(
         "area", "base", "br", "col", "embed", "hr", "img",
@@ -1261,6 +1317,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         val isForm = lowerTag == "form"
         val isDialog = lowerTag == "dialog"
         val isDetails = lowerTag == "details"
+        val isPopover = el.hasAttribute("popover") || node.staticAttrs.containsKey("popover")
 
         for ((attrName, sig) in node.dynamicAttrs) {
             scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.attr.${node.id.value}.$attrName")) {
@@ -1335,10 +1392,29 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         }
 
         node.open?.let { openSig ->
+            val popoverAnchorAttr = if (isPopover) node.staticAttrs["data-blok-anchor"] else null
             scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.open.${node.id.value}")) {
                 val shouldOpen = openSig.value
+                if (popoverAnchorAttr != null) {
+                    if (shouldOpen) openAnchoredPopoverStates.add(popoverAnchorAttr)
+                    else openAnchoredPopoverStates.remove(popoverAnchorAttr)
+                }
                 if (isDialog) {
                     if (shouldOpen) dom.showModal(domEl) else dom.closeDialog(domEl)
+                } else if (isPopover && el is HTMLElement) {
+                    if (shouldOpen) {
+                        if (el.isConnected) {
+                            dom.showPopover(el)
+                        } else {
+                            dom.scheduleTimeout(0) {
+                                if (el.isConnected && chronicle.readNow { openSig.value }) {
+                                    dom.showPopover(el)
+                                }
+                            }
+                        }
+                    } else {
+                        dom.hidePopover(el)
+                    }
                 } else if (el is HTMLDetailsElement) {
                     el.open = shouldOpen
                 } else {
@@ -1348,7 +1424,27 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         }
 
         node.onClick?.let { onClick ->
+            val triggerAnchorName = node.staticAttrs["data-blok-anchor-name"]
+            if (triggerAnchorName != null) {
+                addManagedListener(el, "pointerdown", scopeHandles) {
+                    if (triggerAnchorName in openAnchoredPopoverStates) {
+                        pointerDownOpenAnchors.add(triggerAnchorName)
+                    } else {
+                        pointerDownOpenAnchors.remove(triggerAnchorName)
+                    }
+                }
+                addManagedListener(el, "pointercancel", scopeHandles) {
+                    pointerDownOpenAnchors.remove(triggerAnchorName)
+                }
+            }
             addManagedListener(el, "click", scopeHandles) { ev ->
+                if (triggerAnchorName != null && pointerDownOpenAnchors.remove(triggerAnchorName)) {
+                    // On browsers that fire native popover light-dismiss `toggle` before `click`,
+                    // `onClose()` already closed this anchored popover during this pointer gesture.
+                    if (triggerAnchorName !in openAnchoredPopoverStates) {
+                        return@addManagedListener
+                    }
+                }
                 if (node.interceptSpaNavigation) {
                     val mouse = ev as? MouseEvent
                     if (mouse != null && (mouse.metaKey || mouse.ctrlKey || mouse.shiftKey || mouse.altKey || mouse.button.toInt() != 0)) {
@@ -1448,6 +1544,17 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                 addManagedListener(el, "toggle", scopeHandles) {
                     val details = el as? HTMLDetailsElement
                     if (details != null && !details.open) {
+                        dispatchCallbackResult(onClose())
+                    }
+                }
+            } else if (isPopover && el is HTMLElement) {
+                val popoverAnchorAttr = node.staticAttrs["data-blok-anchor"]
+                addManagedListener(el, "toggle", scopeHandles) {
+                    val expectedOpen = node.open?.let { sig -> chronicle.readNow { sig.value } } ?: true
+                    if (!dom.isPopoverOpen(el) && expectedOpen) {
+                        if (popoverAnchorAttr != null) {
+                            openAnchoredPopoverStates.remove(popoverAnchorAttr)
+                        }
                         dispatchCallbackResult(onClose())
                     }
                 }

@@ -664,9 +664,16 @@ class ShellsFormsOverlaysTest {
 
             if (layout == AppShellLayout.CollapsibleSidebar || layout == AppShellLayout.SplitMasterDetail) {
                 val sidebarCond = nodes.getValue("app.shell.sidebar.visible") as ConditionalNode
+                val bodyGrid = nodes.getValue("app.shell.body") as PrimitiveElementNode
+                assertEquals(null, nodes["app.shell.sidebar.box"], "Sidebar must not wrap inside size-contained containerBox")
+                val colsSignal = checkNotNull(bodyGrid.dynamicStyles["grid-template-columns"]) {
+                    "app.shell.body should drive grid-template-columns reactively"
+                }
+                assertEquals("16rem minmax(0, 1fr)", instance.chronicle.readNow { colsSignal.value })
                 assertTrue(instance.chronicle.readNow { sidebarCond.condition.value })
                 instance.dispatch(ShellSuiteIntent.ToggleSidebar)
                 assertFalse(instance.chronicle.readNow { sidebarCond.condition.value })
+                assertEquals("minmax(0, 1fr)", instance.chronicle.readNow { colsSignal.value })
                 val afterCollapse = SemanticAuditor.audit(instance.document, instance.chronicle, theme)
                 assertTrue(afterCollapse.passed, "Audit should pass after collapsing sidebar: ${afterCollapse.violations}")
             }

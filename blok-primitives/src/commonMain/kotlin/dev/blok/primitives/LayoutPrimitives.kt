@@ -4,6 +4,8 @@ package dev.blok.primitives
 
 import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.Signal
+import dev.blok.chronicle.map
 import dev.blok.style.ApcaContrastTier
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexJustify
@@ -230,32 +232,17 @@ fun TopologyScope.grid(
     content: TopologyScope.() -> Unit,
 ) {
     require(columns.isNotEmpty()) { "grid '$id' requires at least one column TrackSize" }
-    val attrs = linkedMapOf<String, String>()
-    val styles = linkedMapOf(
-        "display" to "grid",
-        "grid-template-columns" to columns.joinToString(" ") { it.cssValue },
-        "align-items" to align.cssValue,
-        "min-inline-size" to "0",
-    )
-    if (rowGap != null) {
-        styles["column-gap"] = gap.cssValue
-        styles["row-gap"] = rowGap.cssValue
-    } else {
-        styles["gap"] = gap.cssValue
-    }
-    applyLogicalPadding(padding, styles)
-    applyStyleModifier(modifier, attrs, styles)
-
-    addNode(
-        PrimitiveElementNode(
-            id = NodeId(id),
-            tag = tag,
-            staticAttrs = attrs,
-            inlineStyles = styles,
-            surfaceContext = surfaceContext,
-            modifier = modifier,
-            children = buildChildNodes(surfaceContext, content),
-        ),
+    emitGridNode(
+        id = id,
+        staticColumns = columns,
+        reactiveColumns = null,
+        gap = gap,
+        rowGap = rowGap,
+        align = align,
+        padding = padding,
+        tag = tag,
+        modifier = modifier,
+        content = content,
     )
 }
 
@@ -294,6 +281,101 @@ fun TopologyScope.grid(
     modifier = modifier,
     content = content,
 )
+
+/**
+ * Reactive CSS Grid container whose `grid-template-columns` tracks update surgically when
+ * [columns] changes (for example, collapsing or restoring a navigation sidebar column).
+ *
+ * @param id Stable node identifier.
+ * @param columns Reactive [Signal] emitting non-empty lists of [TrackSize] definitions.
+ * @param gap Default gap (or column gap when [rowGap] is specified).
+ * @param rowGap Optional distinct row gap token.
+ * @param align Block-axis cell alignment (`align-items`).
+ * @param padding Optional logical padding around the grid.
+ * @param tag HTML element tag (defaults to `div`).
+ * @param modifier Token-governed [StyleModifier] overrides.
+ * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @throws IllegalArgumentException if [columns] evaluates to an empty list.
+ */
+fun TopologyScope.grid(
+    id: String,
+    columns: Signal<List<TrackSize>>,
+    gap: LengthToken = Space.Md,
+    rowGap: LengthToken? = null,
+    align: FlexAlign = FlexAlign.Stretch,
+    padding: LengthToken? = null,
+    tag: String = "div",
+    modifier: StyleModifier = StyleModifier.Empty,
+    content: TopologyScope.() -> Unit,
+) {
+    emitGridNode(
+        id = id,
+        staticColumns = null,
+        reactiveColumns = columns,
+        gap = gap,
+        rowGap = rowGap,
+        align = align,
+        padding = padding,
+        tag = tag,
+        modifier = modifier,
+        content = content,
+    )
+}
+
+private fun TopologyScope.emitGridNode(
+    id: String,
+    staticColumns: List<TrackSize>?,
+    reactiveColumns: Signal<List<TrackSize>>?,
+    gap: LengthToken,
+    rowGap: LengthToken?,
+    align: FlexAlign,
+    padding: LengthToken?,
+    tag: String,
+    modifier: StyleModifier,
+    content: TopologyScope.() -> Unit,
+) {
+    val attrs = linkedMapOf<String, String>()
+    val styles = linkedMapOf(
+        "display" to "grid",
+        "align-items" to align.cssValue,
+        "min-inline-size" to "0",
+    )
+    if (staticColumns != null) {
+        styles["grid-template-columns"] = staticColumns.joinToString(" ") { it.cssValue }
+    }
+    if (rowGap != null) {
+        styles["column-gap"] = gap.cssValue
+        styles["row-gap"] = rowGap.cssValue
+    } else {
+        styles["gap"] = gap.cssValue
+    }
+    applyLogicalPadding(padding, styles)
+    applyStyleModifier(modifier, attrs, styles)
+
+    val dynamicStyles = if (reactiveColumns != null) {
+        mapOf(
+            "grid-template-columns" to reactiveColumns.map(label = "$id.grid.cols") { tracks ->
+                require(tracks.isNotEmpty()) { "grid '$id' requires at least one column TrackSize" }
+                tracks.joinToString(" ") { it.cssValue }
+            },
+        )
+    } else {
+        emptyMap()
+    }
+
+    addNode(
+        PrimitiveElementNode(
+            id = NodeId(id),
+            tag = tag,
+            staticAttrs = attrs,
+            inlineStyles = styles,
+            dynamicStyles = dynamicStyles,
+            surfaceContext = surfaceContext,
+            modifier = modifier,
+            children = buildChildNodes(surfaceContext, content),
+        ),
+    )
+}
 
 /**
  * CSS Grid subgrid container (`display: grid; grid-template-columns: subgrid`) that inherits

@@ -43,7 +43,14 @@ import dev.blok.style.TargetDensity
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import kotlinx.browser.document
+import kotlinx.browser.window
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.HTMLInputElement
+import org.w3c.dom.HTMLSelectElement
+import org.w3c.dom.HTMLTextAreaElement
+import org.w3c.dom.events.Event
+import org.w3c.dom.events.KeyboardEvent
+import kotlin.js.Date
 
 private const val GALLERY_THEME_STYLE_ID = "blok-ui-gallery-theme-css"
 
@@ -90,7 +97,7 @@ internal fun createUiGalleryDefinition(
                     // Top Playground Controls Surface
                     surface(
                         id = "gallery.playground",
-                        tone = SurfaceTone.Surface2,
+                        tone = SurfaceTone.Elevated,
                         padding = Space.Md,
                         radius = Radii.Lg,
                         bordered = true,
@@ -305,12 +312,14 @@ internal fun buildScopedGalleryThemeCss(
             ":root,\n  :root[data-blok-theme=\"dark\"]",
             """[data-blok-applet="ui-gallery"],
   [data-blok-applet="ui-gallery"][data-blok-theme="dark"],
-  [data-blok-applet="ui-gallery"] .blok-shell,
+  [data-blok-applet="ui-gallery"] > .blok-shell,
+  [data-blok-applet="ui-gallery"][data-blok-theme="dark"] .blok-shell,
   [data-blok-applet="ui-gallery"] .blok-shell[data-blok-theme="dark"]""",
         )
         .replace(
             ":root[data-blok-theme=\"light\"]",
             """[data-blok-applet="ui-gallery"][data-blok-theme="light"],
+  [data-blok-applet="ui-gallery"][data-blok-theme="light"] .blok-shell,
   [data-blok-applet="ui-gallery"] .blok-shell[data-blok-theme="light"]""",
         )
         .replace(
@@ -324,13 +333,29 @@ internal fun buildScopedGalleryThemeCss(
             ":root,\n    :root[data-blok-theme=\"dark\"]",
             """[data-blok-applet="ui-gallery"],
     [data-blok-applet="ui-gallery"][data-blok-theme="dark"],
+    [data-blok-applet="ui-gallery"] > .blok-shell,
+    [data-blok-applet="ui-gallery"][data-blok-theme="dark"] .blok-shell,
     [data-blok-applet="ui-gallery"] .blok-shell[data-blok-theme="dark"]""",
         )
 
     val activeScheme = if (activeMode == ThemeMode.Dark) "dark" else "light"
     val baseSize = "${theme.typography.baseSizeRem}rem"
 
-    return buildString(scopedTokens.length + 1024) {
+    val previewLightBg = "color-mix(in oklch, var(--blok-surface-2) 86%, var(--blok-border-subtle) 14%)"
+    val previewDarkBg = "color-mix(in oklch, var(--blok-canvas) 66%, black 34%)"
+    val previewBg = if (activeMode == ThemeMode.Light) previewLightBg else previewDarkBg
+    val previewInset = if (activeMode == ThemeMode.Light) {
+        "inset 0 2px 6px oklch(18% 0.015 270 / 0.07)"
+    } else {
+        "inset 0 2px 8px oklch(2% 0.01 270 / 0.55)"
+    }
+    val previewDotColor = if (activeMode == ThemeMode.Light) {
+        "oklch(45% 0.015 270 / 0.16)"
+    } else {
+        "oklch(75% 0.015 270 / 0.12)"
+    }
+
+    return buildString(scopedTokens.length + 2048) {
         appendLine("/* Scoped live ThemeSpec override for [data-blok-applet=\"ui-gallery\"]: ${theme.name} */")
         appendLine("@layer blok.surfaces {")
         appendLine(scopedTokens)
@@ -338,14 +363,45 @@ internal fun buildScopedGalleryThemeCss(
         appendLine("    color-scheme: $activeScheme;")
         appendLine("    font-family: var(--blok-font-sans);")
         appendLine("  }")
-        appendLine("  [data-blok-applet=\"ui-gallery\"] .blok-shell {")
+        appendLine("  [data-blok-applet=\"ui-gallery\"] > .blok-shell {")
         appendLine("    font-family: var(--blok-font-sans);")
         appendLine("    font-size: $baseSize;")
-        appendLine("    background: var(--blok-canvas);")
+        appendLine("    background: var(--blok-canvas) !important;")
         appendLine("    color: var(--blok-ink-primary);")
+        appendLine("    border: 0 !important;")
+        appendLine("    border-radius: 0 !important;")
+        appendLine("  }")
+        appendLine("  [data-blok-applet=\"ui-gallery\"] [data-blok-node=\"gallery.root\"] {")
+        appendLine("    gap: var(--blok-space-6, 1.5rem) !important;")
+        appendLine("  }")
+        appendLine("  [data-blok-applet=\"ui-gallery\"] [data-blok-node$=\".specs\"] {")
+        appendLine("    border: 0 !important;")
+        appendLine("    border-inline-start: 3px solid var(--blok-border-strong) !important;")
+        appendLine("  }")
+        appendLine("  [data-blok-applet=\"ui-gallery\"] [data-blok-node$=\".preview\"] {")
+        appendLine("    background-color: $previewBg !important;")
+        appendLine("    background-image: radial-gradient($previewDotColor 1px, transparent 1px) !important;")
+        appendLine("    background-size: 16px 16px !important;")
+        appendLine("    border: 1.5px dashed var(--blok-border-strong) !important;")
+        appendLine("    box-shadow: $previewInset;")
+        appendLine("  }")
+        appendLine("  [data-blok-applet=\"ui-gallery\"] [data-blok-node$=\".preview.lbl\"] {")
+        appendLine("    align-self: flex-start;")
+        appendLine("    background: var(--blok-surface-1);")
+        appendLine("    color: var(--blok-ink-secondary);")
+        appendLine("    border: 1px solid var(--blok-border-subtle);")
+        appendLine("    border-radius: 999px;")
+        appendLine("    padding: 0.15rem 0.6rem;")
+        appendLine("    font-family: var(--blok-font-mono);")
+        appendLine("    font-size: 0.68rem;")
+        appendLine("    font-weight: 700;")
+        appendLine("    letter-spacing: 0.08em;")
         appendLine("  }")
         appendLine("  [data-blok-applet=\"ui-gallery\"] .blok-shell .blok-shell {")
         appendLine("    min-block-size: 16rem !important;")
+        appendLine("    background: var(--blok-canvas);")
+        appendLine("    border: 1px solid var(--blok-border-strong);")
+        appendLine("    border-radius: var(--blok-radius-md);")
         appendLine("  }")
         appendLine("}")
     }
@@ -412,11 +468,76 @@ internal fun mountUiGalleryApplet(hostEl: HTMLElement, initialThemeMode: ThemeMo
         syncThemeAndTelemetry(forceTheme = false)
     }
 
+    var pendingChordPrefix: String? = null
+    var pendingChordAtMs = 0.0
+
+    val keydownListener: (Event) -> Unit = { rawEv ->
+        val ev = rawEv as? KeyboardEvent
+        if (ev != null) {
+            val keyLower = ev.key.lowercase()
+            val paletteOpen = session.chronicle.readNow { session.store.commandPaletteOpen.value }
+            if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && keyLower == "k") {
+                ev.preventDefault()
+                pendingChordPrefix = null
+                val nextOpen = !paletteOpen
+                session.dispatch(GalleryIntent.SetCommandPaletteOpen(nextOpen))
+                if (nextOpen) {
+                    window.setTimeout({
+                        val searchInput = (
+                            hostEl.querySelector("input[data-blok-node=\"comp.palette.demo.search\"]")
+                                ?: hostEl.querySelector("[data-blok-node=\"comp.palette.demo.search\"] input")
+                            ) as? HTMLElement
+                        searchInput?.focus()
+                    }, 0)
+                }
+            } else if (!ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+                val active = document.activeElement as? HTMLElement
+                val isEditableFocus = active is HTMLInputElement ||
+                    active is HTMLTextAreaElement ||
+                    active is HTMLSelectElement ||
+                    active?.isContentEditable == true
+
+                if (paletteOpen && ev.key == "Enter" && active?.closest("[data-blok-node=\"comp.palette.demo.search\"]") != null) {
+                    val topCommand = session.chronicle.readNow { session.store.filteredPaletteCommands.value.firstOrNull() }
+                    if (topCommand != null) {
+                        ev.preventDefault()
+                        pendingChordPrefix = null
+                        session.dispatch(GalleryIntent.ExecutePaletteCommand(topCommand.id))
+                    }
+                } else if (!isEditableFocus && keyLower.length == 1) {
+                    val now = Date.now()
+                    val activePrefix = pendingChordPrefix?.takeIf { now - pendingChordAtMs <= 1000.0 }
+                    val commandId = when ("${activePrefix ?: ""}_$keyLower") {
+                        "g_a" -> "cmd-audit"
+                        "g_c" -> "cmd-chaos"
+                        "t_e" -> "cmd-theme"
+                        "g_r" -> "cmd-rollback"
+                        else -> null
+                    }
+                    if (commandId != null) {
+                        ev.preventDefault()
+                        pendingChordPrefix = null
+                        session.dispatch(GalleryIntent.ExecutePaletteCommand(commandId))
+                    } else if (keyLower == "g" || keyLower == "t") {
+                        pendingChordPrefix = keyLower
+                        pendingChordAtMs = now
+                    } else {
+                        pendingChordPrefix = null
+                    }
+                } else if (isEditableFocus) {
+                    pendingChordPrefix = null
+                }
+            }
+        }
+    }
+    document.addEventListener("keydown", keydownListener)
+
     return mountAppletSession(
         hostEl = hostEl,
         session = session,
         onSetThemeMode = { mode -> session.dispatch(GalleryIntent.SetThemeMode(mode)) },
         onDisposeExtra = {
+            document.removeEventListener("keydown", keydownListener)
             unsubRev()
         },
     )

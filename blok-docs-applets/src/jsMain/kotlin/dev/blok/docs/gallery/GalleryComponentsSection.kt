@@ -81,6 +81,7 @@ import dev.blok.primitives.switchToggle
 import dev.blok.primitives.text
 import dev.blok.primitives.textInput
 import dev.blok.style.FlexAlign
+import dev.blok.style.FlexJustify
 import dev.blok.style.Px
 import dev.blok.style.Rem
 import dev.blok.style.Space
@@ -111,17 +112,28 @@ private fun TopologyScope.renderNavigationAndShellComponentCards(
         module = ":blok-components",
         handleSpec = "layout: AppShellLayout, sidebarOpen: Signal<Boolean>, header/sidebar/detail/footer/main slots",
         htmlSemantics = "mainShell (<header> + <main> + <footer>) · containerBox + splitPane/aside",
-        description = "High-level responsive page skeleton supporting TopNav, CollapsibleSidebar, and SplitMasterDetail archetypes inside one container-queried frame. Toggle the main-landmark switch to transfer <main> ownership to this preview.",
-        guardrails = "Because WCAG permits only one active <main> landmark, Toggle '<main> -> mainShell' vs 'appShell' swaps ownership cleanly; containerName + rem tracks prevent viewport unit leaks.",
+        description = "High-level responsive page skeleton supporting TopNav, CollapsibleSidebar, and SplitMasterDetail archetypes inside one container-queried frame. Shares the gallery's single WCAG <main> landmark cleanly with Part 1's mainShell.",
+        guardrails = "Because WCAG a11y.single-main allows at most one active <main> per document, only one of mainShell (Part 1) or appShell (Part 2) mounts its live preview at a time.",
         badgeTone = BadgeTone.Info,
         keywords = "appshell shell layout topnav sidebar split master detail container main landmark",
         kotlinDsl = """
             val appShellActive = store.mainLandmarkOwner.map { it == MainLandmarkOwner.AppShellComponent }
+            val appShellStandby = store.mainLandmarkOwner.map { it != MainLandmarkOwner.AppShellComponent }
             column(id = "shell.preview", gap = Space.Sm) {
                 row(id = "shell.controls", gap = Space.Sm, wrap = true, align = FlexAlign.Center) {
                     choiceGroup("shell.layout", c.appShellLayoutChoice, label = "Shell layout")
                     switchToggle("shell.sidebar.open", c.appShellSidebarToggle, label = "Sidebar open")
-                    button("shell.activate", c.activateAppShellPreview, label = "Route <main> -> appShell")
+                    showWhen("shell.active.badge.wrap", condition = appShellActive) {
+                        statusBadge("shell.active.badge", "Active <main> Landmark", tone = BadgeTone.Success)
+                    }
+                }
+                showWhen("shell.standby.wrap", condition = appShellStandby) {
+                    surface("shell.standby", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                        row("shell.standby.row", justify = FlexJustify.Between, align = FlexAlign.Center) {
+                            text("shell.standby.t", "On standby (WCAG a11y.single-main): Part 1's mainShell currently holds <main>.", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+                            button("shell.activate", c.activateAppShellPreview, label = "Mount Live appShell (<main>)", variant = ButtonVariant.Primary)
+                        }
+                    }
                 }
                 showWhen("shell.active", condition = appShellActive) {
                     surface("shell.frame", tone = SurfaceTone.Surface2, padding = Space.Sm) {
@@ -164,30 +176,46 @@ private fun TopologyScope.renderNavigationAndShellComponentCards(
         """.trimIndent(),
     ) {
         val appShellActive = store.mainLandmarkOwner.map { it == MainLandmarkOwner.AppShellComponent }
+        val appShellStandby = store.mainLandmarkOwner.map { it != MainLandmarkOwner.AppShellComponent }
         column(id = "comp.appshell.controls", gap = Space.Sm) {
             row(id = "comp.appshell.toolbar", gap = Space.Sm, wrap = true, align = FlexAlign.Center) {
                 choiceGroup("comp.appshell.layout.choice", c.appShellLayoutChoice, label = "Shell layout")
                 switchToggle("comp.appshell.sidebar.sw", c.appShellSidebarToggle, label = "Sidebar open")
-                button(
-                    id = "comp.appshell.activate.btn",
-                    handle = c.activateAppShellPreview,
-                    label = "Route <main> -> appShell",
-                    variant = ButtonVariant.Secondary,
-                )
+                showWhen(id = "comp.appshell.active.badge.wrap", condition = appShellActive) {
+                    statusBadge("comp.appshell.active.badge", "Active <main> Landmark", tone = BadgeTone.Success)
+                }
             }
             text(
                 id = "comp.appshell.inactive.note",
                 content = store.mainLandmarkOwner.map { owner ->
                     if (owner == MainLandmarkOwner.AppShellComponent) {
-                        "Active <main> owner: appShell component. Switch layout above to preview TopNav, CollapsibleSidebar, or SplitMasterDetail."
+                        "This preview owns the page's single WCAG <main> landmark (Part 1's mainShell is on standby). Switch archetypes above or toggle Sidebar open."
                     } else {
-                        "Collapsed because mainShell card currently holds the single <main> landmark — click 'Route <main> -> appShell' above to inspect appShell."
+                        "Part 1's mainShell preview currently holds the page's single WCAG <main> landmark."
                     }
                 },
                 tone = TextTone.Secondary,
                 emphasis = TextEmphasis.Caption,
                 tag = "p",
             )
+            showWhen(id = "comp.appshell.standby.wrap", condition = appShellStandby) {
+                surface("comp.appshell.standby", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                    row("comp.appshell.standby.row", justify = FlexJustify.Between, align = FlexAlign.Center, wrap = true) {
+                        text(
+                            id = "comp.appshell.standby.t",
+                            content = "On standby (WCAG a11y.single-main): Click Mount Live appShell (<main>) to hand <main> back from mainShell.",
+                            tone = TextTone.Secondary,
+                            emphasis = TextEmphasis.Caption,
+                        )
+                        button(
+                            id = "comp.appshell.activate.btn",
+                            handle = c.activateAppShellPreview,
+                            label = "Mount Live appShell (<main>)",
+                            variant = ButtonVariant.Primary,
+                        )
+                    }
+                }
+            }
             showWhen(id = "comp.appshell.live", condition = appShellActive) {
                 surface(
                     id = "comp.appshell.frame",
@@ -266,6 +294,7 @@ private fun TopologyScope.renderNavigationAndShellComponentCards(
                             appShell(
                                 id = "comp.appshell.split.demo",
                                 layout = AppShellLayout.SplitMasterDetail,
+                                sidebarOpen = store.appShellSidebarOpen,
                                 sidebarLabel = "Split sidebar",
                                 detailLabel = "AppShell split detail inspector",
                                 header = {
@@ -1696,16 +1725,22 @@ private fun TopologyScope.renderFeedbackAndModalComponentCards(
         module = ":blok-components",
         handleSpec = "overlayHandle: OverlayHandle<I>, searchHandle: TextFieldHandle<I>, resultsHandle: ListHandle<CommandItem, CommandItemContract<I>>",
         htmlSemantics = "Modal <dialog> with reactive query TextFieldHandle, shortcut badges, and item-scoped execute ActionHandles",
-        description = "Keyboard-friendly modal command launcher backed by `OverlayHandle`, `TextFieldHandle`, and a `ListHandle<CommandItem>`. Click **Open Command Palette**, filter the list in real time, and execute any command via its typed `CommandItemContract`.",
+        description = "Keyboard-accessible modal command launcher backed by `OverlayHandle`, `TextFieldHandle`, and a `ListHandle<CommandItem>`. Press **Cmd+K** / **Ctrl+K** anywhere on the page (or click **Open Command Palette**), filter with the search input and press **Enter** to run the top match, or press chord keys **G A**, **G C**, **T E**, **G R** outside text fields.",
         guardrails = "Empty-query fallback copy, shortcut pill contrast, and modal focus containment are all verified headlessly via `SemanticAuditor`.",
         badgeTone = BadgeTone.Info,
-        keywords = "commandPalette dialog quick launcher cmd k search commands listHandle",
+        keywords = "commandPalette dialog quick launcher cmd k search commands listHandle keyboard shortcuts",
         kotlinDsl = """
             column(id = "cpal.preview", gap = Space.Sm) {
                 row(id = "cpal.bar", gap = Space.Sm, wrap = true, align = FlexAlign.Center) {
                     button("cpal.open", c.openPaletteBtn, label = "Open Command Palette", variant = ButtonVariant.Primary)
                     text("cpal.status", store.lastPaletteCommand, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
                 }
+                text(
+                    id = "cpal.hint",
+                    content = "Live shortcuts: Cmd+K / Ctrl+K toggles · Enter runs top match · G A / G C / T E / G R execute commands",
+                    tone = TextTone.Muted,
+                    emphasis = TextEmphasis.Caption,
+                )
                 commandPalette(
                     id = "demo.palette",
                     overlayHandle = c.paletteOverlay,
@@ -1726,6 +1761,13 @@ private fun TopologyScope.renderFeedbackAndModalComponentCards(
                     emphasis = TextEmphasis.Caption,
                 )
             }
+            text(
+                id = "comp.palette.shortcut.hint",
+                content = "Live shortcuts: press Cmd+K / Ctrl+K to open or close · Enter inside search runs the top match · chord keys G A, G C, T E, G R run directly outside inputs.",
+                tone = TextTone.Muted,
+                emphasis = TextEmphasis.Caption,
+                tag = "p",
+            )
             commandPalette(
                 id = "comp.palette.demo",
                 overlayHandle = c.paletteOverlay,
