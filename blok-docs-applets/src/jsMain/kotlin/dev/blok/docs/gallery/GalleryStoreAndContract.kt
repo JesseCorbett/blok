@@ -7,6 +7,7 @@ import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.KeyedSignal
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.WriteScope
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.map
 import dev.blok.components.AppShellLayout
@@ -2292,20 +2293,20 @@ internal fun defaultPaletteCommands(): List<CommandItem> = listOf(
 )
 
 internal fun releaseStepItems(guardLocked: Signal<Boolean>): List<dev.blok.components.StepItem<ReleaseStep>> = listOf(
-    dev.blok.components.StepItem("spec", ReleaseStep.Spec, "Contract Spec", "Declare typed handles on BlokContract."),
-    dev.blok.components.StepItem("audit", ReleaseStep.Audit, "Headless Audit", "Run SemanticAuditor + APCA verification."),
+    dev.blok.components.StepItem("spec", ReleaseStep.Spec, "Contract Spec".asSignal, "Declare typed handles on BlokContract.".asSignal),
+    dev.blok.components.StepItem("audit", ReleaseStep.Audit, "Headless Audit".asSignal, "Run SemanticAuditor + APCA verification.".asSignal),
     dev.blok.components.StepItem(
         id = "canary",
         step = ReleaseStep.Canary,
-        title = "Canary Rollout",
-        description = "Blocked while safety lock invariant is engaged.",
+        title = "Canary Rollout".asSignal,
+        description = "Blocked while safety lock invariant is engaged.".asSignal,
         status = guardLocked.map("canary.step.status") { locked -> if (locked) StepStatus.Blocked else StepStatus.Current },
     ),
-    dev.blok.components.StepItem("ship", ReleaseStep.Ship, "Production Ship", "Hydrate JS + WasmJS bundles with zero VDOM."),
+    dev.blok.components.StepItem("ship", ReleaseStep.Ship, "Production Ship".asSignal, "Hydrate JS + WasmJS bundles with zero VDOM.".asSignal),
 )
 
 internal fun wizardStageItems(): List<dev.blok.components.StepItem<WizardStage>> = listOf(
-    dev.blok.components.StepItem("cfg", WizardStage.Configure, "Configure", "Set theme tokens and invariants."),
-    dev.blok.components.StepItem("ver", WizardStage.Verify, "Verify", "Prove 0 audit violations headlessly."),
-    dev.blok.components.StepItem("dep", WizardStage.Deploy, "Deploy", "Promote verified SSR + client projection."),
+    dev.blok.components.StepItem("cfg", WizardStage.Configure, "Configure".asSignal, "Set theme tokens and invariants.".asSignal),
+    dev.blok.components.StepItem("ver", WizardStage.Verify, "Verify".asSignal, "Prove 0 audit violations headlessly.".asSignal),
+    dev.blok.components.StepItem("dep", WizardStage.Deploy, "Deploy".asSignal, "Promote verified SSR + client projection.".asSignal),
 )

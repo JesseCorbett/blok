@@ -5,7 +5,9 @@ package dev.blok.runtime
 import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.TransactionOutcome
 import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.map
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.BlokContract
 import dev.blok.contract.ProjectionId
@@ -467,5 +469,89 @@ class RuntimePrimitivesAndWcTest {
         assertEquals(revBeforeSwitch, session.chronicle.currentRevision.value)
         val markupHtml = HtmlRenderer.renderDocument(session, includeSnapshotScript = false)
         assertTrue(markupHtml.contains("Markup:3"))
+    }
+
+    @Test
+    fun htmlRendererEmitsSurfaceSecondaryInkTokenAvoidsDuplicateSurfaceAttrAndRendersReactiveSvgLabel() {
+        val theme = ThemeSpec.precision()
+        val def = BlokDefinition<PrimWcStore, PrimWcIntent, Unit>(
+            id = "blok.ssr.tokens.test",
+            description = "Verify SSR secondary surface ink token, surface attr dedup, and dynamic SVG aria-label",
+            theme = theme,
+            intentCodec = AutoIntentCodec(PrimWcIntent.serializer()),
+            createStore = { PrimWcStore(it) },
+            intentDescriptors = emptyList(),
+            registerInvariants = { _, _ -> },
+            transition = { store, intent ->
+                if (intent is PrimWcIntent.SetTitle) store.title.set(intent.text)
+                emptyList()
+            },
+            titleSignal = { constSignal("SSR Tokens") },
+            themeModeSignal = { it.themeMode },
+            buildTopology = { store ->
+                val toneCell = store.chronicle.computed("ui.surfCtx") {
+                    val t = if (store.checked.value) SurfaceTone.Danger else SurfaceTone.Info
+                    theme.contextFor(t, mode = store.themeMode.value)
+                }
+                // Explicit static data-blok-surface + surfaceContext must NOT duplicate data-blok-surface
+                addNode(
+                    PrimitiveElementNode(
+                        id = NodeId("sec.explicit"),
+                        tag = "section",
+                        staticAttrs = mapOf("data-blok-surface" to "info"),
+                        surfaceContext = theme.contextFor(SurfaceTone.Info),
+                    ),
+                )
+                // dynamicSurfaceContext emits --blok-surface-fg-secondary & data-blok-surface
+                addNode(
+                    PrimitiveElementNode(
+                        id = NodeId("sec.dynamic"),
+                        tag = "section",
+                        surfaceContext = theme.contextFor(SurfaceTone.Info),
+                        dynamicSurfaceContext = toneCell,
+                    ),
+                )
+                // Reactive SvgNode.dynamicAccessibleLabel renders & updates aria-label in SSR
+                addNode(
+                    SvgNode(
+                        id = NodeId("svg.dynamicLabel"),
+                        viewBox = "0 0 24 24",
+                        dynamicAccessibleLabel = store.title.map { "Gauge: $it" },
+                    ),
+                )
+            },
+        )
+        val session = BlokSession(def)
+        val htmlBefore = HtmlRenderer.renderDocument(session, includeSnapshotScript = false)
+
+        val explicitTag = htmlBefore.substringAfter("<section data-blok-node=\"sec.explicit\"").substringBefore(">")
+        assertEquals(
+            1,
+            Regex("data-blok-surface=").findAll(explicitTag).count(),
+            "Explicit data-blok-surface must not be emitted twice: $explicitTag",
+        )
+        assertTrue(
+            explicitTag.contains("--blok-surface-fg-secondary:"),
+            "Expected --blok-surface-fg-secondary on surface element: $explicitTag",
+        )
+
+        val dynTag = htmlBefore.substringAfter("<section data-blok-node=\"sec.dynamic\"").substringBefore(">")
+        assertTrue(dynTag.contains("data-blok-surface=\"info\""))
+        assertTrue(dynTag.contains("--blok-surface-fg-secondary:"))
+
+        val svgTagBefore = htmlBefore.substringAfter("data-blok-node=\"svg.dynamicLabel\"").substringBefore(">")
+        assertTrue(svgTagBefore.contains("aria-label=\"Gauge: Hello Blok\""), "Expected initial SVG aria-label: $svgTagBefore")
+
+        assertTrue(
+            session.chronicle.transact("ToggleCheckedAndTitle") {
+                session.store.checked.set(true)
+                session.store.title.set("Updated")
+            } is TransactionOutcome.Committed,
+        )
+        val htmlAfter = HtmlRenderer.renderDocument(session, includeSnapshotScript = false)
+        val dynTagAfter = htmlAfter.substringAfter("<section data-blok-node=\"sec.dynamic\"").substringBefore(">")
+        val svgTagAfter = htmlAfter.substringAfter("data-blok-node=\"svg.dynamicLabel\"").substringBefore(">")
+        assertTrue(dynTagAfter.contains("data-blok-surface=\"danger\""))
+        assertTrue(svgTagAfter.contains("aria-label=\"Gauge: Updated\""), "Expected updated SVG aria-label: $svgTagAfter")
     }
 }

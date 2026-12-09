@@ -7,6 +7,7 @@ import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.AutocompleteToken
@@ -259,78 +260,78 @@ class FormAndControlPrimitivesTest {
             projections = mapOf(
                 ProjectionId.Default to { store ->
                     val c = contract as ControlSuiteContract
-                    surface("surf.settings", tone = SurfaceTone.Surface1) {
+                    surface("surf.settings", tone = SurfaceTone.Surface1.asSignal) {
                         val bNavSpa: Bound<NavigationHandle<ControlSuiteIntent>> =
-                            link("lnk.settings", c.settingsLink, label = "Settings", variant = LinkVariant.Nav)
+                            link("lnk.settings", c.settingsLink, label = "Settings".asSignal, variant = LinkVariant.Nav.asSignal)
                         val bNavExt: Bound<NavigationHandle<ControlSuiteIntent>> =
-                            link("lnk.docs", c.docsLink, label = "Documentation", variant = LinkVariant.Inline)
+                            link("lnk.docs", c.docsLink, label = "Documentation".asSignal, variant = LinkVariant.Inline.asSignal)
                         val bHelpBtn: Bound<ActionHandle<ControlSuiteIntent>> =
-                            button("btn.help", c.openHelp, label = "Anchor Help", anchorId = "btn.help")
+                            button("btn.help", c.openHelp, label = "Anchor Help".asSignal, anchorId = "btn.help")
                         val bHelpPop: Bound<OverlayHandle<ControlSuiteIntent>> =
-                            popover("pop.help", c.helpPopover, label = "Anchored Help", anchorId = "btn.help") {
-                                text("pop.help.body", "Tethered via CSS Anchor Positioning.")
+                            popover("pop.help", c.helpPopover, label = "Anchored Help".asSignal, anchorId = "btn.help") {
+                                text("pop.help.body", "Tethered via CSS Anchor Positioning.".asSignal)
                             }
                         val bForm: Bound<FormHandle<ControlSuiteIntent>> = form("frm.settings", c.settingsForm) {
                             val bEmail: Bound<TextFieldHandle<ControlSuiteIntent>> = textInput(
                                 id = "inp.email",
                                 handle = c.email,
-                                label = "Contact Email",
-                                placeholder = "ops@blok.dev",
+                                label = "Contact Email".asSignal,
+                                placeholder = "ops@blok.dev".asSignal,
                                 kind = InputKind.Email,
                             )
                             val bSearch: Bound<TextFieldHandle<ControlSuiteIntent>> = textInput(
                                 id = "inp.search",
                                 handle = c.search,
-                                label = "Quick Search",
-                                placeholder = "Search settings...",
+                                label = "Quick Search".asSignal,
+                                placeholder = "Search settings...".asSignal,
                                 inputType = "search",
                             )
                             val bNotes: Bound<TextFieldHandle<ControlSuiteIntent>> = textArea(
                                 id = "ta.notes",
                                 handle = c.notes,
-                                label = "Deployment Notes",
-                                placeholder = "Add rollout context...",
+                                label = "Deployment Notes".asSignal,
+                                placeholder = "Add rollout context...".asSignal,
                                 rows = 5,
                             )
                             val bTerms: Bound<BooleanFieldHandle<ControlSuiteIntent>> = checkbox(
                                 id = "chk.terms",
                                 handle = c.terms,
-                                label = "Accept deployment terms",
-                                hint = "Required before production rollout",
+                                label = "Accept deployment terms".asSignal,
+                                hint = "Required before production rollout".asSignal,
                                 error = store.termsError,
                             )
                             val bSwitch: Bound<BooleanFieldHandle<ControlSuiteIntent>> = switchToggle(
                                 id = "sw.autoscale",
                                 handle = c.autoScale,
-                                label = "Enable autoscaling",
-                                hint = "Automatically adjusts replica count",
+                                label = "Enable autoscaling".asSignal,
+                                hint = "Automatically adjusts replica count".asSignal,
                             )
                             val bRegion: Bound<ChoiceHandle<CloudRegion, ControlSuiteIntent>> = selectField(
                                 id = "sel.region",
                                 handle = c.region,
-                                label = "Primary Region",
-                                hint = "Select lowest-latency region",
+                                label = "Primary Region".asSignal,
+                                hint = "Select lowest-latency region".asSignal,
                                 error = store.regionError,
                             )
                             val bChannels: Bound<MultiChoiceHandle<AlertChannel, ControlSuiteIntent>> = checkboxGroup(
                                 id = "chkgrp.channels",
                                 handle = c.channels,
-                                label = "Alert Channels",
+                                label = "Alert Channels".asSignal,
                                 showSelectAll = true,
                                 layout = FlexDirection.Row,
                             )
                             val bReplicas: Bound<NumberFieldHandle<ControlSuiteIntent>> = numberInput(
                                 id = "num.replicas",
                                 handle = c.replicas,
-                                label = "Replica Count",
-                                placeholder = "4",
-                                unitSuffix = "pods",
+                                label = "Replica Count".asSignal,
+                                placeholder = "4".asSignal,
+                                unitSuffix = "pods".asSignal,
                             )
                             val bFiles: Bound<FileDropHandle<ControlSuiteIntent>> = fileDropZone(
                                 id = "file.trace",
                                 handle = c.traceFiles,
-                                label = "Flight Recorder Trace",
-                                hint = "Upload a JSON trace file",
+                                label = "Flight Recorder Trace".asSignal,
+                                hint = "Upload a JSON trace file".asSignal,
                             )
                             receipts.addAll(
                                 listOf(bEmail, bSearch, bNotes, bTerms, bSwitch, bRegion, bChannels, bReplicas, bFiles),
@@ -413,7 +414,7 @@ class FormAndControlPrimitivesTest {
         val spaLink = byId.getValue("lnk.settings")
         assertEquals("a", spaLink.tag)
         assertTrue(spaLink.interceptSpaNavigation)
-        assertEquals("/settings", chronicle.readNow { spaLink.dynamicAttrs.getValue("href").value })
+        assertEquals("/settings", spaLink.staticAttrs["href"])
         assertEquals("page", chronicle.readNow { spaLink.dynamicAttrs.getValue("aria-current").value })
         assertNull(spaLink.staticAttrs["rel"])
         assertEquals(ControlSuiteIntent.Navigate("/settings"), spaLink.onClick!!.invoke())
@@ -423,7 +424,7 @@ class FormAndControlPrimitivesTest {
         assertFalse(extLink.interceptSpaNavigation)
         assertNull(extLink.onClick)
         assertEquals("noopener noreferrer", extLink.staticAttrs["rel"])
-        assertEquals("https://blok.dev/docs", chronicle.readNow { extLink.dynamicAttrs.getValue("href").value })
+        assertEquals("https://blok.dev/docs", extLink.staticAttrs["href"])
 
         // 8. checkboxGroup with tri-state Select All
         val selectAllNode = byId.getValue("chkgrp.channels.select-all")
@@ -513,7 +514,7 @@ class FormAndControlPrimitivesTest {
         val contract = ControlSuiteContract(store)
 
         val scope = TopologyScope(id = "doc.missing.controls", theme = theme, contract = contract)
-        scope.checkbox("chk.only", contract.terms, label = "Accept")
+        scope.checkbox("chk.only", contract.terms, label = "Accept".asSignal)
         val report = SemanticAuditor.audit(scope.buildDocument(), chronicle, theme)
         assertFalse(report.passed)
         assertTrue(report.violations.any { it.ruleId == "contract.unbound" && it.nodeId == "form.settings" })
@@ -521,15 +522,15 @@ class FormAndControlPrimitivesTest {
         assertTrue(report.violations.any { it.ruleId == "contract.unbound" && it.nodeId == "field.replicas" })
         assertTrue(report.violations.any { it.ruleId == "contract.unbound" && it.nodeId == "field.files" })
 
-        assertFailsWith<IllegalArgumentException> { scope.checkbox("bad.chk", contract.terms, label = " ") }
-        assertFailsWith<IllegalArgumentException> { scope.switchToggle("bad.sw", contract.autoScale, label = "") }
-        assertFailsWith<IllegalArgumentException> { scope.textArea("bad.ta", contract.notes, label = "  ") }
-        assertFailsWith<IllegalArgumentException> { scope.textArea("bad.ta2", contract.notes, label = "Notes", rows = 0) }
-        assertFailsWith<IllegalArgumentException> { scope.selectField("bad.sel", contract.region, label = "") }
-        assertFailsWith<IllegalArgumentException> { scope.link("bad.lnk", contract.settingsLink, label = " ") }
-        assertFailsWith<IllegalArgumentException> { scope.checkboxGroup("bad.grp", contract.channels, label = "") }
-        assertFailsWith<IllegalArgumentException> { scope.numberInput("bad.num", contract.replicas, label = "") }
-        assertFailsWith<IllegalArgumentException> { scope.fileDropZone("bad.file", contract.traceFiles, label = "") }
+        assertFailsWith<IllegalArgumentException> { scope.checkbox("bad.chk", contract.terms, label = " ".asSignal) }
+        assertFailsWith<IllegalArgumentException> { scope.switchToggle("bad.sw", contract.autoScale, label = "".asSignal) }
+        assertFailsWith<IllegalArgumentException> { scope.textArea("bad.ta", contract.notes, label = "  ".asSignal) }
+        assertFailsWith<IllegalArgumentException> { scope.textArea("bad.ta2", contract.notes, label = "Notes".asSignal, rows = 0) }
+        assertFailsWith<IllegalArgumentException> { scope.selectField("bad.sel", contract.region, label = "".asSignal) }
+        assertFailsWith<IllegalArgumentException> { scope.link("bad.lnk", contract.settingsLink, label = " ".asSignal) }
+        assertFailsWith<IllegalArgumentException> { scope.checkboxGroup("bad.grp", contract.channels, label = "".asSignal) }
+        assertFailsWith<IllegalArgumentException> { scope.numberInput("bad.num", contract.replicas, label = "".asSignal) }
+        assertFailsWith<IllegalArgumentException> { scope.fileDropZone("bad.file", contract.traceFiles, label = "".asSignal) }
     }
 
     private fun indexNodes(nodes: List<SemanticNode>): Map<String, PrimitiveElementNode> {

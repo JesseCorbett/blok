@@ -1,5 +1,6 @@
 package dev.blok.showcase.projections.markup
 
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.components.BadgeTone
 import dev.blok.components.statusBadge
@@ -33,8 +34,8 @@ internal fun TopologyScope.buildAegisMarkupProjection(
     row(id = "markup.header.row", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between, tag = "header") {
         statusBadge(
             id = "markup.badge.mode",
-            label = "OPTION D • :blok-markup OPS CONSOLE",
-            tone = BadgeTone.Info,
+            label = "OPTION D • :blok-markup OPS CONSOLE".asSignal,
+            tone = BadgeTone.Info.asSignal,
         )
         button(
             id = "markup.action.toggle-theme",
@@ -43,7 +44,7 @@ internal fun TopologyScope.buildAegisMarkupProjection(
                 if (store.themeMode.value == ThemeMode.Dark) "Light Theme" else "Dark Theme"
             },
             accessibleLabel = constSignal("Toggle markup theme mode"),
-            variant = ButtonVariant.Secondary,
+            variant = ButtonVariant.Secondary.asSignal,
         )
     }
 
@@ -129,7 +130,7 @@ internal fun TopologyScope.buildAegisMarkupProjection(
     row(id = "markup.footer.row", gap = Space.Sm, tag = "footer") {
         text(
             id = "markup.footer.note",
-            content = "Option D :blok-markup Projection • Shared AegisContract & MVCC Chronicle",
+            content = "Option D :blok-markup Projection • Shared AegisContract & MVCC Chronicle".asSignal,
             tone = TextTone.Secondary,
             emphasis = TextEmphasis.Code,
         )

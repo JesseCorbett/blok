@@ -4,6 +4,7 @@ import dev.blok.chronicle.Cell
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.Computed
 import dev.blok.chronicle.KeyedSignal
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.components.BadgeTone
 import dev.blok.components.alertBanner
@@ -392,61 +393,61 @@ private fun createAsyncEffectsDefinition(
                     row("async.head", justify = FlexJustify.Between, align = FlexAlign.Center) {
                         text(
                             "async.sub",
-                            "Keyed latest-wins coroutines + deterministic MVCC FlightTrace",
+                            "Keyed latest-wins coroutines + deterministic MVCC FlightTrace".asSignal,
                             tone = TextTone.Secondary,
                             emphasis = TextEmphasis.Caption,
                         )
-                        statusBadge("async.job.badge", store.activeJobLabel, tone = BadgeTone.Info)
+                        statusBadge("async.job.badge", store.activeJobLabel, tone = BadgeTone.Info.asSignal)
                     }
 
                     grid("async.metrics", columns = RepeatAutoFit(Rem(11.0)), gap = Space.Sm) {
                         metricCard(
                             id = "async.card.completed",
-                            label = "Completed",
+                            label = "Completed".asSignal,
                             value = store.completedDisplay,
                             detail = constSignal("Committed post-delay"),
-                            tone = SurfaceTone.Surface1,
-                            badgeTone = BadgeTone.Success,
+                            tone = SurfaceTone.Surface1.asSignal,
+                            badgeTone = BadgeTone.Success.asSignal,
                         )
                         metricCard(
                             id = "async.card.cancelled",
-                            label = "Cancelled Stale",
+                            label = "Cancelled Stale".asSignal,
                             value = store.cancelledDisplay,
                             detail = constSignal("Superseded by launchLatest"),
-                            tone = SurfaceTone.Surface1,
-                            badgeTone = BadgeTone.Warning,
+                            tone = SurfaceTone.Surface1.asSignal,
+                            badgeTone = BadgeTone.Warning.asSignal,
                         )
                         metricCard(
                             id = "async.card.delay",
-                            label = "Configured Delay",
+                            label = "Configured Delay".asSignal,
                             value = store.delayDisplay,
                             detail = constSignal("Simulated latency"),
-                            tone = SurfaceTone.Surface1,
+                            tone = SurfaceTone.Surface1.asSignal,
                         )
                     }
 
-                    surface("async.ctrl.surface", tone = SurfaceTone.Surface2, padding = Space.Md) {
+                    surface("async.ctrl.surface", tone = SurfaceTone.Surface2.asSignal, padding = Space.Md) {
                         column("async.ctrl.col", gap = Space.Sm) {
-                            rangeInput("async.rng.delay", c.delaySlider, label = "Effect Latency", valueSuffix = "ms")
+                            rangeInput("async.rng.delay", c.delaySlider, label = "Effect Latency".asSignal, valueSuffix = "ms".asSignal)
                             row("async.ctrl.btns", gap = Space.Sm) {
-                                button("async.btn.canary", c.deployCanary, "Deploy Canary", variant = ButtonVariant.Primary)
-                                button("async.btn.scan", c.securityScan, "Run Security Scan", variant = ButtonVariant.Secondary)
-                                button("async.btn.reset", c.resetDemo, "Reset Counters", variant = ButtonVariant.Ghost)
+                                button("async.btn.canary", c.deployCanary, "Deploy Canary".asSignal, variant = ButtonVariant.Primary.asSignal)
+                                button("async.btn.scan", c.securityScan, "Run Security Scan".asSignal, variant = ButtonVariant.Secondary.asSignal)
+                                button("async.btn.reset", c.resetDemo, "Reset Counters".asSignal, variant = ButtonVariant.Ghost.asSignal)
                             }
                         }
                     }
 
                     alertBanner(
                         id = "async.status.banner",
-                        title = "EffectRuntime Status",
+                        title = "EffectRuntime Status".asSignal,
                         message = store.statusMessage,
-                        tone = BadgeTone.Info,
+                        tone = BadgeTone.Info.asSignal,
                     )
                     text("async.status.readout", c.statusReadout, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
 
-                    surface("async.trace.surface", tone = SurfaceTone.Surface1, padding = Space.Md) {
+                    surface("async.trace.surface", tone = SurfaceTone.Surface1.asSignal, padding = Space.Md) {
                         column("async.trace.col", gap = Space.Xs) {
-                            heading("async.trace.h2", level = 2, text = "Live FlightRecorder Trace")
+                            heading("async.trace.h2", level = 2, text = "Live FlightRecorder Trace".asSignal)
                             codeBlock("async.trace.code", store.traceListSignal, language = "text")
                         }
                     }

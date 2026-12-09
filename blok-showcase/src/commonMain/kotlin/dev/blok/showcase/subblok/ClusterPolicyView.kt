@@ -1,5 +1,6 @@
 package dev.blok.showcase.subblok
 
+import dev.blok.chronicle.asSignal
 import dev.blok.components.BadgeTone
 import dev.blok.components.statusBadge
 import dev.blok.contract.ActionHandle
@@ -78,18 +79,18 @@ internal fun TopologyScope.buildClusterPolicySubBlok(
 
     surface(
         id = "policy.card",
-        tone = SurfaceTone.Surface2,
+        tone = SurfaceTone.Surface2.asSignal,
         padding = Space.Md,
         radius = Radii.Md,
         tag = "article",
-        ariaLabel = "Cluster Rollback and Canary Policy",
+        ariaLabel = "Cluster Rollback and Canary Policy".asSignal,
     ) {
         column(id = "policy.card.col", gap = Space.Sm) {
             row(id = "policy.card.head", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between) {
                 heading(
                     id = "policy.card.title",
                     level = 3,
-                    text = "Cluster Rollback & Canary Policy (Sub-Blok)",
+                    text = "Cluster Rollback & Canary Policy (Sub-Blok)".asSignal,
                 )
                 row(id = "policy.card.badges", gap = Space.Xs) {
                     statusBadge(
@@ -97,14 +98,14 @@ internal fun TopologyScope.buildClusterPolicySubBlok(
                         label = chronicle.computed("policy.modeBadge") {
                             if (policy.strictCanaryMode.value) "STRICT CANARY" else "STANDARD CANARY"
                         },
-                        tone = BadgeTone.Info,
+                        tone = BadgeTone.Info.asSignal,
                     )
                     statusBadge(
                         id = "policy.badge.cap",
                         label = chronicle.computed("policy.capBadge") {
                             "VERIFY CAP ${policy.maxParallelVerify.value}x"
                         },
-                        tone = BadgeTone.Neutral,
+                        tone = BadgeTone.Neutral.asSignal,
                     )
                 }
             }
@@ -117,13 +118,13 @@ internal fun TopologyScope.buildClusterPolicySubBlok(
             rangeInput(
                 id = "policy.rollback-threshold",
                 handle = policyContract.rollbackThreshold,
-                label = "Auto-Rollback Threshold (%)",
-                valueSuffix = "%",
+                label = "Auto-Rollback Threshold (%)".asSignal,
+                valueSuffix = "%".asSignal,
             )
             choiceGroup(
                 id = "policy.verify-cap",
                 handle = policyContract.verifyCap,
-                label = "Max Parallel Verify Cap",
+                label = "Max Parallel Verify Cap".asSignal,
             )
             button(
                 id = "policy.toggle-strict-canary",
@@ -131,7 +132,7 @@ internal fun TopologyScope.buildClusterPolicySubBlok(
                 label = chronicle.computed("policy.strictLbl") {
                     if (policy.strictCanaryMode.value) "Strict Canary: ON" else "Strict Canary: OFF"
                 },
-                variant = ButtonVariant.Secondary,
+                variant = ButtonVariant.Secondary.asSignal,
             )
         }
     }

@@ -5,7 +5,7 @@
 
 ## Key Takeaways
 
-- **The Zero-Privilege Rule (100% Enforced)**: Every component in `:blok-components` is **100% zero-privilege**—built strictly out of public `:blok-primitives`, `BlokContract` handles, `Signal.map`/`combine`, and `ThemeSpec`/`StyleModifier` tokens, with **zero** custom `SemanticNode` variants, **zero** `BlokInternal` imports, and **zero** special-case branches in `HtmlRenderer`, `SurgicalDomMount`, or `SemanticAuditor`.
+- **The Zero-Privilege Rule (100% Enforced)**: Every component in `:blok-components` is **100% zero-privilege**—built strictly out of public `:blok-primitives`, `BlokContract` handles, `Signal.map`/`combine`/`asSignal`, `dev.blok.components.builder` (`ComponentTones`, `ComponentActions`, `ComponentChrome`), and `ThemeSpec`/`StyleModifier` tokens, with **zero** custom `SemanticNode` variants, **zero** `BlokInternal` imports, and **zero** special-case branches in `HtmlRenderer`, `SurgicalDomMount`, or `SemanticAuditor`. All leaf/presentation parameters are Signal-first (`Signal<T>`), eliminating stale snapshot bugs by construction.
 - **Shipped Catalog (44 Zero-Privilege Components)**:
   - *Shells & Navigation (6)*: `appShell`, `topNavBar`, `sideNav`, `tabs`, `breadcrumbs`, `bottomActionBar`.
   - *Forms, Validation, Settings & Overlays (8)*: `formCard`, `formSection`, `confirmDialog`, `fieldRow`, `settingToggleCard`, `menuPopover`, `commandPalette`, `drawerSheet`.
@@ -62,8 +62,8 @@
 
 | Status | Component | Shipped API & Composition (`dev.blok.components`) |
 | :---: | :--- | :--- |
-| `[x]` | **Domain-Neutral `entityCard` (`workstreamCard` delegates)** | `entityCard` (action overload returning `Bound<ActionHandle<I>>` + informational read-only overload) with `statusLabel`, `progress`, custom `body`, and `footer` slots; `workstreamCard` delegates cleanly to `entityCard` for full backward compatibility. |
-| `[x]` | **`descriptionCard` & `keyValueGrid`** | `KeyValueItem` (`.text`, `.reactive`, `.copyable`, custom `content`), `keyValueGrid`, and `descriptionCard` built on `containerBox` + semantic `descriptionList` (`<dl>/<dt>/<dd>`) with disambiguated Copy buttons. |
+| `[x]` | **`entityCard` (`workstreamCard` delegates)** | `entityCard` (with optional `action: ActionSpec<I>?` and custom `body`/`footer` slots) over Signal-first `title`/`subtitle`/`statusLabel`/`progress` and `dev.blok.components.builder.cardFrame`; `workstreamCard` delegates cleanly to `entityCard` for full backward compatibility. |
+| `[x]` | **`descriptionCard` & `keyValueGrid`** | `KeyValueItem` (`.text`, `.copyable`, custom `content` — Signal-first labels/values), `keyValueGrid`, and `descriptionCard` built on `containerBox` + semantic `descriptionList` (`<dl>/<dt>/<dd>`) with disambiguated Copy buttons. |
 | `[x]` | **`stepper` & `wizardHeader`** | `StepStatus` (`Complete`, `Current`, `Upcoming`, `Blocked`), `StepItem`, `stepper` & `wizardHeader` (`ChoiceHandle` & `ReadoutHandle` overloads) emitting `<ol>` with reactive `aria-current="step"` on the active `<li>`, status badges, and `visuallyHidden("Current step")`. |
 | `[x]` | **`commandPalette` (`Cmd+K` Modal)** | `CommandItem`, `CommandItemContract<I>`, `commandPalette(id, overlayHandle, searchHandle, resultsHandle, shortcutHint = "Cmd+K")` composing `dialog` + `textInput(InputKind.Search)` + `scrollBox` + `keyed` with `<kbd>` shortcut caps. |
 | `[x]` | **`heroSection`, `featureGrid` & `pricingTierCard`** | `CtaTrigger` (`Action` / `Link`), `heroSection`, `FeatureItem` + `featureGrid`, and `PricingTier` + `pricingTierCard` for APCA-verified landing and pricing pages. |

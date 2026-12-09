@@ -270,12 +270,12 @@ diff --git a/ReleaseContract.kt b/ReleaseContract.kt
 --- a/DesktopAndMobileProjections.kt
 +++ b/DesktopAndMobileProjections.kt
 @@ -21,2 +21,11 @@ fun TopologyScope.buildDesktopHeader(c: ReleaseContract) {
--    button("btn.promote", c.promote, "Promote to Production")
+-    button("btn.promote", c.promote, "Promote to Production".asSignal)
 +    confirmDialog(
 +        id = "release.confirm-dialog",
 +        overlay = c.confirmModal,
-+        title = "Promote to Production?",
-+        message = "Routes live production traffic to the active canary build.",
++        title = "Promote to Production?".asSignal,
++        message = "Routes live production traffic to the active canary build.".asSignal,
 +        confirmAction = c.promote,
 +        cancelAction = c.cancel,
 +        destructive = true,
@@ -459,20 +459,20 @@ diff --git a/AuditConsoleView.kt b/AuditConsoleView.kt
 -    keyed("audit.rows", c.auditRows) { row, _ -&gt; text("row.name", row.name) }
 +    dataTable(
 +        id = "audit.table",
-+        caption = "Deployment Audit Log",
++        caption = "Deployment Audit Log".asSignal,
 +        handle = c.auditRows, // ListHandle&lt;AuditRow, AuditRowContract&gt; (reactive Signal&lt;AuditRow&gt;)
 +        sortHandle = c.sortBy,
 +        sortDirection = store.sortDir,
 +        columns = listOf(
-+            DataTableColumn.reactiveText("service", "Service", sortable = true) { row -&gt; row.map { it.name } },
-+            DataTableColumn.custom("actions", "Action") { _, rowContract -&gt;
-+                button("row.inspect", rowContract.inspect, "Inspect", variant = ButtonVariant.Ghost)
++            DataTableColumn.reactiveText("service", "Service".asSignal, sortable = true) { row -&gt; row.map { it.name } },
++            DataTableColumn.custom("actions", "Action".asSignal) { _, rowContract -&gt;
++                button("row.inspect", rowContract.inspect, "Inspect".asSignal, variant = ButtonVariant.Ghost.asSignal)
 +            },
 +        ),
 +    )
-+    formCard(id = "settings.form", handle = c.settingsForm, title = "Canary Policy", submitAction = c.saveSettings) {
-+        settingToggleCard("settings.strict", "Strict Canary Mode", c.strictCanary, description = "Require fuzzer pass")
-+        textInput("settings.owner", c.ownerEmail, label = "Release Owner", kind = InputKind.Email)
++    formCard(id = "settings.form", handle = c.settingsForm, title = "Canary Policy".asSignal, submitAction = c.saveSettings) {
++        settingToggleCard("settings.strict", "Strict Canary Mode".asSignal, c.strictCanary, description = "Require fuzzer pass".asSignal)
++        textInput("settings.owner", c.ownerEmail, label = "Release Owner".asSignal, kind = InputKind.Email)
 +    }
 +    toastStack(id = "audit.toasts", handle = c.toasts) // Deterministic in AsyncChaosDriver!</code></pre>
             </div>
@@ -793,7 +793,9 @@ check(auditByProjection.values.all { it.passed })</code></pre>
           to <code>formCard</code>, <code>confirmDialog</code>, semantic <code>dataTable</code>, <code>toastStack</code>,
           <code>commandPalette</code>, <code>drawerSheet</code>, pure-SVG analytics (<code>sparkline</code>,
           <code>barList</code>, <code>donutMeter</code>), and marketing blocks (<code>heroSection</code>,
-          <code>featureGrid</code>, <code>pricingTierCard</code>). Crucially, <code>:blok-components</code> has
+          <code>featureGrid</code>, <code>pricingTierCard</code>). They share the public
+          <code>dev.blok.components.builder</code> toolkit (<code>ComponentTones</code>, <code>ComponentActions</code>,
+          <code>ComponentChrome</code>), and <code>:blok-components</code> has
           <strong>zero internal privilege</strong>: zero <code>@BlokInternal</code> usage, zero custom IR nodes, and
           zero renderer branches. Anything Blok&rsquo;s built-in component kit can build, your team&rsquo;s own design
           system can build on equal footing.

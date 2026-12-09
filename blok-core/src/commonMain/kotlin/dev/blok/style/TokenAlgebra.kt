@@ -574,6 +574,111 @@ enum class SurfaceTone {
 }
 
 /**
+ * Resolved CSS custom property expressions for a [SurfaceTone].
+ *
+ * @property bg Background CSS expression.
+ * @property fg Primary foreground ink CSS expression.
+ * @property fgSecondary Contrast-safe secondary ink CSS expression on this surface.
+ * @property accent Surface accent / progress fill CSS expression.
+ * @property border Surface border color CSS expression.
+ */
+@BlokInternal
+data class SurfaceCssTokens(
+    val bg: String,
+    val fg: String,
+    val fgSecondary: String,
+    val accent: String,
+    val border: String,
+)
+
+/**
+ * Returns `true` when secondary/caption copy on this [SurfaceTone] must use primary surface ink
+ * (`--blok-surface-fg`) rather than muted `--blok-ink-secondary` to preserve WCAG/APCA contrast.
+ */
+@BlokInternal
+fun SurfaceTone.usesPrimaryForSecondaryText(): Boolean = when (this) {
+    SurfaceTone.Canvas,
+    SurfaceTone.Surface1,
+    SurfaceTone.Surface2,
+    SurfaceTone.Elevated,
+    SurfaceTone.Neutral,
+    -> false
+    SurfaceTone.Accent,
+    SurfaceTone.BrandSolid,
+    SurfaceTone.Info,
+    SurfaceTone.Success,
+    SurfaceTone.Warning,
+    SurfaceTone.Danger,
+    SurfaceTone.Cortex,
+    -> true
+}
+
+/**
+ * Resolves the canonical CSS custom property expressions for this [SurfaceTone].
+ */
+@BlokInternal
+fun SurfaceTone.cssTokens(): SurfaceCssTokens = when (this) {
+    SurfaceTone.Canvas -> SurfaceCssTokens(
+        bg = "var(--blok-canvas)",
+        fg = "var(--blok-ink-primary)",
+        fgSecondary = "var(--blok-ink-secondary)",
+        accent = "var(--blok-focus-ring)",
+        border = "var(--blok-border-subtle)",
+    )
+    SurfaceTone.Surface1 -> SurfaceCssTokens(
+        bg = "var(--blok-surface-1)",
+        fg = "var(--blok-ink-primary)",
+        fgSecondary = "var(--blok-ink-secondary)",
+        accent = "var(--blok-focus-ring)",
+        border = "var(--blok-border-subtle)",
+    )
+    SurfaceTone.Surface2 -> SurfaceCssTokens(
+        bg = "var(--blok-surface-2)",
+        fg = "var(--blok-ink-primary)",
+        fgSecondary = "var(--blok-ink-secondary)",
+        accent = "var(--blok-focus-ring)",
+        border = "var(--blok-border-subtle)",
+    )
+    SurfaceTone.Elevated -> SurfaceCssTokens(
+        bg = "var(--blok-elevated)",
+        fg = "var(--blok-ink-primary)",
+        fgSecondary = "var(--blok-ink-secondary)",
+        accent = "var(--blok-focus-ring)",
+        border = "var(--blok-border-subtle)",
+    )
+    SurfaceTone.Neutral -> SurfaceCssTokens(
+        bg = "var(--blok-tone-neutral-surface)",
+        fg = "var(--blok-tone-neutral-ink)",
+        fgSecondary = "var(--blok-ink-secondary)",
+        accent = "var(--blok-tone-neutral-border)",
+        border = "var(--blok-tone-neutral-border)",
+    )
+    SurfaceTone.BrandSolid -> SurfaceCssTokens(
+        bg = "var(--blok-brand-solid-surface)",
+        fg = "var(--blok-brand-solid-ink)",
+        fgSecondary = "var(--blok-brand-solid-ink)",
+        accent = "var(--blok-focus-ring)",
+        border = "var(--blok-brand-solid-surface)",
+    )
+    SurfaceTone.Accent,
+    SurfaceTone.Info,
+    SurfaceTone.Success,
+    SurfaceTone.Warning,
+    SurfaceTone.Danger,
+    SurfaceTone.Cortex,
+    -> {
+        val key = name.lowercase()
+        SurfaceCssTokens(
+            bg = "var(--blok-tone-$key-surface)",
+            fg = "var(--blok-tone-$key-ink)",
+            fgSecondary = "var(--blok-tone-$key-ink)",
+            accent = "var(--blok-tone-$key-border)",
+            border = "var(--blok-tone-$key-border)",
+        )
+    }
+}
+
+/**
  * Public alias for [ThemeSpec] used across the token algebra and topology APIs.
  */
 typealias BlokTheme = ThemeSpec

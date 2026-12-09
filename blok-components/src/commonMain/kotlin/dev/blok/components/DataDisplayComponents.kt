@@ -1,9 +1,16 @@
 package dev.blok.components
 
 import dev.blok.chronicle.Signal
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.combine
-import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.isConstant
 import dev.blok.chronicle.map
+import dev.blok.components.builder.EmptyRowContract
+import dev.blok.components.builder.SemanticTone
+import dev.blok.components.builder.cardFrame
+import dev.blok.components.builder.proportionTrackSvg
+import dev.blok.components.builder.requireNonBlankIfConstant
+import dev.blok.components.builder.toSurfaceTone
 import dev.blok.contract.BlokContract
 import dev.blok.contract.Bound
 import dev.blok.contract.ChoiceHandle
@@ -22,14 +29,11 @@ import dev.blok.primitives.row
 import dev.blok.primitives.scrollBox
 import dev.blok.primitives.showWhen
 import dev.blok.primitives.surface
-import dev.blok.primitives.svg
 import dev.blok.primitives.table
 import dev.blok.primitives.text
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexDirection
 import dev.blok.style.FlexJustify
-import dev.blok.style.Percent
-import dev.blok.style.Px
 import dev.blok.style.Radii
 import dev.blok.style.Rem
 import dev.blok.style.RepeatAutoFit
@@ -40,41 +44,32 @@ import dev.blok.topology.TopologyScope
 import kotlin.math.roundToInt
 
 /**
- * Semantic status tone shared across badges, progress indicators, banners, and stat items.
+ * Semantic status tone shared across badges, progress indicators, banners, charts, toasts, and stat items.
  */
-enum class BadgeTone {
-    /** Neutral informational surface without semantic urgency. */
-    Neutral,
-
-    /** Soft tinted informational emphasis backed by [SurfaceTone.Info]. */
-    Info,
-
-    /** Positive completion or healthy verification state. */
-    Success,
-
-    /** Caution or attention-required state. */
-    Warning,
-
-    /** Error, failure, or destructive risk state. */
-    Danger,
-}
+typealias BadgeTone = SemanticTone
 
 /**
  * Descriptor for an individual metric cell rendered inside [statStrip].
  *
- * @property id Stable identifier suffix appended to the strip node ID.
- * @property label Human-readable metric title.
+ * @property id Non-blank stable identifier suffix appended to the strip node ID.
+ * @property label Non-blank reactive metric title.
  * @property value Reactive formatted metric value signal.
  * @property detail Optional reactive supporting caption signal.
- * @property tone Semantic [BadgeTone] applied to the stat item surface.
+ * @property tone Reactive semantic [BadgeTone] applied to the stat item surface.
+ * @throws IllegalArgumentException if [id] is blank or [label] is constant and blank.
  */
 data class StatItem(
     val id: String,
-    val label: String,
+    val label: Signal<String>,
     val value: Signal<String>,
     val detail: Signal<String>? = null,
-    val tone: BadgeTone = BadgeTone.Neutral,
-)
+    val tone: Signal<BadgeTone> = BadgeTone.Neutral.asSignal,
+) {
+    init {
+        require(id.isNotBlank()) { "StatItem.id must not be blank" }
+        requireNonBlankIfConstant(label) { "StatItem '$id' label must not be blank" }
+    }
+}
 
 /**
  * Simple text-only column descriptor for the legacy [dataTable] overload, mapping each typed
@@ -84,15 +79,21 @@ data class StatItem(
  * [DataTableColumn] with the Handle-First `ListHandle` [dataTable] overloads.
  *
  * @param T Row model type.
- * @property key Stable column key used in generated node IDs.
- * @property header Column header label.
+ * @property key Stable non-blank column key used in generated node IDs.
+ * @property header Non-blank reactive column header label.
  * @property cellText Pure projection extracting display text from a row item.
+ * @throws IllegalArgumentException if [key] is blank or [header] is constant and blank.
  */
 data class DataColumn<T>(
     val key: String,
-    val header: String,
+    val header: Signal<String>,
     val cellText: (T) -> String,
-)
+) {
+    init {
+        require(key.isNotBlank()) { "DataColumn.key must not be blank" }
+        requireNonBlankIfConstant(header) { "DataColumn '$key' header must not be blank" }
+    }
+}
 
 /**
  * Rich column descriptor for Handle-First semantic [dataTable], supporting plain text
@@ -103,7 +104,7 @@ data class DataColumn<T>(
  * @param T Row item model type.
  * @param ItemC Per-row [BlokContract] subtype exposed to cell builders.
  * @property key Stable non-blank column identifier used in generated node IDs and sort matching.
- * @property header Non-blank column header label.
+ * @property header Non-blank reactive column header label.
  * @property align Logical inline alignment applied to both `<th>` and `<td>` cells.
  * @property sortable Whether this column reports reactive `aria-sort` state when a `sortHandle` is bound.
  * @property sortKey Optional sort option key matched against [dev.blok.contract.ChoiceHandleOption.key]
@@ -111,11 +112,11 @@ data class DataColumn<T>(
  * @property headerContent Optional custom header topology builder rendered inside `<th>` in place
  *   of plain [header] text.
  * @property cell Topology builder rendering the cell content inside `<td>` for each row.
- * @throws IllegalArgumentException if [key] or [header] is blank.
+ * @throws IllegalArgumentException if [key] is blank or [header] is constant and blank.
  */
 class DataTableColumn<T, ItemC : BlokContract>(
     val key: String,
-    val header: String,
+    val header: Signal<String>,
     val align: CellAlign = CellAlign.Start,
     val sortable: Boolean = false,
     val sortKey: String? = null,
@@ -124,28 +125,17 @@ class DataTableColumn<T, ItemC : BlokContract>(
 ) {
     init {
         require(key.isNotBlank()) { "DataTableColumn.key must not be blank" }
-        require(header.isNotBlank()) { "DataTableColumn.header must not be blank" }
+        requireNonBlankIfConstant(header) { "DataTableColumn.header must not be blank" }
     }
 
     /** Convenience factories for common text, reactive-text, and rich custom table columns. */
     companion object {
         /**
          * Creates a text column projecting each row model [T] to a display string.
-         *
-         * @param T Row item model type.
-         * @param ItemC Per-row [BlokContract] subtype.
-         * @param key Stable non-blank column key.
-         * @param header Non-blank column header label.
-         * @param align Logical inline cell alignment.
-         * @param sortable Whether this column emits `aria-sort` when bound to a sort handle.
-         * @param sortKey Optional explicit sort option key (defaults to [key]).
-         * @param emphasis Typographic [TextEmphasis] applied to cell text.
-         * @param cellText Pure projection from row model [T] to display text.
-         * @return Configured [DataTableColumn].
          */
         fun <T, ItemC : BlokContract> text(
             key: String,
-            header: String,
+            header: Signal<String>,
             align: CellAlign = CellAlign.Start,
             sortable: Boolean = false,
             sortKey: String? = null,
@@ -169,21 +159,10 @@ class DataTableColumn<T, ItemC : BlokContract>(
 
         /**
          * Creates a reactive text column derived directly from the row's [Signal].
-         *
-         * @param T Row item model type.
-         * @param ItemC Per-row [BlokContract] subtype.
-         * @param key Stable non-blank column key.
-         * @param header Non-blank column header label.
-         * @param align Logical inline cell alignment.
-         * @param sortable Whether this column emits `aria-sort` when bound to a sort handle.
-         * @param sortKey Optional explicit sort option key (defaults to [key]).
-         * @param emphasis Typographic [TextEmphasis] applied to cell text.
-         * @param cellSignal Projection producing a reactive [Signal] of cell display text.
-         * @return Configured [DataTableColumn].
          */
         fun <T, ItemC : BlokContract> reactiveText(
             key: String,
-            header: String,
+            header: Signal<String>,
             align: CellAlign = CellAlign.Start,
             sortable: Boolean = false,
             sortKey: String? = null,
@@ -209,21 +188,10 @@ class DataTableColumn<T, ItemC : BlokContract>(
          * Creates a rich custom column rendering arbitrary `:blok-primitives` or `:blok-components`
          * controls (badges, links, action buttons) against each row's reactive [Signal] and [ItemC]
          * contract.
-         *
-         * @param T Row item model type.
-         * @param ItemC Per-row [BlokContract] subtype.
-         * @param key Stable non-blank column key.
-         * @param header Non-blank column header label.
-         * @param align Logical inline cell alignment.
-         * @param sortable Whether this column emits `aria-sort` when bound to a sort handle.
-         * @param sortKey Optional explicit sort option key (defaults to [key]).
-         * @param headerContent Optional custom header cell builder.
-         * @param cell Rich topology builder invoked inside `<td>` for each row.
-         * @return Configured [DataTableColumn].
          */
         fun <T, ItemC : BlokContract> custom(
             key: String,
-            header: String,
+            header: Signal<String>,
             align: CellAlign = CellAlign.Start,
             sortable: Boolean = false,
             sortKey: String? = null,
@@ -246,18 +214,18 @@ class DataTableColumn<T, ItemC : BlokContract>(
  *
  * @param id Stable node identifier.
  * @param label Reactive badge text signal.
- * @param tone Semantic [BadgeTone] resolving surface, ink, and border tokens.
+ * @param tone Reactive semantic [BadgeTone] resolving surface, ink, and border tokens.
  * @param modifier Token-governed [StyleModifier] overrides applied to the badge surface.
  */
 fun TopologyScope.statusBadge(
     id: String,
     label: Signal<String>,
-    tone: BadgeTone = BadgeTone.Neutral,
+    tone: Signal<BadgeTone> = BadgeTone.Neutral.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
     surface(
         id = id,
-        tone = tone.toSurfaceTone(),
+        tone = tone.map { it.toSurfaceTone() },
         padding = Space.Xs,
         radius = Radii.Pill,
         bordered = true,
@@ -275,53 +243,32 @@ fun TopologyScope.statusBadge(
 }
 
 /**
- * Convenience [statusBadge] overload for static [String] labels.
- *
- * @param id Stable node identifier.
- * @param label Static badge label text.
- * @param tone Semantic [BadgeTone] resolving surface, ink, and border tokens.
- * @param modifier Token-governed [StyleModifier] overrides applied to the badge surface.
- */
-fun TopologyScope.statusBadge(
-    id: String,
-    label: String,
-    tone: BadgeTone = BadgeTone.Neutral,
-    modifier: StyleModifier = StyleModifier.Empty,
-) = statusBadge(
-    id = id,
-    label = constSignal(label),
-    tone = tone,
-    modifier = modifier,
-)
-
-/**
  * Surface-backed metric readout card displaying a label, reactive primary value, optional
  * [detail] caption, and optional [statusBadge].
  *
  * @param id Stable node identifier.
- * @param label Non-blank metric title.
+ * @param label Non-blank reactive metric title.
  * @param value Reactive formatted metric value signal.
  * @param detail Optional reactive secondary detail signal.
- * @param tone Semantic [SurfaceTone] establishing the card's [dev.blok.style.SurfaceContext].
+ * @param tone Reactive semantic [SurfaceTone] establishing the card's [dev.blok.style.SurfaceContext].
  * @param badgeText Optional reactive badge label rendered in the card header.
- * @param badgeTone Semantic [BadgeTone] applied when [badgeText] is provided.
+ * @param badgeTone Reactive semantic [BadgeTone] applied when [badgeText] is provided.
  * @param modifier Token-governed [StyleModifier] overrides applied to the card surface.
- * @throws IllegalArgumentException if [label] is blank.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun TopologyScope.metricCard(
     id: String,
-    label: String,
+    label: Signal<String>,
     value: Signal<String>,
     detail: Signal<String>? = null,
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     badgeText: Signal<String>? = null,
-    badgeTone: BadgeTone = BadgeTone.Neutral,
+    badgeTone: Signal<BadgeTone> = BadgeTone.Neutral.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    require(label.isNotBlank()) { "metricCard '$id' label must not be blank" }
-    val secondaryTone = secondaryTextToneFor(tone)
+    requireNonBlankIfConstant(label) { "metricCard '$id' label must not be blank" }
 
-    surface(
+    cardFrame(
         id = id,
         tone = tone,
         padding = Space.Md,
@@ -329,92 +276,98 @@ fun TopologyScope.metricCard(
         bordered = true,
         tag = "article",
         ariaLabel = label,
+        stackGap = Space.Xs,
         modifier = modifier,
     ) {
-        column(id = "$id.stack", gap = Space.Xs) {
-            row(
-                id = "$id.header",
-                gap = Space.Sm,
-                align = FlexAlign.Center,
-                justify = FlexJustify.Between,
-            ) {
-                text(
-                    id = "$id.label",
-                    content = label,
-                    tone = secondaryTone,
-                    emphasis = TextEmphasis.Label,
-                    tag = "span",
-                )
-                if (badgeText != null) {
-                    statusBadge(
-                        id = "$id.badge",
-                        label = badgeText,
-                        tone = badgeTone,
-                    )
-                }
-            }
+        row(
+            id = "$id.header",
+            gap = Space.Sm,
+            align = FlexAlign.Center,
+            justify = FlexJustify.Between,
+        ) {
             text(
-                id = "$id.value",
-                content = value,
-                tone = TextTone.Primary,
-                emphasis = TextEmphasis.Lead,
+                id = "$id.label",
+                content = label,
+                tone = TextTone.Secondary,
+                emphasis = TextEmphasis.Label,
+                tag = "span",
+            )
+            if (badgeText != null) {
+                statusBadge(
+                    id = "$id.badge",
+                    label = badgeText,
+                    tone = badgeTone,
+                )
+            }
+        }
+        text(
+            id = "$id.value",
+            content = value,
+            tone = TextTone.Primary,
+            emphasis = TextEmphasis.Lead,
+            tag = "p",
+        )
+        if (detail != null) {
+            text(
+                id = "$id.detail",
+                content = detail,
+                tone = TextTone.Secondary,
+                emphasis = TextEmphasis.Caption,
                 tag = "p",
             )
-            if (detail != null) {
-                text(
-                    id = "$id.detail",
-                    content = detail,
-                    tone = secondaryTone,
-                    emphasis = TextEmphasis.Caption,
-                    tag = "p",
-                )
-            }
         }
     }
 }
 
 /**
  * Reactive progress indicator composed with `:blok-primitives` [column], [row], [text], and
- * an accessible [svg] gauge bar whose width and `aria-valuenow` track [value] against [max].
+ * an accessible [dev.blok.primitives.svg] gauge bar whose width and `aria-valuenow` track [value]
+ * against [max].
  *
  * @param id Stable node identifier.
- * @param label Non-blank accessible label for the progress bar.
+ * @param label Non-blank reactive accessible label for the progress bar.
  * @param value Reactive integer progress value signal (clamped to `0..max`).
- * @param max Positive maximum scale value (defaults to `100`).
- * @param suffix Unit suffix appended to the numeric readout (defaults to `"%"`).
- * @param tone Semantic [BadgeTone] controlling the fill bar token.
+ * @param max Reactive positive maximum scale value (defaults to `100`).
+ * @param suffix Reactive unit suffix appended to the numeric readout (defaults to `"%"`).
+ * @param tone Reactive semantic [BadgeTone] controlling the fill bar token.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer column.
- * @throws IllegalArgumentException if [label] is blank or [max] is less than or equal to `0`.
+ * @throws IllegalArgumentException if [label] is constant and blank or [max] is constant and `<= 0`.
  */
 fun TopologyScope.progressBar(
     id: String,
-    label: String,
+    label: Signal<String>,
     value: Signal<Int>,
-    max: Int = 100,
-    suffix: String = "%",
-    tone: BadgeTone = BadgeTone.Info,
+    max: Signal<Int> = 100.asSignal,
+    suffix: Signal<String> = "%".asSignal,
+    tone: Signal<BadgeTone> = BadgeTone.Info.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    require(label.isNotBlank()) { "progressBar '$id' label must not be blank" }
-    require(max > 0) { "progressBar '$id' max must be > 0, got $max" }
+    requireNonBlankIfConstant(label) { "progressBar '$id' label must not be blank" }
+    if (max.isConstant) {
+        val m = max.currentUntracked()
+        require(m > 0) { "progressBar '$id' max must be > 0, got $m" }
+    }
 
-    val widthSignal = value.mapComponentSignal<Int, String?> { current ->
-        val clamped = current.coerceIn(0, max)
-        val pct = ((clamped.toDouble() / max.toDouble()) * 100.0).coerceIn(0.0, 100.0)
+    val widthSignal: Signal<String?> = combine(value, max) { current, m ->
+        val safeMax = m.coerceAtLeast(1)
+        val clamped = current.coerceIn(0, safeMax)
+        val pct = ((clamped.toDouble() / safeMax.toDouble()) * 100.0).coerceIn(0.0, 100.0)
         pct.roundToInt().toString()
     }
-    val valueNowSignal = value.mapComponentSignal<Int, String?> { current ->
-        current.coerceIn(0, max).toString()
+    val valueNowSignal: Signal<String?> = combine(value, max) { current, m ->
+        current.coerceIn(0, m.coerceAtLeast(1)).toString()
     }
-    val readoutSignal = value.mapComponentSignal { current ->
-        val clamped = current.coerceIn(0, max)
-        if (suffix == "%" && max != 100) {
-            val pct = ((clamped.toDouble() / max.toDouble()) * 100.0).coerceIn(0.0, 100.0).roundToInt()
+    val valueMaxSignal: Signal<String?> = max.map { it.coerceAtLeast(1).toString() }
+    val readoutSignal = combine(value, combine(max, suffix) { m, s -> m to s }) { current, (m, sfx) ->
+        val safeMax = m.coerceAtLeast(1)
+        val clamped = current.coerceIn(0, safeMax)
+        if (sfx == "%" && safeMax != 100) {
+            val pct = ((clamped.toDouble() / safeMax.toDouble()) * 100.0).coerceIn(0.0, 100.0).roundToInt()
             "$pct%"
-        } else if (suffix.isNotEmpty()) {
-            "$clamped$suffix"
+        } else if (sfx.isNotEmpty()) {
+            "$clamped$sfx"
         } else {
-            "$clamped / $max"
+            "$clamped / $safeMax"
         }
     }
 
@@ -440,34 +393,15 @@ fun TopologyScope.progressBar(
                 tag = "span",
             )
         }
-        svg(
+        proportionTrackSvg(
             id = "$id.track",
-            viewBox = "0 0 100 8",
-            accessibleLabel = "$label progress",
-            inlineSize = Percent(100.0),
-            blockSize = Px(8),
-        ) {
-            rect(
-                x = "0",
-                y = "0",
-                width = "100",
-                height = "8",
-                rx = "4",
-                fill = "var(--blok-surface-2)",
-            )
-            rect(
-                x = "0",
-                y = "0",
-                height = "8",
-                rx = "4",
-                fill = tone.progressFillCssVar(),
-            ) {
-                attr("width", widthSignal)
-                attr("aria-valuemin", "0")
-                attr("aria-valuemax", max.toString())
-                attr("aria-valuenow", valueNowSignal)
-            }
-        }
+            accessibleLabel = label.map { "$it progress" },
+            widthPct = widthSignal,
+            tone = tone,
+            ariaMin = "0",
+            ariaMax = valueMaxSignal,
+            ariaNow = valueNowSignal,
+        )
     }
 }
 
@@ -478,7 +412,7 @@ fun TopologyScope.progressBar(
  * @param id Stable node identifier.
  * @param items Non-empty list of [StatItem] descriptors rendered as cards in the strip.
  * @param modifier Token-governed [StyleModifier] overrides applied to the grid container.
- * @throws IllegalArgumentException if [items] is empty or any [StatItem.label] is blank.
+ * @throws IllegalArgumentException if [items] is empty or any [StatItem.label] is constant and blank.
  */
 fun TopologyScope.statStrip(
     id: String,
@@ -494,10 +428,8 @@ fun TopologyScope.statStrip(
         modifier = modifier,
     ) {
         for (item in items) {
-            val cardTone = if (item.tone == BadgeTone.Neutral) {
-                SurfaceTone.Surface2
-            } else {
-                item.tone.toSurfaceTone()
+            val cardTone = item.tone.map { t ->
+                if (t == BadgeTone.Neutral) SurfaceTone.Surface2 else t.toSurfaceTone()
             }
             metricCard(
                 id = "$id.${item.id}",
@@ -524,34 +456,34 @@ fun TopologyScope.statStrip(
  * @param SortCol Domain type representing sortable columns in [sortHandle].
  * @param I Intent type dispatched by [sortHandle].
  * @param id Stable node identifier.
- * @param caption Mandatory non-blank table caption rendered in `<caption>`.
+ * @param caption Mandatory non-blank reactive table caption rendered in `<caption>`.
  * @param handle Contract [ListHandle] providing reactive rows, stable keys, and per-row [ItemC] contracts.
  * @param columns Non-empty list of [DataTableColumn] descriptors projecting headers and cells.
  * @param sortHandle Contract [ChoiceHandle] selecting the active sort column; bound via [choiceGroup]
  *   and synchronized reactively with `aria-sort` on matching sortable `<th>` headers.
  * @param sortDirection Reactive [SortDirection] applied to the currently active sort column.
- * @param sortLabel Non-blank accessible legend label for the sort selector.
+ * @param sortLabel Non-blank reactive accessible legend label for the sort selector.
  * @param emptyMessage Fallback message rendered in a spanning table row when [handle] has no rows.
  * @param emptyContent Optional rich empty-state builder (such as [emptyState]) rendered when [handle] is empty.
  * @param captionVisuallyHidden Whether to visually hide `<caption>` while keeping it available to screen readers.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer table surface.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [caption] or [sortLabel] is blank, or if [columns] is empty.
+ * @throws IllegalArgumentException if [caption] or [sortLabel] is constant and blank, or if [columns] is empty.
  */
 fun <T, ItemC : BlokContract, SortCol, I : Any> TopologyScope.dataTable(
     id: String,
-    caption: String,
+    caption: Signal<String>,
     handle: ListHandle<T, ItemC>,
     columns: List<DataTableColumn<T, ItemC>>,
     sortHandle: ChoiceHandle<SortCol, I>,
-    sortDirection: Signal<SortDirection> = constSignal(SortDirection.Ascending),
-    sortLabel: String = "Sort by",
+    sortDirection: Signal<SortDirection> = SortDirection.Ascending.asSignal,
+    sortLabel: Signal<String> = "Sort by".asSignal,
     emptyMessage: String = "No rows.",
     emptyContent: (TopologyScope.() -> Unit)? = null,
     captionVisuallyHidden: Boolean = false,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<ListHandle<T, ItemC>> {
-    require(sortLabel.isNotBlank()) { "dataTable '$id' sortLabel must not be blank" }
+    requireNonBlankIfConstant(sortLabel) { "dataTable '$id' sortLabel must not be blank" }
     return renderSemanticDataTable(
         id = id,
         caption = caption,
@@ -596,23 +528,10 @@ fun <T, ItemC : BlokContract, SortCol, I : Any> TopologyScope.dataTable(
 /**
  * Handle-First semantic HTML `<table>` component without a sort handle, supporting rich per-row
  * [ItemC] contract cells (badges, links, row actions) and optional custom empty-state content.
- *
- * @param T Row model type.
- * @param ItemC Per-row [BlokContract] subtype instantiated for each keyed row.
- * @param id Stable node identifier.
- * @param caption Mandatory non-blank table caption rendered in `<caption>`.
- * @param handle Contract [ListHandle] providing reactive rows, stable keys, and per-row [ItemC] contracts.
- * @param columns Non-empty list of [DataTableColumn] descriptors projecting headers and cells.
- * @param emptyMessage Fallback message rendered in a spanning table row when [handle] has no rows.
- * @param emptyContent Optional rich empty-state builder (such as [emptyState]) rendered when [handle] is empty.
- * @param captionVisuallyHidden Whether to visually hide `<caption>` while keeping it available to screen readers.
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer table surface.
- * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [caption] is blank or [columns] is empty.
  */
 fun <T, ItemC : BlokContract> TopologyScope.dataTable(
     id: String,
-    caption: String,
+    caption: Signal<String>,
     handle: ListHandle<T, ItemC>,
     columns: List<DataTableColumn<T, ItemC>>,
     emptyMessage: String = "No rows.",
@@ -635,30 +554,17 @@ fun <T, ItemC : BlokContract> TopologyScope.dataTable(
 /**
  * Backward-compatible simple text-only [dataTable] overload projecting a reactive [items] signal
  * through plain [DataColumn] descriptors onto real semantic HTML `<table>` primitives.
- *
- * Tables with more than 3 columns automatically wrap inside a [scrollBox] (`"$id.scroll"`) so
- * wide views scroll cleanly without overflow clipping.
- *
- * @param T Row model type.
- * @param id Stable node identifier.
- * @param caption Non-blank table caption rendered in `<caption>`.
- * @param items Reactive list signal supplying table rows.
- * @param columns Non-empty column definitions projecting each row into cell strings.
- * @param keyOf Pure function producing a unique stable key for each row item.
- * @param emptyText Message displayed when [items] is empty.
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer table surface.
- * @throws IllegalArgumentException if [caption] is blank or [columns] is empty.
  */
 fun <T> TopologyScope.dataTable(
     id: String,
-    caption: String,
+    caption: Signal<String>,
     items: Signal<List<T>>,
     columns: List<DataColumn<T>>,
     keyOf: (T) -> String,
     emptyText: String = "No rows.",
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    require(caption.isNotBlank()) { "dataTable '$id' caption must not be blank" }
+    requireNonBlankIfConstant(caption) { "dataTable '$id' caption must not be blank" }
     require(columns.isNotEmpty()) { "dataTable '$id' requires at least one DataColumn" }
 
     val rowListHandle = ListHandle(
@@ -667,7 +573,7 @@ fun <T> TopologyScope.dataTable(
         keyOf = keyOf,
         itemContract = { _, _ -> EmptyRowContract },
         required = false,
-        description = "$caption rows",
+        description = "${caption.currentUntracked()} rows",
     )
     val richColumns = columns.map { col ->
         DataTableColumn.text<T, EmptyRowContract>(
@@ -689,7 +595,7 @@ fun <T> TopologyScope.dataTable(
 
 private fun <T, ItemC : BlokContract> TopologyScope.renderSemanticDataTable(
     id: String,
-    caption: String,
+    caption: Signal<String>,
     handle: ListHandle<T, ItemC>,
     columns: List<DataTableColumn<T, ItemC>>,
     sortToolbar: (TopologyScope.() -> Unit)?,
@@ -699,65 +605,61 @@ private fun <T, ItemC : BlokContract> TopologyScope.renderSemanticDataTable(
     captionVisuallyHidden: Boolean,
     modifier: StyleModifier,
 ): Bound<ListHandle<T, ItemC>> {
-    require(caption.isNotBlank()) { "dataTable '$id' caption must not be blank" }
+    requireNonBlankIfConstant(caption) { "dataTable '$id' caption must not be blank" }
     require(columns.isNotEmpty()) { "dataTable '$id' requires at least one column" }
 
-    var listReceipt: Bound<ListHandle<T, ItemC>>? = null
-
-    val renderTableElement: TopologyScope.() -> Unit = {
-        table(
-            id = "$id.table",
-            caption = caption,
-            captionVisuallyHidden = captionVisuallyHidden,
-        ) {
-            thead(id = "$id.thead") {
-                tr(id = "$id.header") {
-                    for (col in columns) {
-                        val sortSig = sortSignalForColumn(col)
-                        val customHeader = col.headerContent
-                        if (customHeader != null) {
-                            th(
-                                id = "$id.col.${col.key}",
-                                scope = TableHeaderScope.Col,
-                                sort = sortSig,
-                                align = col.align,
-                                content = customHeader,
-                            )
-                        } else {
-                            th(
-                                id = "$id.col.${col.key}",
-                                label = col.header,
-                                scope = TableHeaderScope.Col,
-                                sort = sortSig,
-                                align = col.align,
-                            )
-                        }
+    fun TopologyScope.renderTableElement(): Bound<ListHandle<T, ItemC>> = table(
+        id = "$id.table",
+        caption = caption,
+        captionVisuallyHidden = captionVisuallyHidden,
+    ) {
+        thead(id = "$id.thead") {
+            tr(id = "$id.header") {
+                for (col in columns) {
+                    val sortSig = sortSignalForColumn(col)
+                    val customHeader = col.headerContent
+                    if (customHeader != null) {
+                        th(
+                            id = "$id.col.${col.key}",
+                            scope = TableHeaderScope.Col,
+                            sort = sortSig,
+                            align = col.align,
+                            content = customHeader,
+                        )
+                    } else {
+                        th(
+                            id = "$id.col.${col.key}",
+                            label = col.header,
+                            scope = TableHeaderScope.Col,
+                            sort = sortSig,
+                            align = col.align,
+                        )
                     }
                 }
             }
-            listReceipt = tbodyKeyed(
-                id = "$id.rows",
-                handle = handle,
-                emptyText = emptyMessage,
-                emptyColSpan = columns.size,
-            ) { rowKey, itemSignal, itemContract ->
-                tr(id = "$id.row.$rowKey") {
-                    for (col in columns) {
-                        td(
-                            id = "$id.row.$rowKey.${col.key}",
-                            align = col.align,
-                        ) {
-                            col.cell(this, itemSignal, itemContract)
-                        }
+        }
+        tbodyKeyed(
+            id = "$id.rows",
+            handle = handle,
+            emptyText = emptyMessage,
+            emptyColSpan = columns.size,
+        ) { rowKey, itemSignal, itemContract ->
+            tr(id = "$id.row.$rowKey") {
+                for (col in columns) {
+                    td(
+                        id = "$id.row.$rowKey.${col.key}",
+                        align = col.align,
+                    ) {
+                        col.cell(this, itemSignal, itemContract)
                     }
                 }
             }
         }
     }
 
-    surface(
+    return surface(
         id = id,
-        tone = SurfaceTone.Surface1,
+        tone = SurfaceTone.Surface1.asSignal,
         padding = Space.Md,
         radius = Radii.Md,
         bordered = true,
@@ -777,7 +679,7 @@ private fun <T, ItemC : BlokContract> TopologyScope.renderSemanticDataTable(
                     sortToolbar()
                 }
             }
-            if (columns.size > 3) {
+            val boundReceipt = if (columns.size > 3) {
                 scrollBox(
                     id = "$id.scroll",
                     maxBlockSize = Rem(28.0),
@@ -796,8 +698,7 @@ private fun <T, ItemC : BlokContract> TopologyScope.renderSemanticDataTable(
                     emptyContent()
                 }
             }
+            boundReceipt
         }
     }
-
-    return checkNotNull(listReceipt) { "dataTable '$id' failed to bind ListHandle" }
 }

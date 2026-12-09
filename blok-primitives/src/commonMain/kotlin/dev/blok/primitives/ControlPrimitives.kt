@@ -6,7 +6,11 @@ import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.ReadScope
 import dev.blok.chronicle.Signal
+import dev.blok.chronicle.asSignal
+import dev.blok.chronicle.combine
 import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.isConstant
+import dev.blok.chronicle.map
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.BlokContract
 import dev.blok.contract.BooleanFieldHandle
@@ -27,10 +31,12 @@ import dev.blok.style.FlexDirection
 import dev.blok.style.Radii
 import dev.blok.style.Space
 import dev.blok.style.StyleModifier
+import dev.blok.style.SurfaceContext
 import dev.blok.style.SurfaceLayer
 import dev.blok.style.SurfaceTone
+import dev.blok.style.ThemeMode
+import dev.blok.style.applyTo
 import dev.blok.style.contextFor
-import dev.blok.topology.KeyedItemAuditResult
 import dev.blok.topology.KeyedListNode
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.PrimitiveElementNode
@@ -120,6 +126,45 @@ enum class LinkVariant {
     Button,
 }
 
+private data class ButtonVariantCss(
+    val bg: String,
+    val bgHover: String,
+    val bgActive: String,
+    val fg: String,
+    val border: String,
+)
+
+private fun buttonVariantCss(variant: ButtonVariant): ButtonVariantCss = when (variant) {
+    ButtonVariant.Primary -> ButtonVariantCss(
+        bg = "var(--blok-brand-solid-surface)",
+        bgHover = "var(--blok-brand-solid-surface-hover)",
+        bgActive = "var(--blok-brand-solid-surface-active)",
+        fg = "var(--blok-brand-solid-ink)",
+        border = "var(--blok-brand-solid-surface)",
+    )
+    ButtonVariant.Secondary -> ButtonVariantCss(
+        bg = "var(--blok-surface-bg, var(--blok-surface-1))",
+        bgHover = "var(--blok-surface-1-hover)",
+        bgActive = "var(--blok-surface-1-active)",
+        fg = "var(--blok-surface-fg, var(--blok-ink-primary))",
+        border = "var(--blok-border-strong)",
+    )
+    ButtonVariant.Danger -> ButtonVariantCss(
+        bg = "var(--blok-tone-danger-surface)",
+        bgHover = "var(--blok-tone-danger-surface-hover)",
+        bgActive = "var(--blok-tone-danger-surface-active)",
+        fg = "var(--blok-tone-danger-ink)",
+        border = "var(--blok-tone-danger-border)",
+    )
+    ButtonVariant.Ghost -> ButtonVariantCss(
+        bg = "transparent",
+        bgHover = "var(--blok-surface-2-hover)",
+        bgActive = "var(--blok-surface-2-active)",
+        fg = "var(--blok-surface-fg, var(--blok-ink-primary))",
+        border = "transparent",
+    )
+}
+
 /**
  * Handle-First native `<button>` bound to an [ActionHandle]. Wires click dispatch to
  * [ActionHandle.intent], derives `aria-disabled` state from [ActionHandle.guard],
@@ -132,7 +177,7 @@ enum class LinkVariant {
  * @param id Stable node identifier.
  * @param handle Contract [ActionHandle] bound by this button.
  * @param label Reactive button label signal.
- * @param variant Visual button variant.
+ * @param variant Reactive visual button variant signal.
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param guarded When `true` (defaulting to [ActionHandle.autoGuard]), attaches [ActionHandle.guard]
  *   (or derives a fallback `SimulatedGuard` from the enclosing [TopologyScope]) so blocked state
@@ -147,70 +192,62 @@ fun <I : Any> TopologyScope.button(
     id: String,
     handle: ActionHandle<I>,
     label: Signal<String>,
-    variant: ButtonVariant = ButtonVariant.Secondary,
+    variant: Signal<ButtonVariant> = ButtonVariant.Secondary.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
     guarded: Boolean = handle.autoGuard,
     accessibleLabel: Signal<String>? = null,
     anchorId: String? = null,
 ): Bound<ActionHandle<I>> {
     val nodeId = NodeId(id)
+    val initialVariant = variant.currentUntracked()
     val attrs = linkedMapOf(
         "type" to "button",
-        "data-variant" to variant.name.lowercase(),
     )
     val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("data-variant", variant.map { it.name.lowercase() }, attrs, dynamicAttrs)
     accessibleLabel?.let { accSig ->
-        dynamicAttrs["aria-label"] = accSig
+        bindAttr("aria-label", accSig.map { it }, attrs, dynamicAttrs)
     }
     handle.pending?.let { pendingSig ->
-        dynamicAttrs["aria-busy"] = pendingSig.mapSignal { if (it) "true" else null }
+        bindAttr("aria-busy", pendingSig.map { if (it) "true" else null }, attrs, dynamicAttrs)
     }
 
     val styles = linkedMapOf(
         "min-block-size" to "var(--blok-target-min, 36px)",
         "min-inline-size" to "var(--blok-target-min, 36px)",
     )
+    val dynamicStyles = linkedMapOf<String, Signal<String?>>()
     if (!anchorId.isNullOrBlank()) {
         val anchorIdent = cssAnchorIdent(anchorId)
         attrs["data-blok-anchor-name"] = anchorIdent
         styles["anchor-name"] = anchorIdent
         styles["--blok-anchor-name"] = anchorIdent
     }
-    val buttonSurface = when (variant) {
-        ButtonVariant.Primary -> {
-            styles["--blok-btn-bg"] = "var(--blok-brand-solid-surface)"
-            styles["--blok-btn-bg-hover"] = "var(--blok-brand-solid-surface-hover)"
-            styles["--blok-btn-bg-active"] = "var(--blok-brand-solid-surface-active)"
-            styles["--blok-btn-fg"] = "var(--blok-brand-solid-ink)"
-            styles["--blok-btn-border"] = "var(--blok-brand-solid-surface)"
-            theme.contextFor(SurfaceTone.BrandSolid, surfaceContext.layer, themeMode.currentUntracked())
+
+    bindStyle("--blok-btn-bg", variant.map { buttonVariantCss(it).bg }, styles, dynamicStyles)
+    bindStyle("--blok-btn-bg-hover", variant.map { buttonVariantCss(it).bgHover }, styles, dynamicStyles)
+    bindStyle("--blok-btn-bg-active", variant.map { buttonVariantCss(it).bgActive }, styles, dynamicStyles)
+    bindStyle("--blok-btn-fg", variant.map { buttonVariantCss(it).fg }, styles, dynamicStyles)
+    bindStyle("--blok-btn-border", variant.map { buttonVariantCss(it).border }, styles, dynamicStyles)
+
+    fun resolveButtonSurface(v: ButtonVariant, ambient: SurfaceContext, mode: ThemeMode): SurfaceContext =
+        when (v) {
+            ButtonVariant.Primary -> theme.contextFor(SurfaceTone.BrandSolid, ambient.layer, mode)
+            ButtonVariant.Danger -> theme.contextFor(SurfaceTone.Danger, ambient.layer, mode)
+            ButtonVariant.Secondary, ButtonVariant.Ghost -> ambient
         }
-        ButtonVariant.Secondary -> {
-            styles["--blok-btn-bg"] = "var(--blok-surface-bg, var(--blok-surface-1))"
-            styles["--blok-btn-bg-hover"] = "var(--blok-surface-1-hover)"
-            styles["--blok-btn-bg-active"] = "var(--blok-surface-1-active)"
-            styles["--blok-btn-fg"] = "var(--blok-surface-fg, var(--blok-ink-primary))"
-            styles["--blok-btn-border"] = "var(--blok-border-strong)"
-            surfaceContext
+
+    val initialButtonSurface = resolveButtonSurface(initialVariant, surfaceContext, themeMode.currentUntracked())
+    val dynamicButtonSurface: Signal<SurfaceContext>? =
+        if (variant.isConstant && surfaceContextSignal.isConstant && themeMode.isConstant) {
+            null
+        } else {
+            combine(variant, combine(surfaceContextSignal, themeMode) { s, m -> s to m }) { v, (s, m) ->
+                resolveButtonSurface(v, s, m)
+            }
         }
-        ButtonVariant.Danger -> {
-            styles["--blok-btn-bg"] = "var(--blok-tone-danger-surface)"
-            styles["--blok-btn-bg-hover"] = "var(--blok-tone-danger-surface-hover)"
-            styles["--blok-btn-bg-active"] = "var(--blok-tone-danger-surface-active)"
-            styles["--blok-btn-fg"] = "var(--blok-tone-danger-ink)"
-            styles["--blok-btn-border"] = "var(--blok-tone-danger-border)"
-            theme.contextFor(SurfaceTone.Danger, surfaceContext.layer, themeMode.currentUntracked())
-        }
-        ButtonVariant.Ghost -> {
-            styles["--blok-btn-bg"] = "transparent"
-            styles["--blok-btn-bg-hover"] = "var(--blok-surface-2-hover)"
-            styles["--blok-btn-bg-active"] = "var(--blok-surface-2-active)"
-            styles["--blok-btn-fg"] = "var(--blok-surface-fg, var(--blok-ink-primary))"
-            styles["--blok-btn-border"] = "transparent"
-            surfaceContext
-        }
-    }
-    applyStyleModifier(modifier, attrs, styles)
+
+    modifier.applyTo(attrs, styles)
 
     val disabledSignal = combineActionDisabled(handle.additionalEnabled, handle.pending)
     val simulatedGuard = if (guarded) {
@@ -223,16 +260,18 @@ fun <I : Any> TopologyScope.button(
         PrimitiveElementNode(
             id = nodeId,
             tag = "button",
-            classes = listOf("blok-prim-button", "blok-prim-button-${variant.name.lowercase()}"),
+            classes = listOf("blok-prim-button", "blok-prim-button-${initialVariant.name.lowercase()}"),
             staticAttrs = attrs,
             dynamicAttrs = dynamicAttrs,
             inlineStyles = styles,
+            dynamicStyles = dynamicStyles,
             text = label,
             disabled = disabledSignal,
             guard = simulatedGuard,
             showGuardHint = handle.showGuardHint && simulatedGuard != null,
             onClick = { handle.intent() },
-            surfaceContext = buttonSurface,
+            surfaceContext = initialButtonSurface,
+            dynamicSurfaceContext = dynamicButtonSurface,
             boundHandleId = handle.id,
             interactive = true,
             modifier = modifier,
@@ -242,41 +281,6 @@ fun <I : Any> TopologyScope.button(
     recordBoundHandle(handle.id, nodeId)
     return Bound(handle.id)
 }
-
-/**
- * Convenience [button] overload for a static [String] label.
- *
- * @param I Intent type produced by [handle].
- * @param id Stable node identifier.
- * @param handle Contract [ActionHandle] bound by this button.
- * @param label Static button label text.
- * @param variant Visual button variant.
- * @param modifier Token-governed [StyleModifier] overrides.
- * @param guarded When `true` (defaulting to [ActionHandle.autoGuard]), attaches [ActionHandle.guard]
- *   (or derives a fallback `SimulatedGuard` from the enclosing [TopologyScope]).
- * @param accessibleLabel Optional reactive `aria-label` overriding the visible button text.
- * @param anchorId Optional CSS Anchor Positioning identifier declaring `anchor-name: --blok-anchor-<anchorId>`.
- * @return [Bound] receipt confirming [handle] was bound to the topology.
- */
-fun <I : Any> TopologyScope.button(
-    id: String,
-    handle: ActionHandle<I>,
-    label: String,
-    variant: ButtonVariant = ButtonVariant.Secondary,
-    modifier: StyleModifier = StyleModifier.Empty,
-    guarded: Boolean = handle.autoGuard,
-    accessibleLabel: Signal<String>? = null,
-    anchorId: String? = null,
-): Bound<ActionHandle<I>> = button(
-    id = id,
-    handle = handle,
-    label = constSignal(label),
-    variant = variant,
-    modifier = modifier,
-    guarded = guarded,
-    accessibleLabel = accessibleLabel,
-    anchorId = anchorId,
-)
 
 /**
  * Handle-First semantic `<label>` + `<input>` field bound to a [TextFieldHandle].
@@ -289,34 +293,26 @@ fun <I : Any> TopologyScope.button(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<input>` ID and `for` association.
  * @param handle Contract [TextFieldHandle] bound by this input.
- * @param label Non-blank human-readable field label.
- * @param placeholder Optional placeholder hint.
+ * @param label Reactive non-blank human-readable field label.
+ * @param placeholder Reactive optional placeholder hint.
  * @param kind Closed [InputKind] selecting HTML `type` and mobile `inputmode`.
  * @param modifier Token-governed [StyleModifier] overrides applied to the field container.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun <I : Any> TopologyScope.textInput(
     id: String,
     handle: TextFieldHandle<I>,
-    label: String,
-    placeholder: String = "",
+    label: Signal<String>,
+    placeholder: Signal<String> = "".asSignal,
     kind: InputKind = InputKind.Text,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<TextFieldHandle<I>> {
-    require(label.isNotBlank()) { "textInput '$id' must have a non-blank label" }
+    requireNonBlankIfConstant(label) { "textInput '$id' must have a non-blank label" }
     val inputNodeId = NodeId(id)
 
-    val fieldAttrs = linkedMapOf<String, String>()
-    val fieldStyles = linkedMapOf(
-        "display" to "flex",
-        "flex-direction" to "column",
-        "gap" to Space.Xs.cssValue,
-        "min-inline-size" to "0",
-    )
-    applyStyleModifier(modifier, fieldAttrs, fieldStyles)
-
-    val hintId = if (!handle.hint.isNullOrBlank()) "$id.hint" else null
+    val hintSignal = handle.hint?.takeIf { it.isNotBlank() }?.asSignal
+    val hintId = if (hintSignal != null) "$id.hint" else null
     val errorId = "$id.error"
 
     val inputAttrs = linkedMapOf(
@@ -325,67 +321,61 @@ fun <I : Any> TopologyScope.textInput(
         "autocomplete" to handle.autocomplete.attrValue,
     )
     kind.inputMode?.let { inputAttrs["inputmode"] = it }
-    if (placeholder.isNotEmpty()) {
-        inputAttrs["placeholder"] = placeholder
-    }
     if (handle.requiredField) {
         inputAttrs["required"] = ""
         inputAttrs["aria-required"] = "true"
     }
 
-    val inputDynamicAttrs = linkedMapOf<String, Signal<String?>>(
-        "aria-invalid" to handle.error.mapSignal { if (!it.isNullOrBlank()) "true" else null },
-        "aria-describedby" to describedBySignal(hintId, errorId, handle.error),
+    val inputDynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr(
+        "placeholder",
+        placeholder.map { it.takeIf { p -> p.isNotEmpty() } },
+        inputAttrs,
+        inputDynamicAttrs,
+    )
+    bindAttr(
+        "aria-invalid",
+        handle.error.map { if (!it.isNullOrBlank()) "true" else null },
+        inputAttrs,
+        inputDynamicAttrs,
+    )
+    bindAttr(
+        "aria-describedby",
+        describedBySignal(hintId, hintSignal, errorId, handle.error),
+        inputAttrs,
+        inputDynamicAttrs,
     )
 
-    val labelNode = PrimitiveElementNode(
-        id = NodeId("$id.label"),
-        tag = "label",
-        classes = listOf("blok-label"),
-        staticAttrs = mapOf("for" to id),
-        text = constSignal(label),
-        surfaceContext = surfaceContext,
-    )
-
-    val fieldChildren = mutableListOf(labelNode)
-    if (hintId != null) {
-        fieldChildren.add(buildFieldHintNode(hintId, handle.hint!!))
+    val fieldChildren = mutableListOf(buildFieldLabelNode(id, label))
+    if (hintId != null && hintSignal != null) {
+        fieldChildren.add(buildFieldHintNode(hintId, hintSignal))
     }
 
-    val inputNode = PrimitiveElementNode(
-        id = inputNodeId,
-        tag = "input",
-        classes = listOf("blok-prim-input"),
-        staticAttrs = inputAttrs,
-        dynamicAttrs = inputDynamicAttrs,
-        inlineStyles = mapOf(
-            "min-block-size" to "var(--blok-target-min, 36px)",
-            "inline-size" to "100%",
-            "min-inline-size" to "0",
+    fieldChildren.add(
+        PrimitiveElementNode(
+            id = inputNodeId,
+            tag = "input",
+            classes = listOf("blok-prim-input"),
+            staticAttrs = inputAttrs,
+            dynamicAttrs = inputDynamicAttrs,
+            inlineStyles = mapOf(
+                "min-block-size" to "var(--blok-target-min, 36px)",
+                "inline-size" to "100%",
+                "min-inline-size" to "0",
+            ),
+            inputValue = handle.value,
+            disabled = handle.enabled?.map { !it },
+            onInput = { value -> handle.onInput(value) },
+            surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
+            boundHandleId = handle.id,
+            interactive = true,
+            accessibleLabel = label.currentUntracked(),
         ),
-        inputValue = handle.value,
-        disabled = handle.enabled?.mapSignal { !it },
-        onInput = { value -> handle.onInput(value) },
-        surfaceContext = surfaceContext,
-        boundHandleId = handle.id,
-        interactive = true,
-        accessibleLabel = label,
     )
-    fieldChildren.add(inputNode)
     fieldChildren.add(buildFieldErrorNode(errorId, handle.error))
 
-    addNode(
-        PrimitiveElementNode(
-            id = NodeId("$id.field"),
-            tag = "div",
-            classes = listOf("blok-field"),
-            staticAttrs = fieldAttrs,
-            inlineStyles = fieldStyles,
-            surfaceContext = surfaceContext,
-            modifier = modifier,
-            children = fieldChildren,
-        ),
-    )
+    emitFieldContainer(id, modifier, fieldChildren)
     recordBoundHandle(handle.id, inputNodeId)
     return Bound(handle.id)
 }
@@ -397,8 +387,8 @@ fun <I : Any> TopologyScope.textInput(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<input>` ID and `for` association.
  * @param handle Contract [TextFieldHandle] bound by this input.
- * @param label Non-blank human-readable field label.
- * @param placeholder Optional placeholder hint.
+ * @param label Reactive non-blank human-readable field label.
+ * @param placeholder Reactive optional placeholder hint.
  * @param inputType Raw HTML input type string (`"text"`, `"search"`, `"email"`, `"url"`, etc.).
  * @param modifier Token-governed [StyleModifier] overrides applied to the field container.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
@@ -410,8 +400,8 @@ fun <I : Any> TopologyScope.textInput(
 fun <I : Any> TopologyScope.textInput(
     id: String,
     handle: TextFieldHandle<I>,
-    label: String,
-    placeholder: String = "",
+    label: Signal<String>,
+    placeholder: Signal<String> = "".asSignal,
     inputType: String,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<TextFieldHandle<I>> = textInput(
@@ -452,13 +442,12 @@ fun <I : Any> TopologyScope.form(
         "gap" to Space.Md.cssValue,
         "min-inline-size" to "0",
     )
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
-    val dynamicAttrs = linkedMapOf<String, Signal<String?>>(
-        "data-dirty" to handle.dirty.mapSignal { if (it) "true" else "false" },
-        "data-valid" to handle.valid.mapSignal { if (it) "true" else "false" },
-        "aria-busy" to handle.submitting.mapSignal { if (it) "true" else null },
-    )
+    val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("data-dirty", handle.dirty.map { if (it) "true" else "false" }, attrs, dynamicAttrs)
+    bindAttr("data-valid", handle.valid.map { if (it) "true" else "false" }, attrs, dynamicAttrs)
+    bindAttr("aria-busy", handle.submitting.map { if (it) "true" else null }, attrs, dynamicAttrs)
 
     val simulatedGuard = if (handle.autoGuard) {
         handle.guard ?: guardFor(id) { handle.onSubmit() }
@@ -480,11 +469,12 @@ fun <I : Any> TopologyScope.form(
             showGuardHint = handle.showGuardHint && simulatedGuard != null,
             onSubmit = { handle.onSubmit() },
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             boundHandleId = handle.id,
             interactive = false,
             accessibleLabel = handle.description.takeIf { it.isNotBlank() },
             modifier = modifier,
-            children = buildChildNodes(surfaceContext, content),
+            children = buildChildNodes(surfaceContext, surfaceContextSignal, content),
             contrastTier = ApcaContrastTier.NonText,
         ),
     )
@@ -502,67 +492,63 @@ fun <I : Any> TopologyScope.form(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<input type="checkbox">` ID and `for` association.
  * @param handle Contract [BooleanFieldHandle] providing reactive `checked` state and `onToggle`.
- * @param label Non-blank human-readable checkbox label.
- * @param hint Optional static helper text associated via `aria-describedby`.
+ * @param label Reactive non-blank human-readable checkbox label.
+ * @param hint Optional reactive helper text associated via `aria-describedby`.
  * @param error Optional reactive validation error message signal.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer field container.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun <I : Any> TopologyScope.checkbox(
     id: String,
     handle: BooleanFieldHandle<I>,
-    label: String,
-    hint: String? = null,
+    label: Signal<String>,
+    hint: Signal<String>? = null,
     error: Signal<String?>? = null,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<BooleanFieldHandle<I>> {
-    require(label.isNotBlank()) { "checkbox '$id' must have a non-blank label" }
+    requireNonBlankIfConstant(label) { "checkbox '$id' must have a non-blank label" }
     val inputNodeId = NodeId(id)
 
-    val fieldAttrs = linkedMapOf<String, String>()
-    val fieldStyles = linkedMapOf(
-        "display" to "flex",
-        "flex-direction" to "column",
-        "gap" to Space.Xs.cssValue,
-        "min-inline-size" to "0",
-    )
-    applyStyleModifier(modifier, fieldAttrs, fieldStyles)
-
-    val hintId = if (!hint.isNullOrBlank()) "$id.hint" else null
+    val hasHint = hint != null && !(hint.isConstant && hint.currentUntracked().isBlank())
+    val hintId = if (hasHint) "$id.hint" else null
     val errorId = if (error != null) "$id.error" else null
 
+    val inputAttrs = linkedMapOf(
+        "id" to id,
+        "type" to "checkbox",
+    )
     val inputDynamicAttrs = linkedMapOf<String, Signal<String?>>()
     if (error != null) {
-        inputDynamicAttrs["aria-invalid"] = error.mapSignal { if (!it.isNullOrBlank()) "true" else null }
+        bindAttr("aria-invalid", error.map { if (!it.isNullOrBlank()) "true" else null }, inputAttrs, inputDynamicAttrs)
     }
     if (hintId != null || error != null) {
-        inputDynamicAttrs["aria-describedby"] = describedBySignal(hintId, errorId, error)
+        bindAttr("aria-describedby", describedBySignal(hintId, hint, errorId, error), inputAttrs, inputDynamicAttrs)
     }
 
+    val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
     val inputNode = PrimitiveElementNode(
         id = inputNodeId,
         tag = "input",
-        staticAttrs = mapOf(
-            "id" to id,
-            "type" to "checkbox",
-        ),
+        staticAttrs = inputAttrs,
         dynamicAttrs = inputDynamicAttrs,
         checked = handle.checked,
-        disabled = handle.enabled?.mapSignal { !it },
+        disabled = handle.enabled?.map { !it },
         onCheckedChange = { next -> handle.onToggle(next) },
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         boundHandleId = handle.id,
         interactive = true,
-        accessibleLabel = label,
+        accessibleLabel = label.currentUntracked(),
         contrastTier = ApcaContrastTier.UiControlOrHeading,
     )
 
     val textSpan = PrimitiveElementNode(
         id = NodeId("$id.text"),
         tag = "span",
-        text = constSignal(label),
+        text = label,
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         contrastTier = ApcaContrastTier.UiControlOrHeading,
     )
 
@@ -576,30 +562,20 @@ fun <I : Any> TopologyScope.checkbox(
             "min-inline-size" to "var(--blok-target-min, 36px)",
         ),
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         children = listOf(inputNode, textSpan),
         contrastTier = ApcaContrastTier.UiControlOrHeading,
     )
 
     val children = mutableListOf(labelWrap)
-    if (hintId != null) {
-        children.add(buildFieldHintNode(hintId, hint!!))
+    if (hintId != null && hint != null) {
+        children.add(buildFieldHintNode(hintId, hint))
     }
     if (error != null && errorId != null) {
         children.add(buildFieldErrorNode(errorId, error))
     }
 
-    addNode(
-        PrimitiveElementNode(
-            id = NodeId("$id.field"),
-            tag = "div",
-            classes = listOf("blok-field"),
-            staticAttrs = fieldAttrs,
-            inlineStyles = fieldStyles,
-            surfaceContext = surfaceContext,
-            modifier = modifier,
-            children = children,
-        ),
-    )
+    emitFieldContainer(id, modifier, children)
     recordBoundHandle(handle.id, inputNodeId)
     return Bound(handle.id)
 }
@@ -611,42 +587,38 @@ fun <I : Any> TopologyScope.checkbox(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier for the switch `<button>`.
  * @param handle Contract [BooleanFieldHandle] providing reactive `checked` state and `onToggle`.
- * @param label Non-blank human-readable switch label.
- * @param hint Optional static helper text associated via `aria-describedby`.
+ * @param label Reactive non-blank human-readable switch label.
+ * @param hint Optional reactive helper text associated via `aria-describedby`.
  * @param modifier Token-governed [StyleModifier] overrides.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun <I : Any> TopologyScope.switchToggle(
     id: String,
     handle: BooleanFieldHandle<I>,
-    label: String,
-    hint: String? = null,
+    label: Signal<String>,
+    hint: Signal<String>? = null,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<BooleanFieldHandle<I>> {
-    require(label.isNotBlank()) { "switchToggle '$id' must have a non-blank label" }
+    requireNonBlankIfConstant(label) { "switchToggle '$id' must have a non-blank label" }
     val btnNodeId = NodeId(id)
-    val hintId = if (!hint.isNullOrBlank()) "$id.hint" else null
-
-    val fieldAttrs = linkedMapOf<String, String>()
-    val fieldStyles = linkedMapOf(
-        "display" to "flex",
-        "flex-direction" to "column",
-        "gap" to Space.Xs.cssValue,
-        "min-inline-size" to "0",
-    )
-    applyStyleModifier(modifier, fieldAttrs, fieldStyles)
+    val hasHint = hint != null && !(hint.isConstant && hint.currentUntracked().isBlank())
+    val hintId = if (hasHint) "$id.hint" else null
 
     val btnAttrs = linkedMapOf("type" to "button")
     if (hintId != null) {
         btnAttrs["aria-describedby"] = hintId
     }
+    val btnDynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("aria-checked", handle.checked.map { if (it) "true" else "false" }, btnAttrs, btnDynamicAttrs)
 
+    val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
     val labelSpan = PrimitiveElementNode(
         id = NodeId("$id.label"),
         tag = "span",
-        text = constSignal(label),
+        text = label,
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         contrastTier = ApcaContrastTier.UiControlOrHeading,
     )
     val thumbSpan = PrimitiveElementNode(
@@ -654,6 +626,7 @@ fun <I : Any> TopologyScope.switchToggle(
         tag = "span",
         classes = listOf("blok-prim-switch-thumb"),
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         contrastTier = ApcaContrastTier.NonText,
     )
     val trackSpan = PrimitiveElementNode(
@@ -662,6 +635,7 @@ fun <I : Any> TopologyScope.switchToggle(
         classes = listOf("blok-prim-switch-track"),
         staticAttrs = mapOf("aria-hidden" to "true"),
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         children = listOf(thumbSpan),
         contrastTier = ApcaContrastTier.NonText,
     )
@@ -672,40 +646,28 @@ fun <I : Any> TopologyScope.switchToggle(
         role = "switch",
         classes = listOf("blok-prim-switch"),
         staticAttrs = btnAttrs,
-        dynamicAttrs = mapOf(
-            "aria-checked" to handle.checked.mapSignal { if (it) "true" else "false" },
-        ),
+        dynamicAttrs = btnDynamicAttrs,
         inlineStyles = mapOf(
             "min-block-size" to "var(--blok-target-min, 36px)",
             "min-inline-size" to "var(--blok-target-min, 36px)",
         ),
-        disabled = handle.enabled?.mapSignal { !it },
+        disabled = handle.enabled?.map { !it },
         onClick = { handle.onToggle(!handle.checked.currentUntracked()) },
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         boundHandleId = handle.id,
         interactive = true,
-        accessibleLabel = label,
+        accessibleLabel = label.currentUntracked(),
         contrastTier = ApcaContrastTier.UiControlOrHeading,
         children = listOf(labelSpan, trackSpan),
     )
 
     val fieldChildren = mutableListOf(switchButton)
-    if (hintId != null) {
-        fieldChildren.add(buildFieldHintNode(hintId, hint!!))
+    if (hintId != null && hint != null) {
+        fieldChildren.add(buildFieldHintNode(hintId, hint))
     }
 
-    addNode(
-        PrimitiveElementNode(
-            id = NodeId("$id.field"),
-            tag = "div",
-            classes = listOf("blok-field"),
-            staticAttrs = fieldAttrs,
-            inlineStyles = fieldStyles,
-            surfaceContext = surfaceContext,
-            modifier = modifier,
-            children = fieldChildren,
-        ),
-    )
+    emitFieldContainer(id, modifier, fieldChildren)
     recordBoundHandle(handle.id, btnNodeId)
     return Bound(handle.id)
 }
@@ -720,35 +682,27 @@ fun <I : Any> TopologyScope.switchToggle(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<textarea>` ID and `for` association.
  * @param handle Contract [TextFieldHandle] bound by this textarea.
- * @param label Non-blank human-readable field label.
- * @param placeholder Optional placeholder text.
+ * @param label Reactive non-blank human-readable field label.
+ * @param placeholder Reactive optional placeholder text.
  * @param rows Visible minimum line count (`>= 1`, defaults to `4`).
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer field container.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank or [rows] is less than `1`.
+ * @throws IllegalArgumentException if [label] is constant and blank or [rows] is less than `1`.
  */
 fun <I : Any> TopologyScope.textArea(
     id: String,
     handle: TextFieldHandle<I>,
-    label: String,
-    placeholder: String = "",
+    label: Signal<String>,
+    placeholder: Signal<String> = "".asSignal,
     rows: Int = 4,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<TextFieldHandle<I>> {
-    require(label.isNotBlank()) { "textArea '$id' must have a non-blank label" }
+    requireNonBlankIfConstant(label) { "textArea '$id' must have a non-blank label" }
     require(rows >= 1) { "textArea '$id' rows must be >= 1, got $rows" }
     val areaNodeId = NodeId(id)
 
-    val fieldAttrs = linkedMapOf<String, String>()
-    val fieldStyles = linkedMapOf(
-        "display" to "flex",
-        "flex-direction" to "column",
-        "gap" to Space.Xs.cssValue,
-        "min-inline-size" to "0",
-    )
-    applyStyleModifier(modifier, fieldAttrs, fieldStyles)
-
-    val hintId = if (!handle.hint.isNullOrBlank()) "$id.hint" else null
+    val hintSignal = handle.hint?.takeIf { it.isNotBlank() }?.asSignal
+    val hintId = if (hintSignal != null) "$id.hint" else null
     val errorId = "$id.error"
 
     val areaAttrs = linkedMapOf(
@@ -756,68 +710,62 @@ fun <I : Any> TopologyScope.textArea(
         "rows" to rows.toString(),
         "autocomplete" to handle.autocomplete.attrValue,
     )
-    if (placeholder.isNotEmpty()) {
-        areaAttrs["placeholder"] = placeholder
-    }
     if (handle.requiredField) {
         areaAttrs["required"] = ""
         areaAttrs["aria-required"] = "true"
     }
 
-    val areaDynamicAttrs = linkedMapOf<String, Signal<String?>>(
-        "aria-invalid" to handle.error.mapSignal { if (!it.isNullOrBlank()) "true" else null },
-        "aria-describedby" to describedBySignal(hintId, errorId, handle.error),
+    val areaDynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr(
+        "placeholder",
+        placeholder.map { it.takeIf { p -> p.isNotEmpty() } },
+        areaAttrs,
+        areaDynamicAttrs,
+    )
+    bindAttr(
+        "aria-invalid",
+        handle.error.map { if (!it.isNullOrBlank()) "true" else null },
+        areaAttrs,
+        areaDynamicAttrs,
+    )
+    bindAttr(
+        "aria-describedby",
+        describedBySignal(hintId, hintSignal, errorId, handle.error),
+        areaAttrs,
+        areaDynamicAttrs,
     )
 
-    val labelNode = PrimitiveElementNode(
-        id = NodeId("$id.label"),
-        tag = "label",
-        classes = listOf("blok-label"),
-        staticAttrs = mapOf("for" to id),
-        text = constSignal(label),
-        surfaceContext = surfaceContext,
-    )
-
-    val children = mutableListOf(labelNode)
-    if (hintId != null) {
-        children.add(buildFieldHintNode(hintId, handle.hint!!))
+    val children = mutableListOf(buildFieldLabelNode(id, label))
+    if (hintId != null && hintSignal != null) {
+        children.add(buildFieldHintNode(hintId, hintSignal))
     }
 
-    val areaNode = PrimitiveElementNode(
-        id = areaNodeId,
-        tag = "textarea",
-        classes = listOf("blok-prim-textarea"),
-        staticAttrs = areaAttrs,
-        dynamicAttrs = areaDynamicAttrs,
-        inlineStyles = mapOf(
-            "inline-size" to "100%",
-            "min-inline-size" to "0",
-            "resize" to "block",
-            "max-block-size" to "24rem",
+    children.add(
+        PrimitiveElementNode(
+            id = areaNodeId,
+            tag = "textarea",
+            classes = listOf("blok-prim-textarea"),
+            staticAttrs = areaAttrs,
+            dynamicAttrs = areaDynamicAttrs,
+            inlineStyles = mapOf(
+                "inline-size" to "100%",
+                "min-inline-size" to "0",
+                "resize" to "block",
+                "max-block-size" to "24rem",
+            ),
+            inputValue = handle.value,
+            disabled = handle.enabled?.map { !it },
+            onInput = { value -> handle.onInput(value) },
+            surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
+            boundHandleId = handle.id,
+            interactive = true,
+            accessibleLabel = label.currentUntracked(),
         ),
-        inputValue = handle.value,
-        disabled = handle.enabled?.mapSignal { !it },
-        onInput = { value -> handle.onInput(value) },
-        surfaceContext = surfaceContext,
-        boundHandleId = handle.id,
-        interactive = true,
-        accessibleLabel = label,
     )
-    children.add(areaNode)
     children.add(buildFieldErrorNode(errorId, handle.error))
 
-    addNode(
-        PrimitiveElementNode(
-            id = NodeId("$id.field"),
-            tag = "div",
-            classes = listOf("blok-field"),
-            staticAttrs = fieldAttrs,
-            inlineStyles = fieldStyles,
-            surfaceContext = surfaceContext,
-            modifier = modifier,
-            children = children,
-        ),
-    )
+    emitFieldContainer(id, modifier, children)
     recordBoundHandle(handle.id, areaNodeId)
     return Bound(handle.id)
 }
@@ -832,118 +780,95 @@ fun <I : Any> TopologyScope.textArea(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<select>` ID and `for` association.
  * @param handle Contract [ChoiceHandle] supplying options, active selection, and `onSelect`.
- * @param label Non-blank human-readable field label.
- * @param hint Optional static helper text associated via `aria-describedby`.
+ * @param label Reactive non-blank human-readable field label.
+ * @param hint Optional reactive helper text associated via `aria-describedby`.
  * @param error Optional reactive validation error message signal.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer field container.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun <T, I : Any> TopologyScope.selectField(
     id: String,
     handle: ChoiceHandle<T, I>,
-    label: String,
-    hint: String? = null,
+    label: Signal<String>,
+    hint: Signal<String>? = null,
     error: Signal<String?>? = null,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<ChoiceHandle<T, I>> {
-    require(label.isNotBlank()) { "selectField '$id' must have a non-blank label" }
+    requireNonBlankIfConstant(label) { "selectField '$id' must have a non-blank label" }
     val selectNodeId = NodeId(id)
 
-    val fieldAttrs = linkedMapOf<String, String>()
-    val fieldStyles = linkedMapOf(
-        "display" to "flex",
-        "flex-direction" to "column",
-        "gap" to Space.Xs.cssValue,
-        "min-inline-size" to "0",
-    )
-    applyStyleModifier(modifier, fieldAttrs, fieldStyles)
-
-    val hintId = if (!hint.isNullOrBlank()) "$id.hint" else null
+    val hasHint = hint != null && !(hint.isConstant && hint.currentUntracked().isBlank())
+    val hintId = if (hasHint) "$id.hint" else null
     val errorId = if (error != null) "$id.error" else null
 
+    val selectAttrs = linkedMapOf("id" to id)
     val selectDynamicAttrs = linkedMapOf<String, Signal<String?>>()
     if (error != null) {
-        selectDynamicAttrs["aria-invalid"] = error.mapSignal { if (!it.isNullOrBlank()) "true" else null }
+        bindAttr("aria-invalid", error.map { if (!it.isNullOrBlank()) "true" else null }, selectAttrs, selectDynamicAttrs)
     }
     if (hintId != null || error != null) {
-        selectDynamicAttrs["aria-describedby"] = describedBySignal(hintId, errorId, error)
+        bindAttr("aria-describedby", describedBySignal(hintId, hint, errorId, error), selectAttrs, selectDynamicAttrs)
     }
 
-    val selectedKeySignal = handle.selected.mapSignal { current ->
+    val selectedKeySignal = handle.selected.map { current ->
         handle.options.firstOrNull { it.value == current }?.key ?: current.toString()
     }
 
+    val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
     val optionNodes = handle.options.map { option ->
         PrimitiveElementNode(
             id = NodeId("$id.option.${option.key}"),
             tag = "option",
             staticAttrs = mapOf("value" to option.key),
             dynamicAttrs = mapOf(
-                "selected" to handle.selected.mapSignal { current ->
+                "selected" to handle.selected.map { current ->
                     if (current == option.value) "" else null
                 },
             ),
             text = constSignal(option.label),
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
             contrastTier = ApcaContrastTier.UiControlOrHeading,
         )
     }
 
-    val labelNode = PrimitiveElementNode(
-        id = NodeId("$id.label"),
-        tag = "label",
-        classes = listOf("blok-label"),
-        staticAttrs = mapOf("for" to id),
-        text = constSignal(label),
-        surfaceContext = surfaceContext,
-    )
-
-    val children = mutableListOf(labelNode)
-    if (hintId != null) {
-        children.add(buildFieldHintNode(hintId, hint!!))
+    val children = mutableListOf(buildFieldLabelNode(id, label))
+    if (hintId != null && hint != null) {
+        children.add(buildFieldHintNode(hintId, hint))
     }
 
-    val selectNode = PrimitiveElementNode(
-        id = selectNodeId,
-        tag = "select",
-        classes = listOf("blok-prim-select"),
-        staticAttrs = mapOf("id" to id),
-        dynamicAttrs = selectDynamicAttrs,
-        inlineStyles = mapOf(
-            "min-block-size" to "var(--blok-target-min, 36px)",
-            "inline-size" to "100%",
-            "min-inline-size" to "0",
+    children.add(
+        PrimitiveElementNode(
+            id = selectNodeId,
+            tag = "select",
+            classes = listOf("blok-prim-select"),
+            staticAttrs = selectAttrs,
+            dynamicAttrs = selectDynamicAttrs,
+            inlineStyles = mapOf(
+                "min-block-size" to "var(--blok-target-min, 36px)",
+                "inline-size" to "100%",
+                "min-inline-size" to "0",
+            ),
+            inputValue = selectedKeySignal,
+            disabled = handle.enabled?.map { !it },
+            onChange = { rawKey ->
+                val matched = handle.options.firstOrNull { it.key == rawKey }
+                if (matched != null) handle.onSelect(matched.value) else Unit
+            },
+            surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
+            boundHandleId = handle.id,
+            interactive = true,
+            accessibleLabel = label.currentUntracked(),
+            children = optionNodes,
         ),
-        inputValue = selectedKeySignal,
-        disabled = handle.enabled?.mapSignal { !it },
-        onChange = { rawKey ->
-            val matched = handle.options.firstOrNull { it.key == rawKey }
-            if (matched != null) handle.onSelect(matched.value) else Unit
-        },
-        surfaceContext = surfaceContext,
-        boundHandleId = handle.id,
-        interactive = true,
-        accessibleLabel = label,
-        children = optionNodes,
     )
-    children.add(selectNode)
     if (error != null && errorId != null) {
         children.add(buildFieldErrorNode(errorId, error))
     }
 
-    addNode(
-        PrimitiveElementNode(
-            id = NodeId("$id.field"),
-            tag = "div",
-            classes = listOf("blok-field"),
-            staticAttrs = fieldAttrs,
-            inlineStyles = fieldStyles,
-            surfaceContext = surfaceContext,
-            modifier = modifier,
-            children = children,
-        ),
-    )
+    emitFieldContainer(id, modifier, children)
     recordBoundHandle(handle.id, selectNodeId)
     return Bound(handle.id)
 }
@@ -960,48 +885,61 @@ fun <T, I : Any> TopologyScope.selectField(
  * @param id Stable node identifier for the `<a>` element.
  * @param handle Contract [NavigationHandle] providing reactive `href`, `isCurrent`, and optional `onNavigate`.
  * @param label Reactive link text signal.
- * @param variant Visual presentation variant ([LinkVariant.Inline], [LinkVariant.Nav], or [LinkVariant.Button]).
+ * @param variant Reactive visual presentation variant ([LinkVariant.Inline], [LinkVariant.Nav], or [LinkVariant.Button]).
  * @param modifier Token-governed [StyleModifier] overrides.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun <I : Any> TopologyScope.link(
     id: String,
     handle: NavigationHandle<I>,
     label: Signal<String>,
-    variant: LinkVariant = LinkVariant.Inline,
+    variant: Signal<LinkVariant> = LinkVariant.Inline.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<NavigationHandle<I>> {
+    requireNonBlankIfConstant(label) { "link '$id' must have a non-blank label" }
     val nodeId = NodeId(id)
-    val attrs = linkedMapOf(
-        "data-variant" to variant.name.lowercase(),
-    )
+    val initialVariant = variant.currentUntracked()
+    val attrs = linkedMapOf<String, String>()
     if (handle.external) {
         attrs["rel"] = "noopener noreferrer"
     }
-    val dynamicAttrs = linkedMapOf<String, Signal<String?>>(
-        "href" to handle.href.mapSignal { it },
-        "aria-current" to handle.isCurrent.mapSignal { if (it) "page" else null },
-    )
+    val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("data-variant", variant.map { it.name.lowercase() }, attrs, dynamicAttrs)
+    bindAttr("href", handle.href.map { it }, attrs, dynamicAttrs)
+    bindAttr("aria-current", handle.isCurrent.map { if (it) "page" else null }, attrs, dynamicAttrs)
+
     val styles = linkedMapOf<String, String>()
-    if (variant == LinkVariant.Nav || variant == LinkVariant.Button) {
-        styles["min-block-size"] = "var(--blok-target-min, 36px)"
-        styles["min-inline-size"] = "var(--blok-target-min, 36px)"
-    }
-    applyStyleModifier(modifier, attrs, styles)
+    val dynamicStyles = linkedMapOf<String, Signal<String?>>()
+    bindStyle(
+        "min-block-size",
+        variant.map { if (it == LinkVariant.Nav || it == LinkVariant.Button) "var(--blok-target-min, 36px)" else null },
+        styles,
+        dynamicStyles,
+    )
+    bindStyle(
+        "min-inline-size",
+        variant.map { if (it == LinkVariant.Nav || it == LinkVariant.Button) "var(--blok-target-min, 36px)" else null },
+        styles,
+        dynamicStyles,
+    )
+    modifier.applyTo(attrs, styles)
 
     val spaNavigate = !handle.external && handle.onNavigate != null
     addNode(
         PrimitiveElementNode(
             id = nodeId,
             tag = "a",
-            classes = listOf("blok-prim-link", "blok-prim-link-${variant.name.lowercase()}"),
+            classes = listOf("blok-prim-link", "blok-prim-link-${initialVariant.name.lowercase()}"),
             staticAttrs = attrs,
             dynamicAttrs = dynamicAttrs,
             inlineStyles = styles,
+            dynamicStyles = dynamicStyles,
             text = label,
             onClick = if (spaNavigate) ({ handle.onNavigate!!.invoke() }) else null,
             interceptSpaNavigation = spaNavigate,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             boundHandleId = handle.id,
             interactive = true,
             modifier = modifier,
@@ -1010,35 +948,6 @@ fun <I : Any> TopologyScope.link(
     )
     recordBoundHandle(handle.id, nodeId)
     return Bound(handle.id)
-}
-
-/**
- * Convenience [link] overload accepting a static [String] label.
- *
- * @param I Intent type produced by [handle].
- * @param id Stable node identifier for the `<a>` element.
- * @param handle Contract [NavigationHandle] bound by this link.
- * @param label Static non-blank link text.
- * @param variant Visual presentation variant.
- * @param modifier Token-governed [StyleModifier] overrides.
- * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank.
- */
-fun <I : Any> TopologyScope.link(
-    id: String,
-    handle: NavigationHandle<I>,
-    label: String,
-    variant: LinkVariant = LinkVariant.Inline,
-    modifier: StyleModifier = StyleModifier.Empty,
-): Bound<NavigationHandle<I>> {
-    require(label.isNotBlank()) { "link '$id' must have a non-blank label" }
-    return link(
-        id = id,
-        handle = handle,
-        label = constSignal(label),
-        variant = variant,
-        modifier = modifier,
-    )
 }
 
 /**
@@ -1053,22 +962,22 @@ fun <I : Any> TopologyScope.link(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier for the `<fieldset>`.
  * @param handle Contract [MultiChoiceHandle] providing reactive `selected` set, `options`, and `onToggle`.
- * @param label Non-blank `<legend>` label describing the checkbox group.
+ * @param label Reactive non-blank `<legend>` label describing the checkbox group.
  * @param showSelectAll When `true`, prepends a tri-state "Select All" checkbox supporting indeterminate state.
  * @param layout Flex direction for the checkbox items (`Column` or `Row`).
  * @param modifier Token-governed [StyleModifier] overrides applied to the `<fieldset>`.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun <T, I : Any> TopologyScope.checkboxGroup(
     id: String,
     handle: MultiChoiceHandle<T, I>,
-    label: String,
+    label: Signal<String>,
     showSelectAll: Boolean = false,
     layout: FlexDirection = FlexDirection.Column,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<MultiChoiceHandle<T, I>> {
-    require(label.isNotBlank()) { "checkboxGroup '$id' must have a non-blank label" }
+    requireNonBlankIfConstant(label) { "checkboxGroup '$id' must have a non-blank label" }
     val fieldsetId = NodeId(id)
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf(
@@ -1082,30 +991,32 @@ fun <T, I : Any> TopologyScope.checkboxGroup(
         "border-radius" to Radii.Md.cssValue,
         "min-inline-size" to "0",
     )
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
+    val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
     val legendNode = PrimitiveElementNode(
         id = NodeId("$id.legend"),
         tag = "legend",
         classes = listOf("blok-label"),
-        text = constSignal(label),
+        text = label,
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
     )
 
-    val disabledSignal = handle.enabled?.mapSignal { !it }
+    val disabledSignal = handle.enabled?.map { !it }
     val allOptionValues = handle.options.map { it.value }.toSet()
     val groupChildren = mutableListOf(legendNode)
 
     if (showSelectAll) {
         val selectAllId = "$id.select-all"
-        val selectAllChecked = handle.selected.mapSignal { current ->
+        val selectAllChecked = handle.selected.map { current ->
             allOptionValues.isNotEmpty() && allOptionValues.all { it in current }
         }
-        val selectAllIndeterminate = handle.selected.mapSignal { current ->
+        val selectAllIndeterminate = handle.selected.map { current ->
             val count = allOptionValues.count { it in current }
             count > 0 && count < allOptionValues.size
         }
-        val selectAllAriaChecked = handle.selected.mapSignal { current ->
+        val selectAllAriaChecked = handle.selected.map { current ->
             val count = allOptionValues.count { it in current }
             when {
                 count == 0 -> "false"
@@ -1113,14 +1024,21 @@ fun <T, I : Any> TopologyScope.checkboxGroup(
                 else -> "mixed"
             }
         }
+        val selectAllAttrs = linkedMapOf(
+            "id" to selectAllId,
+            "type" to "checkbox",
+        )
+        val selectAllDynAttrs = linkedMapOf<String, Signal<String?>>(
+            "aria-checked" to selectAllAriaChecked,
+        )
+        if (!label.isConstant) {
+            selectAllDynAttrs["aria-label"] = label.map { "Select all $it" }
+        }
         val selectAllInput = PrimitiveElementNode(
             id = NodeId(selectAllId),
             tag = "input",
-            staticAttrs = mapOf(
-                "id" to selectAllId,
-                "type" to "checkbox",
-            ),
-            dynamicAttrs = mapOf("aria-checked" to selectAllAriaChecked),
+            staticAttrs = selectAllAttrs,
+            dynamicAttrs = selectAllDynAttrs,
             checked = selectAllChecked,
             indeterminate = selectAllIndeterminate,
             disabled = disabledSignal,
@@ -1128,9 +1046,10 @@ fun <T, I : Any> TopologyScope.checkboxGroup(
                 handle.onToggle(if (nextChecked) allOptionValues else emptySet())
             },
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
             boundHandleId = handle.id,
             interactive = true,
-            accessibleLabel = "Select all $label",
+            accessibleLabel = "Select all ${label.currentUntracked()}",
             contrastTier = ApcaContrastTier.UiControlOrHeading,
         )
         val selectAllText = PrimitiveElementNode(
@@ -1138,6 +1057,7 @@ fun <T, I : Any> TopologyScope.checkboxGroup(
             tag = "span",
             text = constSignal("Select all"),
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
             contrastTier = ApcaContrastTier.UiControlOrHeading,
         )
         groupChildren.add(
@@ -1152,6 +1072,7 @@ fun <T, I : Any> TopologyScope.checkboxGroup(
                     "font-weight" to "600",
                 ),
                 surfaceContext = surfaceContext,
+                dynamicSurfaceContext = dynamicSurface,
                 children = listOf(selectAllInput, selectAllText),
                 contrastTier = ApcaContrastTier.UiControlOrHeading,
             ),
@@ -1167,7 +1088,7 @@ fun <T, I : Any> TopologyScope.checkboxGroup(
                 "id" to optInputId,
                 "type" to "checkbox",
             ),
-            checked = handle.selected.mapSignal { current -> option.value in current },
+            checked = handle.selected.map { current -> option.value in current },
             disabled = disabledSignal,
             onCheckedChange = { nextChecked ->
                 val current = handle.selected.currentUntracked()
@@ -1175,6 +1096,7 @@ fun <T, I : Any> TopologyScope.checkboxGroup(
                 handle.onToggle(updated)
             },
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
             boundHandleId = handle.id,
             interactive = true,
             accessibleLabel = option.label,
@@ -1185,6 +1107,7 @@ fun <T, I : Any> TopologyScope.checkboxGroup(
             tag = "span",
             text = constSignal(option.label),
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
             contrastTier = ApcaContrastTier.UiControlOrHeading,
         )
         groupChildren.add(
@@ -1198,6 +1121,7 @@ fun <T, I : Any> TopologyScope.checkboxGroup(
                     "min-inline-size" to "var(--blok-target-min, 36px)",
                 ),
                 surfaceContext = surfaceContext,
+                dynamicSurfaceContext = dynamicSurface,
                 children = listOf(optInput, optText),
                 contrastTier = ApcaContrastTier.UiControlOrHeading,
             ),
@@ -1212,8 +1136,9 @@ fun <T, I : Any> TopologyScope.checkboxGroup(
             staticAttrs = attrs,
             inlineStyles = styles,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
             boundHandleId = handle.id,
-            accessibleLabel = label,
+            accessibleLabel = label.currentUntracked(),
             modifier = modifier,
             children = groupChildren,
         ),
@@ -1233,53 +1158,42 @@ fun <T, I : Any> TopologyScope.checkboxGroup(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<input type="number">` ID and `for` association.
  * @param handle Contract [NumberFieldHandle] providing numeric value, bounds, step, hint, and error.
- * @param label Non-blank human-readable field label.
- * @param placeholder Optional placeholder text.
- * @param unitSuffix Optional unit suffix rendered inline beside the control (e.g., `"%"`, `"ms"`, `"USD"`).
+ * @param label Reactive non-blank human-readable field label.
+ * @param placeholder Reactive optional placeholder text.
+ * @param unitSuffix Reactive optional unit suffix rendered inline beside the control (e.g., `"%"`, `"ms"`, `"USD"`).
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer field container.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank or [NumberFieldHandle.step] is not positive.
+ * @throws IllegalArgumentException if [label] is constant and blank or [NumberFieldHandle.step] is not positive.
  */
 fun <I : Any> TopologyScope.numberInput(
     id: String,
     handle: NumberFieldHandle<I>,
-    label: String,
-    placeholder: String = "",
-    unitSuffix: String = "",
+    label: Signal<String>,
+    placeholder: Signal<String> = "".asSignal,
+    unitSuffix: Signal<String> = "".asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<NumberFieldHandle<I>> {
-    require(label.isNotBlank()) { "numberInput '$id' must have a non-blank label" }
+    requireNonBlankIfConstant(label) { "numberInput '$id' must have a non-blank label" }
     require(handle.step > 0.0) { "numberInput '$id' step must be > 0, got ${handle.step}" }
     val inputNodeId = NodeId(id)
 
-    val fieldAttrs = linkedMapOf<String, String>()
-    val fieldStyles = linkedMapOf(
-        "display" to "flex",
-        "flex-direction" to "column",
-        "gap" to Space.Xs.cssValue,
-        "min-inline-size" to "0",
-    )
-    applyStyleModifier(modifier, fieldAttrs, fieldStyles)
-
-    val hintId = if (!handle.hint.isNullOrBlank()) "$id.hint" else null
+    val hintSignal = handle.hint?.takeIf { it.isNotBlank() }?.asSignal
+    val hintId = if (hintSignal != null) "$id.hint" else null
     val errorId = "$id.error"
 
     val inputAttrs = linkedMapOf(
         "id" to id,
         "type" to "number",
         "inputmode" to "decimal",
-        "step" to formatNumericValue(handle.step),
+        "step" to formatFiniteDouble(handle.step),
     )
-    handle.min?.let { inputAttrs["min"] = formatNumericValue(it) }
-    handle.max?.let { inputAttrs["max"] = formatNumericValue(it) }
-    if (placeholder.isNotEmpty()) {
-        inputAttrs["placeholder"] = placeholder
-    }
+    handle.min?.let { inputAttrs["min"] = formatFiniteDouble(it) }
+    handle.max?.let { inputAttrs["max"] = formatFiniteDouble(it) }
 
-    val inputDynamicAttrs = linkedMapOf<String, Signal<String?>>(
-        "aria-invalid" to handle.error.mapSignal { if (!it.isNullOrBlank()) "true" else null },
-        "aria-describedby" to describedBySignal(hintId, errorId, handle.error),
-    )
+    val inputDynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("placeholder", placeholder.map { it.takeIf { p -> p.isNotEmpty() } }, inputAttrs, inputDynamicAttrs)
+    bindAttr("aria-invalid", handle.error.map { if (!it.isNullOrBlank()) "true" else null }, inputAttrs, inputDynamicAttrs)
+    bindAttr("aria-describedby", describedBySignal(hintId, hintSignal, errorId, handle.error), inputAttrs, inputDynamicAttrs)
 
     fun clampValue(raw: Double): Double {
         var v = raw
@@ -1309,11 +1223,17 @@ fun <I : Any> TopologyScope.numberInput(
         null
     }
 
+    val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
+    val decDynAttrs = linkedMapOf<String, Signal<String?>>()
+    if (!label.isConstant) {
+        decDynAttrs["aria-label"] = label.map { "Decrease $it" }
+    }
     val decButton = PrimitiveElementNode(
         id = NodeId("$id.dec"),
         tag = "button",
         classes = listOf("blok-prim-button", "blok-prim-button-secondary"),
         staticAttrs = mapOf("type" to "button"),
+        dynamicAttrs = decDynAttrs,
         inlineStyles = mapOf(
             "min-block-size" to "var(--blok-target-min, 36px)",
             "min-inline-size" to "var(--blok-target-min, 36px)",
@@ -1322,9 +1242,10 @@ fun <I : Any> TopologyScope.numberInput(
         disabled = decDisabled,
         onClick = { handle.onChange(clampValue(handle.value.currentUntracked() - handle.step)) },
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         boundHandleId = handle.id,
         interactive = true,
-        accessibleLabel = "Decrease $label",
+        accessibleLabel = "Decrease ${label.currentUntracked()}",
         contrastTier = ApcaContrastTier.UiControlOrHeading,
     )
 
@@ -1339,21 +1260,27 @@ fun <I : Any> TopologyScope.numberInput(
             "inline-size" to "100%",
             "min-inline-size" to "0",
         ),
-        inputValue = handle.value.mapSignal { formatNumericValue(it) },
-        disabled = handle.enabled?.mapSignal { !it },
+        inputValue = handle.value.map { formatFiniteDouble(it) },
+        disabled = handle.enabled?.map { !it },
         onInput = parseAndCommit,
         onChange = parseAndCommit,
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         boundHandleId = handle.id,
         interactive = true,
-        accessibleLabel = label,
+        accessibleLabel = label.currentUntracked(),
     )
 
+    val incDynAttrs = linkedMapOf<String, Signal<String?>>()
+    if (!label.isConstant) {
+        incDynAttrs["aria-label"] = label.map { "Increase $it" }
+    }
     val incButton = PrimitiveElementNode(
         id = NodeId("$id.inc"),
         tag = "button",
         classes = listOf("blok-prim-button", "blok-prim-button-secondary"),
         staticAttrs = mapOf("type" to "button"),
+        dynamicAttrs = incDynAttrs,
         inlineStyles = mapOf(
             "min-block-size" to "var(--blok-target-min, 36px)",
             "min-inline-size" to "var(--blok-target-min, 36px)",
@@ -1362,21 +1289,30 @@ fun <I : Any> TopologyScope.numberInput(
         disabled = incDisabled,
         onClick = { handle.onChange(clampValue(handle.value.currentUntracked() + handle.step)) },
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         boundHandleId = handle.id,
         interactive = true,
-        accessibleLabel = "Increase $label",
+        accessibleLabel = "Increase ${label.currentUntracked()}",
         contrastTier = ApcaContrastTier.UiControlOrHeading,
     )
 
     val controlRowChildren = mutableListOf(decButton, inputNode, incButton)
-    if (unitSuffix.isNotEmpty()) {
+    val omitUnit = unitSuffix.isConstant && unitSuffix.currentUntracked().isEmpty()
+    if (!omitUnit) {
+        val unitDynAttrs = if (unitSuffix.isConstant) {
+            emptyMap()
+        } else {
+            mapOf("hidden" to unitSuffix.map { if (it.isEmpty()) "" else null })
+        }
         controlRowChildren.add(
             PrimitiveElementNode(
                 id = NodeId("$id.unit"),
                 tag = "span",
                 classes = listOf("blok-prim-number-unit"),
-                text = constSignal(unitSuffix),
+                dynamicAttrs = unitDynAttrs,
+                text = unitSuffix,
                 surfaceContext = surfaceContext,
+                dynamicSurfaceContext = dynamicSurface,
                 contrastTier = ApcaContrastTier.UiControlOrHeading,
             ),
         )
@@ -1387,37 +1323,18 @@ fun <I : Any> TopologyScope.numberInput(
         tag = "div",
         classes = listOf("blok-prim-number"),
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         children = controlRowChildren,
     )
 
-    val labelNode = PrimitiveElementNode(
-        id = NodeId("$id.label"),
-        tag = "label",
-        classes = listOf("blok-label"),
-        staticAttrs = mapOf("for" to id),
-        text = constSignal(label),
-        surfaceContext = surfaceContext,
-    )
-
-    val fieldChildren = mutableListOf(labelNode)
-    if (hintId != null) {
-        fieldChildren.add(buildFieldHintNode(hintId, handle.hint!!))
+    val fieldChildren = mutableListOf(buildFieldLabelNode(id, label))
+    if (hintId != null && hintSignal != null) {
+        fieldChildren.add(buildFieldHintNode(hintId, hintSignal))
     }
     fieldChildren.add(controlRow)
     fieldChildren.add(buildFieldErrorNode(errorId, handle.error))
 
-    addNode(
-        PrimitiveElementNode(
-            id = NodeId("$id.field"),
-            tag = "div",
-            classes = listOf("blok-field"),
-            staticAttrs = fieldAttrs,
-            inlineStyles = fieldStyles,
-            surfaceContext = surfaceContext,
-            modifier = modifier,
-            children = fieldChildren,
-        ),
-    )
+    emitFieldContainer(id, modifier, fieldChildren)
     recordBoundHandle(handle.id, inputNodeId)
     return Bound(handle.id)
 }
@@ -1432,32 +1349,24 @@ fun <I : Any> TopologyScope.numberInput(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier for the underlying `<input type="file">`.
  * @param handle Contract [FileDropHandle] providing `selectedFiles`, `accept`, `multiple`, `maxBytes`, and `onFilesSelected`.
- * @param label Non-blank human-readable field label.
- * @param hint Optional static helper text associated via `aria-describedby`.
+ * @param label Reactive non-blank human-readable field label.
+ * @param hint Optional reactive helper text associated via `aria-describedby`.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer field container.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun <I : Any> TopologyScope.fileDropZone(
     id: String,
     handle: FileDropHandle<I>,
-    label: String,
-    hint: String? = null,
+    label: Signal<String>,
+    hint: Signal<String>? = null,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<FileDropHandle<I>> {
-    require(label.isNotBlank()) { "fileDropZone '$id' must have a non-blank label" }
+    requireNonBlankIfConstant(label) { "fileDropZone '$id' must have a non-blank label" }
     val inputNodeId = NodeId(id)
 
-    val fieldAttrs = linkedMapOf<String, String>()
-    val fieldStyles = linkedMapOf(
-        "display" to "flex",
-        "flex-direction" to "column",
-        "gap" to Space.Xs.cssValue,
-        "min-inline-size" to "0",
-    )
-    applyStyleModifier(modifier, fieldAttrs, fieldStyles)
-
-    val hintId = if (!hint.isNullOrBlank()) "$id.hint" else null
+    val hasHint = hint != null && !(hint.isConstant && hint.currentUntracked().isBlank())
+    val hintId = if (hasHint) "$id.hint" else null
     val errorId = "$id.error"
 
     val inputAttrs = linkedMapOf(
@@ -1471,16 +1380,16 @@ fun <I : Any> TopologyScope.fileDropZone(
         inputAttrs["multiple"] = ""
     }
 
-    val inputDynamicAttrs = linkedMapOf<String, Signal<String?>>(
-        "aria-invalid" to handle.error.mapSignal { if (!it.isNullOrBlank()) "true" else null },
-        "aria-describedby" to describedBySignal(hintId, errorId, handle.error),
-    )
+    val inputDynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("aria-invalid", handle.error.map { if (!it.isNullOrBlank()) "true" else null }, inputAttrs, inputDynamicAttrs)
+    bindAttr("aria-describedby", describedBySignal(hintId, hint, errorId, handle.error), inputAttrs, inputDynamicAttrs)
 
     val dispatchFiles: (List<SelectedFileMeta>) -> Any = { files ->
         val normalized = if (handle.multiple) files else files.take(1)
         handle.onFilesSelected(normalized)
     }
 
+    val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
     val fileInput = PrimitiveElementNode(
         id = inputNodeId,
         tag = "input",
@@ -1494,16 +1403,17 @@ fun <I : Any> TopologyScope.fileDropZone(
             "block-size" to "100%",
             "cursor" to "pointer",
         ),
-        disabled = handle.enabled?.mapSignal { !it },
+        disabled = handle.enabled?.map { !it },
         onFilesSelected = dispatchFiles,
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         boundHandleId = handle.id,
         interactive = true,
-        accessibleLabel = label,
+        accessibleLabel = label.currentUntracked(),
         contrastTier = ApcaContrastTier.UiControlOrHeading,
     )
 
-    val summarySignal = handle.selectedFiles.mapSignal { files ->
+    val summarySignal = handle.selectedFiles.map { files ->
         if (files.isEmpty()) {
             if (handle.multiple) "Drop files here or click to browse"
             else "Drop a file here or click to browse"
@@ -1520,6 +1430,7 @@ fun <I : Any> TopologyScope.fileDropZone(
             tag = "span",
             text = summarySignal,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
             contrastTier = ApcaContrastTier.UiControlOrHeading,
         ),
     )
@@ -1540,59 +1451,41 @@ fun <I : Any> TopologyScope.fileDropZone(
                 classes = listOf("blok-field-hint"),
                 text = constSignal(constraintParts.joinToString(" · ")),
                 surfaceContext = surfaceContext,
+                dynamicSurfaceContext = dynamicSurface,
                 contrastTier = ApcaContrastTier.UiControlOrHeading,
             ),
         )
     }
 
-    val dropzoneDynamicAttrs = linkedMapOf<String, Signal<String?>>(
-        "aria-invalid" to handle.error.mapSignal { if (!it.isNullOrBlank()) "true" else null },
-    )
+    val dropzoneStaticAttrs = linkedMapOf("for" to id)
+    val dropzoneDynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("aria-invalid", handle.error.map { if (!it.isNullOrBlank()) "true" else null }, dropzoneStaticAttrs, dropzoneDynamicAttrs)
     handle.enabled?.let { enSig ->
-        dropzoneDynamicAttrs["aria-disabled"] = enSig.mapSignal { if (!it) "true" else null }
+        bindAttr("aria-disabled", enSig.map { if (!it) "true" else null }, dropzoneStaticAttrs, dropzoneDynamicAttrs)
     }
 
     val dropzoneLabel = PrimitiveElementNode(
         id = NodeId("$id.dropzone"),
         tag = "label",
         classes = listOf("blok-prim-file-drop"),
-        staticAttrs = mapOf("for" to id),
+        staticAttrs = dropzoneStaticAttrs,
         dynamicAttrs = dropzoneDynamicAttrs,
         onFilesSelected = dispatchFiles,
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         boundHandleId = handle.id,
         children = dropzoneChildren,
         contrastTier = ApcaContrastTier.UiControlOrHeading,
     )
 
-    val fieldChildren = mutableListOf(
-        PrimitiveElementNode(
-            id = NodeId("$id.label"),
-            tag = "span",
-            classes = listOf("blok-label"),
-            text = constSignal(label),
-            surfaceContext = surfaceContext,
-            contrastTier = ApcaContrastTier.UiControlOrHeading,
-        ),
-    )
-    if (hintId != null) {
-        fieldChildren.add(buildFieldHintNode(hintId, hint!!))
+    val fieldChildren = mutableListOf(buildFieldLabelNode(id, label, tag = "span", forId = null))
+    if (hintId != null && hint != null) {
+        fieldChildren.add(buildFieldHintNode(hintId, hint))
     }
     fieldChildren.add(dropzoneLabel)
     fieldChildren.add(buildFieldErrorNode(errorId, handle.error))
 
-    addNode(
-        PrimitiveElementNode(
-            id = NodeId("$id.field"),
-            tag = "div",
-            classes = listOf("blok-field"),
-            staticAttrs = fieldAttrs,
-            inlineStyles = fieldStyles,
-            surfaceContext = surfaceContext,
-            modifier = modifier,
-            children = fieldChildren,
-        ),
-    )
+    emitFieldContainer(id, modifier, fieldChildren)
     recordBoundHandle(handle.id, inputNodeId)
     return Bound(handle.id)
 }
@@ -1604,35 +1497,27 @@ fun <I : Any> TopologyScope.fileDropZone(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<input>` ID and `for` association.
  * @param handle Contract [RangeFieldHandle] providing `min`, `max`, `step`, `value`, and `onChange`.
- * @param label Non-blank human-readable field label.
- * @param valueSuffix Optional unit suffix displayed next to the current numeric readout.
+ * @param label Reactive non-blank human-readable field label.
+ * @param valueSuffix Reactive optional unit suffix displayed next to the current numeric readout.
  * @param modifier Token-governed [StyleModifier] overrides applied to the field container.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun <I : Any> TopologyScope.rangeInput(
     id: String,
     handle: RangeFieldHandle<I>,
-    label: String,
-    valueSuffix: String = "",
+    label: Signal<String>,
+    valueSuffix: Signal<String> = "".asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<RangeFieldHandle<I>> {
-    require(label.isNotBlank()) { "rangeInput '$id' must have a non-blank label" }
+    requireNonBlankIfConstant(label) { "rangeInput '$id' must have a non-blank label" }
     val inputNodeId = NodeId(id)
 
-    val fieldAttrs = linkedMapOf<String, String>()
-    val fieldStyles = linkedMapOf(
-        "display" to "flex",
-        "flex-direction" to "column",
-        "gap" to Space.Xs.cssValue,
-        "min-inline-size" to "0",
-    )
-    applyStyleModifier(modifier, fieldAttrs, fieldStyles)
-
-    val formattedValue = handle.value.mapSignal { current ->
-        if (valueSuffix.isNotEmpty()) "$current$valueSuffix" else "$current"
+    val formattedValue = combine(handle.value, valueSuffix) { current, suffix ->
+        if (suffix.isNotEmpty()) "$current$suffix" else "$current"
     }
 
+    val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
     val headerRow = PrimitiveElementNode(
         id = NodeId("$id.header"),
         tag = "div",
@@ -1645,21 +1530,16 @@ fun <I : Any> TopologyScope.rangeInput(
             "min-inline-size" to "0",
         ),
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         children = listOf(
-            PrimitiveElementNode(
-                id = NodeId("$id.label"),
-                tag = "label",
-                classes = listOf("blok-label"),
-                staticAttrs = mapOf("for" to id),
-                text = constSignal(label),
-                surfaceContext = surfaceContext,
-            ),
+            buildFieldLabelNode(id, label),
             PrimitiveElementNode(
                 id = NodeId("$id.value"),
                 tag = "span",
                 classes = listOf("blok-text-mono"),
                 text = formattedValue,
                 surfaceContext = surfaceContext,
+                dynamicSurfaceContext = dynamicSurface,
             ),
         ),
     )
@@ -1673,46 +1553,38 @@ fun <I : Any> TopologyScope.rangeInput(
         }
     }
 
+    val rangeAttrs = linkedMapOf(
+        "id" to id,
+        "type" to "range",
+        "min" to handle.min.toString(),
+        "max" to handle.max.toString(),
+        "step" to handle.step.toString(),
+    )
+    val rangeDynAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("aria-valuetext", formattedValue.map { it }, rangeAttrs, rangeDynAttrs)
+
     val rangeNode = PrimitiveElementNode(
         id = inputNodeId,
         tag = "input",
-        staticAttrs = mapOf(
-            "id" to id,
-            "type" to "range",
-            "min" to handle.min.toString(),
-            "max" to handle.max.toString(),
-            "step" to handle.step.toString(),
-        ),
-        dynamicAttrs = mapOf(
-            "aria-valuetext" to formattedValue,
-        ),
+        staticAttrs = rangeAttrs,
+        dynamicAttrs = rangeDynAttrs,
         inlineStyles = mapOf(
             "min-block-size" to "var(--blok-target-min, 36px)",
             "inline-size" to "100%",
             "min-inline-size" to "0",
         ),
-        inputValue = handle.value.mapSignal { it.toString() },
-        disabled = handle.enabled?.mapSignal { !it },
+        inputValue = handle.value.map { it.toString() },
+        disabled = handle.enabled?.map { !it },
         onInput = handleRangeValue,
         onChange = handleRangeValue,
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
         boundHandleId = handle.id,
         interactive = true,
-        accessibleLabel = label,
+        accessibleLabel = label.currentUntracked(),
     )
 
-    addNode(
-        PrimitiveElementNode(
-            id = NodeId("$id.field"),
-            tag = "div",
-            classes = listOf("blok-field"),
-            staticAttrs = fieldAttrs,
-            inlineStyles = fieldStyles,
-            surfaceContext = surfaceContext,
-            modifier = modifier,
-            children = listOf(headerRow, rangeNode),
-        ),
-    )
+    emitFieldContainer(id, modifier, listOf(headerRow, rangeNode))
     recordBoundHandle(handle.id, inputNodeId)
     return Bound(handle.id)
 }
@@ -1726,20 +1598,20 @@ fun <I : Any> TopologyScope.rangeInput(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier for the `<fieldset>`.
  * @param handle Contract [ChoiceHandle] providing `options`, `selected`, and `onSelect`.
- * @param label Non-blank `<legend>` label describing the choice group.
+ * @param label Reactive non-blank `<legend>` label describing the choice group.
  * @param layout Flex direction for the option buttons (`Row` or `Column`).
  * @param modifier Token-governed [StyleModifier] overrides applied to the `<fieldset>`.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun <T, I : Any> TopologyScope.choiceGroup(
     id: String,
     handle: ChoiceHandle<T, I>,
-    label: String,
+    label: Signal<String>,
     layout: FlexDirection = FlexDirection.Row,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<ChoiceHandle<T, I>> {
-    require(label.isNotBlank()) { "choiceGroup '$id' must have a non-blank label" }
+    requireNonBlankIfConstant(label) { "choiceGroup '$id' must have a non-blank label" }
     val fieldsetId = NodeId(id)
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf(
@@ -1753,17 +1625,19 @@ fun <T, I : Any> TopologyScope.choiceGroup(
         "border-radius" to Radii.Md.cssValue,
         "min-inline-size" to "0",
     )
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
+    val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
     val legendNode = PrimitiveElementNode(
         id = NodeId("$id.legend"),
         tag = "legend",
         classes = listOf("blok-label"),
-        text = constSignal(label),
+        text = label,
         surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
     )
 
-    val disabledSignal = handle.enabled?.mapSignal { !it }
+    val disabledSignal = handle.enabled?.map { !it }
     val optionNodes = handle.options.map { option ->
         PrimitiveElementNode(
             id = NodeId("$id.option.${option.key}"),
@@ -1771,7 +1645,7 @@ fun <T, I : Any> TopologyScope.choiceGroup(
             classes = listOf("blok-segmented-btn"),
             staticAttrs = mapOf("type" to "button"),
             dynamicAttrs = mapOf(
-                "aria-pressed" to handle.selected.mapSignal { current ->
+                "aria-pressed" to handle.selected.map { current ->
                     if (current == option.value) "true" else "false"
                 },
             ),
@@ -1783,6 +1657,7 @@ fun <T, I : Any> TopologyScope.choiceGroup(
             disabled = disabledSignal,
             onClick = { handle.onSelect(option.value) },
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
             boundHandleId = handle.id,
             interactive = true,
             accessibleLabel = option.label,
@@ -1797,8 +1672,9 @@ fun <T, I : Any> TopologyScope.choiceGroup(
             staticAttrs = attrs,
             inlineStyles = styles,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
             boundHandleId = handle.id,
-            accessibleLabel = label,
+            accessibleLabel = label.currentUntracked(),
             modifier = modifier,
             children = listOf(legendNode) + optionNodes,
         ),
@@ -1815,25 +1691,29 @@ fun <T, I : Any> TopologyScope.choiceGroup(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier.
  * @param handle Contract [OverlayHandle] controlling open/close state.
- * @param title Non-blank accessible dialog title.
+ * @param title Reactive non-blank accessible dialog title.
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder executing in the modal [dev.blok.style.SurfaceContext].
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [title] is blank.
+ * @throws IllegalArgumentException if [title] is constant and blank.
  */
 fun <I : Any> TopologyScope.dialog(
     id: String,
     handle: OverlayHandle<I>,
-    title: String,
+    title: Signal<String>,
     modifier: StyleModifier = StyleModifier.Empty,
     content: TopologyScope.() -> Unit,
 ): Bound<OverlayHandle<I>> {
-    require(title.isNotBlank()) { "dialog '$id' must have a non-blank title" }
+    requireNonBlankIfConstant(title) { "dialog '$id' must have a non-blank title" }
     val nodeId = NodeId(id)
     val modalSurface = theme.contextFor(SurfaceTone.Elevated, SurfaceLayer.Modal, themeMode.currentUntracked())
+    val modalSurfaceSignal = if (themeMode.isConstant) {
+        constSignal(modalSurface)
+    } else {
+        themeMode.map { theme.contextFor(SurfaceTone.Elevated, SurfaceLayer.Modal, it) }
+    }
 
     val attrs = linkedMapOf(
-        "aria-label" to title,
         "aria-modal" to (if (handle.modal) "true" else "false"),
         "data-blok-layer" to SurfaceLayer.Modal.cssLayerName,
         "data-blok-surface" to SurfaceTone.Elevated.name.lowercase(),
@@ -1841,17 +1721,20 @@ fun <I : Any> TopologyScope.dialog(
     if (handle.modal) {
         attrs["closedby"] = "any"
     }
+    val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("aria-label", title.map { it }, attrs, dynamicAttrs)
 
     val styles = linkedMapOf(
         "background" to "var(--blok-elevated)",
         "color" to "var(--blok-ink-primary)",
         "--blok-surface-bg" to "var(--blok-elevated)",
         "--blok-surface-fg" to "var(--blok-ink-primary)",
+        "--blok-surface-fg-secondary" to "var(--blok-ink-secondary)",
         "border-radius" to Radii.Lg.cssValue,
         "padding-block" to Space.Lg.cssValue,
         "padding-inline" to Space.Lg.cssValue,
     )
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
     addNode(
         PrimitiveElementNode(
@@ -1859,14 +1742,16 @@ fun <I : Any> TopologyScope.dialog(
             tag = "dialog",
             classes = listOf("blok-prim-dialog"),
             staticAttrs = attrs,
+            dynamicAttrs = dynamicAttrs,
             inlineStyles = styles,
             open = handle.isOpen,
             onClose = { handle.onClose() },
             surfaceContext = modalSurface,
+            dynamicSurfaceContext = modalSurfaceSignal.takeUnless { it.isConstant },
             boundHandleId = handle.id,
-            accessibleLabel = title,
+            accessibleLabel = title.currentUntracked(),
             modifier = modifier,
-            children = buildChildNodes(modalSurface, content),
+            children = buildChildNodes(modalSurface, modalSurfaceSignal, content),
         ),
     )
     recordBoundHandle(handle.id, nodeId)
@@ -1883,36 +1768,43 @@ fun <I : Any> TopologyScope.dialog(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier.
  * @param handle Contract [OverlayHandle] controlling open/close state.
- * @param label Non-blank accessible popover region label.
+ * @param label Reactive non-blank accessible popover region label.
  * @param anchorId Optional CSS Anchor Positioning identifier matching a trigger [button]'s `anchorId`.
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder executing in the popover [dev.blok.style.SurfaceContext].
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is blank.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun <I : Any> TopologyScope.popover(
     id: String,
     handle: OverlayHandle<I>,
-    label: String,
+    label: Signal<String>,
     anchorId: String? = null,
     modifier: StyleModifier = StyleModifier.Empty,
     content: TopologyScope.() -> Unit,
 ): Bound<OverlayHandle<I>> {
-    require(label.isNotBlank()) { "popover '$id' must have a non-blank label" }
+    requireNonBlankIfConstant(label) { "popover '$id' must have a non-blank label" }
     val nodeId = NodeId(id)
     val popoverSurface = theme.contextFor(SurfaceTone.Elevated, SurfaceLayer.Popover, themeMode.currentUntracked())
+    val popoverSurfaceSignal = if (themeMode.isConstant) {
+        constSignal(popoverSurface)
+    } else {
+        themeMode.map { theme.contextFor(SurfaceTone.Elevated, SurfaceLayer.Popover, it) }
+    }
 
     val attrs = linkedMapOf(
         "popover" to "auto",
-        "aria-label" to label,
         "data-blok-layer" to SurfaceLayer.Popover.cssLayerName,
         "data-blok-surface" to SurfaceTone.Elevated.name.lowercase(),
     )
+    val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("aria-label", label.map { it }, attrs, dynamicAttrs)
     val styles = linkedMapOf(
         "background" to "var(--blok-elevated)",
         "color" to "var(--blok-ink-primary)",
         "--blok-surface-bg" to "var(--blok-elevated)",
         "--blok-surface-fg" to "var(--blok-ink-primary)",
+        "--blok-surface-fg-secondary" to "var(--blok-ink-secondary)",
         "border-radius" to Radii.Md.cssValue,
         "padding-block" to Space.Md.cssValue,
         "padding-inline" to Space.Md.cssValue,
@@ -1923,7 +1815,7 @@ fun <I : Any> TopologyScope.popover(
         styles["position-anchor"] = anchorIdent
         styles["--blok-popover-anchor"] = anchorIdent
     }
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
     addNode(
         PrimitiveElementNode(
@@ -1932,14 +1824,16 @@ fun <I : Any> TopologyScope.popover(
             role = "region",
             classes = listOf("blok-popover"),
             staticAttrs = attrs,
+            dynamicAttrs = dynamicAttrs,
             inlineStyles = styles,
             open = handle.isOpen,
             onClose = { handle.onClose() },
             surfaceContext = popoverSurface,
+            dynamicSurfaceContext = popoverSurfaceSignal.takeUnless { it.isConstant },
             boundHandleId = handle.id,
-            accessibleLabel = label,
+            accessibleLabel = label.currentUntracked(),
             modifier = modifier,
-            children = buildChildNodes(popoverSurface, content),
+            children = buildChildNodes(popoverSurface, popoverSurfaceSignal, content),
         ),
     )
     recordBoundHandle(handle.id, nodeId)
@@ -1949,28 +1843,31 @@ fun <I : Any> TopologyScope.popover(
 /**
  * Native `<details><summary>...</summary>...</details>` progressive disclosure primitive.
  *
+ * @param R Result type returned by [content].
  * @param id Stable node identifier.
- * @param summary Non-blank summary trigger text.
+ * @param summary Reactive non-blank summary trigger text.
  * @param initiallyOpen Whether the `<details>` element starts expanded.
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder rendered inside the expanded disclosure body.
- * @throws IllegalArgumentException if [summary] is blank.
+ * @return Result returned by [content].
+ * @throws IllegalArgumentException if [summary] is constant and blank.
  */
-fun TopologyScope.disclosure(
+fun <R> TopologyScope.disclosure(
     id: String,
-    summary: String,
+    summary: Signal<String>,
     initiallyOpen: Boolean = false,
     modifier: StyleModifier = StyleModifier.Empty,
-    content: TopologyScope.() -> Unit,
-) {
-    require(summary.isNotBlank()) { "disclosure '$id' must have a non-blank summary" }
+    content: TopologyScope.() -> R,
+): R {
+    requireNonBlankIfConstant(summary) { "disclosure '$id' must have a non-blank summary" }
     val attrs = linkedMapOf<String, String>()
     if (initiallyOpen) {
         attrs["open"] = ""
     }
     val styles = linkedMapOf<String, String>()
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
+    val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
     val summaryNode = PrimitiveElementNode(
         id = NodeId("$id.summary"),
         tag = "summary",
@@ -1981,11 +1878,13 @@ fun TopologyScope.disclosure(
             "display" to "flex",
             "align-items" to "center",
         ),
-        text = constSignal(summary),
+        text = summary,
         surfaceContext = surfaceContext,
-        accessibleLabel = summary,
+        dynamicSurfaceContext = dynamicSurface,
+        accessibleLabel = summary.currentUntracked(),
     )
 
+    val (children, result) = buildChildNodesWithResult(surfaceContext, surfaceContextSignal, content)
     addNode(
         PrimitiveElementNode(
             id = NodeId(id),
@@ -1993,10 +1892,12 @@ fun TopologyScope.disclosure(
             staticAttrs = attrs,
             inlineStyles = styles,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
             modifier = modifier,
-            children = listOf(summaryNode) + buildChildNodes(surfaceContext, content),
+            children = listOf(summaryNode) + children,
         ),
     )
+    return result
 }
 
 /**
@@ -2026,46 +1927,27 @@ fun <T, ItemC : BlokContract> TopologyScope.keyed(
 ): Bound<ListHandle<T, ItemC>> {
     val nodeId = NodeId(id)
     val capturedSurface = this.surfaceContext
+    val capturedSurfaceSignal = this.surfaceContextSignal
     val capturedGuardFactory = this.activeGuardFactory()
 
-    fun buildItemScoped(key: String, itemSignal: Signal<T>): KeyedItemAuditResult {
-        val itemContract = handle.resolveItemContract(
-            key = key,
-            item = itemSignal,
-            fallbackGuardFactory = capturedGuardFactory,
-        )
-        val itemScope = TopologyScope(
-            id = "$id.item.$key",
-            theme = theme,
-            contract = itemContract,
-            projectionId = projectionId,
-            title = title,
-            themeMode = themeMode,
-            initialSurfaceContext = capturedSurface,
-            guardFactory = capturedGuardFactory,
-            sharedBoundHandles = linkedMapOf(),
-            sharedMountedContractScopes = mutableListOf(),
-        )
-        itemScope.renderItem(key, itemSignal, itemContract)
-        val built = itemScope.buildDocument().children
-        val rootNode = built.singleOrNull() ?: PrimitiveElementNode(
-            id = NodeId("$id.item.$key"),
-            tag = "div",
-            inlineStyles = mapOf(
-                "display" to "flex",
-                "flex-direction" to "column",
-                "gap" to Space.Xs.cssValue,
-                "min-inline-size" to "0",
-            ),
-            surfaceContext = capturedSurface,
-            children = built,
-        )
-        return KeyedItemAuditResult(
-            rootNode = rootNode,
-            itemContract = itemContract,
-            boundHandles = itemScope.boundHandlesSnapshot(),
-            mountedScopes = itemScope.mountedContractScopesSnapshot(),
-        )
+    fun buildItemScoped(key: String, itemSignal: Signal<T>) = buildKeyedItemScoped(
+        scopeId = "$id.item.$key",
+        key = key,
+        itemSignal = itemSignal,
+        handle = handle,
+        fallbackTag = "div",
+        fallbackStyles = mapOf(
+            "display" to "flex",
+            "flex-direction" to "column",
+            "gap" to Space.Xs.cssValue,
+            "min-inline-size" to "0",
+        ),
+        capturedSurface = capturedSurface,
+        capturedSurfaceSignal = capturedSurfaceSignal,
+        capturedGuardFactory = capturedGuardFactory,
+    ) { itemContract ->
+        renderItem(key, itemSignal, itemContract)
+        buildDocument().children
     }
 
     addNode(
@@ -2084,66 +1966,8 @@ fun <T, ItemC : BlokContract> TopologyScope.keyed(
     return Bound(handle.id)
 }
 
-private fun TopologyScope.buildFieldHintNode(
-    hintId: String,
-    hintText: String,
-): PrimitiveElementNode = PrimitiveElementNode(
-    id = NodeId(hintId),
-    tag = "span",
-    classes = listOf("blok-field-hint"),
-    staticAttrs = mapOf("id" to hintId),
-    text = constSignal(hintText),
-    surfaceContext = surfaceContext,
-    contrastTier = ApcaContrastTier.UiControlOrHeading,
-)
-
-private fun TopologyScope.buildFieldErrorNode(
-    errorId: String,
-    errorSignal: Signal<String?>,
-): PrimitiveElementNode = PrimitiveElementNode(
-    id = NodeId(errorId),
-    tag = "span",
-    role = "alert",
-    classes = listOf("blok-field-error"),
-    staticAttrs = mapOf("id" to errorId),
-    dynamicAttrs = mapOf(
-        "hidden" to errorSignal.mapSignal { if (it.isNullOrBlank()) "" else null },
-    ),
-    text = errorSignal.mapSignal { it ?: "" },
-    surfaceContext = surfaceContext,
-    contrastTier = ApcaContrastTier.UiControlOrHeading,
-)
-
-private fun describedBySignal(
-    hintId: String?,
-    errorId: String?,
-    errorSignal: Signal<String?>?,
-): Signal<String?> {
-    if (errorSignal == null || errorId == null) {
-        return constSignal(hintId)
-    }
-    return errorSignal.mapSignal { err ->
-        val parts = buildList {
-            if (hintId != null) add(hintId)
-            if (!err.isNullOrBlank()) add(errorId)
-        }
-        parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
-    }
-}
-
-private fun cssAnchorIdent(anchorId: String): String {
-    val sanitized = buildString(anchorId.length) {
-        for (ch in anchorId.trim()) {
-            append(if (ch.isLetterOrDigit() || ch == '-' || ch == '_') ch else '-')
-        }
-    }.trim('-').ifEmpty { "default" }
-    return "--blok-anchor-$sanitized"
-}
-
-private fun formatNumericValue(value: Double): String {
-    val asLong = value.toLong()
-    return if (value == asLong.toDouble()) asLong.toString() else value.toString()
-}
+private fun cssAnchorIdent(anchorId: String): String =
+    "--blok-anchor-${sanitizeCssIdent(anchorId)}"
 
 private fun formatByteLimit(bytes: Long): String = when {
     bytes >= 1_048_576L -> "${bytes / 1_048_576L} MB"
@@ -2183,7 +2007,7 @@ private fun combineActionDisabled(
     pending: Signal<Boolean>?,
 ): Signal<Boolean>? = when {
     enabled == null && pending == null -> null
-    enabled != null && pending == null -> enabled.mapSignal { !it }
+    enabled != null && pending == null -> enabled.map { !it }
     enabled == null && pending != null -> pending
     else -> CombinedDisabledSignal(enabled!!, pending!!)
 }

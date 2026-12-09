@@ -5,9 +5,20 @@ package dev.blok.components
 import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.InvariantVerdict
+import dev.blok.chronicle.InvariantViolation
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.SimulationVerdict
+import dev.blok.chronicle.TransactionOutcome
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.map
+import dev.blok.components.builder.ActionSpec
+import dev.blok.components.builder.SemanticTone
+import dev.blok.components.builder.actionFooterRow
+import dev.blok.components.builder.cardFrame
+import dev.blok.components.builder.cardHeader
+import dev.blok.components.builder.guardAlertBanners
+import dev.blok.components.builder.renderActionSpec
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.BlokContract
 import dev.blok.contract.BooleanFieldHandle
@@ -451,21 +462,21 @@ private fun buildSuiteDefinition(
                     topNavBar(
                         id = "top.nav",
                         items = listOf(
-                            NavLinkItem("overview", c.navOverview, "Overview"),
-                            NavLinkItem("settings", c.navSettings, "Settings"),
-                            NavLinkItem("audit", c.navAudit, "Audit"),
+                            NavLinkItem("overview", c.navOverview, "Overview".asSignal),
+                            NavLinkItem("settings", c.navSettings, "Settings".asSignal),
+                            NavLinkItem("audit", c.navAudit, "Audit".asSignal),
                         ),
                         brand = {
-                            text("brand.name", "Blok Cloud", emphasis = TextEmphasis.Label, tag = "span")
+                            text("brand.name", "Blok Cloud".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                         },
                         actions = {
-                            button("top.toggle.sidebar", c.toggleSidebar, "Toggle Sidebar", ButtonVariant.Ghost)
-                            button("top.open.delete", c.openDelete, "Delete Project", ButtonVariant.Danger)
+                            button("top.toggle.sidebar", c.toggleSidebar, "Toggle Sidebar".asSignal, ButtonVariant.Ghost.asSignal)
+                            button("top.open.delete", c.openDelete, "Delete Project".asSignal, ButtonVariant.Danger.asSignal)
                         },
                         mobileDrawer = c.drawerOverlay,
                         mobileDrawerTrigger = c.toggleDrawer,
                         mobileDrawerContent = {
-                            text("drawer.info", "Mobile navigation drawer ready.", tone = TextTone.Secondary)
+                            text("drawer.info", "Mobile navigation drawer ready.".asSignal, tone = TextTone.Secondary)
                         },
                     )
                 },
@@ -473,23 +484,23 @@ private fun buildSuiteDefinition(
                     sideNav(
                         id = "side.nav",
                         routeChoice = c.sideRoute,
-                        routeLabel = "Workspace Sections",
+                        routeLabel = "Workspace Sections".asSignal,
                         brand = {
-                            text("side.brand", "Aegis Workspace", emphasis = TextEmphasis.Label, tag = "span")
+                            text("side.brand", "Aegis Workspace".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                         },
                     )
                 },
                 detail = {
                     loadingState(
                         id = "detail.loading",
-                        label = "Syncing telemetry",
-                        detail = "Streaming region health snapshots...",
+                        label = "Syncing telemetry".asSignal,
+                        detail = "Streaming region health snapshots...".asSignal,
                         busy = store.loading,
                         placeholderRows = 2,
                     )
                     skeletonCard(
                         id = "detail.skeleton",
-                        label = "Loading cluster summary",
+                        label = "Loading cluster summary".asSignal,
                         lines = 3,
                         showMedia = true,
                         showFooter = true,
@@ -497,16 +508,16 @@ private fun buildSuiteDefinition(
                     )
                 },
                 footer = {
-                    text("app.footer.copy", "Blok Zero-Privilege Shell", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+                    text("app.footer.copy", "Blok Zero-Privilege Shell".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
                 },
             ) {
-                heading(id = "page.h1", level = 1, text = "Workspace Console")
+                heading(id = "page.h1", level = 1, text = "Workspace Console".asSignal)
 
                 breadcrumbs(
                     id = "page.crumbs",
                     items = listOf(
-                        BreadcrumbItem("home", "Home", c.crumbHome),
-                        BreadcrumbItem("section", "Console"),
+                        BreadcrumbItem("home", "Home".asSignal, c.crumbHome),
+                        BreadcrumbItem("section", "Console".asSignal),
                         BreadcrumbItem("current", store.route.map { it.title }, c.crumbCurrent),
                     ),
                 )
@@ -514,16 +525,16 @@ private fun buildSuiteDefinition(
                 capturedTabsReceipt += tabs(
                     id = "settings.tabs.widget",
                     handle = c.settingsTabs,
-                    label = "Settings Categories",
+                    label = "Settings Categories".asSignal,
                     panels = mapOf(
                         SettingsTab.General to {
-                            text("tab.general.copy", "General workspace preferences.")
+                            text("tab.general.copy", "General workspace preferences.".asSignal)
                         },
                         SettingsTab.Security to {
-                            text("tab.security.copy", "MFA and API token rotation policies.")
+                            text("tab.security.copy", "MFA and API token rotation policies.".asSignal)
                         },
                         SettingsTab.Billing to {
-                            text("tab.billing.copy", "Usage tiers and monthly spend caps.")
+                            text("tab.billing.copy", "Usage tiers and monthly spend caps.".asSignal)
                         },
                     ),
                 )
@@ -531,67 +542,67 @@ private fun buildSuiteDefinition(
                 capturedFormReceipt += formCard(
                     id = "project.form.card",
                     handle = c.projectForm,
-                    title = "Project Settings",
-                    description = "Configure core project metadata and regional defaults.",
+                    title = "Project Settings".asSignal,
+                    description = "Configure core project metadata and regional defaults.".asSignal,
                     submitAction = c.submitProject,
-                    submitLabel = "Save Project",
-                    submittingLabel = "Saving...",
+                    submitLabel = "Save Project".asSignal,
+                    submittingLabel = "Saving...".asSignal,
                     cancelAction = c.cancelProject,
-                    cancelLabel = "Reset Form",
+                    cancelLabel = "Reset Form".asSignal,
                 ) {
                     formSection(
                         id = "project.identity",
-                        title = "Identity",
-                        description = "Visible across deployments and audit logs.",
+                        title = "Identity".asSignal,
+                        description = "Visible across deployments and audit logs.".asSignal,
                     ) {
                         textInput(
                             id = "project.name.input",
                             handle = c.projectNameField,
-                            label = "Project Name",
-                            placeholder = "aegis-prod",
+                            label = "Project Name".asSignal,
+                            placeholder = "aegis-prod".asSignal,
                         )
                     }
 
                     formSection(
                         id = "project.preferences",
-                        title = "Preferences",
+                        title = "Preferences".asSignal,
                         showDivider = true,
                     ) {
                         capturedRegionReceipt += fieldRow(
                             id = "pref.region",
-                            title = "Primary Region",
+                            title = "Primary Region".asSignal,
                             handle = c.regionChoice,
-                            description = "Default execution cluster for new services.",
+                            description = "Default execution cluster for new services.".asSignal,
                         )
                         capturedToggleReceipt += settingToggleCard(
                             id = "pref.alerts",
-                            title = "Incident Alerts",
+                            title = "Incident Alerts".asSignal,
                             handle = c.alertsToggle,
-                            description = "Notify on-call engineers when error budgets burn.",
+                            description = "Notify on-call engineers when error budgets burn.".asSignal,
                         )
                         fieldRow(
                             id = "pref.menus",
-                            title = "Row Actions",
-                            description = "Anchored popovers with independent button disambiguation scopes.",
+                            title = "Row Actions".asSignal,
+                            description = "Anchored popovers with independent button disambiguation scopes.".asSignal,
                         ) {
                             capturedMenuReceipt += menuPopover(
                                 id = "rowA.menu",
                                 overlay = c.menuAOverlay,
                                 triggerAction = c.menuATrigger,
-                                triggerLabel = "Row A Actions",
+                                triggerLabel = "Row A Actions".asSignal,
                                 items = listOf(
-                                    MenuActionItem("edit", c.menuAEdit, "Edit"),
-                                    MenuActionItem("delete", c.menuADelete, "Delete", ButtonVariant.Danger),
+                                    MenuActionItem("edit", c.menuAEdit, "Edit".asSignal),
+                                    MenuActionItem("delete", c.menuADelete, "Delete".asSignal, ButtonVariant.Danger.asSignal),
                                 ),
                             )
                             menuPopover(
                                 id = "rowB.menu",
                                 overlay = c.menuBOverlay,
                                 triggerAction = c.menuBTrigger,
-                                triggerLabel = "Row B Actions",
+                                triggerLabel = "Row B Actions".asSignal,
                                 items = listOf(
-                                    MenuActionItem("edit", c.menuBEdit, "Edit"),
-                                    MenuActionItem("delete", c.menuBDelete, "Delete", ButtonVariant.Danger),
+                                    MenuActionItem("edit", c.menuBEdit, "Edit".asSignal),
+                                    MenuActionItem("delete", c.menuBDelete, "Delete".asSignal, ButtonVariant.Danger.asSignal),
                                 ),
                             )
                         }
@@ -601,19 +612,19 @@ private fun buildSuiteDefinition(
                 capturedDialogReceipt += confirmDialog(
                     id = "confirm.delete",
                     overlay = c.deleteOverlay,
-                    title = "Delete Project",
-                    message = "This action permanently removes the project and its deployments.",
+                    title = "Delete Project".asSignal,
+                    message = "This action permanently removes the project and its deployments.".asSignal,
                     confirmAction = c.confirmDelete,
-                    confirmLabel = "Delete Permanently",
+                    confirmLabel = "Delete Permanently".asSignal,
                     cancelAction = c.cancelDelete,
-                    cancelLabel = "Keep Project",
+                    cancelLabel = "Keep Project".asSignal,
                     destructive = true,
                 )
 
                 capturedToastReceipt += notificationRegion(
                     id = "notifications.region",
                     handle = c.toastList,
-                    label = "System Notifications",
+                    label = "System Notifications".asSignal,
                     politeness = LivePoliteness.Polite,
                 )
             }
@@ -712,7 +723,7 @@ class ShellsFormsOverlaysTest {
         val crumbsList = nodes.getValue("page.crumbs.list") as PrimitiveElementNode
         assertEquals("ol", crumbsList.tag)
         val trailingCrumb = nodes.getValue("page.crumbs.link.current") as PrimitiveElementNode
-        assertEquals("page", chronicle.readNow { trailingCrumb.dynamicAttrs.getValue("aria-current").value })
+        assertEquals("page", trailingCrumb.staticAttrs["aria-current"])
 
         // Active route link switches aria-current="page" reactively
         val overviewLink = nodes.getValue("top.nav.link.overview") as PrimitiveElementNode
@@ -984,28 +995,28 @@ class ShellsFormsOverlaysTest {
         scope.topNavBar(
             id = "choice.top",
             routeChoice = dummyRouteChoice,
-            routeLabel = "Top Routes",
-            ariaLabel = "Choice top nav",
+            routeLabel = "Top Routes".asSignal,
+            ariaLabel = "Choice top nav".asSignal,
         )
         scope.sideNav(
             id = "links.side",
-            items = listOf(NavLinkItem("home", dummyNav, "Home")),
-            ariaLabel = "Links sidebar nav",
+            items = listOf(NavLinkItem("home", dummyNav, "Home".asSignal)),
+            ariaLabel = "Links sidebar nav".asSignal,
         )
         scope.tabs(
             id = "lambda.tabs",
             handle = dummyChoice,
-            label = "Lambda Tabs",
+            label = "Lambda Tabs".asSignal,
         ) { tab ->
-            text("tab.body.${tab.name}", "Body for ${tab.label}")
+            text("tab.body.${tab.name}", "Body for ${tab.label}".asSignal)
         }
         scope.breadcrumbs<ShellSuiteIntent>(
             id = "plain.crumbs",
             items = listOf(
-                BreadcrumbItem("root", "Root", dummyNav),
-                BreadcrumbItem("leaf", "Leaf Page"),
+                BreadcrumbItem("root", "Root".asSignal, dummyNav),
+                BreadcrumbItem("leaf", "Leaf Page".asSignal),
             ),
-            ariaLabel = "Plain Breadcrumb",
+            ariaLabel = "Plain Breadcrumb".asSignal,
         )
         scope.toastStack(
             id = "standalone.toasts",
@@ -1020,7 +1031,7 @@ class ShellsFormsOverlaysTest {
 
         // Parameter validation guards
         assertFailsWith<IllegalArgumentException> {
-            scope.appShell("bad.shell", sidebarLabel = "   ") { text("x", "x") }
+            scope.appShell("bad.shell", sidebarLabel = "   ".asSignal) { text("x", "x".asSignal) }
         }
         assertFailsWith<IllegalArgumentException> {
             scope.topNavBar<ShellSuiteIntent>("bad.top", emptyList())
@@ -1029,31 +1040,43 @@ class ShellsFormsOverlaysTest {
             scope.sideNav<ShellSuiteIntent>("bad.side", emptyList())
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.tabs("bad.tabs", dummyChoice, label = "  ") { _ -> }
+            scope.tabs("bad.tabs", dummyChoice, label = "  ".asSignal) { _ -> }
         }
         assertFailsWith<IllegalArgumentException> {
             scope.breadcrumbs<ShellSuiteIntent>("bad.crumbs", emptyList())
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.formCard("bad.form", dummyForm, title = "  ", submitAction = dummyAction) {}
+            scope.formCard("bad.form", dummyForm, title = "  ".asSignal, submitAction = dummyAction) {}
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.formSection("bad.sec", title = "") {}
+            scope.formSection("bad.sec", title = "".asSignal) {}
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.confirmDialog("bad.dlg", dummyOverlay, title = " ", message = "msg", confirmAction = dummyAction, cancelAction = dummyAction)
+            scope.confirmDialog(
+                "bad.dlg",
+                dummyOverlay,
+                title = " ".asSignal,
+                message = "msg".asSignal,
+                confirmAction = dummyAction,
+                cancelAction = dummyAction,
+            )
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.fieldRow("bad.row", title = "") {}
+            scope.fieldRow("bad.row", title = "".asSignal) {}
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.settingToggleCard("bad.toggle", title = "Valid", handle = dummyBool, toggleLabel = " ")
+            scope.settingToggleCard("bad.toggle", title = "Valid".asSignal, handle = dummyBool, toggleLabel = " ".asSignal)
         }
         assertFailsWith<IllegalArgumentException> {
             ToastItem("", "Title")
         }
         assertFailsWith<IllegalArgumentException> {
-            ToastItemContract<ShellSuiteIntent>("k", onDismiss = { ShellSuiteIntent.DismissToast("k") }, onAction = { ShellSuiteIntent.RetryToast("k") }, actionLabel = " ")
+            ToastItemContract<ShellSuiteIntent>(
+                "k",
+                onDismiss = { ShellSuiteIntent.DismissToast("k") },
+                onAction = { ShellSuiteIntent.RetryToast("k") },
+                actionLabel = " ",
+            )
         }
         assertFailsWith<IllegalArgumentException> {
             scope.loadingState("bad.load", placeholderRows = 0)
@@ -1062,8 +1085,122 @@ class ShellsFormsOverlaysTest {
             scope.skeletonCard("bad.skel", lines = 0)
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.menuPopover("bad.menu", dummyOverlay, dummyAction, triggerLabel = "Actions", items = emptyList())
+            scope.menuPopover("bad.menu", dummyOverlay, dummyAction, triggerLabel = "Actions".asSignal, items = emptyList())
         }
+    }
+
+    @Test
+    fun reactiveToastToneMultiViolationConfirmDialogAndBuilderUtilitiesWorkCleanly() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.precision()
+
+        val toastCell = chronicle.cell(
+            "toast.reg",
+            listOf(ToastItem("t1", "Syncing", "Waiting", ToastTone.Info)),
+        )
+        val toastHandle = ListHandle<ToastItem, ToastItemContract<ShellSuiteIntent>>(
+            id = HandleId("toast.reg.list"),
+            items = toastCell,
+            keyOf = { it.id },
+            itemContract = { key, _ -> ToastItemContract(key, onDismiss = { ShellSuiteIntent.DismissToast(key) }) },
+        )
+        val guardBlockedCell = chronicle.cell("confirm.blocked", true)
+        val guardComputed = chronicle.computed("confirm.guard") {
+            if (guardBlockedCell.value) {
+                SimulationVerdict.Blocked(
+                    violations = listOf(
+                        InvariantViolation("q", "Quorum rule", "Quorum below 3"),
+                        InvariantViolation("w", "Window rule", "Drain window closed"),
+                    ),
+                )
+            } else {
+                SimulationVerdict.Allowed(
+                    predictedDeltas = emptyList(),
+                    summary = "Ready to apply",
+                )
+            }
+        }
+        val openCell = chronicle.cell("confirm.open", true)
+        val dlgOverlay = OverlayHandle<ShellSuiteIntent>(
+            id = HandleId("reg.dlg.ov"),
+            isOpen = openCell,
+            onClose = { ShellSuiteIntent.CloseDeleteDialog },
+        )
+        val confirmHandle = ActionHandle<ShellSuiteIntent>(
+            id = HandleId("reg.dlg.confirm"),
+            guard = guardComputed,
+            intent = { ShellSuiteIntent.ConfirmDelete },
+        )
+        val cancelHandle = ActionHandle<ShellSuiteIntent>(
+            id = HandleId("reg.dlg.cancel"),
+            intent = { ShellSuiteIntent.CloseDeleteDialog },
+        )
+
+        val scope = TopologyScope(id = "doc.builder.reg", theme = theme)
+        scope.toastStack(id = "reg.toasts", handle = toastHandle)
+        scope.confirmDialog(
+            id = "reg.confirm",
+            overlay = dlgOverlay,
+            title = "Confirm Shutdown".asSignal,
+            message = "This will stop active nodes.".asSignal,
+            confirmAction = confirmHandle,
+            cancelAction = cancelHandle,
+        )
+        // Exercise public dev.blok.components.builder utilities
+        val builderReceipt = scope.cardFrame(id = "reg.card", tone = SurfaceTone.Surface2.asSignal) {
+            cardHeader(
+                id = "reg.card",
+                title = "Builder Card".asSignal,
+                subtitle = "Composed via dev.blok.components.builder".asSignal,
+                trailing = {
+                    statusBadge(
+                        id = "reg.card.badge",
+                        label = "Beta".asSignal,
+                        tone = SemanticTone.Warning.asSignal,
+                    )
+                },
+            )
+            guardAlertBanners(
+                id = "reg.guard",
+                guard = guardComputed,
+                blockedTitle = "Blocked".asSignal,
+                showAllowedImpact = true,
+                impactTitle = "Allowed".asSignal,
+            )
+            actionFooterRow(id = "reg.card") {
+                renderActionSpec(
+                    id = "reg.card.done",
+                    spec = ActionSpec(cancelHandle, "Done".asSignal, ButtonVariant.Secondary.asSignal),
+                )
+            }
+        }
+        assertEquals(cancelHandle.id, builderReceipt.handleId)
+
+        val doc = scope.buildDocument()
+        val nodes = flattenNodes(doc.children).associateBy { it.id.value }
+
+        // 1. Keyed toast tone/surface updates via KeyedSignal
+        val keyedToasts = nodes.getValue("reg.toasts.items") as KeyedListNode<ToastItem>
+        val toastSig = chronicle.keyedSignal("k.toast.t1", ToastItem("t1", "Syncing", "Waiting", ToastTone.Info))
+        val toastNode = keyedToasts.renderItem("t1", toastSig) as PrimitiveElementNode
+        assertEquals("info", chronicle.readNow { toastNode.dynamicAttrs.getValue("data-blok-surface").value })
+        toastSig.updateValue(ToastItem("t1", "Sync Failed", "Timeout", ToastTone.Danger))
+        assertEquals("danger", chronicle.readNow { toastNode.dynamicAttrs.getValue("data-blok-surface").value })
+        toastSig.dispose()
+
+        // 2. confirmDialog + guardAlertBanners join multiple Blocked violations with " • "
+        val blockedMsg = nodes.getValue("reg.confirm.blocked.banner.message") as PrimitiveElementNode
+        assertEquals("Quorum below 3 • Drain window closed", chronicle.readNow { blockedMsg.text!!.value })
+        val builderBlockedMsg = nodes.getValue("reg.guard.blocked.banner.message") as PrimitiveElementNode
+        assertEquals("Quorum below 3 • Drain window closed", chronicle.readNow { builderBlockedMsg.text!!.value })
+
+        assertTrue(chronicle.transact("AllowGuard") {
+            guardBlockedCell.set(false)
+        } is TransactionOutcome.Committed)
+        val impactCond = nodes.getValue("reg.guard.impact") as ConditionalNode
+        val impactMsg = nodes.getValue("reg.guard.impact.banner.message") as PrimitiveElementNode
+        assertTrue(chronicle.readNow { impactCond.condition.value })
+        assertEquals("Ready to apply", chronicle.readNow { impactMsg.text!!.value })
     }
 
     private fun flattenNodes(nodes: List<SemanticNode>): List<SemanticNode> {

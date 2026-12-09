@@ -3,6 +3,7 @@ $dokka.linkExtension:html
 
 module:blok-components
 dev.blok.components
+dev.blok.components.builder
 module:blok-core
 dev.blok
 dev.blok.chronicle

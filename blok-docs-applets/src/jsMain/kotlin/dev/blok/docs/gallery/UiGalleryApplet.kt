@@ -1,6 +1,7 @@
 package dev.blok.docs.gallery
 
 import dev.blok.BlokInternal
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.map
 import dev.blok.components.BadgeTone
@@ -97,12 +98,12 @@ internal fun createUiGalleryDefinition(
                     // Top Playground Controls Surface
                     surface(
                         id = "gallery.playground",
-                        tone = SurfaceTone.Elevated,
+                        tone = SurfaceTone.Elevated.asSignal,
                         padding = Space.Md,
                         radius = Radii.Lg,
                         bordered = true,
                         tag = "section",
-                        ariaLabel = "Gallery Theme and Filter Controls",
+                        ariaLabel = "Gallery Theme and Filter Controls".asSignal,
                     ) {
                         column("gallery.pg.stack", gap = Space.Md) {
                             row(
@@ -116,18 +117,18 @@ internal fun createUiGalleryDefinition(
                                     heading(
                                         id = "gallery.pg.h2",
                                         level = 2,
-                                        text = "Blok Live Primitives & Components Gallery",
+                                        text = "Blok Live Primitives & Components Gallery".asSignal,
                                     )
                                     text(
                                         id = "gallery.pg.sub",
-                                        content = "100% dogfooded with BlokDefinition + BlokContract + SurgicalDomMount. Switch ThemeSpec presets, OKLCH polarity, and TargetDensity live.",
+                                        content = "100% dogfooded with BlokDefinition + BlokContract + SurgicalDomMount. Switch ThemeSpec presets, OKLCH polarity, and TargetDensity live.".asSignal,
                                         tone = TextTone.Secondary,
                                         emphasis = TextEmphasis.Caption,
                                     )
                                 }
                                 row("gallery.pg.badges", gap = Space.Xs, align = FlexAlign.Center) {
-                                    statusBadge("gallery.badge.rev", store.revisionReadoutSignal, tone = BadgeTone.Info)
-                                    statusBadge("gallery.badge.audit", store.auditSummarySignal, tone = BadgeTone.Success)
+                                    statusBadge("gallery.badge.rev", store.revisionReadoutSignal, tone = BadgeTone.Info.asSignal)
+                                    statusBadge("gallery.badge.audit", store.auditSummarySignal, tone = BadgeTone.Success.asSignal)
                                 }
                             }
 
@@ -135,19 +136,19 @@ internal fun createUiGalleryDefinition(
                                 choiceGroup(
                                     id = "gallery.ctrl.preset",
                                     handle = c.themePreset,
-                                    label = "ThemeSpec Preset",
+                                    label = "ThemeSpec Preset".asSignal,
                                     layout = FlexDirection.Row,
                                 )
                                 choiceGroup(
                                     id = "gallery.ctrl.mode",
                                     handle = c.themeMode,
-                                    label = "OKLCH Polarity",
+                                    label = "OKLCH Polarity".asSignal,
                                     layout = FlexDirection.Row,
                                 )
                                 choiceGroup(
                                     id = "gallery.ctrl.density",
                                     handle = c.targetDensity,
-                                    label = "TargetDensity",
+                                    label = "TargetDensity".asSignal,
                                     layout = FlexDirection.Row,
                                 )
                             }
@@ -155,7 +156,7 @@ internal fun createUiGalleryDefinition(
                             choiceGroup(
                                 id = "gallery.ctrl.category",
                                 handle = c.categoryFilter,
-                                label = "Category Filter",
+                                label = "Category Filter".asSignal,
                                 layout = FlexDirection.Row,
                             )
 
@@ -170,45 +171,45 @@ internal fun createUiGalleryDefinition(
                                     textInput(
                                         id = "gallery.ctrl.search",
                                         handle = c.searchFilter,
-                                        label = "Search Primitives & Components",
-                                        placeholder = "Filter by name or tag (e.g. table, dialog, sparkline)...",
+                                        label = "Search Primitives & Components".asSignal,
+                                        placeholder = "Filter by name or tag (e.g. table, dialog, sparkline)...".asSignal,
                                         kind = InputKind.Search,
                                     )
                                     button(
                                         id = "gallery.ctrl.search.clear",
                                         handle = c.clearSearch,
-                                        label = "Clear Filter",
-                                        variant = ButtonVariant.Ghost,
+                                        label = "Clear Filter".asSignal,
+                                        variant = ButtonVariant.Ghost.asSignal,
                                     )
                                 }
                                 switchToggle(
                                     id = "gallery.ctrl.inspector",
                                     handle = c.inspectorToggle,
-                                    label = "Live Chronicle & Audit Inspector",
+                                    label = "Live Chronicle & Audit Inspector".asSignal,
                                 )
                             }
 
                             showWhen("gallery.inspector.panel", condition = store.inspectorOpen) {
                                 surface(
                                     id = "gallery.inspector.card",
-                                    tone = SurfaceTone.Elevated,
+                                    tone = SurfaceTone.Elevated.asSignal,
                                     padding = Space.Md,
                                     radius = Radii.Md,
                                     bordered = true,
                                     tag = "section",
-                                    ariaLabel = "Live Chronicle and SemanticAuditor Inspector",
+                                    ariaLabel = "Live Chronicle and SemanticAuditor Inspector".asSignal,
                                 ) {
                                     column("gallery.inspector.col", gap = Space.Sm) {
                                         row("gallery.inspector.hdr", justify = FlexJustify.Between, align = FlexAlign.Center) {
-                                            heading("gallery.inspector.h3", level = 3, text = "MVCC Chronicle & SemanticAuditor Telemetry")
-                                            statusBadge("gallery.inspector.status", store.activeThemeSummary, tone = BadgeTone.Info)
+                                            heading("gallery.inspector.h3", level = 3, text = "MVCC Chronicle & SemanticAuditor Telemetry".asSignal)
+                                            statusBadge("gallery.inspector.status", store.activeThemeSummary, tone = BadgeTone.Info.asSignal)
                                         }
                                         statStrip(
                                             id = "gallery.inspector.stats",
                                             items = listOf(
-                                                StatItem("rev", "Chronicle Revision", store.revisionReadoutSignal, tone = BadgeTone.Info),
-                                                StatItem("aud", "SemanticAuditor", store.auditSummarySignal, tone = BadgeTone.Success),
-                                                StatItem("last", "Latest Intent", store.lastIntentSummary, tone = BadgeTone.Neutral),
+                                                StatItem("rev", "Chronicle Revision".asSignal, store.revisionReadoutSignal, tone = BadgeTone.Info.asSignal),
+                                                StatItem("aud", "SemanticAuditor".asSignal, store.auditSummarySignal, tone = BadgeTone.Success.asSignal),
+                                                StatItem("last", "Latest Intent".asSignal, store.lastIntentSummary, tone = BadgeTone.Neutral.asSignal),
                                             ),
                                         )
                                         row("gallery.inspector.readouts", gap = Space.Md) {
@@ -240,10 +241,10 @@ internal fun createUiGalleryDefinition(
                         },
                     ) {
                         column("gallery.hdr.primitives", gap = Space.Xs) {
-                            heading("gallery.h2.primitives", level = 2, text = "Part 1 · :blok-primitives (Handle-First Foundation)")
+                            heading("gallery.h2.primitives", level = 2, text = "Part 1 · :blok-primitives (Handle-First Foundation)".asSignal)
                             text(
                                 "gallery.sub.primitives",
-                                "Layout-safe, contrast-verified semantic HTML primitives bound directly to typed BlokContract handles.",
+                                "Layout-safe, contrast-verified semantic HTML primitives bound directly to typed BlokContract handles.".asSignal,
                                 tone = TextTone.Secondary,
                                 emphasis = TextEmphasis.Caption,
                             )
@@ -265,10 +266,10 @@ internal fun createUiGalleryDefinition(
                         },
                     ) {
                         column("gallery.hdr.components", gap = Space.Xs) {
-                            heading("gallery.h2.components", level = 2, text = "Part 2 · :blok-components (Zero-Privilege Composites)")
+                            heading("gallery.h2.components", level = 2, text = "Part 2 · :blok-components (Zero-Privilege Composites)".asSignal)
                             text(
                                 "gallery.sub.components",
-                                "Every widget below is built strictly over public :blok-primitives and BlokContract APIs with zero runtime special cases.",
+                                "Every widget below is built strictly over public :blok-primitives and BlokContract APIs with zero runtime special cases.".asSignal,
                                 tone = TextTone.Secondary,
                                 emphasis = TextEmphasis.Caption,
                             )

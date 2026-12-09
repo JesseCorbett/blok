@@ -1,6 +1,7 @@
 package dev.blok.showcase.projections.desktop
 
 import dev.blok.chronicle.Signal
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.map
 import dev.blok.components.BadgeTone
 import dev.blok.components.commandBar
@@ -40,26 +41,26 @@ internal fun TopologyScope.buildWorkstreamMatrixSection(
 ) {
     surface(
         id = "sec.workstreams",
-        tone = SurfaceTone.Canvas,
+        tone = SurfaceTone.Canvas.asSignal,
         padding = Space.Md,
         radius = Radii.Md,
         bordered = false,
         tag = "section",
-        ariaLabel = "Agent Workstream Matrix",
+        ariaLabel = "Agent Workstream Matrix".asSignal,
     ) {
         column(id = "sec.workstreams.col", gap = Space.Md) {
-            heading(id = "sec.workstreams.h2", level = 2, text = "Agent Workstream Matrix")
+            heading(id = "sec.workstreams.h2", level = 2, text = "Agent Workstream Matrix".asSignal)
             text(
                 id = "sec.workstreams.sub",
-                content = "Handle-First commandBar search + keyed cards reordered atomically via Element.moveBefore().",
+                content = "Handle-First commandBar search + keyed cards reordered atomically via Element.moveBefore().".asSignal,
                 tone = TextTone.Secondary,
             )
 
             commandBar(
                 id = "field.search-workstreams",
                 searchHandle = contract.searchQuery,
-                searchLabel = "Search workstreams",
-                searchPlaceholder = "Filter by title, module, or agent...",
+                searchLabel = "Search workstreams".asSignal,
+                searchPlaceholder = "Filter by title, module, or agent...".asSignal,
                 actions = emptyList(),
             )
 
@@ -67,12 +68,12 @@ internal fun TopologyScope.buildWorkstreamMatrixSection(
                 choiceGroup(
                     id = "choice.status-filter",
                     handle = contract.statusFilter,
-                    label = "Filter workstreams by status",
+                    label = "Filter workstreams by status".asSignal,
                 )
                 choiceGroup(
                     id = "choice.sort-order",
                     handle = contract.sortOrder,
-                    label = "Sort workstreams",
+                    label = "Sort workstreams".asSignal,
                 )
             }
 
@@ -101,11 +102,11 @@ private fun TopologyScope.buildWorkstreamCard(
 ) {
     surface(
         id = "card.$key",
-        tone = SurfaceTone.Surface1,
+        tone = SurfaceTone.Surface1.asSignal,
         padding = Space.Md,
         radius = Radii.Md,
         tag = "article",
-        ariaLabel = "Workstream $key",
+        ariaLabel = "Workstream $key".asSignal,
     ) {
         column(id = "card.$key.col", gap = Space.Sm) {
             row(id = "card.$key.head", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between) {
@@ -114,12 +115,12 @@ private fun TopologyScope.buildWorkstreamCard(
                     statusBadge(
                         id = "card.$key.status",
                         label = itemContract.status.value,
-                        tone = BadgeTone.Info,
+                        tone = BadgeTone.Info.asSignal,
                     )
                     statusBadge(
                         id = "card.$key.priority",
                         label = itemContract.priority.value,
-                        tone = BadgeTone.Neutral,
+                        tone = BadgeTone.Neutral.asSignal,
                     )
                 }
             }
@@ -141,9 +142,9 @@ private fun TopologyScope.buildWorkstreamCard(
                     button(
                         id = "action.dispatch.$key",
                         handle = itemContract.dispatch,
-                        label = "Dispatch Agent",
+                        label = "Dispatch Agent".asSignal,
                         accessibleLabel = itemSig.map("card.$key.dispAcc") { "Dispatch Agent for ${it.title}" },
-                        variant = ButtonVariant.Primary,
+                        variant = ButtonVariant.Primary.asSignal,
                     )
                 }
 
@@ -156,9 +157,9 @@ private fun TopologyScope.buildWorkstreamCard(
                     button(
                         id = "action.verify.$key",
                         handle = itemContract.verify,
-                        label = "Complete Verification",
+                        label = "Complete Verification".asSignal,
                         accessibleLabel = itemSig.map("card.$key.verAcc") { "Complete Verification for ${it.title}" },
-                        variant = ButtonVariant.Primary,
+                        variant = ButtonVariant.Primary.asSignal,
                     )
                 }
 
@@ -171,9 +172,9 @@ private fun TopologyScope.buildWorkstreamCard(
                     button(
                         id = "action.stage.$key",
                         handle = itemContract.stage,
-                        label = "Stage for Release",
+                        label = "Stage for Release".asSignal,
                         accessibleLabel = itemSig.map("card.$key.stgAcc") { "Stage for Release ${it.title}" },
-                        variant = ButtonVariant.Secondary,
+                        variant = ButtonVariant.Secondary.asSignal,
                     )
                 }
 
@@ -184,16 +185,16 @@ private fun TopologyScope.buildWorkstreamCard(
                     button(
                         id = "action.deallocate.$key",
                         handle = itemContract.deallocate,
-                        label = "Deallocate",
+                        label = "Deallocate".asSignal,
                         accessibleLabel = itemSig.map("card.$key.deAcc") { "Deallocate ${it.title}" },
-                        variant = ButtonVariant.Danger,
+                        variant = ButtonVariant.Danger.asSignal,
                     )
                 }
             }
 
             disclosure(
                 id = "disclosure.inspect.$key",
-                summary = "Spec Details",
+                summary = "Spec Details".asSignal,
             ) {
                 text(
                     id = "pop.$key.summary",

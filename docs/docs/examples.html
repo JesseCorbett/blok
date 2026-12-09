@@ -269,15 +269,15 @@ rawHtml("oklch.swatch.and.css") {
     ProjectionId.Desktop to { store -&gt;
         val c = contract as SwapperContract
         statStrip(id = "swap.desktop.stats", items = listOf(/* ... */))
-        textInput("swap.desktop.inp.title", c.taskTitle, label = "Task Title")
-        button("swap.desktop.btn.complete", c.completeTask, "Complete Task (+1)", variant = ButtonVariant.Primary)
+        textInput("swap.desktop.inp.title", c.taskTitle, label = "Task Title".asSignal)
+        button("swap.desktop.btn.complete", c.completeTask, "Complete Task (+1)".asSignal, variant = ButtonVariant.Primary.asSignal)
     },
     // Projection 2: Thumb-friendly Mobile layout sharing the exact same SwapperContract
     ProjectionId.Mobile to { store -&gt;
         val c = contract as SwapperContract
         containerBox(id = "swap.mobile.box", maxInlineSize = Rem(28.0), center = true,
             modifier = StyleModifier.Empty.density(TargetDensity.Comfortable)) { // Enforces 44px touch targets
-            bottomActionBar(id = "swap.mobile.bottombar", actions = listOf(c.completeTask to "Complete (+1)"))
+            bottomActionBar(id = "swap.mobile.bottombar", actions = listOf(ActionSpec(c.completeTask, "Complete (+1)".asSignal)))
         }
     },
     // Projection 3: Experimental Option D declarative markup compiled against SwapperContract
@@ -444,15 +444,15 @@ val scenario = FlightRecorder.toScenario&lt;AsyncEffectsStore, AsyncDemoIntent&g
 }
 
 // Inside TopologyScope:
-button("btn.open-confirm", c.openConfirm, "Promote to Production", variant = ButtonVariant.Primary)
+button("btn.open-confirm", c.openConfirm, "Promote to Production".asSignal, variant = ButtonVariant.Primary.asSignal)
 
 // Renders &lt;dialog closedby="any"&gt; in SurfaceLayer.Modal (top layer, no manual z-index)
-dialog(id = "dlg.confirm-promote", handle = c.confirmModal, title = "Confirm Production Rollout") {
+dialog(id = "dlg.confirm-promote", handle = c.confirmModal, title = "Confirm Production Rollout".asSignal) {
     column("dlg.body", gap = Space.Md) {
-        text("dlg.warn", "This will promote revision #${store.revision} to 100% traffic.", tone = TextTone.Secondary)
+        text("dlg.warn", store.revision.map { "This will promote revision #$it to 100% traffic." }, tone = TextTone.Secondary.asSignal)
         row("dlg.actions", gap = Space.Sm, justify = FlexJustify.End) {
-            button("dlg.cancel", c.closeConfirm, "Cancel", variant = ButtonVariant.Ghost)
-            button("dlg.proceed", c.confirmPromote, "Confirm Promote", variant = ButtonVariant.Danger)
+            button("dlg.cancel", c.closeConfirm, "Cancel".asSignal, variant = ButtonVariant.Ghost.asSignal)
+            button("dlg.proceed", c.confirmPromote, "Confirm Promote".asSignal, variant = ButtonVariant.Danger.asSignal)
         }
     }
 }</code></pre>
@@ -475,21 +475,21 @@ dialog(id = "dlg.confirm-promote", handle = c.confirmModal, title = "Confirm Pro
     commandBar(
         id = "table.search",
         searchHandle = c.searchQuery,
-        searchLabel = "Filter deployments",
-        searchPlaceholder = "Search by service, region, or status...",
-        actions = listOf(c.refreshTable to "Refresh"),
+        searchLabel = "Filter deployments".asSignal,
+        searchPlaceholder = "Search by service, region, or status...".asSignal,
+        actions = listOf(ActionSpec(c.refreshTable, "Refresh".asSignal)),
     )
 
     // Keyed row list (&gt;3 columns wraps safely in overflow-inline: auto scrollBox)
     dataTable(
         id = "table.deployments",
-        caption = "Active Cluster Deployments",
+        caption = "Active Cluster Deployments".asSignal,
         items = store.filteredDeployments,
         columns = listOf(
-            DataColumn("service", "Service") { it.serviceName },
-            DataColumn("region", "Region") { it.region },
-            DataColumn("replicas", "Replicas") { "${it.replicas}x" },
-            DataColumn("status", "Status") { it.status.name },
+            DataColumn("service", "Service".asSignal) { it.serviceName },
+            DataColumn("region", "Region".asSignal) { it.region },
+            DataColumn("replicas", "Replicas".asSignal) { "${it.replicas}x" },
+            DataColumn("status", "Status".asSignal) { it.status.name },
         ),
         keyOf = { it.id }, // Stable key reconciles row DOM nodes in O(1) via moveBefore()
         emptyText = "No deployments match the current filter.",
@@ -516,17 +516,17 @@ containerBox(id = "page.shell", containerName = "workspace", maxInlineSize = Rem
         columns = listOf(MinMax(Rem(16.0), Fr(1.0)), MinMax(Rem(22.0), Fr(2.0))),
         gap = Space.Lg,
     ) {
-        surface("pane.master", tone = SurfaceTone.Surface1, padding = Space.Md, tag = "aside", ariaLabel = "Services list") {
+        surface("pane.master", tone = SurfaceTone.Surface1.asSignal, padding = Space.Md, tag = "aside", ariaLabel = "Services list".asSignal) {
             column("pane.master.list", gap = Space.Xs) {
                 // Choice triggers router intents: with(store.router) { navigate(ServiceRoute.Detail(id)) }
-                choiceGroup("nav.services", c.selectedServiceChoice, label = "Services", layout = FlexDirection.Column)
+                choiceGroup("nav.services", c.selectedServiceChoice, label = "Services".asSignal, layout = FlexDirection.Column)
             }
         }
         // Distinct Elevated/Surface2 tone ensures contrast &amp; visual hierarchy in the detail pane
-        surface("pane.detail", tone = SurfaceTone.Surface2, padding = Space.Lg, tag = "section", ariaLabel = "Service details") {
+        surface("pane.detail", tone = SurfaceTone.Surface2.asSignal, padding = Space.Lg, tag = "section", ariaLabel = "Service details".asSignal) {
             column("pane.detail.col", gap = Space.Md) {
                 heading("detail.title", level = 2, text = store.selectedServiceTitle)
-                text("detail.path", store.router.currentPath, tone = TextTone.Secondary, emphasis = TextEmphasis.Code)
+                text("detail.path", store.router.currentPath, tone = TextTone.Secondary.asSignal, emphasis = TextEmphasis.Code.asSignal)
             }
         }
     }

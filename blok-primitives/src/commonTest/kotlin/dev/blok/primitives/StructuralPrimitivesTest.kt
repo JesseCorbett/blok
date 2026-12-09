@@ -6,6 +6,7 @@ import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.Signal
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.map
 import dev.blok.contract.BlokContract
@@ -116,20 +117,20 @@ class StructuralPrimitivesTest {
         val observedLevels = mutableListOf<HeadingLevel>()
         val scope = TopologyScope(id = "doc.sections", theme = theme, contract = contract)
 
-        scope.section(id = "sec.h2", title = "Primary Section", tone = SurfaceTone.Surface1) {
+        scope.section(id = "sec.h2", title = "Primary Section".asSignal, tone = SurfaceTone.Surface1.asSignal) {
             observedLevels.add(headingLevel)
-            text("sec.h2.intro", "Root section copy.")
+            text("sec.h2.intro", "Root section copy.".asSignal)
             section(id = "sec.h3", title = dynamicTitle, padding = Space.Sm) {
                 observedLevels.add(headingLevel)
-                section(id = "sec.h4", title = "Fourth Level") {
+                section(id = "sec.h4", title = "Fourth Level".asSignal) {
                     observedLevels.add(headingLevel)
-                    section(id = "sec.h5", title = "Fifth Level") {
+                    section(id = "sec.h5", title = "Fifth Level".asSignal) {
                         observedLevels.add(headingLevel)
-                        section(id = "sec.h6", title = "Sixth Level") {
+                        section(id = "sec.h6", title = "Sixth Level".asSignal) {
                             observedLevels.add(headingLevel)
-                            section(id = "sec.h6.sat", title = "Saturated Sixth Level") {
+                            section(id = "sec.h6.sat", title = "Saturated Sixth Level".asSignal) {
                                 observedLevels.add(headingLevel)
-                                button("btn.deep.refresh", contract.refresh, "Refresh Deep")
+                                button("btn.deep.refresh", contract.refresh, "Refresh Deep".asSignal)
                             }
                         }
                     }
@@ -167,15 +168,15 @@ class StructuralPrimitivesTest {
 
         // Blank title rejected
         assertFailsWith<IllegalArgumentException> {
-            scope.section("sec.blank", "   ") {}
+            scope.section("sec.blank", "   ".asSignal) {}
         }
 
         // Audit heading hierarchy on standalone (no contract) document
         val standalone = TopologyScope(id = "doc.sections.audit", theme = theme)
-        standalone.section("a", "Section A") {
-            section("b", "Section B") {
-                section("c", "Section C") {
-                    text("c.txt", "Nested body")
+        standalone.section("a", "Section A".asSignal) {
+            section("b", "Section B".asSignal) {
+                section("c", "Section C".asSignal) {
+                    text("c.txt", "Nested body".asSignal)
                 }
             }
         }
@@ -194,33 +195,33 @@ class StructuralPrimitivesTest {
         scope.mainShell(
             id = "app.shell",
             header = {
-                landmarkNav(id = "nav.primary", ariaLabel = "Primary") {
-                    text("nav.brand", "Blok Console")
+                landmarkNav(id = "nav.primary", ariaLabel = "Primary".asSignal) {
+                    text("nav.brand", "Blok Console".asSignal)
                 }
             },
             footer = {
-                landmarkNav(id = "nav.footer", ariaLabel = "Footer") {
-                    text("nav.copy", "Blok Framework")
+                landmarkNav(id = "nav.footer", ariaLabel = "Footer".asSignal) {
+                    text("nav.copy", "Blok Framework".asSignal)
                 }
             },
         ) {
-            aside(id = "aside.filters", ariaLabel = "Filter Sidebar", tone = SurfaceTone.Surface2) {
-                text("aside.title", "Filters")
+            aside(id = "aside.filters", ariaLabel = "Filter Sidebar".asSignal, tone = SurfaceTone.Surface2.asSignal) {
+                text("aside.title", "Filters".asSignal)
             }
-            article(id = "art.summary", ariaLabel = "Cluster Summary", tone = SurfaceTone.Surface1) {
+            article(id = "art.summary", ariaLabel = "Cluster Summary".asSignal, tone = SurfaceTone.Surface1.asSignal) {
                 list(id = "list.bullets", ordered = false, gap = Space.Sm) {
-                    item("li.1") { text("li.1.txt", "MVCC Chronicle") }
-                    item("li.2") { text("li.2.txt", "Zero-VDOM Hydration") }
+                    item("li.1") { text("li.1.txt", "MVCC Chronicle".asSignal) }
+                    item("li.2") { text("li.2.txt", "Zero-VDOM Hydration".asSignal) }
                 }
                 list(id = "list.steps", ordered = true, gap = Space.Xs) {
-                    item("step.1") { text("step.1.txt", "Declare contract") }
-                    item("step.2") { text("step.2.txt", "Project primitives") }
+                    item("step.1") { text("step.1.txt", "Declare contract".asSignal) }
+                    item("step.2") { text("step.2.txt", "Project primitives".asSignal) }
                 }
                 descriptionList(id = "dl.meta", columns = 2, gap = Space.Md) {
-                    entry("meta.region", term = "Region", detail = "us-west-2")
-                    entry("meta.status", term = "Status", detail = statusDetail)
-                    entry("meta.custom", term = "Runtime") {
-                        text("meta.custom.val", "KMP JVM + JS + Wasm")
+                    entry("meta.region", term = "Region".asSignal, detail = "us-west-2".asSignal)
+                    entry("meta.status", term = "Status".asSignal, detail = statusDetail)
+                    entry("meta.custom", term = "Runtime".asSignal) {
+                        text("meta.custom.val", "KMP JVM + JS + Wasm".asSignal)
                     }
                 }
             }
@@ -268,15 +269,15 @@ class StructuralPrimitivesTest {
 
         // Duplicate landmarkNav labels must fail a11y.nav-distinct-labels
         val dupNavScope = TopologyScope(id = "doc.dup-nav", theme = theme)
-        dupNavScope.landmarkNav("nav.a", "Main") { text("nav.a.t", "A") }
-        dupNavScope.landmarkNav("nav.b", "Main") { text("nav.b.t", "B") }
+        dupNavScope.landmarkNav("nav.a", "Main".asSignal) { text("nav.a.t", "A".asSignal) }
+        dupNavScope.landmarkNav("nav.b", "Main".asSignal) { text("nav.b.t", "B".asSignal) }
         val dupNavReport = SemanticAuditor.audit(dupNavScope.buildDocument(), chronicle, theme)
         assertFalse(dupNavReport.passed)
         assertTrue(dupNavReport.violations.any { it.ruleId == "a11y.nav-distinct-labels" })
 
         // Validation guards
-        assertFailsWith<IllegalArgumentException> { scope.landmarkNav("nav.bad", " ") {} }
-        assertFailsWith<IllegalArgumentException> { scope.aside("aside.bad", "") {} }
+        assertFailsWith<IllegalArgumentException> { scope.landmarkNav("nav.bad", " ".asSignal) {} }
+        assertFailsWith<IllegalArgumentException> { scope.aside("aside.bad", "".asSignal) {} }
         assertFailsWith<IllegalArgumentException> { scope.descriptionList("dl.bad", columns = 0) {} }
 
         assertNoCssFootguns(doc.children)
@@ -318,26 +319,26 @@ class StructuralPrimitivesTest {
                 ProjectionId.Default to { store ->
                     val c = contract as StructTestContract
                     showWhen("cond.banner", c.bannerVisible) {
-                        text("banner.msg", "All systems nominal")
+                        text("banner.msg", "All systems nominal".asSignal)
                     }
-                    button("btn.refresh", c.refresh, "Refresh")
+                    button("btn.refresh", c.refresh, "Refresh".asSignal)
                     table(
                         id = "tbl.services",
-                        caption = "Service Latencies",
+                        caption = "Service Latencies".asSignal,
                         captionVisuallyHidden = false,
                     ) {
                         thead("tbl.head") {
                             tr("tbl.head.row") {
-                                th("th.service", label = "Service", scope = TableHeaderScope.Col)
+                                th("th.service", label = "Service".asSignal, scope = TableHeaderScope.Col)
                                 th(
                                     id = "th.latency",
                                     scope = TableHeaderScope.Col,
                                     sort = store.sortDir,
                                     align = CellAlign.End,
                                 ) {
-                                    button("btn.sort.latency", c.sortLatency, "Latency (ms)")
+                                    button("btn.sort.latency", c.sortLatency, "Latency (ms)".asSignal)
                                 }
-                                th("th.actions", label = "Actions", scope = TableHeaderScope.Col, align = CellAlign.End)
+                                th("th.actions", label = "Actions".asSignal, scope = TableHeaderScope.Col, align = CellAlign.End)
                             }
                         }
                         tbody("tbl.body") {
@@ -352,7 +353,7 @@ class StructuralPrimitivesTest {
                                         text("tbl.row.$key.lat.txt", itemSig.map { "${it.latencyMs}ms" })
                                     }
                                     td("tbl.row.$key.act", align = CellAlign.End) {
-                                        button("tbl.row.$key.btn", itemContract.inspect, "Inspect $key")
+                                        button("tbl.row.$key.btn", itemContract.inspect, "Inspect $key".asSignal)
                                     }
                                 }
                             }
@@ -360,7 +361,7 @@ class StructuralPrimitivesTest {
                         tfoot("tbl.foot") {
                             tr("tbl.foot.row") {
                                 td("tbl.foot.summary", colSpan = 3) {
-                                    text("tbl.foot.txt", "2 services monitored")
+                                    text("tbl.foot.txt", "2 services monitored".asSignal)
                                 }
                             }
                         }
@@ -420,11 +421,11 @@ class StructuralPrimitivesTest {
 
         // Verify TableScope.tbodyKeyed emits KeyedListNode(containerTag = "tbody", emptyColSpan = 2) directly
         val directKeyedScope = TopologyScope(id = "doc.direct-keyed-table", theme = theme, contract = c)
-        directKeyedScope.table("tbl.direct", caption = "Direct Keyed Table") {
+        directKeyedScope.table("tbl.direct", caption = "Direct Keyed Table".asSignal) {
             tbodyKeyed("tbl.direct.rows", c.serviceRows, emptyText = "Empty", emptyColSpan = 2) { key, itemSig, itemContract ->
                 tr("tbl.direct.row.$key") {
                     td("tbl.direct.row.$key.name") { text("tbl.direct.row.$key.name.txt", itemSig.map { it.name }) }
-                    td("tbl.direct.row.$key.act") { button("tbl.direct.row.$key.btn", itemContract.inspect, "Inspect $key") }
+                    td("tbl.direct.row.$key.act") { button("tbl.direct.row.$key.btn", itemContract.inspect, "Inspect $key".asSignal) }
                 }
             }
         }
@@ -436,10 +437,10 @@ class StructuralPrimitivesTest {
 
         // Visually-hidden caption & static rows
         val staticScope = TopologyScope(id = "doc.static-table", theme = theme)
-        staticScope.table("tbl.static", caption = "Hidden Caption", captionVisuallyHidden = true) {
+        staticScope.table("tbl.static", caption = "Hidden Caption".asSignal, captionVisuallyHidden = true) {
             tbody("tbl.static.body") {
                 tr("tbl.static.r1") {
-                    td("tbl.static.c1") { text("tbl.static.c1.t", "Cell") }
+                    td("tbl.static.c1") { text("tbl.static.c1.t", "Cell".asSignal) }
                 }
             }
         }
@@ -447,7 +448,7 @@ class StructuralPrimitivesTest {
         assertTrue("visually-hidden" in (staticTable.children[0] as PrimitiveElementNode).classes)
 
         assertFailsWith<IllegalArgumentException> {
-            staticScope.table("tbl.bad", caption = "   ") {}
+            staticScope.table("tbl.bad", caption = "   ".asSignal) {}
         }
 
         assertNoCssFootguns(doc.children)
@@ -463,31 +464,31 @@ class StructuralPrimitivesTest {
 
         val scope = TopologyScope(id = "doc.a11y", theme = theme, contract = contract)
         scope.visuallyHidden("sr.only", srText)
-        scope.visuallyHidden("sr.static", "Static screen reader context")
+        scope.visuallyHidden("sr.static", "Static screen reader context".asSignal)
         scope.liveRegion(
             id = "live.status",
             politeness = LivePoliteness.Polite,
             atomic = true,
             busy = store.liveBusy,
         ) {
-            text("live.status.msg", "Syncing...")
+            text("live.status.msg", "Syncing...".asSignal)
         }
         scope.liveRegion(
             id = "live.alert",
             politeness = LivePoliteness.Assertive,
             atomic = false,
         ) {
-            text("live.alert.msg", "Connection lost")
+            text("live.alert.msg", "Connection lost".asSignal)
         }
         val receipt: Bound<ReadoutHandle<Boolean>> = scope.showWhen(
             id = "cond.readout",
             handle = contract.bannerVisible,
             keepAlive = true,
         ) {
-            text("cond.readout.msg", "Visible banner")
+            text("cond.readout.msg", "Visible banner".asSignal)
         }
         scope.showWhen(id = "cond.signal", condition = store.showBanner, keepAlive = false) {
-            text("cond.signal.msg", "Lazy branch")
+            text("cond.signal.msg", "Lazy branch".asSignal)
         }
 
         val doc = scope.buildDocument()
@@ -547,10 +548,10 @@ class StructuralPrimitivesTest {
                     id = "sticky.toolbar",
                     insetBlockStart = Space.Sm,
                     layer = SurfaceLayer.Sticky,
-                    tone = SurfaceTone.Surface1,
+                    tone = SurfaceTone.Surface1.asSignal,
                     modifier = StyleModifier.Empty.padding(SpaceToken.Sm),
                 ) {
-                    text("sticky.title", "Pinned Header")
+                    text("sticky.title", "Pinned Header".asSignal)
                 }
                 scope.aspectBox(id = "box.hero", ratio = "16 / 9") {
                     picture(
@@ -566,7 +567,7 @@ class StructuralPrimitivesTest {
                                 type = "image/webp",
                             ),
                         ),
-                        fallbackSrc = "/hero.jpg",
+                        fallbackSrc = "/hero.jpg".asSignal,
                         alt = AltText.Description("Blok reactive architecture overview"),
                         widthPx = 1280,
                         heightPx = 720,
@@ -576,24 +577,24 @@ class StructuralPrimitivesTest {
                 scope.picture(
                     id = "pic.decorative",
                     sources = emptyList(),
-                    fallbackSrc = "/pattern.png",
+                    fallbackSrc = "/pattern.png".asSignal,
                     alt = AltText.Decorative,
                     lazy = false,
                 )
                 scope.inlineText(id = "rich.shortcut", emphasis = TextEmphasis.Body, tone = TextTone.Primary) {
-                    text("Press ")
+                    text("Press ".asSignal)
                     kbd(dynamicCode)
-                    text(" to open ")
-                    strong("Command Palette")
-                    text(", run ")
-                    code("./gradlew check")
-                    text(", review ")
-                    em("audit reports")
-                    text(", highlight ")
-                    mark("warnings")
-                    text(", or read ")
-                    externalLink("Blok Docs", "https://blok.dev/docs")
-                    text(".")
+                    text(" to open ".asSignal)
+                    strong("Command Palette".asSignal)
+                    text(", run ".asSignal)
+                    code("./gradlew check".asSignal)
+                    text(", review ".asSignal)
+                    em("audit reports".asSignal)
+                    text(", highlight ".asSignal)
+                    mark("warnings".asSignal)
+                    text(", or read ".asSignal)
+                    externalLink("Blok Docs".asSignal, "https://blok.dev/docs")
+                    text(".".asSignal)
                 }
                 scope.meter(
                     id = "meter.quota",
@@ -603,7 +604,7 @@ class StructuralPrimitivesTest {
                     low = 30.0,
                     high = 80.0,
                     optimum = 50.0,
-                    label = "Token Quota",
+                    label = "Token Quota".asSignal,
                     valueText = meterValueText,
                 )
 
@@ -620,22 +621,22 @@ class StructuralPrimitivesTest {
         // Detailed structural assertions on a single instance
         val theme = ThemeSpec.precision()
         val scope = TopologyScope(id = "doc.part2.detail", theme = theme)
-        scope.stickyBox("sticky.1", insetBlockStart = Space.Md, layer = SurfaceLayer.Overlay, tone = SurfaceTone.Elevated) {
-            text("sticky.1.txt", "Overlay Sticky")
+        scope.stickyBox("sticky.1", insetBlockStart = Space.Md, layer = SurfaceLayer.Overlay, tone = SurfaceTone.Elevated.asSignal) {
+            text("sticky.1.txt", "Overlay Sticky".asSignal)
         }
         scope.aspectBox("aspect.1", ratio = "4 / 3") {
             picture(
                 id = "pic.1",
                 sources = listOf(PictureSource("/img.avif", media = "(min-width: 48rem)", type = "image/avif")),
-                fallbackSrc = "/img.png",
+                fallbackSrc = "/img.png".asSignal,
                 alt = AltText.Description("Dashboard screenshot"),
                 widthPx = 800,
                 heightPx = 600,
             )
         }
         scope.inlineText("inline.1", tag = "span") {
-            text("Visit ")
-            externalLink("Example", "https://example.com")
+            text("Visit ".asSignal)
+            externalLink("Example".asSignal, "https://example.com")
         }
         scope.meter(
             id = "meter.1",
@@ -645,7 +646,7 @@ class StructuralPrimitivesTest {
             low = 25.0,
             high = 75.0,
             optimum = 50.0,
-            label = "Disk Utilization",
+            label = "Disk Utilization".asSignal,
             valueText = meterValueText,
         )
 
@@ -707,16 +708,16 @@ class StructuralPrimitivesTest {
 
         // Verify externalLink inside contracted document passes SemanticAuditor without triggering contract.unregistered-interactive
         val contractedScope = TopologyScope(id = "doc.contracted.link", theme = theme, contract = contract)
-        contractedScope.button("b.ref", contract.refresh, "Refresh")
-        contractedScope.button("b.sort", contract.sortLatency, "Sort")
+        contractedScope.button("b.ref", contract.refresh, "Refresh".asSignal)
+        contractedScope.button("b.sort", contract.sortLatency, "Sort".asSignal)
         contractedScope.showWhen("b.vis", contract.bannerVisible) {
             inlineText("b.inline") {
-                text("See ")
-                externalLink("Reference", "https://blok.dev")
+                text("See ".asSignal)
+                externalLink("Reference".asSignal, "https://blok.dev")
             }
         }
         contractedScope.keyed("b.rows", contract.serviceRows) { key, _, itemContract ->
-            button("b.row.$key", itemContract.inspect, "Inspect $key")
+            button("b.row.$key", itemContract.inspect, "Inspect $key".asSignal)
         }
         val contractedReport = SemanticAuditor.audit(contractedScope.buildDocument(), chronicle, theme)
         assertTrue(
@@ -728,19 +729,19 @@ class StructuralPrimitivesTest {
         assertFailsWith<IllegalArgumentException> { scope.aspectBox("bad.ratio", "  ") {} }
         assertFailsWith<IllegalArgumentException> { PictureSource(srcset = "   ") }
         assertFailsWith<IllegalArgumentException> {
-            scope.picture("bad.alt", emptyList(), "/a.png", AltText.Description("   "))
+            scope.picture("bad.alt", emptyList(), "/a.png".asSignal, AltText.Description("   "))
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.picture("bad.w", emptyList(), "/a.png", AltText.Decorative, widthPx = 0)
+            scope.picture("bad.w", emptyList(), "/a.png".asSignal, AltText.Decorative, widthPx = 0)
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.inlineText("bad.xss") { externalLink("Click", "javascript:alert(1)") }
+            scope.inlineText("bad.xss") { externalLink("Click".asSignal, "javascript:alert(1)") }
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.meter("bad.bounds", value = 10.0, min = 50.0, max = 10.0, label = "Bad")
+            scope.meter("bad.bounds", value = 10.0.asSignal, min = 50.0, max = 10.0, label = "Bad".asSignal)
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.meter("bad.lowhigh", value = 10.0, min = 0.0, max = 100.0, low = 80.0, high = 20.0, label = "Bad")
+            scope.meter("bad.lowhigh", value = 10.0.asSignal, min = 0.0, max = 100.0, low = 80.0, high = 20.0, label = "Bad".asSignal)
         }
     }
 

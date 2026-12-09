@@ -7,6 +7,7 @@ import dev.blok.chronicle.BindingHandle
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.KeyedSignal
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.chronicle.isConstant
 import dev.blok.contract.SelectedFileMeta
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.dom.DomAdapter
@@ -16,6 +17,7 @@ import dev.blok.style.CssSynthesizer
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceContext
 import dev.blok.style.ThemeMode
+import dev.blok.style.cssTokens
 import dev.blok.topology.ConditionalNode
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.IslandIsolation
@@ -1053,18 +1055,12 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         val domEl = el.asDomElement()
         val tone = surfaceContext.tone
         val key = tone.name.lowercase()
-        val (bgVar, fgVar, accentVar) = when (tone) {
-            dev.blok.style.SurfaceTone.Canvas -> Triple("var(--blok-canvas)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-            dev.blok.style.SurfaceTone.Surface1 -> Triple("var(--blok-surface-1)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-            dev.blok.style.SurfaceTone.Surface2 -> Triple("var(--blok-surface-2)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-            dev.blok.style.SurfaceTone.Elevated -> Triple("var(--blok-elevated)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-            dev.blok.style.SurfaceTone.BrandSolid -> Triple("var(--blok-brand-solid-surface)", "var(--blok-brand-solid-ink)", "var(--blok-brand-solid-surface)")
-            else -> Triple("var(--blok-tone-$key-surface)", "var(--blok-tone-$key-ink)", "var(--blok-tone-$key-border)")
-        }
+        val tokens = tone.cssTokens()
         el.setAttribute("data-blok-surface", key)
-        dom.setStyleProperty(domEl, "--blok-surface-bg", bgVar)
-        dom.setStyleProperty(domEl, "--blok-surface-fg", fgVar)
-        dom.setStyleProperty(domEl, "--blok-surface-accent", accentVar)
+        dom.setStyleProperty(domEl, "--blok-surface-bg", tokens.bg)
+        dom.setStyleProperty(domEl, "--blok-surface-fg", tokens.fg)
+        dom.setStyleProperty(domEl, "--blok-surface-fg-secondary", tokens.fgSecondary)
+        dom.setStyleProperty(domEl, "--blok-surface-accent", tokens.accent)
     }
 
     private fun addManagedListener(
@@ -1203,7 +1199,12 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             }
         }
         applyStyleModifier(el, node.modifier)
-        applySurfaceContext(el, node.surfaceContext, explicitSurface = node.staticAttrs.containsKey("data-blok-surface"))
+        val initialSurface = node.dynamicSurfaceContext?.currentUntracked() ?: node.surfaceContext
+        applySurfaceContext(
+            el,
+            initialSurface,
+            explicitSurface = node.staticAttrs.containsKey("data-blok-surface") || node.dynamicAttrs.containsKey("data-blok-surface"),
+        )
         val domEl = el.asDomElement()
         for ((k, v) in node.inlineStyles) {
             dom.setStyleProperty(domEl, k, v)
@@ -1320,17 +1321,28 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         val isPopover = el.hasAttribute("popover") || node.staticAttrs.containsKey("popover")
 
         for ((attrName, sig) in node.dynamicAttrs) {
-            scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.attr.${node.id.value}.$attrName")) {
-                val v = sig.value
+            if (sig.isConstant) {
+                val v = sig.currentUntracked()
                 if (v != null) el.setAttribute(attrName, v) else el.removeAttribute(attrName)
+            } else {
+                scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.attr.${node.id.value}.$attrName")) {
+                    val v = sig.value
+                    if (v != null) el.setAttribute(attrName, v) else el.removeAttribute(attrName)
+                }
             }
         }
 
         for ((styleName, sig) in node.dynamicStyles) {
-            scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.style.${node.id.value}.$styleName")) {
-                val v = sig.value
+            if (sig.isConstant) {
+                val v = sig.currentUntracked()
                 if (v != null) dom.setStyleProperty(domEl, styleName, v)
                 else dom.removeStyleProperty(domEl, styleName)
+            } else {
+                scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.style.${node.id.value}.$styleName")) {
+                    val v = sig.value
+                    if (v != null) dom.setStyleProperty(domEl, styleName, v)
+                    else dom.removeStyleProperty(domEl, styleName)
+                }
             }
         }
 
@@ -1574,13 +1586,11 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         svgEl.setAttribute("viewBox", node.viewBox)
         svgEl.setAttribute("data-blok-node", node.id.value)
         svgEl.setAttribute("data-blok-id", node.id.value)
-        val label = node.accessibleLabel
-        if (label.isNullOrBlank()) {
-            svgEl.setAttribute("role", "presentation")
-            svgEl.setAttribute("aria-hidden", "true")
+        val dynLabel = node.dynamicAccessibleLabel
+        if (dynLabel != null) {
+            bindSvgAccessibleLabel(svgEl, node.id.value, dynLabel, scopeHandles)
         } else {
-            svgEl.setAttribute("role", "img")
-            svgEl.setAttribute("aria-label", label)
+            applySvgAccessibleLabel(svgEl, node.accessibleLabel)
         }
         if (node.classes.isNotEmpty()) {
             svgEl.setAttribute("class", node.classes.joinToString(" "))
@@ -1606,6 +1616,9 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
+        node.dynamicAccessibleLabel?.let { dynLabel ->
+            bindSvgAccessibleLabel(svgEl, node.id.value, dynLabel, scopeHandles)
+        }
         val existingShapeEls = mutableListOf<Element>()
         for (i in 0 until svgEl.children.length) {
             val childEl = svgEl.children.item(i) ?: continue
@@ -1675,6 +1688,33 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         shape.text?.let { txtSig ->
             scopeHandles += chronicle.subscribeBinding(nextBindingId("svg.txt.$pathKey")) {
                 shapeEl.textContent = txtSig.value
+            }
+        }
+    }
+
+    private fun applySvgAccessibleLabel(svgEl: Element, label: String?) {
+        if (label.isNullOrBlank()) {
+            svgEl.setAttribute("role", "presentation")
+            svgEl.setAttribute("aria-hidden", "true")
+            svgEl.removeAttribute("aria-label")
+        } else {
+            svgEl.setAttribute("role", "img")
+            svgEl.setAttribute("aria-label", label)
+            svgEl.removeAttribute("aria-hidden")
+        }
+    }
+
+    private fun bindSvgAccessibleLabel(
+        svgEl: Element,
+        nodeId: String,
+        labelSig: dev.blok.chronicle.Signal<String?>,
+        scopeHandles: HandleScope,
+    ) {
+        if (labelSig.isConstant) {
+            applySvgAccessibleLabel(svgEl, labelSig.currentUntracked())
+        } else {
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("svg.label.$nodeId")) {
+                applySvgAccessibleLabel(svgEl, labelSig.value)
             }
         }
     }

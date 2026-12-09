@@ -158,67 +158,67 @@
             </thead>
             <tbody>
               <tr>
-                <td><code>ActionHandle&lt;I&gt;</code></td>
+                <td><code>ActionHandle&lt;out I&gt;</code></td>
                 <td><code>action(id, guard = null, additionalEnabled = null, pending = null, showGuardHint = true, autoGuard = true, required = true, description = "", intent: () -&gt; I)</code> &mdash; auto-populates <code>guard: Computed&lt;SimulationVerdict&gt;?</code> via <code>Chronicle.dryRun</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>button</code>, <code>entityCard</code>, <code>workstreamCard</code>, <code>bottomActionBar</code>, <code>menuPopover</code>, <code>bindAction</code>, <code>&lt;blok-action&gt;</code></td>
               </tr>
               <tr>
-                <td><code>FormHandle&lt;I&gt;</code></td>
+                <td><code>FormHandle&lt;out I&gt;</code></td>
                 <td><code>form(id, dirty = constSignal(false), valid = constSignal(true), submitting = constSignal(false), autoGuard = true, showGuardHint = true, required = true, description = "", guard = null, onSubmit: () -&gt; I)</code> &mdash; auto-populates <code>guard</code> via <code>Chronicle.dryRun</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>form</code>, <code>formCard</code></td>
               </tr>
               <tr>
-                <td><code>TextFieldHandle&lt;I&gt;</code></td>
+                <td><code>TextFieldHandle&lt;out I&gt;</code></td>
                 <td><code>textField(id, value: Signal&lt;String&gt;, enabled = null, error: Signal&lt;String?&gt; = constSignal(null), hint: String? = null, requiredField = false, autocomplete = AutocompleteToken.Off, required = true, description = "", onInput: (String) -&gt; I)</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>textInput</code>, <code>textArea</code>, <code>commandBar</code>, <code>commandPalette</code>, <code>bindInput</code>, <code>&lt;blok-field&gt;</code></td>
               </tr>
               <tr>
-                <td><code>BooleanFieldHandle&lt;I&gt;</code></td>
+                <td><code>BooleanFieldHandle&lt;out I&gt;</code></td>
                 <td><code>booleanField(id, checked: Signal&lt;Boolean&gt;, enabled = null, required = true, description = "", onToggle: (Boolean) -&gt; I)</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>checkbox</code>, <code>switchToggle</code>, <code>settingToggleCard</code></td>
               </tr>
               <tr>
-                <td><code>NumberFieldHandle&lt;I&gt;</code></td>
+                <td><code>NumberFieldHandle&lt;out I&gt;</code></td>
                 <td><code>numberField(id, value: Signal&lt;Double&gt;, min = null, max = null, step = 1.0, error = constSignal(null), hint = null, enabled = null, required = true, description = "", onChange: (Double) -&gt; I)</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>numberInput</code></td>
               </tr>
               <tr>
-                <td><code>RangeFieldHandle&lt;I&gt;</code></td>
+                <td><code>RangeFieldHandle&lt;out I&gt;</code></td>
                 <td><code>rangeField(id, value: Signal&lt;Int&gt;, min: Int, max: Int, step: Int = 1, enabled = null, required = true, description = "", onChange: (Int) -&gt; I)</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>rangeInput</code>, <code>bindRange</code>, <code>&lt;blok-field&gt;</code></td>
               </tr>
               <tr>
-                <td><code>ChoiceHandle&lt;T, I&gt;</code></td>
+                <td><code>ChoiceHandle&lt;T, out I&gt;</code></td>
                 <td><code>choice(id, selected: Signal&lt;T&gt;, options: List&lt;ChoiceHandleOption&lt;T&gt;&gt;, enabled = null, required = true, description = "", onSelect: (T) -&gt; I)</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>choiceGroup</code>, <code>selectField</code>, <code>tabs</code>, <code>topNavBar</code>, <code>sideNav</code>, <code>stepper</code>, <code>fieldRow</code>, <code>dataTable</code> sort, <code>bindChoice</code>, <code>&lt;blok-choice&gt;</code></td>
               </tr>
               <tr>
-                <td><code>MultiChoiceHandle&lt;T, I&gt;</code></td>
+                <td><code>MultiChoiceHandle&lt;T, out I&gt;</code></td>
                 <td><code>multiChoice(id, selected: Signal&lt;Set&lt;T&gt;&gt;, options: List&lt;ChoiceHandleOption&lt;T&gt;&gt;, enabled = null, required = true, description = "", onToggle: (Set&lt;T&gt;) -&gt; I)</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>checkboxGroup</code> (with optional tri-state <code>showSelectAll</code>)</td>
               </tr>
               <tr>
-                <td><code>NavigationHandle&lt;I&gt;</code></td>
-                <td><code>navigation(id, href: Signal&lt;String&gt; | String, isCurrent = constSignal(false), external = false, required = false, description = "", onNavigate: (() -&gt; I)? = null)</code></td>
+                <td><code>NavigationHandle&lt;out I&gt;</code></td>
+                <td><code>navigation(id, href: Signal&lt;String&gt;, isCurrent = false.asSignal, external = false, required = false, description = "", onNavigate: (() -&gt; I)? = null)</code></td>
                 <td><code>required = false</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>link</code>, <code>topNavBar</code>, <code>sideNav</code>, <code>breadcrumbs</code>, <code>CtaTrigger.Link</code></td>
               </tr>
               <tr>
-                <td><code>FileDropHandle&lt;I&gt;</code></td>
+                <td><code>FileDropHandle&lt;out I&gt;</code></td>
                 <td><code>fileDrop(id, selectedFiles: Signal&lt;List&lt;SelectedFileMeta&gt;&gt;, accept = emptyList(), multiple = false, maxBytes = null, error = constSignal(null), enabled = null, required = true, description = "", onFilesSelected: (List&lt;SelectedFileMeta&gt;) -&gt; I)</code></td>
                 <td><code>required = true</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>fileDropZone</code></td>
               </tr>
               <tr>
-                <td><code>OverlayHandle&lt;I&gt;</code></td>
+                <td><code>OverlayHandle&lt;out I&gt;</code></td>
                 <td><code>overlay(id, isOpen: Signal&lt;Boolean&gt;, onOpen = null, modal = true, required = false, description = "", onClose: () -&gt; I)</code></td>
                 <td><code>required = false</code>, <code>allowMultipleBindings = false</code></td>
                 <td><code>dialog</code>, <code>popover</code>, <code>confirmDialog</code>, <code>menuPopover</code>, <code>commandPalette</code>, <code>drawerSheet</code>, <code>&lt;blok-if&gt;</code></td>
@@ -513,15 +513,15 @@ fun allProjectionsBindEveryRequiredContractHandleWithoutDuplicates() {
 --- a/DesktopProjection.kt
 +++ b/DesktopProjection.kt
 @@ -18,2 +18,4 @@ fun TopologyScope.buildDesktop(c: ReleaseContract) {
-     settingToggleCard("desktop.strict", "Strict Canary", c.strictCanary)
-+    button("desktop.promote", c.promoteCanary, "Promote Canary", variant = ButtonVariant.Primary)
+     settingToggleCard("desktop.strict", "Strict Canary".asSignal, c.strictCanary)
++    button("desktop.promote", c.promoteCanary, "Promote Canary".asSignal, variant = ButtonVariant.Primary.asSignal)
  }
 --- a/MobileProjection.kt
 +++ b/MobileProjection.kt
 @@ -14,2 +14,3 @@ fun TopologyScope.buildMobile(c: ReleaseContract) {
 +    // BUG 1: Forgot to bind required handle `c.strictCanary`!
 +    // BUG 2: Agent wired an un-registered ad-hoc button instead of `c.promoteCanary`!
-+    button("mobile.quick-promote", adHocUnregisteredHandle, "Promote")
++    button("mobile.quick-promote", adHocUnregisteredHandle, "Promote".asSignal)
  }</code></pre>
         </div>
 

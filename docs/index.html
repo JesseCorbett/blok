@@ -355,12 +355,12 @@ diff --git a/ReleaseContract.kt b/ReleaseContract.kt
 --- a/DesktopProjection.kt
 +++ b/DesktopProjection.kt
 @@ -24,2 +24,10 @@ fun TopologyScope.buildDesktopRelease(c: ReleaseContract) {
--    button("btn.promote", c.promote, "Promote to Prod")
+-    button("btn.promote", c.promote, "Promote to Prod".asSignal)
 +    confirmDialog(
 +        id = "dialog.promote",
 +        overlay = c.confirmModal,
-+        title = "Promote to Production?",
-+        message = "Applies active canary artifacts to production traffic.",
++        title = "Promote to Production?".asSignal,
++        message = "Applies active canary artifacts to production traffic.".asSignal,
 +        confirmAction = c.promote,
 +        cancelAction = c.cancel,
 +        destructive = true,
@@ -607,18 +607,18 @@ new file mode 100644
     )
 }
 
-// Projection binds handles through safe-CSS :blok-primitives (Light DOM)
+// Projection binds handles through Signal-first, safe-CSS :blok-primitives (Light DOM)
 val desktopProjection: TopologyScope.(QuotaStore) -> Unit = { store ->
     val c = contract as QuotaContract
     // Establishes ambient SurfaceContext (OKLCH background/ink/accent) for children
-    surface("quota.panel", tone = SurfaceTone.Surface1, padding = Space.Md) {
+    surface("quota.panel", tone = SurfaceTone.Surface1.asSignal, padding = Space.Md) {
         column("quota.stack", gap = Space.Md) {
             row("quota.head", justify = FlexJustify.Between) {
-                heading("quota.title", level = 2, text = "Cluster Quota")
-                text("quota.total", c.totalReadout, tone = TextTone.Accent) // Returns Bound&lt;ReadoutHandle&gt;
+                heading("quota.title", level = 2, text = "Cluster Quota".asSignal)
+                text("quota.total", c.totalReadout, tone = TextTone.Accent.asSignal) // Returns Bound&lt;ReadoutHandle&gt;
             }
-            rangeInput("quota.gpu.slider", c.gpuSlider, label = "GPU Allocation", valueSuffix = "%")
-            button("quota.balanced", c.applyBalanced, "Balanced", variant = ButtonVariant.Primary)
+            rangeInput("quota.gpu.slider", c.gpuSlider, label = "GPU Allocation".asSignal, valueSuffix = "%".asSignal)
+            button("quota.balanced", c.applyBalanced, "Balanced".asSignal, variant = ButtonVariant.Primary.asSignal)
         }
     }
 }

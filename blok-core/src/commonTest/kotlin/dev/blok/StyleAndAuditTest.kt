@@ -3,8 +3,17 @@
 package dev.blok
 
 import dev.blok.chronicle.Chronicle
+import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.chronicle.TransactionOutcome
+import dev.blok.chronicle.asSignal
+import dev.blok.chronicle.combine
+import dev.blok.chronicle.combineAll
 import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.isConstant
+import dev.blok.chronicle.map
+import dev.blok.contract.ActionHandle
+import dev.blok.contract.BlokContract
 import dev.blok.spec.AuditSeverity
 import dev.blok.spec.SemanticAuditor
 import dev.blok.style.ApcaContrastTier
@@ -29,6 +38,8 @@ import dev.blok.style.Tone
 import dev.blok.style.TypeScale
 import dev.blok.style.TypographySpec
 import dev.blok.style.contextFor
+import dev.blok.style.cssTokens
+import dev.blok.style.usesPrimaryForSecondaryText
 import dev.blok.chronicle.NodeId
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.H1
@@ -43,6 +54,8 @@ import dev.blok.topology.IntentGuardFactory
 import dev.blok.topology.NextHeading
 import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.TopologyScope
+import dev.blok.topology.autoSection
+import dev.blok.topology.emitAtH2Section
 import dev.blok.topology.emitHeadingSection
 import dev.blok.topology.next
 import kotlinx.serialization.json.Json
@@ -1078,6 +1091,99 @@ class StyleAndAuditTest {
             setOf("frm.unregistered", "chk.unregistered", "drop.unregistered"),
             unregisteredNodeIds,
         )
+    }
+
+    @Test
+    fun constantSignalsFoldThroughMapCombineCombineAllAndSubscribeBindingIsNoOp() {
+        val chronicle = Chronicle()
+        val constantText = "Deploy".asSignal
+        val constantNum = 2.asSignal
+        assertTrue(constantText.isConstant)
+        assertTrue(constantNum.isConstant)
+
+        val mappedConst = constantText.map { "$it Now" }
+        assertTrue(mappedConst.isConstant)
+        assertEquals("Deploy Now", mappedConst.currentUntracked())
+
+        val combinedConst = combine(constantText, constantNum) { s, n -> "$s#$n" }
+        assertTrue(combinedConst.isConstant)
+        assertEquals("Deploy#2", combinedConst.currentUntracked())
+
+        val combinedAllConst = combineAll(listOf("a".asSignal, "b".asSignal, "c".asSignal)) { it.joinToString("-") }
+        assertTrue(combinedAllConst.isConstant)
+        assertEquals("a-b-c", combinedAllConst.currentUntracked())
+
+        val count = chronicle.cell("core.count", 1)
+        val mixedCombine = combine(constantText, count) { prefix, n -> "$prefix:$n" }
+        val mixedAll = combineAll(listOf(count.map { it.toString() }, constantText)) { it.joinToString("/") }
+        assertFalse(mixedCombine.isConstant)
+        assertFalse(mixedAll.isConstant)
+
+        var constEvaluations = 0
+        val constSub = chronicle.subscribeBinding("const.binding") {
+            constEvaluations += 1
+            mappedConst.value
+        }
+        assertEquals(1, constEvaluations)
+
+        val reactiveObserved = mutableListOf<String>()
+        val reactiveSub = chronicle.subscribeBinding("reactive.binding") {
+            reactiveObserved.add("${mixedCombine.value}|${mixedAll.value}")
+        }
+        assertEquals(listOf("Deploy:1|1/Deploy"), reactiveObserved)
+
+        assertTrue(chronicle.transact("bump") { count.set(2) } is TransactionOutcome.Committed)
+        // Constant-only binding had zero tracked dependencies so must not re-fire on cell mutation
+        assertEquals(1, constEvaluations)
+        assertEquals(listOf("Deploy:1|1/Deploy", "Deploy:2|2/Deploy"), reactiveObserved)
+
+        constSub.dispose()
+        reactiveSub.dispose()
+    }
+
+    @Test
+    fun covariantContractHandlesAndSurfaceTokensAndAutoSectionWorkCleanly() {
+        val subHandle: ActionHandle<String> = object : BlokContract() {
+            val save = action("save") { "save" }
+        }.save
+        val widened: ActionHandle<Any> = subHandle
+        assertEquals("save", widened.intent())
+
+        for (tone in SurfaceTone.entries) {
+            val tokens = tone.cssTokens()
+            assertTrue(tokens.bg.isNotBlank())
+            assertTrue(tokens.fg.isNotBlank())
+            assertTrue(tokens.fgSecondary.isNotBlank())
+            assertTrue(tokens.accent.isNotBlank())
+            assertTrue(tokens.border.isNotBlank())
+            if (tone.usesPrimaryForSecondaryText()) {
+                assertEquals(tokens.fg, tokens.fgSecondary)
+            }
+        }
+
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.precision()
+        val observed = mutableListOf<String>()
+        val doc = buildTestDocument(chronicle) {
+            autoSection("auto.root", "Root".asSignal) {
+                observed.add("root:${(this as? HeadingSectionScope<*>)?.headingLevel?.rank}")
+            }
+            emitAtH2Section("at.h2", "Parent H2".asSignal) {
+                autoSection("auto.child", "Child H3".asSignal) {
+                    observed.add("child:${(this as? HeadingSectionScope<*>)?.headingLevel?.rank}")
+                }
+                val customResult = autoSection("auto.custom", "Custom H3".asSignal, tone = SurfaceTone.BrandSolid.asSignal) {
+                    "custom-result"
+                }
+                assertEquals("custom-result", customResult)
+            }
+        }
+        assertEquals(listOf("root:2", "child:3"), observed)
+        val atH2 = doc.children[1] as PrimitiveElementNode
+        val childH3Section = atH2.children[1] as PrimitiveElementNode
+        assertEquals("h3", (childH3Section.children[0] as PrimitiveElementNode).tag)
+        val report = SemanticAuditor.audit(doc, chronicle, theme)
+        assertTrue(report.passed, "autoSection document should pass audit: ${report.violations}")
     }
 
     private fun buildTestDocument(

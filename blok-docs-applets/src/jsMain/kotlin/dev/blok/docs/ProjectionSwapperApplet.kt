@@ -4,10 +4,12 @@ import dev.blok.chronicle.Cell
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.Computed
 import dev.blok.chronicle.KeyedSignal
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.components.BadgeTone
 import dev.blok.components.StatItem
 import dev.blok.components.bottomActionBar
+import dev.blok.components.builder.ActionSpec
 import dev.blok.components.metricCard
 import dev.blok.components.statStrip
 import dev.blok.components.statusBadge
@@ -284,24 +286,24 @@ private fun createProjectionSwapperDefinition(
                 val c = contract as SwapperContract
                 column("swap.desktop.root", gap = Space.Md) {
                     row("swap.desktop.head", justify = FlexJustify.Between, align = FlexAlign.Center) {
-                        heading("swap.desktop.h2", level = 2, text = "Desktop Projection (Primitives + Components)")
-                        statusBadge("swap.desktop.rev", store.revisionSignal, tone = BadgeTone.Info)
+                        heading("swap.desktop.h2", level = 2, text = "Desktop Projection (Primitives + Components)".asSignal)
+                        statusBadge("swap.desktop.rev", store.revisionSignal, tone = BadgeTone.Info.asSignal)
                     }
                     statStrip(
                         id = "swap.desktop.stats",
                         items = listOf(
-                            StatItem("stat.title", "Active Task", store.taskTitle, tone = BadgeTone.Neutral),
-                            StatItem("stat.prio", "Priority", store.priorityText, tone = BadgeTone.Warning),
-                            StatItem("stat.done", "Completed", store.completedText, tone = BadgeTone.Success),
+                            StatItem("stat.title", "Active Task".asSignal, store.taskTitle, tone = BadgeTone.Neutral.asSignal),
+                            StatItem("stat.prio", "Priority".asSignal, store.priorityText, tone = BadgeTone.Warning.asSignal),
+                            StatItem("stat.done", "Completed".asSignal, store.completedText, tone = BadgeTone.Success.asSignal),
                         ),
                     )
-                    surface("swap.desktop.form", tone = SurfaceTone.Surface1, padding = Space.Md) {
+                    surface("swap.desktop.form", tone = SurfaceTone.Surface1.asSignal, padding = Space.Md) {
                         column("swap.desktop.form.col", gap = Space.Sm) {
-                            textInput("swap.desktop.inp.title", c.taskTitle, label = "Task Title", placeholder = "Enter task...")
-                            choiceGroup("swap.desktop.grp.prio", c.priority, label = "Priority", layout = FlexDirection.Row)
+                            textInput("swap.desktop.inp.title", c.taskTitle, label = "Task Title".asSignal, placeholder = "Enter task...".asSignal)
+                            choiceGroup("swap.desktop.grp.prio", c.priority, label = "Priority".asSignal, layout = FlexDirection.Row)
                             row("swap.desktop.actions", gap = Space.Sm) {
-                                button("swap.desktop.btn.complete", c.completeTask, "Complete Task (+1)", variant = ButtonVariant.Primary)
-                                button("swap.desktop.btn.reset", c.resetCounter, "Reset Counter", variant = ButtonVariant.Ghost)
+                                button("swap.desktop.btn.complete", c.completeTask, "Complete Task (+1)".asSignal, variant = ButtonVariant.Primary.asSignal)
+                                button("swap.desktop.btn.reset", c.resetCounter, "Reset Counter".asSignal, variant = ButtonVariant.Ghost.asSignal)
                             }
                         }
                     }
@@ -318,30 +320,30 @@ private fun createProjectionSwapperDefinition(
                 ) {
                     column("swap.mobile.col", gap = Space.Md) {
                         row("swap.mobile.head", justify = FlexJustify.Between, align = FlexAlign.Center) {
-                            heading("swap.mobile.h2", level = 2, text = "Mobile Thumb Projection")
-                            statusBadge("swap.mobile.rev", store.revisionSignal, tone = BadgeTone.Success)
+                            heading("swap.mobile.h2", level = 2, text = "Mobile Thumb Projection".asSignal)
+                            statusBadge("swap.mobile.rev", store.revisionSignal, tone = BadgeTone.Success.asSignal)
                         }
                         metricCard(
                             id = "swap.mobile.card",
-                            label = "Completed Work",
+                            label = "Completed Work".asSignal,
                             value = store.completedText,
                             detail = store.summaryText,
-                            tone = SurfaceTone.Surface1,
+                            tone = SurfaceTone.Surface1.asSignal,
                             badgeText = store.priorityText,
-                            badgeTone = BadgeTone.Warning,
+                            badgeTone = BadgeTone.Warning.asSignal,
                         )
-                        surface("swap.mobile.form", tone = SurfaceTone.Surface2, padding = Space.Md) {
+                        surface("swap.mobile.form", tone = SurfaceTone.Surface2.asSignal, padding = Space.Md) {
                             column("swap.mobile.form.col", gap = Space.Md) {
-                                textInput("swap.mobile.inp.title", c.taskTitle, label = "Task Title")
-                                choiceGroup("swap.mobile.grp.prio", c.priority, label = "Priority", layout = FlexDirection.Column)
+                                textInput("swap.mobile.inp.title", c.taskTitle, label = "Task Title".asSignal)
+                                choiceGroup("swap.mobile.grp.prio", c.priority, label = "Priority".asSignal, layout = FlexDirection.Column)
                             }
                         }
                         text("swap.mobile.readout", c.revisionReadout, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
                         bottomActionBar(
                             id = "swap.mobile.bottombar",
                             actions = listOf(
-                                c.completeTask to "Complete (+1)",
-                                c.resetCounter to "Reset",
+                                ActionSpec(c.completeTask, "Complete (+1)".asSignal),
+                                ActionSpec(c.resetCounter, "Reset".asSignal),
                             ),
                         )
                     }

@@ -1,5 +1,6 @@
 package dev.blok.showcase.projections.desktop
 
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.components.AccordionItem
 import dev.blok.components.BadgeTone
@@ -54,18 +55,18 @@ internal fun TopologyScope.buildTelemetrySection(
     val chronicle = store.chronicle
     surface(
         id = "sec.telemetry",
-        tone = SurfaceTone.Canvas,
+        tone = SurfaceTone.Canvas.asSignal,
         padding = Space.Md,
         radius = Radii.Md,
         bordered = false,
         tag = "section",
-        ariaLabel = "Cluster Economics and Telemetry",
+        ariaLabel = "Cluster Economics and Telemetry".asSignal,
     ) {
         column(id = "sec.telemetry.col", gap = Space.Md) {
-            heading(id = "sec.telemetry.h2", level = 2, text = "Cluster Economics & Telemetry")
+            heading(id = "sec.telemetry.h2", level = 2, text = "Cluster Economics & Telemetry".asSignal)
             text(
                 id = "sec.telemetry.sub",
-                content = "Fine-grained Chronicle cells, Handle-First components, reactive commonMain SVG sparkline, and Open Shadow DOM SemanticIsland.",
+                content = "Fine-grained Chronicle cells, Handle-First components, reactive commonMain SVG sparkline, and Open Shadow DOM SemanticIsland.".asSignal,
                 tone = TextTone.Secondary,
             )
 
@@ -98,39 +99,39 @@ internal fun TopologyScope.buildTelemetrySection(
             ) {
                 metricCard(
                     id = "metric.active-agents",
-                    label = "Synthesizing Agents",
+                    label = "Synthesizing Agents".asSignal,
                     value = chronicle.computed("ui.activeAgentsVal") { "${store.activeSynthesizingCount.value} / 3" },
                     detail = constSignal("Invariant [wip.concurrency] cap = 3"),
-                    tone = SurfaceTone.Surface1,
+                    tone = SurfaceTone.Surface1.asSignal,
                     badgeText = constSignal("WIP LIMIT"),
-                    badgeTone = BadgeTone.Info,
+                    badgeTone = BadgeTone.Info.asSignal,
                 )
                 metricCard(
                     id = "metric.allocated-tokens",
-                    label = "Allocated Token Budget",
+                    label = "Allocated Token Budget".asSignal,
                     value = chronicle.computed("ui.allocVal") { "${store.allocatedTokens.value / 1000}k / ${store.maxTokenBudget.value / 1000}k" },
                     detail = chronicle.computed("ui.allocDelta") { "${store.remainingTokens.value} tokens remaining" },
-                    tone = SurfaceTone.Surface1,
+                    tone = SurfaceTone.Surface1.asSignal,
                     badgeText = constSignal("BUDGET"),
-                    badgeTone = BadgeTone.Success,
+                    badgeTone = BadgeTone.Success.asSignal,
                 )
                 metricCard(
                     id = "metric.safety-quorum",
-                    label = "Safety Quorum Gates",
+                    label = "Safety Quorum Gates".asSignal,
                     value = chronicle.computed("ui.gatesVal") { "${store.passedGatesCount.value} / 3 Passing" },
                     detail = chronicle.computed("ui.gatesDelta") { "${store.inReleaseCount.value} workstream(s) InRelease" },
-                    tone = SurfaceTone.Surface1,
+                    tone = SurfaceTone.Surface1.asSignal,
                     badgeText = constSignal("QUORUM"),
-                    badgeTone = BadgeTone.Warning,
+                    badgeTone = BadgeTone.Warning.asSignal,
                 )
                 metricCard(
                     id = "metric.environment",
-                    label = "Target Environment",
+                    label = "Target Environment".asSignal,
                     value = chronicle.computed("ui.envVal") { store.environment.value.name },
                     detail = constSignal("Governed by [canary.gate] & [production.quorum]"),
-                    tone = SurfaceTone.Elevated,
+                    tone = SurfaceTone.Elevated.asSignal,
                     badgeText = constSignal("RELEASE"),
-                    badgeTone = BadgeTone.Neutral,
+                    badgeTone = BadgeTone.Neutral.asSignal,
                 )
             }
 
@@ -139,24 +140,24 @@ internal fun TopologyScope.buildTelemetrySection(
                 items = listOf(
                     StatItem(
                         id = "rev",
-                        label = "Rollback Threshold",
+                        label = "Rollback Threshold".asSignal,
                         value = chronicle.computed("ui.stripRollback") { "${store.clusterPolicy.autoRollbackThresholdPct.value}%" },
                         detail = constSignal("Auto-rollback saturation"),
-                        tone = BadgeTone.Info,
+                        tone = BadgeTone.Info.asSignal,
                     ),
                     StatItem(
                         id = "verify-cap",
-                        label = "Parallel Verify Cap",
+                        label = "Parallel Verify Cap".asSignal,
                         value = chronicle.computed("ui.stripVerifyCap") { "${store.clusterPolicy.maxParallelVerify.value}x" },
                         detail = constSignal("SubBlok policy cap"),
-                        tone = BadgeTone.Neutral,
+                        tone = BadgeTone.Neutral.asSignal,
                     ),
                     StatItem(
                         id = "in-release",
-                        label = "Release Train",
+                        label = "Release Train".asSignal,
                         value = chronicle.computed("ui.stripInRel") { "${store.inReleaseCount.value} staged" },
                         detail = constSignal("Ready for Canary/Prod"),
-                        tone = BadgeTone.Success,
+                        tone = BadgeTone.Success.asSignal,
                     ),
                 ),
             )
@@ -167,28 +168,28 @@ internal fun TopologyScope.buildTelemetrySection(
             ) {
                 surface(
                     id = "panel.budget-bar.surface",
-                    tone = SurfaceTone.Surface1,
+                    tone = SurfaceTone.Surface1.asSignal,
                     padding = Space.Md,
                     radius = Radii.Md,
-                    ariaLabel = "Cluster Token Utilization and Telemetry",
+                    ariaLabel = "Cluster Token Utilization and Telemetry".asSignal,
                 ) {
                     column(id = "panel.budget-bar.col", gap = Space.Md) {
                         progressBar(
                             id = "meter.token-budget",
-                            label = "Cluster Token Utilization",
+                            label = "Cluster Token Utilization".asSignal,
                             value = chronicle.computed("ui.progPct") {
                                 ((store.allocatedTokens.value * 100) / store.maxTokenBudget.value.coerceAtLeast(1)).coerceIn(0, 100)
                             },
-                            max = 100,
-                            suffix = "%",
-                            tone = BadgeTone.Info,
+                            max = 100.asSignal,
+                            suffix = "%".asSignal,
+                            tone = BadgeTone.Info.asSignal,
                         )
 
                         // Reactive commonMain SVG telemetry sparkline
                         svg(
                             id = "svg.telemetry-sparkline",
                             viewBox = "0 0 320 56",
-                            accessibleLabel = "Cluster token utilization telemetry sparkline",
+                            accessibleLabel = "Cluster token utilization telemetry sparkline".asSignal,
                             inlineSize = Percent(100.0),
                             blockSize = Px(56),
                         ) {
@@ -249,36 +250,36 @@ internal fun TopologyScope.buildTelemetrySection(
             // Cap 60k automatically disables itself via SimulatedGuard when allocatedTokens > 60k.
             surface(
                 id = "panel.budget-presets",
-                tone = SurfaceTone.Surface1,
+                tone = SurfaceTone.Surface1.asSignal,
                 padding = Space.Md,
                 radius = Radii.Md,
             ) {
                 row(id = "row.budget-presets", gap = Space.Sm, align = FlexAlign.Center) {
                     text(
                         id = "txt.budget-label",
-                        content = "Token Ceiling Presets (SimulatedGuard auto-blocks ceilings below active allocation):",
+                        content = "Token Ceiling Presets (SimulatedGuard auto-blocks ceilings below active allocation):".asSignal,
                         tone = TextTone.Secondary,
                     )
                     button(
                         id = "action.cap-60k",
                         handle = contract.capBudget60k,
-                        label = "Cap 60k",
+                        label = "Cap 60k".asSignal,
                         accessibleLabel = constSignal("Set cluster token Cap 60k"),
-                        variant = ButtonVariant.Secondary,
+                        variant = ButtonVariant.Secondary.asSignal,
                     )
                     button(
                         id = "action.cap-100k",
                         handle = contract.capBudget100k,
-                        label = "Cap 100k",
+                        label = "Cap 100k".asSignal,
                         accessibleLabel = constSignal("Set cluster token Cap 100k"),
-                        variant = ButtonVariant.Primary,
+                        variant = ButtonVariant.Primary.asSignal,
                     )
                     button(
                         id = "action.cap-140k",
                         handle = contract.capBudget140k,
-                        label = "Cap 140k",
+                        label = "Cap 140k".asSignal,
                         accessibleLabel = constSignal("Set cluster token Cap 140k"),
-                        variant = ButtonVariant.Secondary,
+                        variant = ButtonVariant.Secondary.asSignal,
                     )
                 }
             }
@@ -309,17 +310,17 @@ internal fun TopologyScope.buildTelemetrySection(
                 items = listOf(
                     AccordionItem(
                         id = "architecture",
-                        title = "Multi-Projection & MVCC Architecture Notes",
+                        title = "Multi-Projection & MVCC Architecture Notes".asSignal,
                         initiallyOpen = false,
                     ) {
                         text(
                             id = "txt.arch-note",
-                            content = "Desktop, Mobile, and Markup projections all bind the same AegisContract handles against one Chronicle instance.",
+                            content = "Desktop, Mobile, and Markup projections all bind the same AegisContract handles against one Chronicle instance.".asSignal,
                             tone = TextTone.Secondary,
                         )
                         codeBlock(
                             id = "code.arch-endpoints",
-                            code = "GET /?projection=desktop|mobile|markup • /agent/snapshot • POST /mcp",
+                            code = "GET /?projection=desktop|mobile|markup • /agent/snapshot • POST /mcp".asSignal,
                             language = "http",
                         )
                     },

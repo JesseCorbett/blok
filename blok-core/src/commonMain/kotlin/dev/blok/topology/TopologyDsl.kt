@@ -80,6 +80,7 @@ open class TopologyScope @BlokInternal constructor(
     val title: Signal<String> = constSignal(id),
     val themeMode: Signal<ThemeMode> = constSignal(ThemeMode.Dark),
     initialSurfaceContext: SurfaceContext = theme.contextFor(SurfaceTone.Canvas, mode = themeMode.currentUntracked()),
+    initialSurfaceContextSignal: Signal<SurfaceContext> = constSignal(initialSurfaceContext),
     @property:BlokInternal
     internal val guardFactory: IntentGuardFactory<*>? = null,
     protected val sharedBoundHandles: MutableMap<HandleId, MutableList<NodeId>> = linkedMapOf(),
@@ -91,6 +92,13 @@ open class TopologyScope @BlokInternal constructor(
      */
     @BlokInternal
     var surfaceContext: SurfaceContext = initialSurfaceContext
+
+    /**
+     * Reactive [Signal] tracking the active OKLCH [SurfaceContext] when enclosing surfaces or theme
+     * modes are dynamic.
+     */
+    @BlokInternal
+    var surfaceContextSignal: Signal<SurfaceContext> = initialSurfaceContextSignal
 
     /**
      * Ordered list of child [SemanticNode]s accumulated within this scope.
@@ -176,13 +184,20 @@ open class TopologyScope @BlokInternal constructor(
      * @return Result returned by [block].
      */
     @BlokInternal
-    fun <T> withSurface(context: SurfaceContext, block: TopologyScope.() -> T): T {
+    fun <T> withSurface(
+        context: SurfaceContext,
+        contextSignal: Signal<SurfaceContext> = constSignal(context),
+        block: TopologyScope.() -> T,
+    ): T {
         val previous = this.surfaceContext
+        val previousSignal = this.surfaceContextSignal
         this.surfaceContext = context
+        this.surfaceContextSignal = contextSignal
         return try {
             block()
         } finally {
             this.surfaceContext = previous
+            this.surfaceContextSignal = previousSignal
         }
     }
 
@@ -191,14 +206,34 @@ open class TopologyScope @BlokInternal constructor(
      * guard factory, and bound-handle registry, returning the emitted child [SemanticNode]s.
      *
      * @param surfaceContext Starting [SurfaceContext] for the child scope; defaults to the current context.
+     * @param surfaceContextSignal Reactive [Signal] of [SurfaceContext] propagated to children.
      * @param block Projection lambda populating the child scope.
      * @return Immutable list of [SemanticNode]s emitted by [block].
      */
     @BlokInternal
     fun buildChildNodes(
         surfaceContext: SurfaceContext = this.surfaceContext,
+        surfaceContextSignal: Signal<SurfaceContext> = if (surfaceContext === this.surfaceContext) this.surfaceContextSignal else constSignal(surfaceContext),
         block: TopologyScope.() -> Unit,
-    ): List<SemanticNode> {
+    ): List<SemanticNode> = buildChildNodesWithResult(surfaceContext, surfaceContextSignal, block).first
+
+    /**
+     * Executes [block] inside a nested child [TopologyScope] sharing this scope's theme, contract,
+     * guard factory, and bound-handle registry, returning both the emitted child [SemanticNode]s and
+     * the value returned by [block].
+     *
+     * @param R Result type returned by [block].
+     * @param surfaceContext Starting [SurfaceContext] for the child scope; defaults to the current context.
+     * @param surfaceContextSignal Reactive [Signal] of [SurfaceContext] propagated to children.
+     * @param block Projection lambda populating the child scope and returning [R].
+     * @return Pair of emitted [SemanticNode]s and the result [R] produced by [block].
+     */
+    @BlokInternal
+    fun <R> buildChildNodesWithResult(
+        surfaceContext: SurfaceContext = this.surfaceContext,
+        surfaceContextSignal: Signal<SurfaceContext> = if (surfaceContext === this.surfaceContext) this.surfaceContextSignal else constSignal(surfaceContext),
+        block: TopologyScope.() -> R,
+    ): Pair<List<SemanticNode>, R> {
         val childScope = TopologyScope(
             id = "$id.child",
             theme = theme,
@@ -207,31 +242,38 @@ open class TopologyScope @BlokInternal constructor(
             title = title,
             themeMode = themeMode,
             initialSurfaceContext = surfaceContext,
+            initialSurfaceContextSignal = surfaceContextSignal,
             guardFactory = guardFactory,
             sharedBoundHandles = sharedBoundHandles,
             sharedMountedContractScopes = sharedMountedContractScopes,
         )
-        childScope.block()
-        return childScope.scopeNodes.toList()
+        val result = childScope.block()
+        return childScope.scopeNodes.toList() to result
     }
 
     /**
      * Declares a reactive conditional subtree mounted whenever [condition] evaluates to `true`.
      *
+     * @param R Result type returned by [block].
      * @param id Stable node identifier for the conditional container.
      * @param condition Reactive boolean [Signal] governing visibility and lifecycle.
      * @param keepAlive When `false` (default), child DOM nodes and subscriptions are lazily mounted
      *   and disposed on toggle; when `true`, they stay mounted and are hidden via `[hidden]`.
      * @param block Projection lambda building the conditional subtree.
+     * @return Result returned by [block].
      */
     @OptIn(BlokInternal::class)
-    fun whenTrue(
+    fun <R> whenTrue(
         id: String,
         condition: Signal<Boolean>,
         keepAlive: Boolean = false,
-        block: TopologyScope.() -> Unit,
-    ) {
-        val children = buildChildNodes(surfaceContext = this.surfaceContext, block = block)
+        block: TopologyScope.() -> R,
+    ): R {
+        val (children, result) = buildChildNodesWithResult(
+            surfaceContext = this.surfaceContext,
+            surfaceContextSignal = this.surfaceContextSignal,
+            block = block,
+        )
         addNode(
             ConditionalNode(
                 id = NodeId(id),
@@ -240,6 +282,7 @@ open class TopologyScope @BlokInternal constructor(
                 keepAlive = keepAlive,
             ),
         )
+        return result
     }
 
     /**

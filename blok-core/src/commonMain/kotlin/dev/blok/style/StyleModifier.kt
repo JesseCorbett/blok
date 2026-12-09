@@ -192,3 +192,48 @@ data class StyleModifier(
         val Empty: StyleModifier = StyleModifier()
     }
 }
+
+/**
+ * Projects token-governed fields from this [StyleModifier] onto the `data-blok-*` attribute map
+ * and CSS logical inline-style map of a semantic element node.
+ *
+ * No-ops when [StyleModifier.isEmpty] is `true`.
+ *
+ * @param attrs Mutable static HTML attribute map receiving `data-blok-*` markers.
+ * @param styles Mutable inline CSS declaration map receiving logical properties and CSS variables.
+ */
+@BlokInternal
+fun StyleModifier.applyTo(
+    attrs: MutableMap<String, String>,
+    styles: MutableMap<String, String>,
+) {
+    if (isEmpty) return
+    padding?.let { pad ->
+        attrs["data-blok-pad"] = pad.name.lowercase()
+        styles["--blok-pad"] = pad.cssVar
+        styles["padding-block"] = pad.cssVar
+        styles["padding-inline"] = pad.cssVar
+    }
+    gap?.let { g ->
+        attrs["data-blok-gap"] = g.name.lowercase()
+        styles["--blok-gap"] = g.cssVar
+        styles["gap"] = g.cssVar
+    }
+    elevation?.let { elev ->
+        attrs["data-blok-elev"] = elev.attrValue
+    }
+    colSpan?.let { span ->
+        attrs["data-blok-col-span"] = span.toString()
+        styles["--blok-col-span"] = span.toString()
+        styles["grid-column"] = "span $span"
+    }
+    density?.let { dens ->
+        attrs["data-blok-density"] = dens.name.lowercase()
+        styles["--blok-target-min"] = "${dens.minTargetPx}px"
+    }
+    containerName?.let { name ->
+        attrs["data-blok-container"] = name
+        styles["container-type"] = "inline-size"
+        styles["container-name"] = name
+    }
+}

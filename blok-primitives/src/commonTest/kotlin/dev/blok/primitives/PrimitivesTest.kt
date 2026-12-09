@@ -8,6 +8,8 @@ import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.chronicle.TransactionOutcome
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.map
 import dev.blok.contract.ActionHandle
@@ -177,11 +179,11 @@ class PrimitivesTest {
 
         scope.surface(
             id = "surf.outer",
-            tone = SurfaceTone.Surface2,
+            tone = SurfaceTone.Surface2.asSignal,
             layer = SurfaceLayer.Raised,
             padding = Space.Lg,
             radius = Radii.Lg,
-            ariaLabel = "Outer Panel",
+            ariaLabel = "Outer Panel".asSignal,
         ) {
             row(
                 id = "row.main",
@@ -192,7 +194,7 @@ class PrimitivesTest {
                 padding = Space.Sm,
             ) {
                 column(id = "col.left", gap = Space.Xs, padding = Space.Xs) {
-                    text("col.label", "Nested")
+                    text("col.label", "Nested".asSignal)
                 }
                 divider("div.vert", vertical = true)
                 spacer("sp.1", Space.Sm)
@@ -205,16 +207,16 @@ class PrimitivesTest {
                 rowGap = Space.Sm,
             ) {
                 subgrid(id = "sub.1", spanColumns = 2, gap = Space.Xs) {
-                    text("sub.text", "Aligned")
+                    text("sub.text", "Aligned".asSignal)
                 }
             }
 
             grid(id = "grid.autofit", columns = RepeatAutoFit(Rem(16.0))) {
-                text("autofit.item", "Card")
+                text("autofit.item", "Card".asSignal)
             }
 
             scrollBox(id = "scroll.panel", maxBlockSize = Rem(20.0), axis = ScrollAxis.Block) {
-                text("scroll.body", "Scrollable content")
+                text("scroll.body", "Scrollable content".asSignal)
             }
 
             containerBox(
@@ -300,9 +302,9 @@ class PrimitivesTest {
         val imgSrc = chronicle.cell("img.src", "/hero-1.png")
 
         val scope = TopologyScope(id = "doc.media", theme = theme)
-        scope.heading(id = "h.low", level = 0, text = "Clamped Low")
-        scope.heading(id = "h.high", level = 9, text = "Clamped High", tone = TextTone.Accent)
-        scope.text(id = "t.body", content = "Details", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+        scope.heading(id = "h.low", level = 0, text = "Clamped Low".asSignal)
+        scope.heading(id = "h.high", level = 9, text = "Clamped High".asSignal, tone = TextTone.Accent)
+        scope.text(id = "t.body", content = "Details".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
         scope.codeBlock(id = "code.1", code = constSignal("val x = 1"), language = "kotlin")
         scope.img(
             id = "img.hero",
@@ -313,7 +315,7 @@ class PrimitivesTest {
         )
         scope.img(
             id = "img.deco",
-            src = "/divider.png",
+            src = "/divider.png".asSignal,
             alt = AltText.Decorative,
             lazy = false,
         )
@@ -321,13 +323,13 @@ class PrimitivesTest {
             id = "vid.demo",
             src = constSignal("/demo.mp4"),
             poster = "/poster.jpg",
-            accessibleLabel = "Product walkthrough video",
+            accessibleLabel = "Product walkthrough video".asSignal,
             muted = true,
         )
         scope.svg(
             id = "svg.gauge",
             viewBox = "0 0 100 20",
-            accessibleLabel = "Progress gauge",
+            accessibleLabel = "Progress gauge".asSignal,
             inlineSize = Px(200),
             blockSize = Px(40),
         ) {
@@ -342,7 +344,7 @@ class PrimitivesTest {
                     attr("width", progressWidth)
                 }
                 path(stroke = "var(--blok-ink-primary)", strokeWidth = "2") {
-                    attr("d", progressPath.mapSignal { it })
+                    attr("d", progressPath.map { it })
                 }
                 circle(cx = "50", cy = "10", r = "4", fill = "currentColor")
                 line(x1 = "0", y1 = "19", x2 = "100", y2 = "19", stroke = "currentColor")
@@ -432,35 +434,35 @@ class PrimitivesTest {
             projections = mapOf(
                 ProjectionId.Default to { _ ->
                     val c = contract as PrimTestContract
-                    surface("surf.root", tone = SurfaceTone.Surface1) {
+                    surface("surf.root", tone = SurfaceTone.Surface1.asSignal) {
                         val bDeploy: Bound<ActionHandle<PrimTestIntent>> =
-                            button("btn.deploy", c.deploy, "Deploy", variant = ButtonVariant.Primary)
+                            button("btn.deploy", c.deploy, "Deploy".asSignal, variant = ButtonVariant.Primary.asSignal)
                         val bQuery: Bound<TextFieldHandle<PrimTestIntent>> =
-                            textInput("inp.query", c.queryInput, label = "Filter", placeholder = "Search...")
+                            textInput("inp.query", c.queryInput, label = "Filter".asSignal, placeholder = "Search...".asSignal)
                         val bRange: Bound<RangeFieldHandle<PrimTestIntent>> =
-                            rangeInput("rng.threshold", c.thresholdSlider, label = "Threshold", valueSuffix = "%")
+                            rangeInput("rng.threshold", c.thresholdSlider, label = "Threshold".asSignal, valueSuffix = "%".asSignal)
                         val bChoice: Bound<ChoiceHandle<DensityChoice, PrimTestIntent>> =
-                            choiceGroup("grp.density", c.densityChoice, label = "Density", layout = FlexDirection.Row)
+                            choiceGroup("grp.density", c.densityChoice, label = "Density".asSignal, layout = FlexDirection.Row)
                         val bReadout1: Bound<ReadoutHandle<Int>> =
                             text("txt.threshold.1", c.thresholdReadout, tone = TextTone.Accent, emphasis = TextEmphasis.Label)
                         val bReadout2: Bound<ReadoutHandle<Int>> =
                             text("txt.threshold.2", c.thresholdReadout, tone = TextTone.Primary)
                         val bDialog: Bound<OverlayHandle<PrimTestIntent>> =
-                            dialog("dlg.confirm", c.confirmDialog, title = "Confirm Deploy") {
-                                text("dlg.msg", "Ready to deploy?")
+                            dialog("dlg.confirm", c.confirmDialog, title = "Confirm Deploy".asSignal) {
+                                text("dlg.msg", "Ready to deploy?".asSignal)
                             }
                         val bPopover: Bound<OverlayHandle<PrimTestIntent>> =
-                            popover("pop.help", c.helpPopover, label = "Threshold Help") {
-                                text("pop.msg", "Sets alert percentage.")
+                            popover("pop.help", c.helpPopover, label = "Threshold Help".asSignal) {
+                                text("pop.msg", "Sets alert percentage.".asSignal)
                             }
-                        disclosure("disc.advanced", summary = "Advanced Options", initiallyOpen = true) {
-                            text("disc.body", "More settings")
+                        disclosure("disc.advanced", summary = "Advanced Options".asSignal, initiallyOpen = true) {
+                            text("disc.body", "More settings".asSignal)
                         }
                         val bKeyed: Bound<ListHandle<String, PrimItemContract>> =
                             keyed("list.items", c.itemList, emptyText = "Empty") { key, _, itemContract ->
                                 row("item.row.$key") {
                                     text("item.lbl.$key", itemContract.label)
-                                    button("item.btn.$key", itemContract.toggle, "Toggle $key")
+                                    button("item.btn.$key", itemContract.toggle, "Toggle $key".asSignal)
                                 }
                             }
                         capturedReceipts.addAll(
@@ -574,7 +576,7 @@ class PrimitivesTest {
             theme = theme,
             contract = contract,
         )
-        missingScope.button("btn.only", contract.deploy, "Deploy")
+        missingScope.button("btn.only", contract.deploy, "Deploy".asSignal)
         val missingReport = SemanticAuditor.audit(missingScope.buildDocument(), chronicle, theme)
         assertFalse(missingReport.passed)
         assertTrue(missingReport.violations.any { it.ruleId == "contract.unbound" && it.nodeId == "query" })
@@ -585,15 +587,15 @@ class PrimitivesTest {
             theme = theme,
             contract = contract,
         )
-        dupScope.button("btn.1", contract.deploy, "Deploy 1")
-        dupScope.button("btn.2", contract.deploy, "Deploy 2")
+        dupScope.button("btn.1", contract.deploy, "Deploy 1".asSignal)
+        dupScope.button("btn.2", contract.deploy, "Deploy 2".asSignal)
         val dupReport = SemanticAuditor.audit(dupScope.buildDocument(), chronicle, theme)
         assertFalse(dupReport.passed)
         assertTrue(dupReport.violations.any { it.ruleId == "contract.duplicate" && it.nodeId == "deploy" })
 
         // Modifier validation & blank label guard
         assertFailsWith<IllegalArgumentException> {
-            dupScope.textInput("inp.bad", contract.queryInput, label = "   ")
+            dupScope.textInput("inp.bad", contract.queryInput, label = "   ".asSignal)
         }
         assertFailsWith<IllegalArgumentException> {
             dupScope.grid("grid.empty", emptyList()) {}
@@ -608,10 +610,10 @@ class PrimitivesTest {
         val contract = PrimTestContract(store)
         val scope = TopologyScope(id = "doc.reactive", theme = theme, contract = contract)
 
-        scope.surface("surf.reactive", tone = SurfaceTone.Surface1) {
-            button("btn.deploy", contract.deploy, "Deploy")
-            rangeInput("rng.threshold", contract.thresholdSlider, label = "Threshold", valueSuffix = "%")
-            choiceGroup("grp.density", contract.densityChoice, label = "Density")
+        scope.surface("surf.reactive", tone = SurfaceTone.Surface1.asSignal) {
+            button("btn.deploy", contract.deploy, "Deploy".asSignal)
+            rangeInput("rng.threshold", contract.thresholdSlider, label = "Threshold".asSignal, valueSuffix = "%".asSignal)
+            choiceGroup("grp.density", contract.densityChoice, label = "Density".asSignal)
             text("txt.threshold", contract.thresholdReadout)
         }
 
@@ -674,16 +676,16 @@ class PrimitivesTest {
         val theme = ThemeSpec.saasClean()
         val scope = TopologyScope(id = "doc.brand-and-apca", theme = theme, contract = contract)
 
-        scope.surface(id = "surf.info", tone = SurfaceTone.Info) {
-            heading(id = "h.hero", level = 1, text = "Hero Title")
-            heading(id = "h.sub", level = 3, text = "Subsection")
-            text(id = "t.body", content = "Primary body text", tone = TextTone.Primary, emphasis = TextEmphasis.Body)
-            text(id = "t.label", content = "Tag label", tone = TextTone.Primary, emphasis = TextEmphasis.Label)
-            text(id = "t.secondary", content = "Supporting caption", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
-            button(id = "btn.primary", handle = contract.deploy, label = "Deploy Now", variant = ButtonVariant.Primary)
+        scope.surface(id = "surf.info", tone = SurfaceTone.Info.asSignal) {
+            heading(id = "h.hero", level = 1, text = "Hero Title".asSignal)
+            heading(id = "h.sub", level = 3, text = "Subsection".asSignal)
+            text(id = "t.body", content = "Primary body text".asSignal, tone = TextTone.Primary, emphasis = TextEmphasis.Body)
+            text(id = "t.label", content = "Tag label".asSignal, tone = TextTone.Primary, emphasis = TextEmphasis.Label)
+            text(id = "t.secondary", content = "Supporting caption".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            button(id = "btn.primary", handle = contract.deploy, label = "Deploy Now".asSignal, variant = ButtonVariant.Primary.asSignal)
         }
-        scope.surface(id = "surf.solid", tone = SurfaceTone.BrandSolid) {
-            text(id = "t.on-solid", content = "Brand Callout", tone = TextTone.Primary, emphasis = TextEmphasis.Body)
+        scope.surface(id = "surf.solid", tone = SurfaceTone.BrandSolid.asSignal) {
+            text(id = "t.on-solid", content = "Brand Callout".asSignal, tone = TextTone.Primary, emphasis = TextEmphasis.Body)
         }
 
         val doc = scope.buildDocument()
@@ -733,10 +735,10 @@ class PrimitivesTest {
             accent = Oklch(0.7, 0.1, 250.0),
         )
         val tierScope = TopologyScope(id = "doc.tier-check", theme = theme, initialSurfaceContext = midSurface)
-        tierScope.heading(id = "tier.h1", level = 1, text = "Large Heading")
-        tierScope.heading(id = "tier.h2", level = 2, text = "Second Heading")
-        tierScope.heading(id = "tier.h3", level = 3, text = "Small Heading")
-        tierScope.text(id = "tier.body", content = "Small body copy", emphasis = TextEmphasis.Body)
+        tierScope.heading(id = "tier.h1", level = 1, text = "Large Heading".asSignal)
+        tierScope.heading(id = "tier.h2", level = 2, text = "Second Heading".asSignal)
+        tierScope.heading(id = "tier.h3", level = 3, text = "Small Heading".asSignal)
+        tierScope.text(id = "tier.body", content = "Small body copy".asSignal, emphasis = TextEmphasis.Body)
         tierScope.divider(id = "tier.div")
 
         val tierReport = SemanticAuditor.audit(tierScope.buildDocument(), chronicle, theme)
@@ -771,8 +773,8 @@ class PrimitivesTest {
         val dupItemScope = TopologyScope(id = "doc.item.dup", theme = theme, contract = contract)
         dupItemScope.keyed("list.items", contract.itemList) { key, _, itemContract ->
             row("item.row.$key") {
-                button("item.btn1.$key", itemContract.toggle, "Toggle 1 $key")
-                button("item.btn2.$key", itemContract.toggle, "Toggle 2 $key")
+                button("item.btn1.$key", itemContract.toggle, "Toggle 1 $key".asSignal)
+                button("item.btn2.$key", itemContract.toggle, "Toggle 2 $key".asSignal)
             }
         }
         val dupReport = SemanticAuditor.audit(dupItemScope.buildDocument(), chronicle, theme)
@@ -785,7 +787,7 @@ class PrimitivesTest {
         val rogueItemScope = TopologyScope(id = "doc.item.rogue", theme = theme, contract = contract)
         rogueItemScope.keyed("list.items", contract.itemList) { key, _, itemContract ->
             row("item.row.$key") {
-                button("item.btn.$key", itemContract.toggle, "Toggle $key")
+                button("item.btn.$key", itemContract.toggle, "Toggle $key".asSignal)
                 addNode(
                     PrimitiveElementNode(
                         id = NodeId("item.rogue.$key"),
@@ -802,6 +804,88 @@ class PrimitivesTest {
             rogueReport.violations.any { it.ruleId == "contract.unregistered-interactive" && it.nodeId == "item.rogue.alpha" },
             "Expected contract.unregistered-interactive inside ItemC, got ${rogueReport.violations}",
         )
+    }
+
+    @Test
+    fun reactiveSurfaceToneButtonVariantAriaLabelAndContainerReturnValuesWorkEndToEnd() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.precision()
+        val store = PrimTestStore(chronicle)
+        val contract = PrimTestContract(store)
+        val dynamicTone = chronicle.cell("surf.tone", SurfaceTone.Surface1)
+        val dynamicVariant = chronicle.cell("btn.variant", ButtonVariant.Secondary)
+        val dynamicAria = chronicle.cell("surf.aria", "Initial panel")
+
+        val scope = TopologyScope(id = "doc.reactive.prim", theme = theme, contract = contract)
+        // Generic <R> return value directly from surface -> row without mutable receipt var
+        val directReceipt: Bound<ActionHandle<PrimTestIntent>> = scope.surface(
+            id = "surf.dyn",
+            tone = dynamicTone,
+            ariaLabel = dynamicAria,
+        ) {
+            row(id = "row.dyn") {
+                button(
+                    id = "btn.dyn",
+                    handle = contract.deploy,
+                    label = "Run".asSignal,
+                    variant = dynamicVariant,
+                )
+            }
+        }
+        scope.surface(id = "surf.const", tone = SurfaceTone.Surface2.asSignal, ariaLabel = "Static".asSignal) {
+            button(
+                id = "btn.const",
+                handle = contract.deploy,
+                label = "Static Run".asSignal,
+                variant = ButtonVariant.Ghost.asSignal,
+                accessibleLabel = "Run static action".asSignal,
+            )
+        }
+        // Satisfy remaining contract handles in scope for clean SemanticAuditor pass
+        scope.textInput("inp.sat", contract.queryInput, label = "Filter".asSignal)
+        scope.rangeInput("rng.sat", contract.thresholdSlider, label = "Threshold".asSignal)
+        scope.choiceGroup("grp.sat", contract.densityChoice, label = "Density".asSignal)
+        scope.text("txt.sat", contract.thresholdReadout)
+        scope.dialog("dlg.sat", contract.confirmDialog, title = "Confirm".asSignal) {
+            text("dlg.sat.t", "Body".asSignal)
+        }
+        scope.popover("pop.sat", contract.helpPopover, label = "Help".asSignal) {
+            text("pop.sat.t", "Help".asSignal)
+        }
+
+        val doc = scope.buildDocument()
+        assertEquals(contract.deploy.id, directReceipt.handleId)
+
+        val dynSurf = doc.children[0] as PrimitiveElementNode
+        assertNotNull(dynSurf.dynamicSurfaceContext)
+        assertEquals("surface1", chronicle.readNow { dynSurf.dynamicAttrs.getValue("data-blok-surface").value })
+        assertEquals("Initial panel", chronicle.readNow { dynSurf.dynamicAttrs.getValue("aria-label").value })
+        val dynRow = dynSurf.children[0] as PrimitiveElementNode
+        val dynBtn = dynRow.children[0] as PrimitiveElementNode
+        assertEquals("secondary", chronicle.readNow { dynBtn.dynamicAttrs.getValue("data-variant").value })
+        assertFalse(dynBtn.dynamicAttrs.containsKey("aria-label"))
+
+        // ConstantSignal route goes to staticAttrs / inlineStyles with zero dynamic bindings for tone/variant/aria-label
+        val constSurf = doc.children[1] as PrimitiveElementNode
+        assertNull(constSurf.dynamicSurfaceContext)
+        assertEquals("surface2", constSurf.staticAttrs["data-blok-surface"])
+        assertEquals("Static", constSurf.staticAttrs["aria-label"])
+        assertFalse(constSurf.dynamicAttrs.containsKey("data-blok-surface"))
+        val constBtn = constSurf.children[0] as PrimitiveElementNode
+        assertEquals("ghost", constBtn.staticAttrs["data-variant"])
+        assertEquals("Run static action", constBtn.staticAttrs["aria-label"])
+        assertFalse(constBtn.dynamicAttrs.containsKey("data-variant"))
+
+        assertTrue(chronicle.transact("SwitchSurfaceAndVariant") {
+            dynamicTone.set(SurfaceTone.Danger)
+            dynamicVariant.set(ButtonVariant.Primary)
+            dynamicAria.set("Danger panel")
+        } is TransactionOutcome.Committed)
+
+        assertEquals("danger", chronicle.readNow { dynSurf.dynamicAttrs.getValue("data-blok-surface").value })
+        assertEquals("Danger panel", chronicle.readNow { dynSurf.dynamicAttrs.getValue("aria-label").value })
+        assertEquals(SurfaceTone.Danger, chronicle.readNow { dynSurf.dynamicSurfaceContext!!.value.tone })
+        assertEquals("primary", chronicle.readNow { dynBtn.dynamicAttrs.getValue("data-variant").value })
     }
 
     private fun assertNoCssFootguns(nodes: List<SemanticNode>) {

@@ -5,6 +5,7 @@ import dev.blok.chronicle.Cell
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.Computed
 import dev.blok.chronicle.KeyedSignal
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.components.BadgeTone
 import dev.blok.components.statusBadge
@@ -416,16 +417,16 @@ private fun createPlaygroundDefinition(
         projections = mapOf(
             ProjectionId.Default to { store ->
                 val c = contract as PlaygroundContract
-                surface("playground.editor.panel", tone = SurfaceTone.Surface1, padding = Space.Md) {
+                surface("playground.editor.panel", tone = SurfaceTone.Surface1.asSignal, padding = Space.Md) {
                     column("playground.editor.col", gap = Space.Sm) {
                         row("playground.editor.head", justify = FlexJustify.Between, align = FlexAlign.Center) {
-                            heading("playground.editor.h2", level = 2, text = "Template Source")
-                            statusBadge("playground.compile.badge", store.compileBadgeSignal, tone = BadgeTone.Info)
+                            heading("playground.editor.h2", level = 2, text = "Template Source".asSignal)
+                            statusBadge("playground.compile.badge", store.compileBadgeSignal, tone = BadgeTone.Info.asSignal)
                         }
                         row("playground.presets", gap = Space.Sm) {
-                            button("playground.btn.ops", c.loadOpsCard, "Ops Card", variant = ButtonVariant.Primary)
-                            button("playground.btn.compact", c.loadCompactForm, "Compact Form", variant = ButtonVariant.Secondary)
-                            button("playground.btn.invalid", c.loadInvalidScript, "Invalid <script> Test", variant = ButtonVariant.Danger)
+                            button("playground.btn.ops", c.loadOpsCard, "Ops Card".asSignal, variant = ButtonVariant.Primary.asSignal)
+                            button("playground.btn.compact", c.loadCompactForm, "Compact Form".asSignal, variant = ButtonVariant.Secondary.asSignal)
+                            button("playground.btn.invalid", c.loadInvalidScript, "Invalid <script> Test".asSignal, variant = ButtonVariant.Danger.asSignal)
                         }
                         rawHtml("playground.editor.textarea.raw") {
                             div("blok-field") {
@@ -443,7 +444,7 @@ private fun createPlaygroundDefinition(
                         }
                         text(
                             "playground.handles.hint",
-                            "Available handles: serviceName, replicas, tierChoice, deploy, reset, summary, deploysReadout",
+                            "Available handles: serviceName, replicas, tierChoice, deploy, reset, summary, deploysReadout".asSignal,
                             tone = TextTone.Secondary,
                             emphasis = TextEmphasis.Caption,
                         )

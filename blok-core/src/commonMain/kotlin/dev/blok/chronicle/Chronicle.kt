@@ -115,7 +115,11 @@ class MappedSignal<S, out T>(
 fun <S, T> Signal<S>.map(
     label: String = this.label,
     transform: (S) -> T,
-): Signal<T> = MappedSignal(this, label, transform)
+): Signal<T> = if (this is ConstantSignal<S>) {
+    ConstantSignal(transform(currentUntracked()), label = label)
+} else {
+    MappedSignal(this, label, transform)
+}
 
 @OptIn(BlokInternal::class)
 private class CombinedSignal<A, B, R>(
@@ -156,7 +160,51 @@ fun <A, B, R> combine(
     b: Signal<B>,
     label: String = "${a.label}+${b.label}",
     transform: (A, B) -> R,
-): Signal<R> = CombinedSignal(a, b, label, transform)
+): Signal<R> = if (a is ConstantSignal<A> && b is ConstantSignal<B>) {
+    ConstantSignal(transform(a.currentUntracked(), b.currentUntracked()), label = label)
+} else {
+    CombinedSignal(a, b, label, transform)
+}
+
+@OptIn(BlokInternal::class)
+private class CombinedListSignal<T, R>(
+    private val signals: List<Signal<T>>,
+    override val label: String,
+    private val transform: (List<T>) -> R,
+) : Signal<R> {
+    @BlokInternal
+    override val signalId: String
+        get() = "combinedList:${signals.joinToString(":") { it.signalId }}"
+
+    override fun currentUntracked(): R = transform(signals.map { it.currentUntracked() })
+
+    @BlokInternal
+    override fun readTracked(scope: ReadScope): R = with(scope) {
+        transform(signals.map { it.value })
+    }
+}
+
+/**
+ * Combines a list of reactive [Signal]s into a derived [Signal] by applying [transform] to their
+ * latest values, eagerly folding when every input signal is constant.
+ *
+ * @param T Element value type emitted by each input signal.
+ * @param R Combined result type.
+ * @param signals Input [Signal] list.
+ * @param label Optional human-readable diagnostic label.
+ * @param transform Pure function combining the evaluated list of values.
+ * @return A derived [Signal] emitting `transform(signals.map { it.value })`.
+ */
+@OptIn(BlokInternal::class)
+fun <T, R> combineAll(
+    signals: List<Signal<T>>,
+    label: String = "combineAll",
+    transform: (List<T>) -> R,
+): Signal<R> = if (signals.all { it is ConstantSignal<T> }) {
+    ConstantSignal(transform(signals.map { it.currentUntracked() }), label = label)
+} else {
+    CombinedListSignal(signals, label, transform)
+}
 
 /**
  * Wraps an immutable [value] in a [Signal] that introduces zero reactive dependencies.
@@ -170,6 +218,21 @@ fun <A, B, R> combine(
  */
 @OptIn(BlokInternal::class)
 fun <T> constSignal(value: T): Signal<T> = ConstantSignal(value)
+
+/**
+ * Convenience extension wrapping any static value in a constant [Signal] with zero reactive
+ * dependencies (equivalent to `constSignal(this)`).
+ */
+val <T> T.asSignal: Signal<T>
+    get() = constSignal(this)
+
+/**
+ * Returns `true` when this [Signal] is backed by an immutable constant ([ConstantSignal]) and can
+ * never change across transactions, enabling eager validation and zero-subscription fast paths.
+ */
+@OptIn(BlokInternal::class)
+val Signal<*>.isConstant: Boolean
+    get() = this is ConstantSignal<*>
 
 /**
  * Read context that records exact fine-grained dependency edges when signals are accessed.
@@ -737,6 +800,11 @@ class Chronicle(
         val entry = BindingEntry(id = id, run = block)
         bindings[id] = entry
         runBinding(entry)
+        if (entry.subscribedCells.isEmpty() && entry.subscribedSignalIds.isEmpty()) {
+            entry.active = false
+            bindings.remove(id)
+            return BindingHandle(id) {}
+        }
         return BindingHandle(id) {
             entry.active = false
             bindings.remove(id)

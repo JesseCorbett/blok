@@ -2,8 +2,17 @@ package dev.blok.components
 
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
-import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.asSignal
+import dev.blok.chronicle.combine
+import dev.blok.chronicle.isConstant
 import dev.blok.chronicle.map
+import dev.blok.components.builder.SemanticTone
+import dev.blok.components.builder.actionFooterRow
+import dev.blok.components.builder.guardAlertBanners
+import dev.blok.components.builder.placeholderToneFor
+import dev.blok.components.builder.requireNonBlankIfConstant
+import dev.blok.components.builder.skeletonBlock
+import dev.blok.components.builder.toSurfaceTone
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.BlokContract
 import dev.blok.contract.BooleanFieldHandle
@@ -29,7 +38,6 @@ import dev.blok.primitives.row
 import dev.blok.primitives.section
 import dev.blok.primitives.selectField
 import dev.blok.primitives.showWhen
-import dev.blok.primitives.spacer
 import dev.blok.primitives.surface
 import dev.blok.primitives.svg
 import dev.blok.primitives.switchToggle
@@ -46,26 +54,12 @@ import dev.blok.style.SurfaceTone
 import dev.blok.topology.HeadingSectionScope
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.TopologyScope
+import dev.blok.topology.autoSection
 
 /**
  * Semantic urgency tone for transient notification items in [toastStack] and [notificationRegion].
  */
-enum class ToastTone {
-    /** Neutral informational toast without urgency styling. */
-    Neutral,
-
-    /** Informational status update backed by [SurfaceTone.Info]. */
-    Info,
-
-    /** Positive completion or verification confirmation backed by [SurfaceTone.Success]. */
-    Success,
-
-    /** Caution or degraded-state alert backed by [SurfaceTone.Warning]. */
-    Warning,
-
-    /** Error or failure notification backed by [SurfaceTone.Danger]. */
-    Danger,
-}
+typealias ToastTone = SemanticTone
 
 /**
  * Immutable notification item stored in `Chronicle` state and rendered by [toastStack] or
@@ -78,7 +72,7 @@ enum class ToastTone {
  * @property title Non-blank concise notification heading.
  * @property message Optional supporting detail copy.
  * @property tone Semantic [ToastTone] controlling surface and badge styling.
- * @property badgeLabel Optional explicit badge text (defaults to [ToastTone.name] when null or blank).
+ * @property badgeLabel Optional explicit badge text (defaults to [dev.blok.components.builder.SemanticTone.name] when null or blank).
  * @throws IllegalArgumentException if [id] or [title] is blank.
  */
 data class ToastItem(
@@ -140,39 +134,22 @@ class ToastItemContract<I : Any>(
 /**
  * Action descriptor rendered as a menu item button inside [menuPopover].
  *
- * @param I Intent type dispatched when the menu item is activated.
+ * @param I Covariant intent type dispatched when the menu item is activated.
  * @property id Non-blank identifier suffix appended to the menu popover node ID.
  * @property handle Contract [ActionHandle] bound to this menu action button.
- * @property label Reactive label signal displayed on the menu action button.
- * @property variant Visual [ButtonVariant] (defaults to [ButtonVariant.Ghost]; use [ButtonVariant.Danger] for destructive items).
- * @throws IllegalArgumentException if [id] is blank.
+ * @property label Non-blank reactive label signal displayed on the menu action button.
+ * @property variant Reactive visual [ButtonVariant] (defaults to [ButtonVariant.Ghost]).
+ * @throws IllegalArgumentException if [id] is blank or [label] is constant and blank.
  */
-data class MenuActionItem<I : Any>(
+data class MenuActionItem<out I : Any>(
     val id: String,
     val handle: ActionHandle<I>,
     val label: Signal<String>,
-    val variant: ButtonVariant = ButtonVariant.Ghost,
+    val variant: Signal<ButtonVariant> = ButtonVariant.Ghost.asSignal,
 ) {
     init {
         require(id.isNotBlank()) { "MenuActionItem id must not be blank" }
-    }
-
-    /**
-     * Convenience constructor accepting a static non-blank [label].
-     *
-     * @param id Non-blank identifier suffix appended to the menu popover node ID.
-     * @param handle Contract [ActionHandle] bound to this menu action button.
-     * @param label Static non-blank label displayed on the menu action button.
-     * @param variant Visual [ButtonVariant] (defaults to [ButtonVariant.Ghost]).
-     * @throws IllegalArgumentException if [id] or [label] is blank.
-     */
-    constructor(
-        id: String,
-        handle: ActionHandle<I>,
-        label: String,
-        variant: ButtonVariant = ButtonVariant.Ghost,
-    ) : this(id = id, handle = handle, label = constSignal(label), variant = variant) {
-        require(label.isNotBlank()) { "MenuActionItem '$id' label must not be blank" }
+        requireNonBlankIfConstant(label) { "MenuActionItem '$id' label must not be blank" }
     }
 }
 
@@ -180,66 +157,61 @@ data class MenuActionItem<I : Any>(
  * Structured Handle-First form card composed from `:blok-primitives` [surface], [form], [section],
  * [divider], [row], [showWhen], [alertBanner], and [button].
  *
- * Automatically surfaces a reactive validation summary [alertBanner] whenever [FormHandle.guard]
- * (or [submitAction]'s guard) evaluates to [SimulationVerdict.Blocked], switches the primary submit
- * button text to [submittingLabel] while [FormHandle.submitting] is `true`, and opens a
- * [HeadingSectionScope.AtH2] scope so nested [formSection] calls advance headings monotonically
- * (`<h2>` -> `<h3>`) without skipping ranks.
- *
  * @param I Intent type dispatched by [handle], [submitAction], and optional [cancelAction].
  * @param id Stable node identifier.
  * @param handle Contract [FormHandle] bound to the enclosing `<form novalidate>` primitive.
- * @param title Non-blank form card heading rendered via [section].
- * @param description Optional explanatory copy displayed below the heading.
+ * @param title Non-blank reactive form card heading rendered via [section].
+ * @param description Optional reactive explanatory copy displayed below the heading.
  * @param submitAction Contract [ActionHandle] bound to the primary pending-aware submit button.
- * @param submitLabel Non-blank primary submit button label when idle.
- * @param submittingLabel Non-blank submit button label shown while [FormHandle.submitting] is `true`.
+ * @param submitLabel Non-blank reactive primary submit button label when idle.
+ * @param submittingLabel Non-blank reactive submit button label shown while [FormHandle.submitting] is `true`.
  * @param cancelAction Optional contract [ActionHandle] bound to a secondary cancel button.
- * @param cancelLabel Non-blank label for [cancelAction] when provided.
+ * @param cancelLabel Non-blank reactive label for [cancelAction] when provided.
  * @param showValidationSummary When `true` (default), renders a danger [alertBanner] whenever
  *   [FormHandle.guard] (or [submitAction]'s guard) is [SimulationVerdict.Blocked].
- * @param validationSummaryTitle Non-blank heading for the blocked-guard validation summary banner.
+ * @param validationSummaryTitle Non-blank reactive heading for the blocked-guard validation summary banner.
  * @param validationError Optional reactive form-level error signal rendered as a danger [alertBanner] when non-blank.
- * @param tone Semantic [SurfaceTone] applied to the outer card surface.
+ * @param tone Reactive semantic [SurfaceTone] applied to the outer card surface.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer card surface.
  * @param content Child topology builder executing in [HeadingSectionScope.AtH2] for fields and [formSection] groups.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [title], [submitLabel], [submittingLabel],
- *   [validationSummaryTitle], or (when [cancelAction] is non-null) [cancelLabel] is blank.
+ * @throws IllegalArgumentException if any required constant string parameter is blank.
  */
 fun <I : Any> TopologyScope.formCard(
     id: String,
     handle: FormHandle<I>,
-    title: String,
-    description: String? = null,
+    title: Signal<String>,
+    description: Signal<String>? = null,
     submitAction: ActionHandle<I>,
-    submitLabel: String = "Submit",
-    submittingLabel: String = "Submitting...",
+    submitLabel: Signal<String> = "Submit".asSignal,
+    submittingLabel: Signal<String> = "Submitting...".asSignal,
     cancelAction: ActionHandle<I>? = null,
-    cancelLabel: String = "Cancel",
+    cancelLabel: Signal<String> = "Cancel".asSignal,
     showValidationSummary: Boolean = true,
-    validationSummaryTitle: String = "Unable to submit",
+    validationSummaryTitle: Signal<String> = "Unable to submit".asSignal,
     validationError: Signal<String?>? = null,
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
     content: HeadingSectionScope.AtH2.() -> Unit,
 ): Bound<FormHandle<I>> {
-    require(title.isNotBlank()) { "formCard '$id' title must not be blank" }
-    require(submitLabel.isNotBlank()) { "formCard '$id' submitLabel must not be blank" }
-    require(submittingLabel.isNotBlank()) { "formCard '$id' submittingLabel must not be blank" }
-    require(validationSummaryTitle.isNotBlank()) { "formCard '$id' validationSummaryTitle must not be blank" }
+    requireNonBlankIfConstant(title) { "formCard '$id' title must not be blank" }
+    requireNonBlankIfConstant(submitLabel) { "formCard '$id' submitLabel must not be blank" }
+    requireNonBlankIfConstant(submittingLabel) { "formCard '$id' submittingLabel must not be blank" }
+    requireNonBlankIfConstant(validationSummaryTitle) { "formCard '$id' validationSummaryTitle must not be blank" }
     if (cancelAction != null) {
-        require(cancelLabel.isNotBlank()) { "formCard '$id' cancelLabel must not be blank when cancelAction is provided" }
+        requireNonBlankIfConstant(cancelLabel) { "formCard '$id' cancelLabel must not be blank when cancelAction is provided" }
     }
 
-    val secondaryTone = secondaryTextToneFor(tone)
     val activeGuard = handle.guard ?: submitAction.guard
-    val resolvedSubmitLabel = handle.submitting.map(label = "$id.submit.label") { isSubmitting ->
-        if (isSubmitting) submittingLabel else submitLabel
+    val resolvedSubmitLabel = combine(
+        handle.submitting,
+        combine(submitLabel, submittingLabel) { submit, submitting -> submit to submitting },
+        label = "$id.submit.label",
+    ) { isSubmitting, (submit, submitting) ->
+        if (isSubmitting) submitting else submit
     }
 
-    var formReceipt: Bound<FormHandle<I>>? = null
-    surface(
+    return surface(
         id = id,
         tone = tone,
         padding = Space.Lg,
@@ -248,46 +220,44 @@ fun <I : Any> TopologyScope.formCard(
         tag = "div",
         modifier = modifier,
     ) {
-        formReceipt = form(id = "$id.form", handle = handle) {
+        form(id = "$id.form", handle = handle) {
             section(
                 id = "$id.section",
                 title = title,
                 padding = Space.None,
             ) {
-                if (!description.isNullOrBlank()) {
-                    text(
-                        id = "$id.description",
-                        content = description,
-                        tone = secondaryTone,
-                        emphasis = TextEmphasis.Body,
-                        tag = "p",
-                    )
+                description?.let { descSig ->
+                    if (descSig.isConstant) {
+                        if (descSig.currentUntracked().isNotBlank()) {
+                            text(
+                                id = "$id.description",
+                                content = descSig,
+                                tone = TextTone.Secondary,
+                                emphasis = TextEmphasis.Body,
+                                tag = "p",
+                            )
+                        }
+                    } else {
+                        showWhen(id = "$id.description.show", condition = descSig.map { it.isNotBlank() }) {
+                            text(
+                                id = "$id.description",
+                                content = descSig,
+                                tone = TextTone.Secondary,
+                                emphasis = TextEmphasis.Body,
+                                tag = "p",
+                            )
+                        }
+                    }
                 }
 
                 if (showValidationSummary && activeGuard != null) {
-                    val isBlocked = activeGuard.map(label = "$id.guard.blocked") { verdict ->
-                        verdict is SimulationVerdict.Blocked
-                    }
-                    val blockedReason = activeGuard.map(label = "$id.guard.reason") { verdict ->
-                        when (verdict) {
-                            is SimulationVerdict.Blocked -> {
-                                if (verdict.violations.size > 1) {
-                                    verdict.violations.joinToString(" • ") { it.message }
-                                } else {
-                                    verdict.primaryReason
-                                }
-                            }
-                            is SimulationVerdict.Allowed -> ""
-                        }
-                    }
-                    showWhen(id = "$id.validation", condition = isBlocked) {
-                        alertBanner(
-                            id = "$id.validation.banner",
-                            title = validationSummaryTitle,
-                            message = blockedReason,
-                            tone = BadgeTone.Danger,
-                        )
-                    }
+                    guardAlertBanners(
+                        id = id,
+                        guard = activeGuard,
+                        blockedTitle = validationSummaryTitle,
+                        blockedId = "$id.validation",
+                        showAllowedImpact = false,
+                    )
                 }
 
                 if (validationError != null) {
@@ -298,46 +268,36 @@ fun <I : Any> TopologyScope.formCard(
                             id = "$id.error.banner",
                             title = validationSummaryTitle,
                             message = formErrorText,
-                            tone = BadgeTone.Danger,
+                            tone = BadgeTone.Danger.asSignal,
                         )
                     }
                 }
 
                 content()
 
-                divider(id = "$id.divider")
-
-                row(
-                    id = "$id.actions",
-                    gap = Space.Sm,
-                    align = FlexAlign.Center,
-                    justify = FlexJustify.End,
-                    wrap = true,
-                ) {
+                actionFooterRow(id = id) {
                     if (cancelAction != null) {
                         button(
                             id = "$id.cancel",
                             handle = cancelAction,
                             label = cancelLabel,
-                            variant = ButtonVariant.Secondary,
+                            variant = ButtonVariant.Secondary.asSignal,
                         )
                     }
                     button(
                         id = "$id.submit",
                         handle = submitAction,
                         label = resolvedSubmitLabel,
-                        variant = ButtonVariant.Primary,
+                        variant = ButtonVariant.Primary.asSignal,
                     )
                 }
             }
         }
     }
-
-    return checkNotNull(formReceipt) { "formCard '$id' failed to bind FormHandle '${handle.id.value}'" }
 }
 
 /**
- * Grouped section of related form fields composed from `:blok-primitives` [section], optional
+ * Grouped section of related form fields composed from `:blok-primitives` [autoSection], optional
  * [divider], optional [description] caption, and a vertical [column] of inputs.
  *
  * Respects phantom-typed [HeadingSectionScope] progression automatically: when called inside
@@ -345,99 +305,60 @@ fun <I : Any> TopologyScope.formCard(
  * it emits `<h2>`.
  *
  * @param id Stable node identifier.
- * @param title Non-blank section heading text.
- * @param description Optional supporting explanation displayed beneath the section heading.
+ * @param title Non-blank reactive section heading text.
+ * @param description Optional reactive supporting explanation displayed beneath the section heading.
  * @param showDivider When `true`, prepends a horizontal [divider] before the section.
- * @param tone Optional [SurfaceTone] establishing a distinct inset panel context for the section.
+ * @param tone Optional reactive [SurfaceTone] establishing a distinct inset panel context for the section.
  * @param modifier Token-governed [StyleModifier] overrides applied to the `<section>`.
  * @param content Child topology builder emitting the section's form fields.
- * @throws IllegalArgumentException if [title] is blank.
+ * @throws IllegalArgumentException if [title] is constant and blank.
  */
 fun TopologyScope.formSection(
     id: String,
-    title: String,
-    description: String? = null,
+    title: Signal<String>,
+    description: Signal<String>? = null,
     showDivider: Boolean = false,
-    tone: SurfaceTone? = null,
+    tone: Signal<SurfaceTone>? = null,
     modifier: StyleModifier = StyleModifier.Empty,
     content: TopologyScope.() -> Unit,
 ) {
-    require(title.isNotBlank()) { "formSection '$id' title must not be blank" }
+    requireNonBlankIfConstant(title) { "formSection '$id' title must not be blank" }
     if (showDivider) {
         divider(id = "$id.divider")
     }
 
-    val descTone = if (tone != null) secondaryTextToneFor(tone) else TextTone.Secondary
     val sectionPadding = if (tone != null) Space.Md else Space.None
-    val renderBody: TopologyScope.() -> Unit = {
-        if (!description.isNullOrBlank()) {
-            text(
-                id = "$id.description",
-                content = description,
-                tone = descTone,
-                emphasis = TextEmphasis.Caption,
-                tag = "p",
-            )
+    autoSection(
+        id = id,
+        title = title,
+        tone = tone,
+        padding = sectionPadding,
+        modifier = modifier,
+    ) {
+        description?.let { descSig ->
+            if (descSig.isConstant) {
+                if (descSig.currentUntracked().isNotBlank()) {
+                    text(
+                        id = "$id.description",
+                        content = descSig,
+                        tone = TextTone.Secondary,
+                        emphasis = TextEmphasis.Caption,
+                        tag = "p",
+                    )
+                }
+            } else {
+                showWhen(id = "$id.description.show", condition = descSig.map { it.isNotBlank() }) {
+                    text(
+                        id = "$id.description",
+                        content = descSig,
+                        tone = TextTone.Secondary,
+                        emphasis = TextEmphasis.Caption,
+                        tag = "p",
+                    )
+                }
+            }
         }
         column(id = "$id.fields", gap = Space.Sm, content = content)
-    }
-
-    when (this) {
-        is HeadingSectionScope.AtH1 -> section(
-            id = id,
-            title = title,
-            tone = tone,
-            padding = sectionPadding,
-            modifier = modifier,
-        ) { renderBody() }
-
-        is HeadingSectionScope.AtH2 -> section(
-            id = id,
-            title = title,
-            tone = tone,
-            padding = sectionPadding,
-            modifier = modifier,
-        ) { renderBody() }
-
-        is HeadingSectionScope.AtH3 -> section(
-            id = id,
-            title = title,
-            tone = tone,
-            padding = sectionPadding,
-            modifier = modifier,
-        ) { renderBody() }
-
-        is HeadingSectionScope.AtH4 -> section(
-            id = id,
-            title = title,
-            tone = tone,
-            padding = sectionPadding,
-            modifier = modifier,
-        ) { renderBody() }
-
-        is HeadingSectionScope.AtH5 -> section(
-            id = id,
-            title = title,
-            tone = tone,
-            padding = sectionPadding,
-            modifier = modifier,
-        ) { renderBody() }
-
-        is HeadingSectionScope.AtH6 -> section(
-            id = id,
-            title = title,
-            tone = tone,
-            padding = sectionPadding,
-            modifier = modifier,
-        ) { renderBody() }
-
-        else -> section(
-            id = id,
-            title = title,
-            tone = tone,
-            padding = sectionPadding,
-            modifier = modifier,
-        ) { renderBody() }
     }
 }
 
@@ -445,55 +366,47 @@ fun TopologyScope.formSection(
  * Destructive or high-consequence confirmation modal composed from `:blok-primitives` [dialog],
  * [heading], [text], [showWhen], [alertBanner], [divider], [row], and [button].
  *
- * When [showImpactPreview] is `true` and [confirmAction] has a reactive `SimulatedGuard`
- * ([ActionHandle.guard]), the modal renders:
- * - An impact preview [alertBanner] displaying [SimulationVerdict.Allowed.summary] when the action
- *   is permitted (`Warning` tone for destructive actions, `Info` tone otherwise).
- * - A danger [alertBanner] displaying [SimulationVerdict.Blocked.primaryReason] when a domain
- *   invariant currently blocks confirmation (while the confirm button itself auto-disables).
- *
  * @param I Intent type dispatched by [overlay], [confirmAction], and [cancelAction].
  * @param id Stable node identifier.
  * @param overlay Contract [OverlayHandle] governing whether the `<dialog>` is open and its close intent.
- * @param title Non-blank modal title rendered as `<h2>` and `aria-label`.
+ * @param title Non-blank reactive modal title rendered as `<h2>` and `aria-label`.
  * @param message Reactive confirmation prompt message signal.
  * @param confirmAction Contract [ActionHandle] bound to the Danger/Primary confirm button.
- * @param confirmLabel Non-blank label for the confirm button.
+ * @param confirmLabel Non-blank reactive label for the confirm button.
  * @param cancelAction Contract [ActionHandle] bound to the Secondary cancel button.
- * @param cancelLabel Non-blank label for the cancel button.
+ * @param cancelLabel Non-blank reactive label for the cancel button.
  * @param destructive When `true` (default), styles the confirm button with [ButtonVariant.Danger]
- *   and impact previews with [BadgeTone.Warning]; when `false`, uses [ButtonVariant.Primary] and [BadgeTone.Info].
+ *   and impact previews with [dev.blok.components.builder.SemanticTone.Warning]; when `false`, uses [ButtonVariant.Primary] and [dev.blok.components.builder.SemanticTone.Info].
  * @param showImpactPreview When `true` (default), surfaces [ActionHandle.guard]'s allowed summary or
- *   blocked reason inside the modal via [alertBanner].
- * @param impactTitle Non-blank banner title for allowed impact previews.
- * @param blockedTitle Non-blank banner title for blocked-guard explanations.
+ *   blocked reasons inside the modal via [alertBanner].
+ * @param impactTitle Non-blank reactive banner title for allowed impact previews.
+ * @param blockedTitle Non-blank reactive banner title for blocked-guard explanations.
  * @param modifier Token-governed [StyleModifier] overrides applied to [dialog].
  * @param extraContent Optional extra topology builder placed between [message] and the impact preview.
  * @return [Bound] receipt confirming [overlay] was bound to the topology.
- * @throws IllegalArgumentException if [title], [confirmLabel], [cancelLabel], [impactTitle], or
- *   [blockedTitle] is blank.
+ * @throws IllegalArgumentException if any required constant label/title is blank.
  */
 fun <I : Any> TopologyScope.confirmDialog(
     id: String,
     overlay: OverlayHandle<I>,
-    title: String,
+    title: Signal<String>,
     message: Signal<String>,
     confirmAction: ActionHandle<I>,
-    confirmLabel: String = "Confirm",
+    confirmLabel: Signal<String> = "Confirm".asSignal,
     cancelAction: ActionHandle<I>,
-    cancelLabel: String = "Cancel",
+    cancelLabel: Signal<String> = "Cancel".asSignal,
     destructive: Boolean = true,
     showImpactPreview: Boolean = true,
-    impactTitle: String = "Predicted impact",
-    blockedTitle: String = "Action blocked",
+    impactTitle: Signal<String> = "Predicted impact".asSignal,
+    blockedTitle: Signal<String> = "Action blocked".asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
     extraContent: (TopologyScope.() -> Unit)? = null,
 ): Bound<OverlayHandle<I>> {
-    require(title.isNotBlank()) { "confirmDialog '$id' title must not be blank" }
-    require(confirmLabel.isNotBlank()) { "confirmDialog '$id' confirmLabel must not be blank" }
-    require(cancelLabel.isNotBlank()) { "confirmDialog '$id' cancelLabel must not be blank" }
-    require(impactTitle.isNotBlank()) { "confirmDialog '$id' impactTitle must not be blank" }
-    require(blockedTitle.isNotBlank()) { "confirmDialog '$id' blockedTitle must not be blank" }
+    requireNonBlankIfConstant(title) { "confirmDialog '$id' title must not be blank" }
+    requireNonBlankIfConstant(confirmLabel) { "confirmDialog '$id' confirmLabel must not be blank" }
+    requireNonBlankIfConstant(cancelLabel) { "confirmDialog '$id' cancelLabel must not be blank" }
+    requireNonBlankIfConstant(impactTitle) { "confirmDialog '$id' impactTitle must not be blank" }
+    requireNonBlankIfConstant(blockedTitle) { "confirmDialog '$id' blockedTitle must not be blank" }
 
     return dialog(
         id = id,
@@ -515,60 +428,30 @@ fun <I : Any> TopologyScope.confirmDialog(
                 emphasis = TextEmphasis.Body,
                 tag = "p",
             )
-            if (extraContent != null) {
-                extraContent()
-            }
+            extraContent?.invoke(this)
             val guardSignal = confirmAction.guard
             if (showImpactPreview && guardSignal != null) {
-                val hasAllowedSummary = guardSignal.map(label = "$id.impact.allowed") { verdict ->
-                    verdict is SimulationVerdict.Allowed && verdict.summary.isNotBlank()
-                }
-                val allowedSummary = guardSignal.map(label = "$id.impact.summary") { verdict ->
-                    (verdict as? SimulationVerdict.Allowed)?.summary.orEmpty()
-                }
-                showWhen(id = "$id.impact", condition = hasAllowedSummary) {
-                    alertBanner(
-                        id = "$id.impact.banner",
-                        title = impactTitle,
-                        message = allowedSummary,
-                        tone = if (destructive) BadgeTone.Warning else BadgeTone.Info,
-                    )
-                }
-
-                val isBlocked = guardSignal.map(label = "$id.blocked.flag") { verdict ->
-                    verdict is SimulationVerdict.Blocked
-                }
-                val blockedReason = guardSignal.map(label = "$id.blocked.reason") { verdict ->
-                    (verdict as? SimulationVerdict.Blocked)?.primaryReason.orEmpty()
-                }
-                showWhen(id = "$id.blocked", condition = isBlocked) {
-                    alertBanner(
-                        id = "$id.blocked.banner",
-                        title = blockedTitle,
-                        message = blockedReason,
-                        tone = BadgeTone.Danger,
-                    )
-                }
+                guardAlertBanners(
+                    id = id,
+                    guard = guardSignal,
+                    blockedTitle = blockedTitle,
+                    showAllowedImpact = true,
+                    impactTitle = impactTitle,
+                    impactTone = (if (destructive) BadgeTone.Warning else BadgeTone.Info).asSignal,
+                )
             }
-            divider(id = "$id.divider")
-            row(
-                id = "$id.actions",
-                gap = Space.Sm,
-                align = FlexAlign.Center,
-                justify = FlexJustify.End,
-                wrap = true,
-            ) {
+            actionFooterRow(id = id) {
                 button(
                     id = "$id.cancel",
                     handle = cancelAction,
                     label = cancelLabel,
-                    variant = ButtonVariant.Secondary,
+                    variant = ButtonVariant.Secondary.asSignal,
                 )
                 button(
                     id = "$id.confirm",
                     handle = confirmAction,
                     label = confirmLabel,
-                    variant = if (destructive) ButtonVariant.Danger else ButtonVariant.Primary,
+                    variant = (if (destructive) ButtonVariant.Danger else ButtonVariant.Primary).asSignal,
                 )
             }
         }
@@ -576,84 +459,33 @@ fun <I : Any> TopologyScope.confirmDialog(
 }
 
 /**
- * Convenience [confirmDialog] overload accepting a static [String] [message].
- *
- * @param I Intent type dispatched by [overlay], [confirmAction], and [cancelAction].
- * @param id Stable node identifier.
- * @param overlay Contract [OverlayHandle] governing open/close state.
- * @param title Non-blank modal title.
- * @param message Static confirmation message body.
- * @param confirmAction Contract [ActionHandle] bound to the confirm button.
- * @param confirmLabel Non-blank label for the confirm button.
- * @param cancelAction Contract [ActionHandle] bound to the cancel button.
- * @param cancelLabel Non-blank label for the cancel button.
- * @param destructive Whether to use destructive Danger/Warning styling (defaults to `true`).
- * @param showImpactPreview Whether to surface [ActionHandle.guard] impact/blocked banners inside the modal.
- * @param impactTitle Non-blank banner title for allowed impact previews.
- * @param blockedTitle Non-blank banner title for blocked-guard explanations.
- * @param modifier Token-governed [StyleModifier] overrides applied to [dialog].
- * @param extraContent Optional extra topology builder inside the dialog body.
- * @return [Bound] receipt confirming [overlay] was bound to the topology.
- */
-fun <I : Any> TopologyScope.confirmDialog(
-    id: String,
-    overlay: OverlayHandle<I>,
-    title: String,
-    message: String,
-    confirmAction: ActionHandle<I>,
-    confirmLabel: String = "Confirm",
-    cancelAction: ActionHandle<I>,
-    cancelLabel: String = "Cancel",
-    destructive: Boolean = true,
-    showImpactPreview: Boolean = true,
-    impactTitle: String = "Predicted impact",
-    blockedTitle: String = "Action blocked",
-    modifier: StyleModifier = StyleModifier.Empty,
-    extraContent: (TopologyScope.() -> Unit)? = null,
-): Bound<OverlayHandle<I>> = confirmDialog(
-    id = id,
-    overlay = overlay,
-    title = title,
-    message = constSignal(message),
-    confirmAction = confirmAction,
-    confirmLabel = confirmLabel,
-    cancelAction = cancelAction,
-    cancelLabel = cancelLabel,
-    destructive = destructive,
-    showImpactPreview = showImpactPreview,
-    impactTitle = impactTitle,
-    blockedTitle = blockedTitle,
-    modifier = modifier,
-    extraContent = extraContent,
-)
-
-/**
  * Universal settings row composed from `:blok-primitives` [surface], [row] (`FlexJustify.Between`),
  * a start-side title + optional [description] [column], and an end-side [control] slot that wraps
  * cleanly on narrow containers.
  *
+ * @param R Result type returned by [control].
  * @param id Stable node identifier.
- * @param title Non-blank setting label displayed at the start of the row.
- * @param description Optional supporting explanation displayed beneath [title].
- * @param tone Semantic [SurfaceTone] applied to the row surface.
+ * @param title Non-blank reactive setting label displayed at the start of the row.
+ * @param description Optional reactive supporting explanation displayed beneath [title].
+ * @param tone Reactive semantic [SurfaceTone] applied to the row surface.
  * @param bordered Whether to render a token-backed border around the row surface.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
  * @param control End-side control slot (e.g. `switchToggle`, `selectField`, `button`, or badge).
- * @throws IllegalArgumentException if [title] is blank.
+ * @return Result returned by [control].
+ * @throws IllegalArgumentException if [title] is constant and blank.
  */
-fun TopologyScope.fieldRow(
+fun <R> TopologyScope.fieldRow(
     id: String,
-    title: String,
-    description: String? = null,
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    title: Signal<String>,
+    description: Signal<String>? = null,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     bordered: Boolean = true,
     modifier: StyleModifier = StyleModifier.Empty,
-    control: TopologyScope.() -> Unit,
-) {
-    require(title.isNotBlank()) { "fieldRow '$id' title must not be blank" }
-    val secondaryTone = secondaryTextToneFor(tone)
+    control: TopologyScope.() -> R,
+): R {
+    requireNonBlankIfConstant(title) { "fieldRow '$id' title must not be blank" }
 
-    surface(
+    return surface(
         id = id,
         tone = tone,
         padding = Space.Md,
@@ -677,14 +509,28 @@ fun TopologyScope.fieldRow(
                     emphasis = TextEmphasis.Label,
                     tag = "p",
                 )
-                if (!description.isNullOrBlank()) {
-                    text(
-                        id = "$id.description",
-                        content = description,
-                        tone = secondaryTone,
-                        emphasis = TextEmphasis.Caption,
-                        tag = "p",
-                    )
+                description?.let { descSig ->
+                    if (descSig.isConstant) {
+                        if (descSig.currentUntracked().isNotBlank()) {
+                            text(
+                                id = "$id.description",
+                                content = descSig,
+                                tone = TextTone.Secondary,
+                                emphasis = TextEmphasis.Caption,
+                                tag = "p",
+                            )
+                        }
+                    } else {
+                        showWhen(id = "$id.description.show", condition = descSig.map { it.isNotBlank() }) {
+                            text(
+                                id = "$id.description",
+                                content = descSig,
+                                tone = TextTone.Secondary,
+                                emphasis = TextEmphasis.Caption,
+                                tag = "p",
+                            )
+                        }
+                    }
                 }
             }
             row(
@@ -701,37 +547,21 @@ fun TopologyScope.fieldRow(
 /**
  * Convenience [fieldRow] overload binding a [ChoiceHandle] directly to an end-side [selectField]
  * dropdown control.
- *
- * @param T Domain option value type selected by [handle].
- * @param I Intent type dispatched when the selection changes.
- * @param id Stable node identifier.
- * @param title Non-blank setting label displayed at the start of the row.
- * @param handle Contract [ChoiceHandle] bound to the end-side [selectField].
- * @param description Optional supporting explanation displayed beneath [title].
- * @param controlLabel Non-blank accessible `<label>` text for the `<select>` control (defaults to [title]).
- * @param hint Optional static helper text associated with the `<select>` via `aria-describedby`.
- * @param error Optional reactive validation error message signal.
- * @param tone Semantic [SurfaceTone] applied to the row surface.
- * @param bordered Whether to render a token-backed border around the row surface.
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [title] or [controlLabel] is blank.
  */
 fun <T, I : Any> TopologyScope.fieldRow(
     id: String,
-    title: String,
+    title: Signal<String>,
     handle: ChoiceHandle<T, I>,
-    description: String? = null,
-    controlLabel: String = title,
-    hint: String? = null,
+    description: Signal<String>? = null,
+    controlLabel: Signal<String> = title,
+    hint: Signal<String>? = null,
     error: Signal<String?>? = null,
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     bordered: Boolean = true,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<ChoiceHandle<T, I>> {
-    require(controlLabel.isNotBlank()) { "fieldRow '$id' controlLabel must not be blank" }
-    var receipt: Bound<ChoiceHandle<T, I>>? = null
-    fieldRow(
+    requireNonBlankIfConstant(controlLabel) { "fieldRow '$id' controlLabel must not be blank" }
+    return fieldRow(
         id = id,
         title = title,
         description = description,
@@ -739,7 +569,7 @@ fun <T, I : Any> TopologyScope.fieldRow(
         bordered = bordered,
         modifier = modifier,
     ) {
-        receipt = selectField(
+        selectField(
             id = "$id.select",
             handle = handle,
             label = controlLabel,
@@ -747,38 +577,24 @@ fun <T, I : Any> TopologyScope.fieldRow(
             error = error,
         )
     }
-    return checkNotNull(receipt) { "fieldRow '$id' failed to bind ChoiceHandle '${handle.id.value}'" }
 }
 
 /**
  * Settings toggle card composing [fieldRow] with an end-side WAI-ARIA [switchToggle] bound to a
  * [BooleanFieldHandle] for instant-effect preferences.
- *
- * @param I Intent type dispatched when the switch toggles.
- * @param id Stable node identifier.
- * @param title Non-blank setting title displayed on the start side of the card.
- * @param handle Contract [BooleanFieldHandle] bound to the end-side [switchToggle].
- * @param description Optional explanation of what enabling the setting does.
- * @param toggleLabel Non-blank accessible label for the [switchToggle] control (defaults to [title]).
- * @param hint Optional helper text associated with the switch via `aria-describedby`.
- * @param tone Semantic [SurfaceTone] applied to the card surface.
- * @param modifier Token-governed [StyleModifier] overrides applied to the card surface.
- * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [title] or [toggleLabel] is blank.
  */
 fun <I : Any> TopologyScope.settingToggleCard(
     id: String,
-    title: String,
+    title: Signal<String>,
     handle: BooleanFieldHandle<I>,
-    description: String? = null,
-    toggleLabel: String = title,
-    hint: String? = null,
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    description: Signal<String>? = null,
+    toggleLabel: Signal<String> = title,
+    hint: Signal<String>? = null,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<BooleanFieldHandle<I>> {
-    require(toggleLabel.isNotBlank()) { "settingToggleCard '$id' toggleLabel must not be blank" }
-    var receipt: Bound<BooleanFieldHandle<I>>? = null
-    fieldRow(
+    requireNonBlankIfConstant(toggleLabel) { "settingToggleCard '$id' toggleLabel must not be blank" }
+    return fieldRow(
         id = id,
         title = title,
         description = description,
@@ -786,71 +602,66 @@ fun <I : Any> TopologyScope.settingToggleCard(
         bordered = true,
         modifier = modifier,
     ) {
-        receipt = switchToggle(
+        switchToggle(
             id = "$id.toggle",
             handle = handle,
             label = toggleLabel,
             hint = hint,
         )
     }
-    return checkNotNull(receipt) { "settingToggleCard '$id' failed to bind BooleanFieldHandle '${handle.id.value}'" }
 }
 
 /**
  * Accessible transient notification stack composed from `:blok-primitives` [liveRegion], [keyed],
  * [surface] (`SurfaceLayer.Overlay`), [statusBadge], [text], and Handle-First dismiss [button]s.
  *
- * Each keyed [ToastItem] binds its own [ToastItemContract], guaranteeing bijective contract
- * verification of every toast's dismiss (and optional secondary) action across `SemanticAuditor`
- * and `AsyncChaosDriver`.
+ * Each keyed [ToastItem] binds its own [ToastItemContract], updating surface tone, badge tone,
+ * badge label, title, message, and accessible labels reactively without snapshotting stale state.
  *
  * @param I Intent type dispatched by toast dismiss/action handles.
  * @param id Stable node identifier for the enclosing [liveRegion].
  * @param handle Contract [ListHandle] supplying reactive [ToastItem]s and per-item [ToastItemContract]s.
  * @param politeness Announcement urgency for the live region (defaults to [LivePoliteness.Polite]).
- * @param dismissLabel Non-blank visible text for each toast's dismiss button.
+ * @param dismissLabel Non-blank reactive visible text for each toast's dismiss button.
  * @param emptyText Fallback message when no toasts are active (defaults to `""`).
  * @param modifier Token-governed [StyleModifier] overrides applied to the [liveRegion].
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [dismissLabel] is blank.
+ * @throws IllegalArgumentException if [dismissLabel] is constant and blank.
  */
 fun <I : Any> TopologyScope.toastStack(
     id: String,
     handle: ListHandle<ToastItem, ToastItemContract<I>>,
     politeness: LivePoliteness = LivePoliteness.Polite,
-    dismissLabel: String = "Dismiss",
+    dismissLabel: Signal<String> = "Dismiss".asSignal,
     emptyText: String = "",
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<ListHandle<ToastItem, ToastItemContract<I>>> {
-    require(dismissLabel.isNotBlank()) { "toastStack '$id' dismissLabel must not be blank" }
+    requireNonBlankIfConstant(dismissLabel) { "toastStack '$id' dismissLabel must not be blank" }
 
-    var receipt: Bound<ListHandle<ToastItem, ToastItemContract<I>>>? = null
-    liveRegion(
+    return liveRegion(
         id = id,
         politeness = politeness,
         atomic = false,
         modifier = modifier,
     ) {
-        receipt = keyed(
+        keyed(
             id = "$id.items",
             handle = handle,
             layout = LayoutKind.Stack,
             emptyText = emptyText,
         ) { key, itemSignal, itemContract ->
-            val snapshot = itemSignal.currentUntracked()
-            val badgeTone = snapshot.tone.toBadgeTone()
-            val surfaceTone = badgeTone.toSurfaceTone()
-            val detailTone = secondaryTextToneFor(surfaceTone)
+            val badgeToneSignal = itemSignal.map(label = "$id.toast.$key.tone") { it.tone }
+            val surfaceToneSignal = badgeToneSignal.map { it.toSurfaceTone() }
 
             surface(
                 id = "$id.toast.$key",
-                tone = surfaceTone,
+                tone = surfaceToneSignal,
                 layer = SurfaceLayer.Overlay,
                 padding = Space.Md,
                 radius = Radii.Md,
                 bordered = true,
                 tag = "article",
-                ariaLabel = snapshot.title,
+                ariaLabel = itemSignal.map(label = "$id.toast.$key.aria") { it.title },
             ) {
                 column(id = "$id.toast.$key.stack", gap = Space.Xs) {
                     row(
@@ -871,7 +682,7 @@ fun <I : Any> TopologyScope.toastStack(
                                 label = itemSignal.map(label = "$id.toast.$key.badge") { item ->
                                     item.badgeLabel?.takeIf { it.isNotBlank() } ?: item.tone.name
                                 },
-                                tone = badgeTone,
+                                tone = badgeToneSignal,
                             )
                             text(
                                 id = "$id.toast.$key.title",
@@ -893,18 +704,20 @@ fun <I : Any> TopologyScope.toastStack(
                                 button(
                                     id = "$id.toast.$key.action",
                                     handle = secondaryAction,
-                                    label = secondaryLabel,
-                                    variant = ButtonVariant.Secondary,
+                                    label = secondaryLabel.asSignal,
+                                    variant = ButtonVariant.Secondary.asSignal,
                                 )
                             }
                             button(
                                 id = "$id.toast.$key.dismiss",
                                 handle = itemContract.dismiss,
                                 label = dismissLabel,
-                                variant = ButtonVariant.Ghost,
-                                accessibleLabel = itemSignal.map(label = "$id.toast.$key.dismiss.label") { item ->
-                                    "$dismissLabel ${item.title}"
-                                },
+                                variant = ButtonVariant.Ghost.asSignal,
+                                accessibleLabel = combine(
+                                    dismissLabel,
+                                    itemSignal,
+                                    label = "$id.toast.$key.dismiss.label",
+                                ) { label, item -> "$label ${item.title}" },
                             )
                         }
                     }
@@ -915,7 +728,7 @@ fun <I : Any> TopologyScope.toastStack(
                         text(
                             id = "$id.toast.$key.message",
                             content = itemSignal.map(label = "$id.toast.$key.message") { it.message },
-                            tone = detailTone,
+                            tone = TextTone.Secondary,
                             emphasis = TextEmphasis.Body,
                             tag = "p",
                         )
@@ -924,39 +737,25 @@ fun <I : Any> TopologyScope.toastStack(
             }
         }
     }
-
-    return checkNotNull(receipt) { "toastStack '$id' failed to bind ListHandle '${handle.id.value}'" }
 }
 
 /**
  * Named overlay notification region wrapping [toastStack] inside an accessible `<section>` surface
  * placed on [SurfaceLayer.Overlay].
- *
- * @param I Intent type dispatched by toast dismiss/action handles.
- * @param id Stable node identifier.
- * @param handle Contract [ListHandle] supplying reactive [ToastItem]s and per-item [ToastItemContract]s.
- * @param label Non-blank accessible `aria-label` identifying the notification region.
- * @param politeness Announcement urgency for the inner [liveRegion] (defaults to [LivePoliteness.Polite]).
- * @param dismissLabel Non-blank visible text for each toast's dismiss button.
- * @param emptyText Fallback message when no notifications are active.
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer region surface.
- * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] or [dismissLabel] is blank.
  */
 fun <I : Any> TopologyScope.notificationRegion(
     id: String,
     handle: ListHandle<ToastItem, ToastItemContract<I>>,
-    label: String = "Notifications",
+    label: Signal<String> = "Notifications".asSignal,
     politeness: LivePoliteness = LivePoliteness.Polite,
-    dismissLabel: String = "Dismiss",
+    dismissLabel: Signal<String> = "Dismiss".asSignal,
     emptyText: String = "",
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<ListHandle<ToastItem, ToastItemContract<I>>> {
-    require(label.isNotBlank()) { "notificationRegion '$id' label must not be blank" }
-    var receipt: Bound<ListHandle<ToastItem, ToastItemContract<I>>>? = null
-    surface(
+    requireNonBlankIfConstant(label) { "notificationRegion '$id' label must not be blank" }
+    return surface(
         id = id,
-        tone = SurfaceTone.Canvas,
+        tone = SurfaceTone.Canvas.asSignal,
         layer = SurfaceLayer.Overlay,
         padding = Space.Sm,
         radius = Radii.None,
@@ -965,7 +764,7 @@ fun <I : Any> TopologyScope.notificationRegion(
         ariaLabel = label,
         modifier = modifier,
     ) {
-        receipt = toastStack(
+        toastStack(
             id = "$id.stack",
             handle = handle,
             politeness = politeness,
@@ -973,37 +772,26 @@ fun <I : Any> TopologyScope.notificationRegion(
             emptyText = emptyText,
         )
     }
-    return checkNotNull(receipt) { "notificationRegion '$id' failed to bind ListHandle '${handle.id.value}'" }
 }
 
 /**
  * Accessible loading state panel composed from `:blok-primitives` [surface], [liveRegion]
  * (`aria-busy="true"` by default), [column], [row], decorative [svg] progress ring, [text], and
  * reduced-motion-safe surface-token placeholder blocks.
- *
- * @param id Stable node identifier.
- * @param label Non-blank accessible loading status label.
- * @param detail Optional supporting detail copy (e.g. `"Fetching cluster telemetry..."`).
- * @param busy Reactive signal wired to `aria-busy` on the inner [liveRegion] (defaults to `constSignal(true)`).
- * @param placeholderRows Positive count of reduced-motion-safe placeholder bars (`>= 1`).
- * @param tone Semantic [SurfaceTone] applied to the outer container surface.
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- * @throws IllegalArgumentException if [label] is blank or [placeholderRows] is `< 1`.
  */
 fun TopologyScope.loadingState(
     id: String,
-    label: String = "Loading...",
-    detail: String? = null,
-    busy: Signal<Boolean> = constSignal(true),
+    label: Signal<String> = "Loading...".asSignal,
+    detail: Signal<String>? = null,
+    busy: Signal<Boolean> = true.asSignal,
     placeholderRows: Int = 3,
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    require(label.isNotBlank()) { "loadingState '$id' label must not be blank" }
+    requireNonBlankIfConstant(label) { "loadingState '$id' label must not be blank" }
     require(placeholderRows >= 1) { "loadingState '$id' placeholderRows must be >= 1, got $placeholderRows" }
 
-    val secondaryTone = secondaryTextToneFor(tone)
-    val blockTone = placeholderToneFor(tone)
+    val blockTone = tone.map { placeholderToneFor(it) }
 
     surface(
         id = id,
@@ -1054,26 +842,36 @@ fun TopologyScope.loadingState(
                         tag = "p",
                     )
                 }
-                if (!detail.isNullOrBlank()) {
-                    text(
-                        id = "$id.detail",
-                        content = detail,
-                        tone = secondaryTone,
-                        emphasis = TextEmphasis.Caption,
-                        tag = "p",
-                    )
+                detail?.let { detailSig ->
+                    if (detailSig.isConstant) {
+                        if (detailSig.currentUntracked().isNotBlank()) {
+                            text(
+                                id = "$id.detail",
+                                content = detailSig,
+                                tone = TextTone.Secondary,
+                                emphasis = TextEmphasis.Caption,
+                                tag = "p",
+                            )
+                        }
+                    } else {
+                        showWhen(id = "$id.detail.show", condition = detailSig.map { it.isNotBlank() }) {
+                            text(
+                                id = "$id.detail",
+                                content = detailSig,
+                                tone = TextTone.Secondary,
+                                emphasis = TextEmphasis.Caption,
+                                tag = "p",
+                            )
+                        }
+                    }
                 }
                 for (index in 0 until placeholderRows) {
-                    surface(
+                    skeletonBlock(
                         id = "$id.bar.$index",
                         tone = blockTone,
                         padding = Space.Sm,
-                        radius = Radii.Sm,
-                        bordered = false,
-                        tag = "div",
-                    ) {
-                        spacer(id = "$id.bar.$index.fill", size = Space.Xs)
-                    }
+                        spacerSize = Space.Xs,
+                    )
                 }
             }
         }
@@ -1084,31 +882,21 @@ fun TopologyScope.loadingState(
  * Reduced-motion-safe card placeholder composed from `:blok-primitives` [surface], [liveRegion]
  * (`aria-busy="true"` by default), [visuallyHidden], [column], [row], and surface-token skeleton
  * layout blocks with zero layout shift.
- *
- * @param id Stable node identifier.
- * @param label Non-blank accessible announcement describing what is loading.
- * @param lines Positive number of body placeholder lines (`>= 1`).
- * @param showMedia When `true`, renders a top media placeholder block.
- * @param showFooter When `true`, renders trailing action-pill placeholder blocks.
- * @param busy Reactive signal wired to `aria-busy` on the inner [liveRegion] (defaults to `constSignal(true)`).
- * @param tone Semantic [SurfaceTone] applied to the outer card surface.
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer card surface.
- * @throws IllegalArgumentException if [label] is blank or [lines] is `< 1`.
  */
 fun TopologyScope.skeletonCard(
     id: String,
-    label: String = "Loading content",
+    label: Signal<String> = "Loading content".asSignal,
     lines: Int = 3,
     showMedia: Boolean = false,
     showFooter: Boolean = false,
-    busy: Signal<Boolean> = constSignal(true),
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    busy: Signal<Boolean> = true.asSignal,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    require(label.isNotBlank()) { "skeletonCard '$id' label must not be blank" }
+    requireNonBlankIfConstant(label) { "skeletonCard '$id' label must not be blank" }
     require(lines >= 1) { "skeletonCard '$id' lines must be >= 1, got $lines" }
 
-    val blockTone = placeholderToneFor(tone)
+    val blockTone = tone.map { placeholderToneFor(it) }
 
     surface(
         id = id,
@@ -1129,38 +917,26 @@ fun TopologyScope.skeletonCard(
             visuallyHidden(id = "$id.sr", text = label)
             column(id = "$id.stack", gap = Space.Sm) {
                 if (showMedia) {
-                    surface(
+                    skeletonBlock(
                         id = "$id.media",
                         tone = blockTone,
                         padding = Space.Xl,
-                        radius = Radii.Sm,
-                        bordered = false,
-                        tag = "div",
-                    ) {
-                        spacer(id = "$id.media.fill", size = Space.Xl)
-                    }
+                        spacerSize = Space.Xl,
+                    )
                 }
-                surface(
+                skeletonBlock(
                     id = "$id.title",
                     tone = blockTone,
                     padding = Space.Sm,
-                    radius = Radii.Sm,
-                    bordered = false,
-                    tag = "div",
-                ) {
-                    spacer(id = "$id.title.fill", size = Space.Sm)
-                }
+                    spacerSize = Space.Sm,
+                )
                 for (index in 0 until lines) {
-                    surface(
+                    skeletonBlock(
                         id = "$id.line.$index",
                         tone = blockTone,
                         padding = Space.Xs,
-                        radius = Radii.Sm,
-                        bordered = false,
-                        tag = "div",
-                    ) {
-                        spacer(id = "$id.line.$index.fill", size = Space.Xs)
-                    }
+                        spacerSize = Space.Xs,
+                    )
                 }
                 if (showFooter) {
                     row(
@@ -1169,26 +945,20 @@ fun TopologyScope.skeletonCard(
                         align = FlexAlign.Center,
                         justify = FlexJustify.End,
                     ) {
-                        surface(
+                        skeletonBlock(
                             id = "$id.footer.0",
                             tone = blockTone,
                             padding = Space.Sm,
+                            spacerSize = Space.Lg,
                             radius = Radii.Pill,
-                            bordered = false,
-                            tag = "div",
-                        ) {
-                            spacer(id = "$id.footer.0.fill", size = Space.Lg)
-                        }
-                        surface(
+                        )
+                        skeletonBlock(
                             id = "$id.footer.1",
                             tone = blockTone,
                             padding = Space.Sm,
+                            spacerSize = Space.Lg,
                             radius = Radii.Pill,
-                            bordered = false,
-                            tag = "div",
-                        ) {
-                            spacer(id = "$id.footer.1.fill", size = Space.Lg)
-                        }
+                        )
                     }
                 }
             }
@@ -1200,43 +970,24 @@ fun TopologyScope.skeletonCard(
  * Dropdown action menu composed from `:blok-primitives` [button] (`anchorId`), top-layer anchored
  * [popover] (`OverlayHandle`, matching `anchorId`), [column], and contract-bound menu action
  * [button]s.
- *
- * Uses CSS Anchor Positioning via shared [anchorId] (with safe top-layer fallback) and names the
- * inner popover `"pop.$id"` so `SemanticAuditor` scopes menu action buttons independently from
- * surrounding page buttons.
- *
- * @param I Intent type dispatched by [overlay], [triggerAction], and menu [items].
- * @param id Stable node identifier.
- * @param overlay Contract [OverlayHandle] controlling open/close state of the anchored popover.
- * @param triggerAction Contract [ActionHandle] bound to the invoker button (e.g. toggling the menu).
- * @param triggerLabel Non-blank visible label for the invoker button (e.g. `"More actions"`).
- * @param items Non-empty ordered list of [MenuActionItem] buttons rendered inside the popover.
- * @param menuLabel Non-blank accessible `aria-label` for the popover region.
- * @param triggerVariant Visual [ButtonVariant] for the invoker button (defaults to [ButtonVariant.Secondary]).
- * @param anchorId Non-blank CSS Anchor Positioning identifier shared between trigger and popover.
- * @param modifier Token-governed [StyleModifier] overrides applied to the enclosing row.
- * @return [Bound] receipt confirming [overlay] was bound to the topology.
- * @throws IllegalArgumentException if [triggerLabel], [menuLabel], or [anchorId] is blank, or if
- *   [items] is empty.
  */
 fun <I : Any> TopologyScope.menuPopover(
     id: String,
     overlay: OverlayHandle<I>,
     triggerAction: ActionHandle<I>,
-    triggerLabel: String,
+    triggerLabel: Signal<String>,
     items: List<MenuActionItem<I>>,
-    menuLabel: String = "$triggerLabel menu",
-    triggerVariant: ButtonVariant = ButtonVariant.Secondary,
+    menuLabel: Signal<String> = triggerLabel.map { "$it menu" },
+    triggerVariant: Signal<ButtonVariant> = ButtonVariant.Secondary.asSignal,
     anchorId: String = "$id.anchor",
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<OverlayHandle<I>> {
-    require(triggerLabel.isNotBlank()) { "menuPopover '$id' triggerLabel must not be blank" }
-    require(menuLabel.isNotBlank()) { "menuPopover '$id' menuLabel must not be blank" }
+    requireNonBlankIfConstant(triggerLabel) { "menuPopover '$id' triggerLabel must not be blank" }
+    requireNonBlankIfConstant(menuLabel) { "menuPopover '$id' menuLabel must not be blank" }
     require(anchorId.isNotBlank()) { "menuPopover '$id' anchorId must not be blank" }
     require(items.isNotEmpty()) { "menuPopover '$id' requires at least one MenuActionItem" }
 
-    var receipt: Bound<OverlayHandle<I>>? = null
-    row(
+    return row(
         id = id,
         gap = Space.Xs,
         align = FlexAlign.Center,
@@ -1250,7 +1001,7 @@ fun <I : Any> TopologyScope.menuPopover(
             variant = triggerVariant,
             anchorId = anchorId,
         )
-        receipt = popover(
+        popover(
             id = "pop.$id",
             handle = overlay,
             label = menuLabel,
@@ -1268,17 +1019,4 @@ fun <I : Any> TopologyScope.menuPopover(
             }
         }
     }
-
-    return checkNotNull(receipt) { "menuPopover '$id' failed to bind OverlayHandle '${overlay.id.value}'" }
 }
-
-private fun ToastTone.toBadgeTone(): BadgeTone = when (this) {
-    ToastTone.Neutral -> BadgeTone.Neutral
-    ToastTone.Info -> BadgeTone.Info
-    ToastTone.Success -> BadgeTone.Success
-    ToastTone.Warning -> BadgeTone.Warning
-    ToastTone.Danger -> BadgeTone.Danger
-}
-
-private fun placeholderToneFor(surfaceTone: SurfaceTone): SurfaceTone =
-    if (surfaceTone == SurfaceTone.Surface2) SurfaceTone.Surface1 else SurfaceTone.Surface2

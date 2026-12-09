@@ -1,12 +1,15 @@
 package dev.blok.showcase.projections.mobile
 
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.map
 import dev.blok.components.AccordionItem
 import dev.blok.components.BadgeTone
 import dev.blok.components.StatItem
 import dev.blok.components.accordionGroup
 import dev.blok.components.alertBanner
 import dev.blok.components.bottomActionBar
+import dev.blok.components.builder.ActionSpec
 import dev.blok.components.progressBar
 import dev.blok.components.statStrip
 import dev.blok.components.statusBadge
@@ -57,7 +60,7 @@ internal fun TopologyScope.buildAegisMobileProjection(
         statusBadge(
             id = "mobile.badge.env",
             label = chronicle.computed("mobile.envBadge") { "AEGIS • ${store.environment.value.name.uppercase()}" },
-            tone = BadgeTone.Info,
+            tone = BadgeTone.Info.asSignal,
         )
         button(
             id = "mobile.action.toggle-theme",
@@ -66,7 +69,7 @@ internal fun TopologyScope.buildAegisMobileProjection(
                 if (store.themeMode.value == ThemeMode.Dark) "Light Mode" else "Dark Mode"
             },
             accessibleLabel = constSignal("Toggle mobile theme mode"),
-            variant = ButtonVariant.Secondary,
+            variant = ButtonVariant.Secondary.asSignal,
             modifier = comfortable,
         )
     }
@@ -82,10 +85,10 @@ internal fun TopologyScope.buildAegisMobileProjection(
             column(id = "mobile.stack", gap = Space.Md, modifier = comfortable) {
                 surface(
                     id = "mobile.status.card",
-                    tone = SurfaceTone.Surface1,
+                    tone = SurfaceTone.Surface1.asSignal,
                     padding = Space.Md,
                     radius = Radii.Md,
-                    ariaLabel = "Mission status summary",
+                    ariaLabel = "Mission status summary".asSignal,
                     modifier = comfortable,
                 ) {
                     column(id = "mobile.status.col", gap = Space.Xs) {
@@ -113,14 +116,14 @@ internal fun TopologyScope.buildAegisMobileProjection(
                 choiceGroup(
                     id = "mobile.nav.routes",
                     handle = contract.navRoute,
-                    label = "Mission View",
+                    label = "Mission View".asSignal,
                     layout = FlexDirection.Row,
                     modifier = comfortable,
                 )
 
                 alertBanner(
                     id = "mobile.alert.quorum",
-                    title = "Release Readiness",
+                    title = "Release Readiness".asSignal,
                     message = chronicle.computed("mobile.quorumMsg") {
                         val passed = store.passedGatesCount.value
                         val synth = store.activeSynthesizingCount.value
@@ -130,7 +133,7 @@ internal fun TopologyScope.buildAegisMobileProjection(
                             "$passed/3 safety gates passing • $synth synthesizing agent(s) active."
                         }
                     },
-                    tone = BadgeTone.Info,
+                    tone = BadgeTone.Info.asSignal,
                 )
 
                 statStrip(
@@ -138,30 +141,30 @@ internal fun TopologyScope.buildAegisMobileProjection(
                     items = listOf(
                         StatItem(
                             id = "agents",
-                            label = "Agents",
+                            label = "Agents".asSignal,
                             value = chronicle.computed("mobile.statAgents") { "${store.activeSynthesizingCount.value}/3" },
                             detail = constSignal("Synthesizing"),
-                            tone = BadgeTone.Info,
+                            tone = BadgeTone.Info.asSignal,
                         ),
                         StatItem(
                             id = "gates",
-                            label = "Quorum",
+                            label = "Quorum".asSignal,
                             value = chronicle.computed("mobile.statGates") { "${store.passedGatesCount.value}/3" },
                             detail = constSignal("Gates Passed"),
-                            tone = BadgeTone.Success,
+                            tone = BadgeTone.Success.asSignal,
                         ),
                     ),
                 )
 
                 progressBar(
                     id = "mobile.budget.progress",
-                    label = "Cluster Token Utilization",
+                    label = "Cluster Token Utilization".asSignal,
                     value = chronicle.computed("mobile.budgetPct") {
                         ((store.allocatedTokens.value * 100) / store.maxTokenBudget.value.coerceAtLeast(1)).coerceIn(0, 100)
                     },
-                    max = 100,
-                    suffix = "%",
-                    tone = BadgeTone.Info,
+                    max = 100.asSignal,
+                    suffix = "%".asSignal,
+                    tone = BadgeTone.Info.asSignal,
                 )
 
                 accordionGroup(
@@ -169,7 +172,7 @@ internal fun TopologyScope.buildAegisMobileProjection(
                     items = listOf(
                         AccordionItem(
                             id = "quorum",
-                            title = "Safety Quorum & Rollback Policy",
+                            title = "Safety Quorum & Rollback Policy".asSignal,
                             initiallyOpen = true,
                         ) {
                             text(
@@ -181,21 +184,21 @@ internal fun TopologyScope.buildAegisMobileProjection(
                             rangeInput(
                                 id = "mobile.field.rollback-threshold",
                                 handle = contract.rollbackThreshold,
-                                label = "Auto-Rollback Threshold (%)",
-                                valueSuffix = "%",
+                                label = "Auto-Rollback Threshold (%)".asSignal,
+                                valueSuffix = "%".asSignal,
                                 modifier = comfortable,
                             )
                         },
                         AccordionItem(
                             id = "workstreams",
-                            title = "Agent Workstreams",
+                            title = "Agent Workstreams".asSignal,
                             initiallyOpen = true,
                         ) {
                             textInput(
                                 id = "mobile.field.search",
                                 handle = contract.searchQuery,
-                                label = "Filter Workstreams",
-                                placeholder = "Search title, module, or agent...",
+                                label = "Filter Workstreams".asSignal,
+                                placeholder = "Search title, module, or agent...".asSignal,
                                 inputType = "search",
                                 modifier = comfortable,
                             )
@@ -204,14 +207,13 @@ internal fun TopologyScope.buildAegisMobileProjection(
                                 handle = contract.workstreamsList,
                                 emptyText = "No workstreams match the current filter.",
                             ) { key, itemSig, itemContract ->
-                                val currentItem = itemSig.currentUntracked()
                                 surface(
                                     id = "mobile.ws.$key",
-                                    tone = SurfaceTone.Surface2,
+                                    tone = SurfaceTone.Surface2.asSignal,
                                     padding = Space.Sm,
                                     radius = Radii.Sm,
                                     tag = "article",
-                                    ariaLabel = "Workstream $key",
+                                    ariaLabel = "Workstream $key".asSignal,
                                 ) {
                                     column(id = "mobile.ws.$key.col", gap = Space.Xs) {
                                         row(
@@ -229,12 +231,14 @@ internal fun TopologyScope.buildAegisMobileProjection(
                                             statusBadge(
                                                 id = "mobile.ws.$key.badge",
                                                 label = itemContract.status.value,
-                                                tone = when (currentItem.status) {
-                                                    WorkstreamStatus.InRelease -> BadgeTone.Success
-                                                    WorkstreamStatus.Verified -> BadgeTone.Info
-                                                    WorkstreamStatus.Synthesizing -> BadgeTone.Warning
-                                                    WorkstreamStatus.Queued -> BadgeTone.Neutral
-                                                    WorkstreamStatus.RolledBack -> BadgeTone.Danger
+                                                tone = itemSig.map { item ->
+                                                    when (item.status) {
+                                                        WorkstreamStatus.InRelease -> BadgeTone.Success
+                                                        WorkstreamStatus.Verified -> BadgeTone.Info
+                                                        WorkstreamStatus.Synthesizing -> BadgeTone.Warning
+                                                        WorkstreamStatus.Queued -> BadgeTone.Neutral
+                                                        WorkstreamStatus.RolledBack -> BadgeTone.Danger
+                                                    }
                                                 },
                                             )
                                         }
@@ -255,9 +259,9 @@ internal fun TopologyScope.buildAegisMobileProjection(
                 bottomActionBar(
                     id = "mobile.bottom-actions",
                     actions = listOf(
-                        contract.runAsyncScan to "Run Async Scan",
-                        contract.approveRelease to "Approve Canary",
-                        contract.resetIncident to "Rollback",
+                        ActionSpec(contract.runAsyncScan, "Run Async Scan".asSignal),
+                        ActionSpec(contract.approveRelease, "Approve Canary".asSignal),
+                        ActionSpec(contract.resetIncident, "Rollback".asSignal),
                     ),
                 )
             }
@@ -267,7 +271,7 @@ internal fun TopologyScope.buildAegisMobileProjection(
     row(id = "mobile.footer.row", gap = Space.Sm, tag = "footer") {
         text(
             id = "mobile.footer.note",
-            content = "Mobile Projection • TargetDensity.Comfortable (44px) • Shared Chronicle",
+            content = "Mobile Projection • TargetDensity.Comfortable (44px) • Shared Chronicle".asSignal,
             tone = TextTone.Secondary,
             emphasis = TextEmphasis.Code,
         )

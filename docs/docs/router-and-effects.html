@@ -334,9 +334,9 @@ class ClusterPolicyStore(
 internal fun TopologyScope.buildClusterPolicySubBlok(
     policy: ClusterPolicyStore,
 ) {
-    surface(id = "policy.card", tone = SurfaceTone.Surface2) {
-        heading(id = "policy.card.title", level = 3, text = "Cluster Rollback &amp; Canary Policy")
-        // Controls emit ClusterPolicyIntent; button(..., guarded = true) dry-runs lifted AegisIntent
+    surface(id = "policy.card", tone = SurfaceTone.Surface2.asSignal) {
+        heading(id = "policy.card.title", level = 3, text = "Cluster Rollback &amp; Canary Policy".asSignal)
+        // Controls emit ClusterPolicyIntent; ActionHandle.guard dry-runs lifted AegisIntent
     }
 }
 

@@ -1,8 +1,15 @@
 package dev.blok.components
 
 import dev.blok.chronicle.Signal
-import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.asSignal
+import dev.blok.chronicle.combine
+import dev.blok.chronicle.isConstant
 import dev.blok.chronicle.map
+import dev.blok.components.builder.accentCssVar
+import dev.blok.components.builder.cardFrame
+import dev.blok.components.builder.cardHeader
+import dev.blok.components.builder.requireNonBlankIfConstant
+import dev.blok.components.builder.toSurfaceTone
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.BlokContract
 import dev.blok.contract.Bound
@@ -60,13 +67,13 @@ import kotlin.math.roundToInt
  * @param prevAction Contract [ActionHandle] navigating to the previous page.
  * @param nextAction Contract [ActionHandle] navigating to the next page.
  * @param pageSizeHandle Optional contract [ChoiceHandle] selecting items per page via [selectField].
- * @param pageSizeLabel Accessible label for the optional page-size dropdown.
- * @param prevLabel Visible label for the previous-page button (defaults to `"Previous"`).
- * @param nextLabel Visible label for the next-page button (defaults to `"Next"`).
- * @param ariaLabel Non-blank `<nav>` landmark label (defaults to `"Pagination"`).
+ * @param pageSizeLabel Reactive accessible label for the optional page-size dropdown.
+ * @param prevLabel Reactive visible label for the previous-page button (defaults to `"Previous"`).
+ * @param nextLabel Reactive visible label for the next-page button (defaults to `"Next"`).
+ * @param ariaLabel Non-blank reactive `<nav>` landmark label (defaults to `"Pagination"`).
  * @param modifier Token-governed [StyleModifier] overrides applied to the `<nav>` landmark.
  * @return [Bound] receipt confirming [summary] was bound to the topology.
- * @throws IllegalArgumentException if [ariaLabel], [prevLabel], [nextLabel], or [pageSizeLabel] is blank.
+ * @throws IllegalArgumentException if [ariaLabel], [prevLabel], [nextLabel], or [pageSizeLabel] is constant and blank.
  */
 fun <T, I : Any> TopologyScope.paginationBar(
     id: String,
@@ -74,51 +81,35 @@ fun <T, I : Any> TopologyScope.paginationBar(
     prevAction: ActionHandle<I>,
     nextAction: ActionHandle<I>,
     pageSizeHandle: ChoiceHandle<Int, I>? = null,
-    pageSizeLabel: String = "Rows per page",
-    prevLabel: String = "Previous",
-    nextLabel: String = "Next",
-    ariaLabel: String = "Pagination",
+    pageSizeLabel: Signal<String> = "Rows per page".asSignal,
+    prevLabel: Signal<String> = "Previous".asSignal,
+    nextLabel: Signal<String> = "Next".asSignal,
+    ariaLabel: Signal<String> = "Pagination".asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
-): Bound<ReadoutHandle<T>> {
-    var summaryReceipt: Bound<ReadoutHandle<T>>? = null
-    renderPaginationBar(
-        id = id,
-        summarySlot = {
-            summaryReceipt = text(
-                id = "$id.summary",
-                handle = summary,
-                tone = TextTone.Secondary,
-                emphasis = TextEmphasis.Caption,
-                tag = "p",
-            )
-        },
-        prevAction = prevAction,
-        nextAction = nextAction,
-        pageSizeHandle = pageSizeHandle,
-        pageSizeLabel = pageSizeLabel,
-        prevLabel = prevLabel,
-        nextLabel = nextLabel,
-        ariaLabel = ariaLabel,
-        modifier = modifier,
-    )
-    return checkNotNull(summaryReceipt) { "paginationBar '$id' failed to bind summary ReadoutHandle" }
-}
+): Bound<ReadoutHandle<T>> = renderPaginationBar(
+    id = id,
+    summarySlot = {
+        text(
+            id = "$id.summary",
+            handle = summary,
+            tone = TextTone.Secondary,
+            emphasis = TextEmphasis.Caption,
+            tag = "p",
+        )
+    },
+    prevAction = prevAction,
+    nextAction = nextAction,
+    pageSizeHandle = pageSizeHandle,
+    pageSizeLabel = pageSizeLabel,
+    prevLabel = prevLabel,
+    nextLabel = nextLabel,
+    ariaLabel = ariaLabel,
+    modifier = modifier,
+)
 
 /**
  * Convenience [paginationBar] overload accepting a plain reactive [Signal] summary string
  * instead of a [ReadoutHandle].
- *
- * @param I Intent type dispatched by the bound handles.
- * @param id Stable node identifier.
- * @param summary Reactive summary text signal (e.g., `"Page 1 of 12"`).
- * @param prevAction Contract [ActionHandle] navigating to the previous page.
- * @param nextAction Contract [ActionHandle] navigating to the next page.
- * @param pageSizeHandle Optional contract [ChoiceHandle] selecting items per page via [selectField].
- * @param pageSizeLabel Accessible label for the optional page-size dropdown.
- * @param prevLabel Visible label for the previous-page button.
- * @param nextLabel Visible label for the next-page button.
- * @param ariaLabel Non-blank `<nav>` landmark label (defaults to `"Pagination"`).
- * @param modifier Token-governed [StyleModifier] overrides applied to the `<nav>` landmark.
  */
 fun <I : Any> TopologyScope.paginationBar(
     id: String,
@@ -126,10 +117,10 @@ fun <I : Any> TopologyScope.paginationBar(
     prevAction: ActionHandle<I>,
     nextAction: ActionHandle<I>,
     pageSizeHandle: ChoiceHandle<Int, I>? = null,
-    pageSizeLabel: String = "Rows per page",
-    prevLabel: String = "Previous",
-    nextLabel: String = "Next",
-    ariaLabel: String = "Pagination",
+    pageSizeLabel: Signal<String> = "Rows per page".asSignal,
+    prevLabel: Signal<String> = "Previous".asSignal,
+    nextLabel: Signal<String> = "Next".asSignal,
+    ariaLabel: Signal<String> = "Pagination".asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
     renderPaginationBar(
@@ -154,29 +145,29 @@ fun <I : Any> TopologyScope.paginationBar(
     )
 }
 
-private fun <I : Any> TopologyScope.renderPaginationBar(
+private fun <I : Any, R> TopologyScope.renderPaginationBar(
     id: String,
-    summarySlot: TopologyScope.() -> Unit,
+    summarySlot: TopologyScope.() -> R,
     prevAction: ActionHandle<I>,
     nextAction: ActionHandle<I>,
     pageSizeHandle: ChoiceHandle<Int, I>?,
-    pageSizeLabel: String,
-    prevLabel: String,
-    nextLabel: String,
-    ariaLabel: String,
+    pageSizeLabel: Signal<String>,
+    prevLabel: Signal<String>,
+    nextLabel: Signal<String>,
+    ariaLabel: Signal<String>,
     modifier: StyleModifier,
-) {
-    require(ariaLabel.isNotBlank()) { "paginationBar '$id' ariaLabel must not be blank" }
-    require(prevLabel.isNotBlank()) { "paginationBar '$id' prevLabel must not be blank" }
-    require(nextLabel.isNotBlank()) { "paginationBar '$id' nextLabel must not be blank" }
+): R {
+    requireNonBlankIfConstant(ariaLabel) { "paginationBar '$id' ariaLabel must not be blank" }
+    requireNonBlankIfConstant(prevLabel) { "paginationBar '$id' prevLabel must not be blank" }
+    requireNonBlankIfConstant(nextLabel) { "paginationBar '$id' nextLabel must not be blank" }
     if (pageSizeHandle != null) {
-        require(pageSizeLabel.isNotBlank()) { "paginationBar '$id' pageSizeLabel must not be blank" }
+        requireNonBlankIfConstant(pageSizeLabel) { "paginationBar '$id' pageSizeLabel must not be blank" }
     }
 
-    landmarkNav(id = id, ariaLabel = ariaLabel, modifier = modifier) {
+    return landmarkNav(id = id, ariaLabel = ariaLabel, modifier = modifier) {
         surface(
             id = "$id.bar",
-            tone = SurfaceTone.Surface1,
+            tone = SurfaceTone.Surface1.asSignal,
             padding = Space.Sm,
             radius = Radii.Md,
             bordered = true,
@@ -189,7 +180,7 @@ private fun <I : Any> TopologyScope.renderPaginationBar(
                 justify = FlexJustify.Between,
                 wrap = true,
             ) {
-                summarySlot()
+                val receipt = summarySlot()
                 row(
                     id = "$id.controls",
                     gap = Space.Sm,
@@ -207,15 +198,16 @@ private fun <I : Any> TopologyScope.renderPaginationBar(
                         id = "$id.prev",
                         handle = prevAction,
                         label = prevLabel,
-                        variant = ButtonVariant.Secondary,
+                        variant = ButtonVariant.Secondary.asSignal,
                     )
                     button(
                         id = "$id.next",
                         handle = nextAction,
                         label = nextLabel,
-                        variant = ButtonVariant.Secondary,
+                        variant = ButtonVariant.Secondary.asSignal,
                     )
                 }
+                receipt
             }
         }
     }
@@ -227,49 +219,53 @@ private fun <I : Any> TopologyScope.renderPaginationBar(
 
 /**
  * Actionable zero-data panel composed from `:blok-primitives` [surface], centered [column],
- * optional decorative [icon] slot, [heading], supporting [description], and optional Handle-First
- * primary and secondary call-to-action buttons.
+ * optional decorative [icon] slot, [dev.blok.primitives.heading], supporting [description], and
+ * optional Handle-First primary and secondary call-to-action buttons.
  *
- * @param I Intent type dispatched by optional CTA [ActionHandle]s.
+ * @param I Covariant intent type dispatched by optional CTA [ActionHandle]s.
  * @param id Stable node identifier.
- * @param title Non-blank empty-state headline.
+ * @param title Non-blank reactive empty-state headline.
  * @param description Reactive explanation describing why no items are shown or how to recover.
  * @param primaryAction Optional contract [ActionHandle] bound to the primary recovery CTA button.
- * @param primaryLabel Label for [primaryAction] (must be non-blank when [primaryAction] is non-null).
+ * @param primaryLabel Reactive label for [primaryAction] (must be non-null and non-blank when [primaryAction] is non-null).
  * @param secondaryAction Optional contract [ActionHandle] bound to a secondary button.
- * @param secondaryLabel Label for [secondaryAction] (must be non-blank when [secondaryAction] is non-null).
+ * @param secondaryLabel Reactive label for [secondaryAction] (must be non-null and non-blank when [secondaryAction] is non-null).
  * @param icon Optional decorative icon builder (for example a `:blok-primitives` [svg] graphic).
- * @param tone Semantic [SurfaceTone] applied to the empty-state card.
+ * @param tone Reactive semantic [SurfaceTone] applied to the empty-state card.
  * @param headingLevel Semantic heading rank (`1..6`, defaults to `2`).
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- * @throws IllegalArgumentException if [title] is blank or an action is provided with a blank label.
+ * @throws IllegalArgumentException if [title] is constant and blank or an action is provided without a valid label.
  */
 fun <I : Any> TopologyScope.emptyState(
     id: String,
-    title: String,
+    title: Signal<String>,
     description: Signal<String>,
     primaryAction: ActionHandle<I>? = null,
-    primaryLabel: String? = null,
+    primaryLabel: Signal<String>? = null,
     secondaryAction: ActionHandle<I>? = null,
-    secondaryLabel: String? = null,
+    secondaryLabel: Signal<String>? = null,
     icon: (TopologyScope.() -> Unit)? = null,
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     headingLevel: Int = 2,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    require(title.isNotBlank()) { "emptyState '$id' title must not be blank" }
+    requireNonBlankIfConstant(title) { "emptyState '$id' title must not be blank" }
     if (primaryAction != null) {
-        require(!primaryLabel.isNullOrBlank()) {
+        require(primaryLabel != null) {
+            "emptyState '$id' primaryLabel must not be null when primaryAction is provided"
+        }
+        requireNonBlankIfConstant(primaryLabel) {
             "emptyState '$id' primaryLabel must not be blank when primaryAction is provided"
         }
     }
     if (secondaryAction != null) {
-        require(!secondaryLabel.isNullOrBlank()) {
+        require(secondaryLabel != null) {
+            "emptyState '$id' secondaryLabel must not be null when secondaryAction is provided"
+        }
+        requireNonBlankIfConstant(secondaryLabel) {
             "emptyState '$id' secondaryLabel must not be blank when secondaryAction is provided"
         }
     }
-
-    val secondaryTone = secondaryTextToneFor(tone)
 
     surface(
         id = id,
@@ -286,9 +282,7 @@ fun <I : Any> TopologyScope.emptyState(
             gap = Space.Md,
             align = FlexAlign.Center,
         ) {
-            if (icon != null) {
-                icon()
-            }
+            icon?.invoke(this)
             heading(
                 id = "$id.title",
                 level = headingLevel,
@@ -298,7 +292,7 @@ fun <I : Any> TopologyScope.emptyState(
             text(
                 id = "$id.description",
                 content = description,
-                tone = secondaryTone,
+                tone = TextTone.Secondary,
                 emphasis = TextEmphasis.Body,
                 tag = "p",
             )
@@ -315,7 +309,7 @@ fun <I : Any> TopologyScope.emptyState(
                             id = "$id.secondary",
                             handle = secondaryAction,
                             label = secondaryLabel,
-                            variant = ButtonVariant.Secondary,
+                            variant = ButtonVariant.Secondary.asSignal,
                         )
                     }
                     if (primaryAction != null && primaryLabel != null) {
@@ -323,7 +317,7 @@ fun <I : Any> TopologyScope.emptyState(
                             id = "$id.primary",
                             handle = primaryAction,
                             label = primaryLabel,
-                            variant = ButtonVariant.Primary,
+                            variant = ButtonVariant.Primary.asSignal,
                         )
                     }
                 }
@@ -332,82 +326,6 @@ fun <I : Any> TopologyScope.emptyState(
     }
 }
 
-/**
- * Convenience [emptyState] overload accepting a static [String] description and optional CTA
- * [ActionHandle]s.
- *
- * @param I Intent type dispatched by optional CTA handles.
- * @param id Stable node identifier.
- * @param title Non-blank empty-state headline.
- * @param description Static supporting message.
- * @param primaryAction Optional primary CTA [ActionHandle].
- * @param primaryLabel Label for [primaryAction].
- * @param secondaryAction Optional secondary CTA [ActionHandle].
- * @param secondaryLabel Label for [secondaryAction].
- * @param icon Optional decorative icon builder.
- * @param tone Semantic [SurfaceTone] applied to the card.
- * @param headingLevel Semantic heading rank (`1..6`, defaults to `2`).
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- */
-fun <I : Any> TopologyScope.emptyState(
-    id: String,
-    title: String,
-    description: String,
-    primaryAction: ActionHandle<I>? = null,
-    primaryLabel: String? = null,
-    secondaryAction: ActionHandle<I>? = null,
-    secondaryLabel: String? = null,
-    icon: (TopologyScope.() -> Unit)? = null,
-    tone: SurfaceTone = SurfaceTone.Surface1,
-    headingLevel: Int = 2,
-    modifier: StyleModifier = StyleModifier.Empty,
-) = emptyState(
-    id = id,
-    title = title,
-    description = constSignal(description),
-    primaryAction = primaryAction,
-    primaryLabel = primaryLabel,
-    secondaryAction = secondaryAction,
-    secondaryLabel = secondaryLabel,
-    icon = icon,
-    tone = tone,
-    headingLevel = headingLevel,
-    modifier = modifier,
-)
-
-/**
- * Non-generic informational [emptyState] overload with no interactive CTA handles.
- *
- * @param id Stable node identifier.
- * @param title Non-blank empty-state headline.
- * @param description Static supporting message.
- * @param icon Optional decorative icon builder.
- * @param tone Semantic [SurfaceTone] applied to the card.
- * @param headingLevel Semantic heading rank (`1..6`, defaults to `2`).
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- */
-fun TopologyScope.emptyState(
-    id: String,
-    title: String,
-    description: String,
-    icon: (TopologyScope.() -> Unit)? = null,
-    tone: SurfaceTone = SurfaceTone.Surface1,
-    headingLevel: Int = 2,
-    modifier: StyleModifier = StyleModifier.Empty,
-) = emptyState<Nothing>(
-    id = id,
-    title = title,
-    description = constSignal(description),
-    primaryAction = null,
-    primaryLabel = null,
-    secondaryAction = null,
-    secondaryLabel = null,
-    icon = icon,
-    tone = tone,
-    headingLevel = headingLevel,
-    modifier = modifier,
-)
-
 // -----------------------------------------------------------------------------
 // Filter Chip Bar
 // -----------------------------------------------------------------------------
@@ -415,22 +333,22 @@ fun TopologyScope.emptyState(
 /**
  * Active filter chip descriptor rendered inside [filterChipBar].
  *
- * @param I Intent type dispatched when the chip's remove trigger is activated.
+ * @param I Covariant intent type dispatched when the chip's remove trigger is activated.
  * @property id Stable unique chip identifier suffix.
- * @property label Non-blank human-readable filter description (e.g., `"Region: us-east"`).
+ * @property label Non-blank reactive human-readable filter description (e.g., `"Region: us-east"`).
  * @property removeAction Contract [ActionHandle] dispatched to remove this active filter.
- * @property tone Semantic [BadgeTone] applied to the chip pill surface.
- * @throws IllegalArgumentException if [id] or [label] is blank.
+ * @property tone Reactive semantic [BadgeTone] applied to the chip pill surface.
+ * @throws IllegalArgumentException if [id] is blank or [label] is constant and blank.
  */
-data class FilterChip<I : Any>(
+data class FilterChip<out I : Any>(
     val id: String,
-    val label: String,
+    val label: Signal<String>,
     val removeAction: ActionHandle<I>,
-    val tone: BadgeTone = BadgeTone.Neutral,
+    val tone: Signal<BadgeTone> = BadgeTone.Neutral.asSignal,
 ) {
     init {
         require(id.isNotBlank()) { "FilterChip.id must not be blank" }
-        require(label.isNotBlank()) { "FilterChip.label must not be blank" }
+        requireNonBlankIfConstant(label) { "FilterChip '$id' label must not be blank" }
     }
 }
 
@@ -443,86 +361,38 @@ data class FilterChip<I : Any>(
  * @param id Stable node identifier.
  * @param chips Ordered list of active [FilterChip] descriptors.
  * @param clearAllAction Optional contract [ActionHandle] clearing all active filters.
- * @param clearAllLabel Non-blank label for [clearAllAction] (defaults to `"Clear all"`).
- * @param ariaLabel Non-blank accessible region label (defaults to `"Active filters"`).
+ * @param clearAllLabel Non-blank reactive label for [clearAllAction] (defaults to `"Clear all"`).
+ * @param ariaLabel Non-blank reactive accessible region label (defaults to `"Active filters"`).
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer container.
- * @throws IllegalArgumentException if [ariaLabel] is blank or [clearAllAction] has a blank label.
+ * @throws IllegalArgumentException if [ariaLabel] or [clearAllLabel] (when [clearAllAction] is non-null) is constant and blank.
  */
 fun <I : Any> TopologyScope.filterChipBar(
     id: String,
     chips: List<FilterChip<I>>,
     clearAllAction: ActionHandle<I>? = null,
-    clearAllLabel: String = "Clear all",
-    ariaLabel: String = "Active filters",
+    clearAllLabel: Signal<String> = "Clear all".asSignal,
+    ariaLabel: Signal<String> = "Active filters".asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    require(ariaLabel.isNotBlank()) { "filterChipBar '$id' ariaLabel must not be blank" }
-    if (clearAllAction != null) {
-        require(clearAllLabel.isNotBlank()) { "filterChipBar '$id' clearAllLabel must not be blank" }
-    }
-
-    surface(
+    renderFilterChipBarShell(
         id = id,
-        tone = SurfaceTone.Surface1,
-        padding = Space.Sm,
-        radius = Radii.Md,
-        bordered = true,
-        tag = "section",
+        clearAllAction = clearAllAction,
+        clearAllLabel = clearAllLabel,
         ariaLabel = ariaLabel,
         modifier = modifier,
     ) {
         row(
-            id = "$id.row",
-            gap = Space.Sm,
+            id = "$id.chips",
+            gap = Space.Xs,
             align = FlexAlign.Center,
-            justify = FlexJustify.Between,
             wrap = true,
         ) {
-            row(
-                id = "$id.chips",
-                gap = Space.Xs,
-                align = FlexAlign.Center,
-                wrap = true,
-            ) {
-                for (chip in chips) {
-                    surface(
-                        id = "$id.chip.${chip.id}",
-                        tone = chip.tone.toSurfaceTone(),
-                        padding = Space.Xs,
-                        radius = Radii.Pill,
-                        bordered = true,
-                        tag = "span",
-                    ) {
-                        row(
-                            id = "$id.chip.${chip.id}.inner",
-                            gap = Space.Xs,
-                            align = FlexAlign.Center,
-                            wrap = false,
-                        ) {
-                            text(
-                                id = "$id.chip.${chip.id}.label",
-                                content = chip.label,
-                                tone = TextTone.Primary,
-                                emphasis = TextEmphasis.Label,
-                                tag = "span",
-                            )
-                            button(
-                                id = "$id.chip.${chip.id}.remove",
-                                handle = chip.removeAction,
-                                label = "×",
-                                variant = ButtonVariant.Ghost,
-                                accessibleLabel = constSignal("Remove ${chip.label}"),
-                            )
-                        }
-                    }
-                }
-            }
-            if (clearAllAction != null) {
-                button(
-                    id = "$id.clear",
-                    handle = clearAllAction,
-                    label = clearAllLabel,
-                    variant = ButtonVariant.Ghost,
+            for (chip in chips) {
+                renderFilterChipPill(
+                    chipNodeId = "$id.chip.${chip.id}",
+                    label = chip.label,
+                    tone = chip.tone,
+                    removeAction = chip.removeAction,
                 )
             }
         }
@@ -532,21 +402,6 @@ fun <I : Any> TopologyScope.filterChipBar(
 /**
  * Reactive [ListHandle]-backed [filterChipBar] rendering keyed filter pills whose per-item
  * remove [ActionHandle]s live on [ItemC] and reconcile surgically as filters are added or removed.
- *
- * @param T Filter item model type.
- * @param ItemC Per-filter [BlokContract] exposing the item's remove [ActionHandle].
- * @param I Intent type dispatched by remove and optional clear-all actions.
- * @param id Stable node identifier.
- * @param handle Contract [ListHandle] supplying the active filter items and per-item contracts.
- * @param labelOf Pure projection producing the visible chip label for each filter item.
- * @param removeActionOf Selector extracting the remove [ActionHandle] from each item's [ItemC].
- * @param toneOf Optional semantic [BadgeTone] selector per filter item.
- * @param clearAllAction Optional contract [ActionHandle] clearing all active filters.
- * @param clearAllLabel Label for [clearAllAction] (defaults to `"Clear all"`).
- * @param emptyText Message displayed when no filters are active.
- * @param ariaLabel Non-blank accessible region label (defaults to `"Active filters"`).
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer container.
- * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
 fun <T, ItemC : BlokContract, I : Any> TopologyScope.filterChipBar(
     id: String,
@@ -555,21 +410,48 @@ fun <T, ItemC : BlokContract, I : Any> TopologyScope.filterChipBar(
     removeActionOf: (ItemC) -> ActionHandle<I>,
     toneOf: (T) -> BadgeTone = { BadgeTone.Neutral },
     clearAllAction: ActionHandle<I>? = null,
-    clearAllLabel: String = "Clear all",
+    clearAllLabel: Signal<String> = "Clear all".asSignal,
     emptyText: String = "No active filters.",
-    ariaLabel: String = "Active filters",
+    ariaLabel: Signal<String> = "Active filters".asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
-): Bound<ListHandle<T, ItemC>> {
-    require(ariaLabel.isNotBlank()) { "filterChipBar '$id' ariaLabel must not be blank" }
+): Bound<ListHandle<T, ItemC>> = renderFilterChipBarShell(
+    id = id,
+    clearAllAction = clearAllAction,
+    clearAllLabel = clearAllLabel,
+    ariaLabel = ariaLabel,
+    modifier = modifier,
+) {
+    keyed(
+        id = "$id.chips",
+        handle = handle,
+        layout = LayoutKind.Row,
+        emptyText = emptyText,
+    ) { key, itemSignal, itemContract ->
+        renderFilterChipPill(
+            chipNodeId = "$id.chip.$key",
+            label = itemSignal.map(transform = labelOf),
+            tone = itemSignal.map(transform = toneOf),
+            removeAction = removeActionOf(itemContract),
+        )
+    }
+}
+
+private fun <I : Any, R> TopologyScope.renderFilterChipBarShell(
+    id: String,
+    clearAllAction: ActionHandle<I>?,
+    clearAllLabel: Signal<String>,
+    ariaLabel: Signal<String>,
+    modifier: StyleModifier,
+    chipsSlot: TopologyScope.() -> R,
+): R {
+    requireNonBlankIfConstant(ariaLabel) { "filterChipBar '$id' ariaLabel must not be blank" }
     if (clearAllAction != null) {
-        require(clearAllLabel.isNotBlank()) { "filterChipBar '$id' clearAllLabel must not be blank" }
+        requireNonBlankIfConstant(clearAllLabel) { "filterChipBar '$id' clearAllLabel must not be blank" }
     }
 
-    var listReceipt: Bound<ListHandle<T, ItemC>>? = null
-
-    surface(
+    return surface(
         id = id,
-        tone = SurfaceTone.Surface1,
+        tone = SurfaceTone.Surface1.asSignal,
         padding = Space.Sm,
         radius = Radii.Md,
         bordered = true,
@@ -584,57 +466,56 @@ fun <T, ItemC : BlokContract, I : Any> TopologyScope.filterChipBar(
             justify = FlexJustify.Between,
             wrap = true,
         ) {
-            listReceipt = keyed(
-                id = "$id.chips",
-                handle = handle,
-                layout = LayoutKind.Row,
-                emptyText = emptyText,
-            ) { key, itemSignal, itemContract ->
-                val tone = toneOf(itemSignal.currentUntracked())
-                val labelSig = itemSignal.map(transform = labelOf)
-                surface(
-                    id = "$id.chip.$key",
-                    tone = tone.toSurfaceTone(),
-                    padding = Space.Xs,
-                    radius = Radii.Pill,
-                    bordered = true,
-                    tag = "span",
-                ) {
-                    row(
-                        id = "$id.chip.$key.inner",
-                        gap = Space.Xs,
-                        align = FlexAlign.Center,
-                        wrap = false,
-                    ) {
-                        text(
-                            id = "$id.chip.$key.label",
-                            content = labelSig,
-                            tone = TextTone.Primary,
-                            emphasis = TextEmphasis.Label,
-                            tag = "span",
-                        )
-                        button(
-                            id = "$id.chip.$key.remove",
-                            handle = removeActionOf(itemContract),
-                            label = "×",
-                            variant = ButtonVariant.Ghost,
-                            accessibleLabel = labelSig.map { "Remove $it" },
-                        )
-                    }
-                }
-            }
+            val result = chipsSlot()
             if (clearAllAction != null) {
                 button(
                     id = "$id.clear",
                     handle = clearAllAction,
                     label = clearAllLabel,
-                    variant = ButtonVariant.Ghost,
+                    variant = ButtonVariant.Ghost.asSignal,
                 )
             }
+            result
         }
     }
+}
 
-    return checkNotNull(listReceipt) { "filterChipBar '$id' failed to bind ListHandle" }
+private fun <I : Any> TopologyScope.renderFilterChipPill(
+    chipNodeId: String,
+    label: Signal<String>,
+    tone: Signal<BadgeTone>,
+    removeAction: ActionHandle<I>,
+) {
+    surface(
+        id = chipNodeId,
+        tone = tone.map { it.toSurfaceTone() },
+        padding = Space.Xs,
+        radius = Radii.Pill,
+        bordered = true,
+        tag = "span",
+    ) {
+        row(
+            id = "$chipNodeId.inner",
+            gap = Space.Xs,
+            align = FlexAlign.Center,
+            wrap = false,
+        ) {
+            text(
+                id = "$chipNodeId.label",
+                content = label,
+                tone = TextTone.Primary,
+                emphasis = TextEmphasis.Label,
+                tag = "span",
+            )
+            button(
+                id = "$chipNodeId.remove",
+                handle = removeAction,
+                label = "×".asSignal,
+                variant = ButtonVariant.Ghost.asSignal,
+                accessibleLabel = label.map { "Remove $it" },
+            )
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -646,30 +527,30 @@ fun <T, ItemC : BlokContract, I : Any> TopologyScope.filterChipBar(
  * `<dt>` / `<dd>` pairs, optionally pairing the detail value with a disambiguated copy
  * [ActionHandle] button or custom rich detail slot.
  *
- * @param I Intent type dispatched by optional [copyAction].
+ * @param I Covariant intent type dispatched by optional [copyAction].
  * @property id Stable unique entry identifier suffix.
- * @property label Non-blank term label rendered inside `<dt>`.
+ * @property label Non-blank reactive term label rendered inside `<dt>`.
  * @property value Reactive string signal rendered inside `<dd>` when [content] is `null`.
  * @property emphasis Typographic [TextEmphasis] applied to [value] (for example [TextEmphasis.Code]).
  * @property copyAction Optional contract [ActionHandle] bound to a per-entry copy button.
- * @property copyLabel Visible button label for [copyAction] (defaults to `"Copy"`).
+ * @property copyLabel Reactive visible button label for [copyAction] (defaults to `"Copy"`).
  * @property content Optional custom topology builder rendered inside `<dd>` instead of [value].
- * @throws IllegalArgumentException if [id] or [label] is blank, or if [copyAction] has a blank [copyLabel].
+ * @throws IllegalArgumentException if [id] is blank or [label]/[copyLabel] is constant and blank.
  */
-class KeyValueItem<I : Any>(
+class KeyValueItem<out I : Any>(
     val id: String,
-    val label: String,
-    val value: Signal<String> = constSignal(""),
+    val label: Signal<String>,
+    val value: Signal<String> = "".asSignal,
     val emphasis: TextEmphasis = TextEmphasis.Body,
     val copyAction: ActionHandle<I>? = null,
-    val copyLabel: String = "Copy",
+    val copyLabel: Signal<String> = "Copy".asSignal,
     val content: (TopologyScope.() -> Unit)? = null,
 ) {
     init {
         require(id.isNotBlank()) { "KeyValueItem.id must not be blank" }
-        require(label.isNotBlank()) { "KeyValueItem.label must not be blank" }
+        requireNonBlankIfConstant(label) { "KeyValueItem '$id' label must not be blank" }
         if (copyAction != null) {
-            require(copyLabel.isNotBlank()) { "KeyValueItem '$id' copyLabel must not be blank" }
+            requireNonBlankIfConstant(copyLabel) { "KeyValueItem '$id' copyLabel must not be blank" }
         }
     }
 
@@ -677,37 +558,25 @@ class KeyValueItem<I : Any>(
     companion object {
         /**
          * Creates a static text [KeyValueItem] with no action handle.
-         *
-         * @param id Stable unique entry identifier suffix.
-         * @param label Non-blank term label.
-         * @param value Static detail text.
-         * @param emphasis Typographic [TextEmphasis] for [value].
-         * @return Read-only [KeyValueItem].
          */
         fun text(
             id: String,
-            label: String,
-            value: String,
+            label: Signal<String>,
+            value: Signal<String>,
             emphasis: TextEmphasis = TextEmphasis.Body,
         ): KeyValueItem<Nothing> = KeyValueItem(
             id = id,
             label = label,
-            value = constSignal(value),
+            value = value,
             emphasis = emphasis,
         )
 
         /**
          * Creates a reactive text [KeyValueItem] with no action handle.
-         *
-         * @param id Stable unique entry identifier suffix.
-         * @param label Non-blank term label.
-         * @param value Reactive detail text signal.
-         * @param emphasis Typographic [TextEmphasis] for [value].
-         * @return Read-only reactive [KeyValueItem].
          */
         fun reactive(
             id: String,
-            label: String,
+            label: Signal<String>,
             value: Signal<String>,
             emphasis: TextEmphasis = TextEmphasis.Body,
         ): KeyValueItem<Nothing> = KeyValueItem(
@@ -719,22 +588,13 @@ class KeyValueItem<I : Any>(
 
         /**
          * Creates a copyable [KeyValueItem] pairing a reactive [value] with a copy [ActionHandle].
-         *
-         * @param I Intent type dispatched by [copyAction].
-         * @param id Stable unique entry identifier suffix.
-         * @param label Non-blank term label.
-         * @param value Reactive detail text signal.
-         * @param copyAction Contract [ActionHandle] dispatched when the copy button is clicked.
-         * @param copyLabel Visible label for the copy button (defaults to `"Copy"`).
-         * @param emphasis Typographic [TextEmphasis] for [value] (defaults to [TextEmphasis.Code]).
-         * @return Interactive copyable [KeyValueItem].
          */
         fun <I : Any> copyable(
             id: String,
-            label: String,
+            label: Signal<String>,
             value: Signal<String>,
             copyAction: ActionHandle<I>,
-            copyLabel: String = "Copy",
+            copyLabel: Signal<String> = "Copy".asSignal,
             emphasis: TextEmphasis = TextEmphasis.Code,
         ): KeyValueItem<I> = KeyValueItem(
             id = id,
@@ -817,8 +677,8 @@ fun <I : Any> TopologyScope.keyValueGrid(
                                     id = "$id.${item.id}.copy",
                                     handle = copyHandle,
                                     label = item.copyLabel,
-                                    variant = ButtonVariant.Ghost,
-                                    accessibleLabel = constSignal("${item.copyLabel} ${item.label}"),
+                                    variant = ButtonVariant.Ghost.asSignal,
+                                    accessibleLabel = combine(item.copyLabel, item.label) { copy, lbl -> "$copy $lbl" },
                                 )
                             }
                         }
@@ -835,35 +695,33 @@ fun <I : Any> TopologyScope.keyValueGrid(
  *
  * @param I Intent type dispatched by optional per-entry copy handles.
  * @param id Stable node identifier.
- * @param title Non-blank card heading.
+ * @param title Non-blank reactive card heading.
  * @param items Non-empty ordered list of [KeyValueItem] metadata entries.
- * @param subtitle Optional supporting description under [title].
+ * @param subtitle Optional reactive supporting description under [title].
  * @param columns Number of grid columns inside the `<dl>` (defaults to `2`).
- * @param tone Semantic [SurfaceTone] applied to the card surface.
+ * @param tone Reactive semantic [SurfaceTone] applied to the card surface.
  * @param headingLevel Semantic heading rank (`1..6`, defaults to `2`).
  * @param badgeText Optional reactive [statusBadge] label rendered in the card header.
- * @param badgeTone Semantic [BadgeTone] applied when [badgeText] is provided.
+ * @param badgeTone Reactive semantic [BadgeTone] applied when [badgeText] is provided.
  * @param modifier Token-governed [StyleModifier] overrides applied to the card surface.
- * @throws IllegalArgumentException if [title] is blank, [items] is empty, or [columns] is `< 1`.
+ * @throws IllegalArgumentException if [title] is constant and blank, [items] is empty, or [columns] is `< 1`.
  */
 fun <I : Any> TopologyScope.descriptionCard(
     id: String,
-    title: String,
+    title: Signal<String>,
     items: List<KeyValueItem<I>>,
-    subtitle: String? = null,
+    subtitle: Signal<String>? = null,
     columns: Int = 2,
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     headingLevel: Int = 2,
     badgeText: Signal<String>? = null,
-    badgeTone: BadgeTone = BadgeTone.Neutral,
+    badgeTone: Signal<BadgeTone> = BadgeTone.Neutral.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    require(title.isNotBlank()) { "descriptionCard '$id' title must not be blank" }
+    requireNonBlankIfConstant(title) { "descriptionCard '$id' title must not be blank" }
     require(items.isNotEmpty()) { "descriptionCard '$id' requires at least one KeyValueItem" }
 
-    val secondaryTone = secondaryTextToneFor(tone)
-
-    surface(
+    cardFrame(
         id = id,
         tone = tone,
         padding = Space.Md,
@@ -871,49 +729,31 @@ fun <I : Any> TopologyScope.descriptionCard(
         bordered = true,
         tag = "section",
         ariaLabel = title,
+        stackGap = Space.Md,
         modifier = modifier,
     ) {
-        column(id = "$id.stack", gap = Space.Md) {
-            row(
-                id = "$id.header",
-                gap = Space.Sm,
-                align = FlexAlign.Center,
-                justify = FlexJustify.Between,
-                wrap = true,
-            ) {
-                column(id = "$id.titles", gap = Space.Xs) {
-                    heading(
-                        id = "$id.title",
-                        level = headingLevel,
-                        text = title,
-                        tone = TextTone.Primary,
-                    )
-                    if (!subtitle.isNullOrBlank()) {
-                        text(
-                            id = "$id.subtitle",
-                            content = subtitle,
-                            tone = secondaryTone,
-                            emphasis = TextEmphasis.Caption,
-                            tag = "p",
-                        )
-                    }
-                }
-                if (badgeText != null) {
+        cardHeader(
+            id = id,
+            title = title,
+            subtitle = subtitle,
+            headingLevel = headingLevel,
+            trailing = badgeText?.let { lbl ->
+                {
                     statusBadge(
                         id = "$id.badge",
-                        label = badgeText,
+                        label = lbl,
                         tone = badgeTone,
                     )
                 }
-            }
-            divider(id = "$id.divider")
-            keyValueGrid(
-                id = "$id.dl",
-                items = items,
-                columns = columns,
-                gap = Space.Md,
-            )
-        }
+            },
+        )
+        divider(id = "$id.divider")
+        keyValueGrid(
+            id = "$id.dl",
+            items = items,
+            columns = columns,
+            gap = Space.Md,
+        )
     }
 }
 
@@ -941,29 +781,24 @@ enum class StepStatus {
 /**
  * Step descriptor rendered inside [stepper] and [wizardHeader].
  *
- * When [status] is omitted (`null`), [stepper] derives [StepStatus.Complete],
- * [StepStatus.Current], or [StepStatus.Upcoming] reactively from the active step position.
- * Supplying an explicit [status] signal enables domain-driven [StepStatus.Blocked] indicators
- * (for example, mapped from an [ActionHandle.guard] `SimulationVerdict`).
- *
  * @param Step Domain step identifier type.
  * @property id Stable unique identifier suffix for this step.
  * @property step Domain value identifying this step.
- * @property title Non-blank human-readable step title.
- * @property description Optional concise explanation of what happens in this step.
+ * @property title Non-blank reactive human-readable step title.
+ * @property description Optional reactive concise explanation of what happens in this step.
  * @property status Optional explicit reactive [StepStatus] signal overriding positional status.
- * @throws IllegalArgumentException if [id] or [title] is blank.
+ * @throws IllegalArgumentException if [id] is blank or [title] is constant and blank.
  */
 data class StepItem<Step>(
     val id: String,
     val step: Step,
-    val title: String,
-    val description: String? = null,
+    val title: Signal<String>,
+    val description: Signal<String>? = null,
     val status: Signal<StepStatus>? = null,
 ) {
     init {
         require(id.isNotBlank()) { "StepItem.id must not be blank" }
-        require(title.isNotBlank()) { "StepItem.title must not be blank" }
+        requireNonBlankIfConstant(title) { "StepItem '$id' title must not be blank" }
     }
 }
 
@@ -972,40 +807,22 @@ data class StepItem<Step>(
  * step selector ([choiceGroup]) alongside a semantic ordered `<ol>` ([list]) whose step status
  * badges (`Complete`, `Current`, `Upcoming`, `Blocked`) and screen-reader `"Current step"`
  * marker update reactively as the active step changes.
- *
- * Note: Because `:blok-components` is strictly zero-privilege over `:blok-primitives` public APIs,
- * active-step state is announced via `aria-pressed` on the bound [choiceGroup] option, a reactive
- * `"Current"` [statusBadge], and a [visuallyHidden] `"Current step"` indicator inside the active
- * `<li>`.
- *
- * @param Step Domain step identifier type.
- * @param I Intent type dispatched when a step is selected.
- * @param id Stable node identifier.
- * @param steps Non-empty ordered list of [StepItem] descriptors.
- * @param stepHandle Contract [ChoiceHandle] controlling the active step.
- * @param selectorLabel Non-blank `<legend>` label for the interactive step selector.
- * @param ariaLabel Non-blank `<nav>` landmark label (defaults to `"Steps"`).
- * @param modifier Token-governed [StyleModifier] overrides applied to the `<nav>` landmark.
- * @return [Bound] receipt confirming [stepHandle] was bound to the topology.
- * @throws IllegalArgumentException if [steps] is empty or [ariaLabel]/[selectorLabel] is blank.
  */
 fun <Step, I : Any> TopologyScope.stepper(
     id: String,
     steps: List<StepItem<Step>>,
     stepHandle: ChoiceHandle<Step, I>,
-    selectorLabel: String = "Select step",
-    ariaLabel: String = "Steps",
+    selectorLabel: Signal<String> = "Select step".asSignal,
+    ariaLabel: Signal<String> = "Steps".asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<ChoiceHandle<Step, I>> {
     require(steps.isNotEmpty()) { "stepper '$id' requires at least one StepItem" }
-    require(selectorLabel.isNotBlank()) { "stepper '$id' selectorLabel must not be blank" }
-    require(ariaLabel.isNotBlank()) { "stepper '$id' ariaLabel must not be blank" }
+    requireNonBlankIfConstant(selectorLabel) { "stepper '$id' selectorLabel must not be blank" }
+    requireNonBlankIfConstant(ariaLabel) { "stepper '$id' ariaLabel must not be blank" }
 
-    var choiceReceipt: Bound<ChoiceHandle<Step, I>>? = null
-
-    landmarkNav(id = id, ariaLabel = ariaLabel, modifier = modifier) {
+    return landmarkNav(id = id, ariaLabel = ariaLabel, modifier = modifier) {
         column(id = "$id.stack", gap = Space.Sm) {
-            choiceReceipt = choiceGroup(
+            val receipt = choiceGroup(
                 id = "$id.selector",
                 handle = stepHandle,
                 label = selectorLabel,
@@ -1016,41 +833,29 @@ fun <Step, I : Any> TopologyScope.stepper(
                 steps = steps,
                 activeStep = stepHandle.selected,
             )
+            receipt
         }
     }
-
-    return checkNotNull(choiceReceipt) { "stepper '$id' failed to bind ChoiceHandle" }
 }
 
 /**
  * Read-only multi-step progress indicator bound to a [ReadoutHandle], rendering a semantic
  * ordered `<ol>` ([list]) with `aria-current="step"` on the active `<li>`, reactive step statuses
  * (`Complete`, `Current`, `Upcoming`, `Blocked`), and a screen-reader `"Current step"` indicator.
- *
- * @param Step Domain step identifier type.
- * @param id Stable node identifier.
- * @param steps Non-empty ordered list of [StepItem] descriptors.
- * @param currentStep Contract [ReadoutHandle] exposing the active step.
- * @param ariaLabel Non-blank `<nav>` landmark label (defaults to `"Progress steps"`).
- * @param modifier Token-governed [StyleModifier] overrides applied to the `<nav>` landmark.
- * @return [Bound] receipt confirming [currentStep] was bound to the topology.
- * @throws IllegalArgumentException if [steps] is empty or [ariaLabel] is blank.
  */
 fun <Step> TopologyScope.stepper(
     id: String,
     steps: List<StepItem<Step>>,
     currentStep: ReadoutHandle<Step>,
-    ariaLabel: String = "Progress steps",
+    ariaLabel: Signal<String> = "Progress steps".asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<ReadoutHandle<Step>> {
     require(steps.isNotEmpty()) { "stepper '$id' requires at least one StepItem" }
-    require(ariaLabel.isNotBlank()) { "stepper '$id' ariaLabel must not be blank" }
+    requireNonBlankIfConstant(ariaLabel) { "stepper '$id' ariaLabel must not be blank" }
 
-    var readoutReceipt: Bound<ReadoutHandle<Step>>? = null
-
-    landmarkNav(id = id, ariaLabel = ariaLabel, modifier = modifier) {
+    return landmarkNav(id = id, ariaLabel = ariaLabel, modifier = modifier) {
         column(id = "$id.stack", gap = Space.Sm) {
-            readoutReceipt = text(
+            val receipt = text(
                 id = "$id.current",
                 handle = currentStep,
                 tone = TextTone.Secondary,
@@ -1062,48 +867,31 @@ fun <Step> TopologyScope.stepper(
                 steps = steps,
                 activeStep = currentStep.value,
             )
+            receipt
         }
     }
-
-    return checkNotNull(readoutReceipt) { "stepper '$id' failed to bind ReadoutHandle" }
 }
 
 /**
  * Multi-step wizard header panel composing a titled [surface], reactive step-counter [statusBadge],
  * completion [progressBar], and interactive [ChoiceHandle]-bound [stepper].
- *
- * @param Step Domain step identifier type.
- * @param I Intent type dispatched when a step is selected.
- * @param id Stable node identifier.
- * @param title Non-blank wizard heading.
- * @param steps Non-empty ordered list of [StepItem] descriptors.
- * @param stepHandle Contract [ChoiceHandle] controlling the active step.
- * @param subtitle Optional supporting description displayed below [title].
- * @param selectorLabel Non-blank label for the embedded step selector.
- * @param navAriaLabel Non-blank `<nav>` landmark label for the embedded [stepper].
- * @param tone Semantic [SurfaceTone] applied to the wizard header surface.
- * @param headingLevel Semantic heading rank (`1..6`, defaults to `2`).
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- * @return [Bound] receipt confirming [stepHandle] was bound to the topology.
- * @throws IllegalArgumentException if [title] is blank or [steps] is empty.
  */
 fun <Step, I : Any> TopologyScope.wizardHeader(
     id: String,
-    title: String,
+    title: Signal<String>,
     steps: List<StepItem<Step>>,
     stepHandle: ChoiceHandle<Step, I>,
-    subtitle: String? = null,
-    selectorLabel: String = "Wizard steps",
-    navAriaLabel: String = "$title steps",
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    subtitle: Signal<String>? = null,
+    selectorLabel: Signal<String> = "Wizard steps".asSignal,
+    navAriaLabel: Signal<String> = title.map { "$it steps" },
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     headingLevel: Int = 2,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<ChoiceHandle<Step, I>> {
-    require(title.isNotBlank()) { "wizardHeader '$id' title must not be blank" }
+    requireNonBlankIfConstant(title) { "wizardHeader '$id' title must not be blank" }
     require(steps.isNotEmpty()) { "wizardHeader '$id' requires at least one StepItem" }
 
-    var receipt: Bound<ChoiceHandle<Step, I>>? = null
-    renderWizardHeaderFrame(
+    return renderWizardHeaderFrame(
         id = id,
         title = title,
         subtitle = subtitle,
@@ -1113,7 +901,7 @@ fun <Step, I : Any> TopologyScope.wizardHeader(
         headingLevel = headingLevel,
         modifier = modifier,
     ) {
-        receipt = stepper(
+        stepper(
             id = "$id.stepper",
             steps = steps,
             stepHandle = stepHandle,
@@ -1121,42 +909,27 @@ fun <Step, I : Any> TopologyScope.wizardHeader(
             ariaLabel = navAriaLabel,
         )
     }
-    return checkNotNull(receipt) { "wizardHeader '$id' failed to bind ChoiceHandle" }
 }
 
 /**
  * Read-only [wizardHeader] overload bound to a [ReadoutHandle] for linear or externally driven
  * multi-step workflows (such as deployment pipelines or verification runs).
- *
- * @param Step Domain step identifier type.
- * @param id Stable node identifier.
- * @param title Non-blank wizard heading.
- * @param steps Non-empty ordered list of [StepItem] descriptors.
- * @param currentStep Contract [ReadoutHandle] exposing the active step.
- * @param subtitle Optional supporting description displayed below [title].
- * @param navAriaLabel Non-blank `<nav>` landmark label for the embedded [stepper].
- * @param tone Semantic [SurfaceTone] applied to the wizard header surface.
- * @param headingLevel Semantic heading rank (`1..6`, defaults to `2`).
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- * @return [Bound] receipt confirming [currentStep] was bound to the topology.
- * @throws IllegalArgumentException if [title] is blank or [steps] is empty.
  */
 fun <Step> TopologyScope.wizardHeader(
     id: String,
-    title: String,
+    title: Signal<String>,
     steps: List<StepItem<Step>>,
     currentStep: ReadoutHandle<Step>,
-    subtitle: String? = null,
-    navAriaLabel: String = "$title steps",
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    subtitle: Signal<String>? = null,
+    navAriaLabel: Signal<String> = title.map { "$it steps" },
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     headingLevel: Int = 2,
     modifier: StyleModifier = StyleModifier.Empty,
 ): Bound<ReadoutHandle<Step>> {
-    require(title.isNotBlank()) { "wizardHeader '$id' title must not be blank" }
+    requireNonBlankIfConstant(title) { "wizardHeader '$id' title must not be blank" }
     require(steps.isNotEmpty()) { "wizardHeader '$id' requires at least one StepItem" }
 
-    var receipt: Bound<ReadoutHandle<Step>>? = null
-    renderWizardHeaderFrame(
+    return renderWizardHeaderFrame(
         id = id,
         title = title,
         subtitle = subtitle,
@@ -1166,28 +939,26 @@ fun <Step> TopologyScope.wizardHeader(
         headingLevel = headingLevel,
         modifier = modifier,
     ) {
-        receipt = stepper(
+        stepper(
             id = "$id.stepper",
             steps = steps,
             currentStep = currentStep,
             ariaLabel = navAriaLabel,
         )
     }
-    return checkNotNull(receipt) { "wizardHeader '$id' failed to bind ReadoutHandle" }
 }
 
-private fun <Step> TopologyScope.renderWizardHeaderFrame(
+private fun <Step, R> TopologyScope.renderWizardHeaderFrame(
     id: String,
-    title: String,
-    subtitle: String?,
+    title: Signal<String>,
+    subtitle: Signal<String>?,
     steps: List<StepItem<Step>>,
     activeStep: Signal<Step>,
-    tone: SurfaceTone,
+    tone: Signal<SurfaceTone>,
     headingLevel: Int,
     modifier: StyleModifier,
-    stepperSlot: TopologyScope.() -> Unit,
-) {
-    val secondaryTone = secondaryTextToneFor(tone)
+    stepperSlot: TopologyScope.() -> R,
+): R {
     val counterSignal = activeStep.map { active ->
         val idx = steps.indexOfFirst { it.step == active }.coerceAtLeast(0)
         "Step ${idx + 1} of ${steps.size}"
@@ -1197,7 +968,7 @@ private fun <Step> TopologyScope.renderWizardHeaderFrame(
         (((idx + 1).toDouble() / steps.size.toDouble()) * 100.0).roundToInt().coerceIn(0, 100)
     }
 
-    surface(
+    return cardFrame(
         id = id,
         tone = tone,
         padding = Space.Lg,
@@ -1205,49 +976,31 @@ private fun <Step> TopologyScope.renderWizardHeaderFrame(
         bordered = true,
         tag = "section",
         ariaLabel = title,
+        stackGap = Space.Md,
         modifier = modifier,
     ) {
-        column(id = "$id.stack", gap = Space.Md) {
-            row(
-                id = "$id.header",
-                gap = Space.Sm,
-                align = FlexAlign.Center,
-                justify = FlexJustify.Between,
-                wrap = true,
-            ) {
-                column(id = "$id.titles", gap = Space.Xs) {
-                    heading(
-                        id = "$id.title",
-                        level = headingLevel,
-                        text = title,
-                        tone = TextTone.Primary,
-                    )
-                    if (!subtitle.isNullOrBlank()) {
-                        text(
-                            id = "$id.subtitle",
-                            content = subtitle,
-                            tone = secondaryTone,
-                            emphasis = TextEmphasis.Caption,
-                            tag = "p",
-                        )
-                    }
-                }
+        cardHeader(
+            id = id,
+            title = title,
+            subtitle = subtitle,
+            headingLevel = headingLevel,
+            trailing = {
                 statusBadge(
                     id = "$id.counter",
                     label = counterSignal,
-                    tone = BadgeTone.Info,
+                    tone = BadgeTone.Info.asSignal,
                 )
-            }
-            progressBar(
-                id = "$id.progress",
-                label = "$title progress",
-                value = pctSignal,
-                max = 100,
-                suffix = "%",
-                tone = BadgeTone.Info,
-            )
-            stepperSlot()
-        }
+            },
+        )
+        progressBar(
+            id = "$id.progress",
+            label = title.map { "$it progress" },
+            value = pctSignal,
+            max = 100.asSignal,
+            suffix = "%".asSignal,
+            tone = BadgeTone.Info.asSignal,
+        )
+        stepperSlot()
     }
 }
 
@@ -1267,7 +1020,6 @@ private fun <Step> TopologyScope.renderOrderedStepList(
                     else -> StepStatus.Upcoming
                 }
             }
-            val initialTone = resolvedStatus.currentUntracked().toBadgeTone()
 
             item(
                 id = "$id.${stepItem.id}",
@@ -1275,7 +1027,7 @@ private fun <Step> TopologyScope.renderOrderedStepList(
             ) {
                 surface(
                     id = "$id.${stepItem.id}.card",
-                    tone = SurfaceTone.Surface1,
+                    tone = SurfaceTone.Surface1.asSignal,
                     padding = Space.Sm,
                     radius = Radii.Sm,
                     bordered = true,
@@ -1291,19 +1043,36 @@ private fun <Step> TopologyScope.renderOrderedStepList(
                         column(id = "$id.${stepItem.id}.body", gap = Space.Xs) {
                             text(
                                 id = "$id.${stepItem.id}.title",
-                                content = "${index + 1}. ${stepItem.title}",
+                                content = stepItem.title.map { "${index + 1}. $it" },
                                 tone = TextTone.Primary,
                                 emphasis = TextEmphasis.Label,
                                 tag = "span",
                             )
-                            if (!stepItem.description.isNullOrBlank()) {
-                                text(
-                                    id = "$id.${stepItem.id}.desc",
-                                    content = stepItem.description,
-                                    tone = TextTone.Secondary,
-                                    emphasis = TextEmphasis.Caption,
-                                    tag = "p",
-                                )
+                            stepItem.description?.let { descSig ->
+                                if (descSig.isConstant) {
+                                    if (descSig.currentUntracked().isNotBlank()) {
+                                        text(
+                                            id = "$id.${stepItem.id}.desc",
+                                            content = descSig,
+                                            tone = TextTone.Secondary,
+                                            emphasis = TextEmphasis.Caption,
+                                            tag = "p",
+                                        )
+                                    }
+                                } else {
+                                    showWhen(
+                                        id = "$id.${stepItem.id}.desc.show",
+                                        condition = descSig.map { it.isNotBlank() },
+                                    ) {
+                                        text(
+                                            id = "$id.${stepItem.id}.desc",
+                                            content = descSig,
+                                            tone = TextTone.Secondary,
+                                            emphasis = TextEmphasis.Caption,
+                                            tag = "p",
+                                        )
+                                    }
+                                }
                             }
                         }
                         row(
@@ -1317,13 +1086,13 @@ private fun <Step> TopologyScope.renderOrderedStepList(
                             ) {
                                 visuallyHidden(
                                     id = "$id.${stepItem.id}.current.text",
-                                    text = "Current step",
+                                    text = "Current step".asSignal,
                                 )
                             }
                             statusBadge(
                                 id = "$id.${stepItem.id}.status",
                                 label = resolvedStatus.map { it.displayLabel() },
-                                tone = initialTone,
+                                tone = resolvedStatus.map { it.toBadgeTone() },
                             )
                         }
                     }
@@ -1355,30 +1124,30 @@ private fun StepStatus.toBadgeTone(): BadgeTone = when (this) {
  * Single chronological audit or activity record rendered inside [timelineFeed] and [activityLog].
  *
  * @property id Stable unique entry identifier suffix.
- * @property timestamp Human-readable timestamp rendered inside a semantic `<time>` element.
- * @property actor Human, service, or agent name displayed in an actor [statusBadge].
- * @property actorTone Semantic [BadgeTone] applied to the actor badge and timeline marker dot.
- * @property title Non-blank event headline.
- * @property detail Optional descriptive body copy explaining the event.
- * @property diffSnippet Optional monospace diff or payload snippet rendered via [codeBlock].
+ * @property timestamp Reactive human-readable timestamp rendered inside a semantic `<time>` element.
+ * @property actor Reactive human, service, or agent name displayed in an actor [statusBadge].
+ * @property actorTone Reactive semantic [BadgeTone] applied to the actor badge and timeline marker dot.
+ * @property title Non-blank reactive event headline.
+ * @property detail Optional reactive descriptive body copy explaining the event.
+ * @property diffSnippet Optional reactive monospace diff or payload snippet rendered via [codeBlock].
  * @property diffLanguage Optional syntax language hint for [diffSnippet] (defaults to `"diff"`).
- * @throws IllegalArgumentException if [id], [timestamp], [actor], or [title] is blank.
+ * @throws IllegalArgumentException if [id] is blank or constant [timestamp]/[actor]/[title] is blank.
  */
 data class TimelineEntry(
     val id: String,
-    val timestamp: String,
-    val actor: String,
-    val actorTone: BadgeTone = BadgeTone.Neutral,
-    val title: String,
-    val detail: String? = null,
-    val diffSnippet: String? = null,
+    val timestamp: Signal<String>,
+    val actor: Signal<String>,
+    val actorTone: Signal<BadgeTone> = BadgeTone.Neutral.asSignal,
+    val title: Signal<String>,
+    val detail: Signal<String>? = null,
+    val diffSnippet: Signal<String>? = null,
     val diffLanguage: String? = "diff",
 ) {
     init {
         require(id.isNotBlank()) { "TimelineEntry.id must not be blank" }
-        require(timestamp.isNotBlank()) { "TimelineEntry.timestamp must not be blank" }
-        require(actor.isNotBlank()) { "TimelineEntry.actor must not be blank" }
-        require(title.isNotBlank()) { "TimelineEntry.title must not be blank" }
+        requireNonBlankIfConstant(timestamp) { "TimelineEntry '$id' timestamp must not be blank" }
+        requireNonBlankIfConstant(actor) { "TimelineEntry '$id' actor must not be blank" }
+        requireNonBlankIfConstant(title) { "TimelineEntry '$id' title must not be blank" }
     }
 }
 
@@ -1391,58 +1160,70 @@ data class TimelineEntry(
  *
  * @param id Stable node identifier.
  * @param entries Ordered list of [TimelineEntry] records.
- * @param title Optional heading displayed above the feed.
- * @param emptyTitle Fallback heading when [entries] is empty (defaults to `"No activity"`).
- * @param emptyMessage Fallback description when [entries] is empty.
+ * @param title Optional reactive heading displayed above the feed.
+ * @param emptyTitle Reactive fallback heading when [entries] is empty (defaults to `"No activity"`).
+ * @param emptyMessage Reactive fallback description when [entries] is empty.
  * @param headingLevel Semantic heading rank for [title] (defaults to `2`).
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer container.
  */
 fun TopologyScope.timelineFeed(
     id: String,
     entries: List<TimelineEntry>,
-    title: String? = null,
-    emptyTitle: String = "No activity",
-    emptyMessage: String = "No events have been recorded yet.",
+    title: Signal<String>? = null,
+    emptyTitle: Signal<String> = "No activity".asSignal,
+    emptyMessage: Signal<String> = "No events have been recorded yet.".asSignal,
     headingLevel: Int = 2,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    val regionLabel = title?.takeIf { it.isNotBlank() } ?: "Timeline"
+    val regionLabel = title?.map { it.ifBlank { "Timeline" } } ?: "Timeline".asSignal
 
-    surface(
+    cardFrame(
         id = id,
-        tone = SurfaceTone.Surface1,
+        tone = SurfaceTone.Surface1.asSignal,
         padding = Space.Md,
         radius = Radii.Md,
         bordered = true,
         tag = "section",
         ariaLabel = regionLabel,
+        stackGap = Space.Md,
         modifier = modifier,
     ) {
-        column(id = "$id.stack", gap = Space.Md) {
-            if (!title.isNullOrBlank()) {
-                heading(
-                    id = "$id.title",
-                    level = headingLevel,
-                    text = title,
-                    tone = TextTone.Primary,
-                )
-            }
-            if (entries.isEmpty()) {
-                emptyState(
-                    id = "$id.empty",
-                    title = emptyTitle,
-                    description = emptyMessage,
-                    headingLevel = (headingLevel + 1).coerceAtMost(6),
-                )
+        if (title != null) {
+            if (title.isConstant) {
+                if (title.currentUntracked().isNotBlank()) {
+                    heading(
+                        id = "$id.title",
+                        level = headingLevel,
+                        text = title,
+                        tone = TextTone.Primary,
+                    )
+                }
             } else {
-                list(id = "$id.list", ordered = true, gap = Space.Md) {
-                    for (entry in entries) {
-                        item(id = "$id.${entry.id}") {
-                            renderTimelineEntryCard(
-                                entryId = "$id.${entry.id}",
-                                entry = entry,
-                            )
-                        }
+                showWhen(id = "$id.title.show", condition = title.map { it.isNotBlank() }) {
+                    heading(
+                        id = "$id.title",
+                        level = headingLevel,
+                        text = title,
+                        tone = TextTone.Primary,
+                    )
+                }
+            }
+        }
+        if (entries.isEmpty()) {
+            emptyState<Nothing>(
+                id = "$id.empty",
+                title = emptyTitle,
+                description = emptyMessage,
+                headingLevel = (headingLevel + 1).coerceAtMost(6),
+            )
+        } else {
+            list(id = "$id.list", ordered = true, gap = Space.Md) {
+                for (entry in entries) {
+                    item(id = "$id.${entry.id}") {
+                        renderTimelineEntryCard(
+                            entryId = "$id.${entry.id}",
+                            entry = entry,
+                        )
                     }
                 }
             }
@@ -1452,21 +1233,13 @@ fun TopologyScope.timelineFeed(
 
 /**
  * Semantic alias for [timelineFeed] pre-configured for operational audit trails and activity logs.
- *
- * @param id Stable node identifier.
- * @param entries Ordered list of [TimelineEntry] records.
- * @param title Non-blank heading displayed above the activity log (defaults to `"Activity Log"`).
- * @param emptyTitle Fallback heading when [entries] is empty.
- * @param emptyMessage Fallback description when [entries] is empty.
- * @param headingLevel Semantic heading rank for [title] (defaults to `2`).
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer container.
  */
 fun TopologyScope.activityLog(
     id: String,
     entries: List<TimelineEntry>,
-    title: String = "Activity Log",
-    emptyTitle: String = "No activity yet",
-    emptyMessage: String = "Audit events will appear here as actions commit.",
+    title: Signal<String> = "Activity Log".asSignal,
+    emptyTitle: Signal<String> = "No activity yet".asSignal,
+    emptyMessage: Signal<String> = "Audit events will appear here as actions commit.".asSignal,
     headingLevel: Int = 2,
     modifier: StyleModifier = StyleModifier.Empty,
 ) = timelineFeed(
@@ -1483,79 +1256,105 @@ private fun TopologyScope.renderTimelineEntryCard(
     entryId: String,
     entry: TimelineEntry,
 ) {
-    surface(
+    cardFrame(
         id = "$entryId.card",
-        tone = SurfaceTone.Surface2,
+        tone = SurfaceTone.Surface2.asSignal,
         padding = Space.Md,
         radius = Radii.Md,
         bordered = true,
         tag = "article",
         ariaLabel = entry.title,
+        stackGap = Space.Xs,
     ) {
-        column(id = "$entryId.stack", gap = Space.Xs) {
+        row(
+            id = "$entryId.meta",
+            gap = Space.Sm,
+            align = FlexAlign.Center,
+            justify = FlexJustify.Between,
+            wrap = true,
+        ) {
             row(
-                id = "$entryId.meta",
-                gap = Space.Sm,
+                id = "$entryId.actor.wrap",
+                gap = Space.Xs,
                 align = FlexAlign.Center,
-                justify = FlexJustify.Between,
-                wrap = true,
+                wrap = false,
             ) {
-                row(
-                    id = "$entryId.actor.wrap",
-                    gap = Space.Xs,
-                    align = FlexAlign.Center,
-                    wrap = false,
+                svg(
+                    id = "$entryId.dot",
+                    viewBox = "0 0 12 12",
+                    accessibleLabel = null,
+                    inlineSize = Px(10),
+                    blockSize = Px(10),
                 ) {
-                    svg(
-                        id = "$entryId.dot",
-                        viewBox = "0 0 12 12",
-                        accessibleLabel = null,
-                        inlineSize = Px(10),
-                        blockSize = Px(10),
+                    circle(
+                        cx = "6",
+                        cy = "6",
+                        r = "5",
                     ) {
-                        circle(
-                            cx = "6",
-                            cy = "6",
-                            r = "5",
-                            fill = entry.actorTone.progressFillCssVar(),
-                        )
+                        attr("fill", entry.actorTone.map { it.accentCssVar() })
                     }
-                    statusBadge(
-                        id = "$entryId.actor",
-                        label = entry.actor,
-                        tone = entry.actorTone,
-                    )
                 }
-                text(
-                    id = "$entryId.time",
-                    content = entry.timestamp,
-                    tone = TextTone.Secondary,
-                    emphasis = TextEmphasis.Code,
-                    tag = "time",
+                statusBadge(
+                    id = "$entryId.actor",
+                    label = entry.actor,
+                    tone = entry.actorTone,
                 )
             }
             text(
-                id = "$entryId.title",
-                content = entry.title,
-                tone = TextTone.Primary,
-                emphasis = TextEmphasis.Label,
-                tag = "p",
+                id = "$entryId.time",
+                content = entry.timestamp,
+                tone = TextTone.Secondary,
+                emphasis = TextEmphasis.Code,
+                tag = "time",
             )
-            if (!entry.detail.isNullOrBlank()) {
-                text(
-                    id = "$entryId.detail",
-                    content = entry.detail,
-                    tone = TextTone.Secondary,
-                    emphasis = TextEmphasis.Body,
-                    tag = "p",
-                )
+        }
+        text(
+            id = "$entryId.title",
+            content = entry.title,
+            tone = TextTone.Primary,
+            emphasis = TextEmphasis.Label,
+            tag = "p",
+        )
+        entry.detail?.let { detailSig ->
+            if (detailSig.isConstant) {
+                if (detailSig.currentUntracked().isNotBlank()) {
+                    text(
+                        id = "$entryId.detail",
+                        content = detailSig,
+                        tone = TextTone.Secondary,
+                        emphasis = TextEmphasis.Body,
+                        tag = "p",
+                    )
+                }
+            } else {
+                showWhen(id = "$entryId.detail.show", condition = detailSig.map { it.isNotBlank() }) {
+                    text(
+                        id = "$entryId.detail",
+                        content = detailSig,
+                        tone = TextTone.Secondary,
+                        emphasis = TextEmphasis.Body,
+                        tag = "p",
+                    )
+                }
             }
-            if (!entry.diffSnippet.isNullOrBlank()) {
-                codeBlock(
-                    id = "$entryId.diff",
-                    code = entry.diffSnippet,
-                    language = entry.diffLanguage,
-                )
+        }
+        entry.diffSnippet?.let { diffSig ->
+            if (diffSig.isConstant) {
+                if (diffSig.currentUntracked().isNotBlank()) {
+                    codeBlock(
+                        id = "$entryId.diff",
+                        code = diffSig,
+                        language = entry.diffLanguage,
+                    )
+                }
+            } else {
+                showWhen(id = "$entryId.diff.show", condition = diffSig.map { it.isNotBlank() }) {
+                    codeBlock(
+                        id = "$entryId.diff",
+                        code = diffSig,
+                        language = entry.diffLanguage,
+                    )
+                }
             }
         }
     }

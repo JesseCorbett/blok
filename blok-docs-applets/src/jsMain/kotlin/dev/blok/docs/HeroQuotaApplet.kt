@@ -5,6 +5,7 @@ import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.Computed
 import dev.blok.chronicle.InvariantVerdict
 import dev.blok.chronicle.KeyedSignal
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.BlokContract
@@ -348,26 +349,26 @@ private fun createHeroQuotaDefinition(initialThemeMode: ThemeMode): BlokDefiniti
                     row("quota.header.row", justify = FlexJustify.Between, align = FlexAlign.Center) {
                         text(
                             "quota.subtitle",
-                            "MVCC invariant: GPU + CPU + Memory <= 100%",
+                            "MVCC invariant: GPU + CPU + Memory <= 100%".asSignal,
                             tone = TextTone.Secondary,
                             emphasis = TextEmphasis.Caption,
                         )
                         row("quota.badges", gap = Space.Sm) {
-                            statusBadge("quota.inv.badge", store.invariantBadgeSignal, tone = BadgeTone.Success)
-                            statusBadge("quota.rev.badge", store.revisionBadgeSignal, tone = BadgeTone.Info)
+                            statusBadge("quota.inv.badge", store.invariantBadgeSignal, tone = BadgeTone.Success.asSignal)
+                            statusBadge("quota.rev.badge", store.revisionBadgeSignal, tone = BadgeTone.Info.asSignal)
                         }
                     }
 
-                    surface("quota.bar.surface", tone = SurfaceTone.Surface1, padding = Space.Md) {
+                    surface("quota.bar.surface", tone = SurfaceTone.Surface1.asSignal, padding = Space.Md) {
                         column("quota.bar.col", gap = Space.Sm) {
                             row("quota.bar.head", justify = FlexJustify.Between) {
-                                heading("quota.bar.title", level = 2, text = "Live Cluster Allocation")
+                                heading("quota.bar.title", level = 2, text = "Live Cluster Allocation".asSignal)
                                 text("quota.total.readout", c.totalReadout, tone = TextTone.Accent, emphasis = TextEmphasis.Code)
                             }
                             svg(
                                 id = "quota.stacked.svg",
                                 viewBox = "0 0 400 28",
-                                accessibleLabel = "Stacked GPU, CPU, and Memory quota allocation bar",
+                                accessibleLabel = "Stacked GPU, CPU, and Memory quota allocation bar".asSignal,
                                 blockSize = Px(28),
                             ) {
                                 rect(x = "0", y = "2", width = "400", height = "24", rx = "6", fill = "var(--blok-surface-2)")
@@ -408,11 +409,11 @@ private fun createHeroQuotaDefinition(initialThemeMode: ThemeMode): BlokDefiniti
                             }
                             progressBar(
                                 id = "quota.total.progress",
-                                label = "Total Capacity Committed",
+                                label = "Total Capacity Committed".asSignal,
                                 value = store.totalPct,
-                                max = 100,
-                                suffix = "%",
-                                tone = BadgeTone.Info,
+                                max = 100.asSignal,
+                                suffix = "%".asSignal,
+                                tone = BadgeTone.Info.asSignal,
                             )
                         }
                     }
@@ -424,58 +425,58 @@ private fun createHeroQuotaDefinition(initialThemeMode: ThemeMode): BlokDefiniti
                     ) {
                         metricCard(
                             id = "quota.metric.gpu",
-                            label = "GPU Pool",
+                            label = "GPU Pool".asSignal,
                             value = store.gpuDisplay,
                             detail = constSignal("Inference & training"),
-                            tone = SurfaceTone.Surface1,
+                            tone = SurfaceTone.Surface1.asSignal,
                             badgeText = constSignal("ACCENT"),
-                            badgeTone = BadgeTone.Info,
+                            badgeTone = BadgeTone.Info.asSignal,
                         )
                         metricCard(
                             id = "quota.metric.cpu",
-                            label = "CPU Pool",
+                            label = "CPU Pool".asSignal,
                             value = store.cpuDisplay,
                             detail = constSignal("Control plane"),
-                            tone = SurfaceTone.Surface1,
+                            tone = SurfaceTone.Surface1.asSignal,
                             badgeText = constSignal("COMPUTE"),
-                            badgeTone = BadgeTone.Success,
+                            badgeTone = BadgeTone.Success.asSignal,
                         )
                         metricCard(
                             id = "quota.metric.mem",
-                            label = "Memory Pool",
+                            label = "Memory Pool".asSignal,
                             value = store.memDisplay,
                             detail = constSignal("KV cache"),
-                            tone = SurfaceTone.Surface1,
+                            tone = SurfaceTone.Surface1.asSignal,
                             badgeText = constSignal("RAM"),
-                            badgeTone = BadgeTone.Warning,
+                            badgeTone = BadgeTone.Warning.asSignal,
                         )
                     }
 
-                    surface("quota.controls.surface", tone = SurfaceTone.Surface2, padding = Space.Md) {
+                    surface("quota.controls.surface", tone = SurfaceTone.Surface2.asSignal, padding = Space.Md) {
                         column("quota.controls.col", gap = Space.Sm) {
                             grid(
                                 id = "quota.sliders.grid",
                                 columns = RepeatAutoFit(Rem(12.0)),
                                 gap = Space.Md,
                             ) {
-                                rangeInput("quota.slider.gpu", c.gpuSlider, label = "GPU Allocation", valueSuffix = "%")
-                                rangeInput("quota.slider.cpu", c.cpuSlider, label = "CPU Allocation", valueSuffix = "%")
-                                rangeInput("quota.slider.mem", c.memSlider, label = "Memory Allocation", valueSuffix = "%")
+                                rangeInput("quota.slider.gpu", c.gpuSlider, label = "GPU Allocation".asSignal, valueSuffix = "%".asSignal)
+                                rangeInput("quota.slider.cpu", c.cpuSlider, label = "CPU Allocation".asSignal, valueSuffix = "%".asSignal)
+                                rangeInput("quota.slider.mem", c.memSlider, label = "Memory Allocation".asSignal, valueSuffix = "%".asSignal)
                             }
                             row("quota.presets.row", gap = Space.Sm) {
-                                button("quota.btn.balanced", c.balancedPreset, "Balanced", variant = ButtonVariant.Secondary)
-                                button("quota.btn.aiburst", c.aiBurstPreset, "AI Burst", variant = ButtonVariant.Primary)
-                                button("quota.btn.reset", c.resetPreset, "Reset", variant = ButtonVariant.Ghost)
-                                button("quota.btn.overcommit", c.testOvercommit, "Test 115% Overcommit", variant = ButtonVariant.Danger)
+                                button("quota.btn.balanced", c.balancedPreset, "Balanced".asSignal, variant = ButtonVariant.Secondary.asSignal)
+                                button("quota.btn.aiburst", c.aiBurstPreset, "AI Burst".asSignal, variant = ButtonVariant.Primary.asSignal)
+                                button("quota.btn.reset", c.resetPreset, "Reset".asSignal, variant = ButtonVariant.Ghost.asSignal)
+                                button("quota.btn.overcommit", c.testOvercommit, "Test 115% Overcommit".asSignal, variant = ButtonVariant.Danger.asSignal)
                             }
                         }
                     }
 
                     alertBanner(
                         id = "quota.invariant.banner",
-                        title = "Chronicle Invariant Guard",
+                        title = "Chronicle Invariant Guard".asSignal,
                         message = store.liveStatusSignal,
-                        tone = BadgeTone.Info,
+                        tone = BadgeTone.Info.asSignal,
                     )
                     text("quota.rev.footer", c.revisionReadout, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
                 }

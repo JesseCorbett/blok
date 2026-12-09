@@ -14,6 +14,7 @@ import dev.blok.style.CssSynthesizer
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceContext
 import dev.blok.style.ThemeMode
+import dev.blok.style.cssTokens
 import dev.blok.topology.ConditionalNode
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.KeyedListNode
@@ -454,13 +455,15 @@ object HtmlRenderer {
             val v = sig.value
             if (v != null) dynamicStyleValues[prop] = v
         }
+        val effectiveSurface = node.dynamicSurfaceContext?.value ?: node.surfaceContext
         appendCombinedStylesAndModifier(
             sb = sb,
             modifier = node.modifier,
             inlineStyles = node.inlineStyles,
             dynamicStyles = dynamicStyleValues,
-            surfaceContext = node.surfaceContext,
+            surfaceContext = effectiveSurface,
             extraRawStyle = inlineFromAttr,
+            hasExplicitSurfaceAttr = "data-blok-surface" in attrs,
         )
         sb.append('>')
 
@@ -514,7 +517,7 @@ object HtmlRenderer {
         sb.append("<svg viewBox=\"").append(escapeAttr(node.viewBox)).append('"')
             .append(" data-blok-node=\"").append(escapeAttr(node.id.value)).append('"')
             .append(" data-blok-id=\"").append(escapeAttr(node.id.value)).append('"')
-        val label = node.accessibleLabel
+        val label = node.dynamicAccessibleLabel?.value ?: node.accessibleLabel
         if (label.isNullOrBlank()) {
             sb.append(" role=\"presentation\" aria-hidden=\"true\"")
         } else {
@@ -604,23 +607,20 @@ object HtmlRenderer {
         dynamicStyles: Map<String, String>,
         surfaceContext: SurfaceContext?,
         extraRawStyle: String? = null,
+        hasExplicitSurfaceAttr: Boolean = false,
     ) {
         val styleMap = linkedMapOf<String, String>()
         if (surfaceContext != null) {
             val tone = surfaceContext.tone
             val key = tone.name.lowercase()
-            val (bgVar, fgVar, accentVar) = when (tone) {
-                dev.blok.style.SurfaceTone.Canvas -> Triple("var(--blok-canvas)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-                dev.blok.style.SurfaceTone.Surface1 -> Triple("var(--blok-surface-1)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-                dev.blok.style.SurfaceTone.Surface2 -> Triple("var(--blok-surface-2)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-                dev.blok.style.SurfaceTone.Elevated -> Triple("var(--blok-elevated)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-                dev.blok.style.SurfaceTone.BrandSolid -> Triple("var(--blok-brand-solid-surface)", "var(--blok-brand-solid-ink)", "var(--blok-brand-solid-surface)")
-                else -> Triple("var(--blok-tone-$key-surface)", "var(--blok-tone-$key-ink)", "var(--blok-tone-$key-border)")
+            val tokens = tone.cssTokens()
+            if (!hasExplicitSurfaceAttr) {
+                sb.append(" data-blok-surface=\"").append(escapeAttr(key)).append('"')
             }
-            sb.append(" data-blok-surface=\"").append(escapeAttr(key)).append('"')
-            styleMap["--blok-surface-bg"] = bgVar
-            styleMap["--blok-surface-fg"] = fgVar
-            styleMap["--blok-surface-accent"] = accentVar
+            styleMap["--blok-surface-bg"] = tokens.bg
+            styleMap["--blok-surface-fg"] = tokens.fg
+            styleMap["--blok-surface-fg-secondary"] = tokens.fgSecondary
+            styleMap["--blok-surface-accent"] = tokens.accent
         }
         if (!modifier.isEmpty) {
             modifier.padding?.let { pad ->

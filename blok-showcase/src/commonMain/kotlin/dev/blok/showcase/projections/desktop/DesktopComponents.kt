@@ -1,6 +1,8 @@
 package dev.blok.showcase.projections.desktop
 
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.map
 import dev.blok.components.BadgeTone
 import dev.blok.components.statusBadge
 import dev.blok.primitives.ButtonVariant
@@ -30,32 +32,34 @@ internal fun TopologyScope.buildDesktopHeader(
     val chronicle = store.chronicle
     surface(
         id = "landmark.header",
-        tone = SurfaceTone.Surface1,
+        tone = SurfaceTone.Surface1.asSignal,
         padding = Space.Md,
         radius = Radii.Md,
         tag = "header",
-        ariaLabel = "Mission Control Header",
+        ariaLabel = "Mission Control Header".asSignal,
     ) {
         row(id = "header.row", gap = Space.Md, align = FlexAlign.Center, justify = FlexJustify.Between) {
             row(id = "header.brand", gap = Space.Sm, align = FlexAlign.Center) {
                 statusBadge(
                     id = "badge.framework",
-                    label = "BLOK • MULTI-PROJECTION MVCC",
-                    tone = BadgeTone.Info,
+                    label = "BLOK • MULTI-PROJECTION MVCC".asSignal,
+                    tone = BadgeTone.Info.asSignal,
                 )
                 statusBadge(
                     id = "badge.active-env",
                     label = chronicle.computed("ui.envBadge") { "ENV: ${store.environment.value.name.uppercase()}" },
-                    tone = when (store.environment.currentUntracked()) {
-                        ReleaseEnvironment.Staging -> BadgeTone.Neutral
-                        ReleaseEnvironment.Canary -> BadgeTone.Warning
-                        ReleaseEnvironment.Production -> BadgeTone.Success
+                    tone = store.environment.map { env ->
+                        when (env) {
+                            ReleaseEnvironment.Staging -> BadgeTone.Neutral
+                            ReleaseEnvironment.Canary -> BadgeTone.Warning
+                            ReleaseEnvironment.Production -> BadgeTone.Success
+                        }
                     },
                 )
                 choiceGroup(
                     id = "nav.routes",
                     handle = contract.navRoute,
-                    label = "Mission Control Views",
+                    label = "Mission Control Views".asSignal,
                 )
             }
             row(id = "header.controls", gap = Space.Sm, align = FlexAlign.Center) {
@@ -68,15 +72,15 @@ internal fun TopologyScope.buildDesktopHeader(
                     accessibleLabel = chronicle.computed("ui.themeBtnAcc") {
                         if (store.themeMode.value == ThemeMode.Dark) "Switch to Light OKLCH theme" else "Switch to Dark OKLCH theme"
                     },
-                    variant = ButtonVariant.Secondary,
+                    variant = ButtonVariant.Secondary.asSignal,
                 )
 
                 button(
                     id = "action.open-spawn-modal",
                     handle = contract.openSpawnModal,
-                    label = "Spawn Workstream",
+                    label = "Spawn Workstream".asSignal,
                     accessibleLabel = constSignal("Spawn Workstream modal"),
-                    variant = ButtonVariant.Primary,
+                    variant = ButtonVariant.Primary.asSignal,
                 )
             }
         }
@@ -88,12 +92,12 @@ internal fun TopologyScope.buildDesktopFooter() {
     row(id = "landmark.footer", gap = Space.Md, align = FlexAlign.Center, justify = FlexJustify.Between, tag = "footer") {
         text(
             id = "footer.credit",
-            content = "Blok Experimental Kotlin Web Framework • Handle-First Contract + Multi-Projection Chronicle + OKLCH",
+            content = "Blok Experimental Kotlin Web Framework • Handle-First Contract + Multi-Projection Chronicle + OKLCH".asSignal,
             tone = TextTone.Secondary,
         )
         text(
             id = "footer.protocol",
-            content = "Agent Protocol: window.__BLOK_AGENT__, /agent/snapshot & POST /mcp",
+            content = "Agent Protocol: window.__BLOK_AGENT__, /agent/snapshot & POST /mcp".asSignal,
             tone = TextTone.Secondary,
             emphasis = TextEmphasis.Code,
         )

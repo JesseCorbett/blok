@@ -1,5 +1,6 @@
 package dev.blok.docs.gallery
 
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.map
 import dev.blok.components.BadgeTone
@@ -106,12 +107,12 @@ internal fun TopologyScope.galleryCard(
     ) {
         surface(
             id = id,
-            tone = SurfaceTone.Canvas,
+            tone = SurfaceTone.Canvas.asSignal,
             padding = Space.None,
             radius = Radii.None,
             bordered = false,
             tag = "section",
-            ariaLabel = title,
+            ariaLabel = title.asSignal,
         ) {
             column(id = "$id.stack", gap = Space.Md) {
                 row(
@@ -124,25 +125,25 @@ internal fun TopologyScope.galleryCard(
                     heading(
                         id = "$id.heading",
                         level = 3,
-                        text = title,
+                        text = title.asSignal,
                         tone = TextTone.Primary,
                     )
                     row(id = "$id.badges", gap = Space.Xs, align = FlexAlign.Center, wrap = true) {
-                        statusBadge(id = "$id.mod", label = module, tone = BadgeTone.Neutral)
-                        statusBadge(id = "$id.badge", label = handleSpec, tone = badgeTone)
+                        statusBadge(id = "$id.mod", label = module.asSignal, tone = BadgeTone.Neutral.asSignal)
+                        statusBadge(id = "$id.badge", label = handleSpec.asSignal, tone = badgeTone.asSignal)
                     }
                 }
 
                 text(
                     id = "$id.desc",
-                    content = description,
+                    content = description.asSignal,
                     tone = TextTone.Primary,
                     emphasis = TextEmphasis.Body,
                 )
 
                 surface(
                     id = "$id.specs",
-                    tone = SurfaceTone.Surface2,
+                    tone = SurfaceTone.Surface2.asSignal,
                     padding = Space.Sm,
                     radius = Radii.Sm,
                     bordered = false,
@@ -151,13 +152,13 @@ internal fun TopologyScope.galleryCard(
                     column(id = "$id.specs.col", gap = Space.Xs) {
                         text(
                             id = "$id.spec.html",
-                            content = "HTML / ARIA: $htmlSemantics",
+                            content = "HTML / ARIA: $htmlSemantics".asSignal,
                             tone = TextTone.Secondary,
                             emphasis = TextEmphasis.Code,
                         )
                         text(
                             id = "$id.spec.guard",
-                            content = "Guardrails: $guardrails",
+                            content = "Guardrails: $guardrails".asSignal,
                             tone = TextTone.Secondary,
                             emphasis = TextEmphasis.Caption,
                         )
@@ -166,7 +167,7 @@ internal fun TopologyScope.galleryCard(
 
                 surface(
                     id = "$id.preview",
-                    tone = SurfaceTone.Canvas,
+                    tone = SurfaceTone.Canvas.asSignal,
                     padding = Space.Md,
                     radius = Radii.Md,
                     bordered = true,
@@ -175,7 +176,7 @@ internal fun TopologyScope.galleryCard(
                     column(id = "$id.preview.col", gap = Space.Sm) {
                         text(
                             id = "$id.preview.lbl",
-                            content = "LIVE PREVIEW",
+                            content = "LIVE PREVIEW".asSignal,
                             tone = TextTone.Secondary,
                             emphasis = TextEmphasis.Label,
                             tag = "span",
@@ -186,11 +187,11 @@ internal fun TopologyScope.galleryCard(
 
                 disclosure(
                     id = "$id.dsl",
-                    summary = "Complete Kotlin DSL — exact code for this preview",
+                    summary = "Complete Kotlin DSL — exact code for this preview".asSignal,
                 ) {
                     codeBlock(
                         id = "$id.dsl.code",
-                        code = kotlinDsl.trimIndent(),
+                        code = kotlinDsl.trimIndent().asSignal,
                         language = "kotlin",
                     )
                 }
@@ -241,8 +242,8 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
                     SurfaceTone.Cortex to "Cortex",
                     SurfaceTone.BrandSolid to "BrandSolid",
                 ).forEach { (tone, label) ->
-                    surface("sample.${'$'}{tone.name}", tone = tone, padding = Space.Sm, radius = Radii.Sm, tag = "div") {
-                        text("lbl.${'$'}{tone.name}", label, emphasis = TextEmphasis.Label, tag = "span")
+                    surface("sample.${'$'}{tone.name}", tone = tone.asSignal, padding = Space.Sm, radius = Radii.Sm, tag = "div") {
+                        text("lbl.${'$'}{tone.name}", label.asSignal, emphasis = TextEmphasis.Label, tag = "span")
                     }
                 }
             }
@@ -264,14 +265,14 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
             for ((tone, label) in tones) {
                 surface(
                     id = "prim.surface.sample.${tone.name.lowercase()}",
-                    tone = tone,
+                    tone = tone.asSignal,
                     padding = Space.Sm,
                     radius = Radii.Sm,
                     tag = "div",
                 ) {
                     text(
                         id = "prim.surface.sample.${tone.name.lowercase()}.lbl",
-                        content = label,
+                        content = label.asSignal,
                         tone = TextTone.Primary,
                         emphasis = TextEmphasis.Label,
                         tag = "span",
@@ -294,44 +295,44 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
         keywords = "row column flex justify align gap wrap layout",
         kotlinDsl = """
             column("rowcol.demo", gap = Space.Sm) {
-                text("row.caption", "row(justify = FlexJustify.Between, wrap = true):", emphasis = TextEmphasis.Caption)
+                text("row.caption", "row(justify = FlexJustify.Between, wrap = true):".asSignal, emphasis = TextEmphasis.Caption)
                 row("demo.row", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
-                    surface("r.start", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                        text("r.start.t", "Start Item", emphasis = TextEmphasis.Label, tag = "span")
+                    surface("r.start", tone = SurfaceTone.Surface2.asSignal, padding = Space.Xs, tag = "div") {
+                        text("r.start.t", "Start Item".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                     }
-                    surface("r.end", tone = SurfaceTone.Info, padding = Space.Xs, tag = "div") {
-                        text("r.end.t", "End Item", emphasis = TextEmphasis.Label, tag = "span")
+                    surface("r.end", tone = SurfaceTone.Info.asSignal, padding = Space.Xs, tag = "div") {
+                        text("r.end.t", "End Item".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                     }
                 }
-                text("col.caption", "column(gap = Space.Xs):", emphasis = TextEmphasis.Caption)
+                text("col.caption", "column(gap = Space.Xs):".asSignal, emphasis = TextEmphasis.Caption)
                 column("demo.col", gap = Space.Xs) {
-                    surface("c.1", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                        text("c.1.t", "Stacked Item 1", emphasis = TextEmphasis.Caption, tag = "span")
+                    surface("c.1", tone = SurfaceTone.Surface2.asSignal, padding = Space.Xs, tag = "div") {
+                        text("c.1.t", "Stacked Item 1".asSignal, emphasis = TextEmphasis.Caption, tag = "span")
                     }
-                    surface("c.2", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                        text("c.2.t", "Stacked Item 2", emphasis = TextEmphasis.Caption, tag = "span")
+                    surface("c.2", tone = SurfaceTone.Surface2.asSignal, padding = Space.Xs, tag = "div") {
+                        text("c.2.t", "Stacked Item 2".asSignal, emphasis = TextEmphasis.Caption, tag = "span")
                     }
                 }
             }
         """,
     ) {
         column("prim.rowcol.demo", gap = Space.Sm) {
-            text("prim.rowcol.row.cap", "row(justify = FlexJustify.Between, wrap = true):", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            text("prim.rowcol.row.cap", "row(justify = FlexJustify.Between, wrap = true):".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             row("prim.rowcol.row", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
-                surface("prim.rowcol.r1", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                    text("prim.rowcol.r1.t", "Start Item", emphasis = TextEmphasis.Label, tag = "span")
+                surface("prim.rowcol.r1", tone = SurfaceTone.Surface2.asSignal, padding = Space.Xs, tag = "div") {
+                    text("prim.rowcol.r1.t", "Start Item".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                 }
-                surface("prim.rowcol.r2", tone = SurfaceTone.Info, padding = Space.Xs, tag = "div") {
-                    text("prim.rowcol.r2.t", "End Item", emphasis = TextEmphasis.Label, tag = "span")
+                surface("prim.rowcol.r2", tone = SurfaceTone.Info.asSignal, padding = Space.Xs, tag = "div") {
+                    text("prim.rowcol.r2.t", "End Item".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                 }
             }
-            text("prim.rowcol.col.cap", "column(gap = Space.Xs):", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            text("prim.rowcol.col.cap", "column(gap = Space.Xs):".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             column("prim.rowcol.col", gap = Space.Xs) {
-                surface("prim.rowcol.c1", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                    text("prim.rowcol.c1.t", "Stacked Item 1", emphasis = TextEmphasis.Caption, tag = "span")
+                surface("prim.rowcol.c1", tone = SurfaceTone.Surface2.asSignal, padding = Space.Xs, tag = "div") {
+                    text("prim.rowcol.c1.t", "Stacked Item 1".asSignal, emphasis = TextEmphasis.Caption, tag = "span")
                 }
-                surface("prim.rowcol.c2", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                    text("prim.rowcol.c2.t", "Stacked Item 2", emphasis = TextEmphasis.Caption, tag = "span")
+                surface("prim.rowcol.c2", tone = SurfaceTone.Surface2.asSignal, padding = Space.Xs, tag = "div") {
+                    text("prim.rowcol.c2.t", "Stacked Item 2".asSignal, emphasis = TextEmphasis.Caption, tag = "span")
                 }
             }
         }
@@ -350,44 +351,44 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
         keywords = "divider spacer separator whitespace vertical horizontal layout",
         kotlinDsl = """
             column("divspacer.demo", gap = Space.Sm) {
-                text("lbl.top", "row() with vertical divider(vertical = true) and spacer(Space.Xl):", emphasis = TextEmphasis.Caption)
+                text("lbl.top", "row() with vertical divider(vertical = true) and spacer(Space.Xl):".asSignal, emphasis = TextEmphasis.Caption)
                 row("toolbar", gap = Space.Sm, align = FlexAlign.Center, wrap = true) {
-                    surface("left.a", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                        text("left.a.t", "Left A", emphasis = TextEmphasis.Caption, tag = "span")
+                    surface("left.a", tone = SurfaceTone.Surface2.asSignal, padding = Space.Xs, tag = "div") {
+                        text("left.a.t", "Left A".asSignal, emphasis = TextEmphasis.Caption, tag = "span")
                     }
                     divider("v.sep", vertical = true)
-                    surface("left.b", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                        text("left.b.t", "Left B (after vertical divider)", emphasis = TextEmphasis.Caption, tag = "span")
+                    surface("left.b", tone = SurfaceTone.Surface2.asSignal, padding = Space.Xs, tag = "div") {
+                        text("left.b.t", "Left B (after vertical divider)".asSignal, emphasis = TextEmphasis.Caption, tag = "span")
                     }
                     spacer("gap.xl", size = Space.Xl)
-                    surface("right.c", tone = SurfaceTone.Info, padding = Space.Xs, tag = "div") {
-                        text("right.c.t", "Pushed right by spacer(Space.Xl)", emphasis = TextEmphasis.Caption, tag = "span")
+                    surface("right.c", tone = SurfaceTone.Info.asSignal, padding = Space.Xs, tag = "div") {
+                        text("right.c.t", "Pushed right by spacer(Space.Xl)".asSignal, emphasis = TextEmphasis.Caption, tag = "span")
                     }
                 }
-                text("lbl.mid", "Horizontal divider() separating the top row from the bottom note:", emphasis = TextEmphasis.Caption)
+                text("lbl.mid", "Horizontal divider() separating the top row from the bottom note:".asSignal, emphasis = TextEmphasis.Caption)
                 divider("h.sep")
-                text("lbl.bot", "Content below horizontal <hr> divider().", emphasis = TextEmphasis.Caption)
+                text("lbl.bot", "Content below horizontal <hr> divider().".asSignal, emphasis = TextEmphasis.Caption)
             }
         """,
     ) {
         column("prim.divspacer.demo", gap = Space.Sm) {
-            text("prim.divspacer.lbl.top", "row() with vertical divider(vertical = true) and spacer(Space.Xl):", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            text("prim.divspacer.lbl.top", "row() with vertical divider(vertical = true) and spacer(Space.Xl):".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             row("prim.layout.row", gap = Space.Sm, align = FlexAlign.Center, wrap = true) {
-                surface("prim.layout.r1", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                    text("prim.layout.r1.t", "Left A", emphasis = TextEmphasis.Caption, tag = "span")
+                surface("prim.layout.r1", tone = SurfaceTone.Surface2.asSignal, padding = Space.Xs, tag = "div") {
+                    text("prim.layout.r1.t", "Left A".asSignal, emphasis = TextEmphasis.Caption, tag = "span")
                 }
                 divider("prim.layout.vdiv", vertical = true)
-                surface("prim.layout.r2", tone = SurfaceTone.Surface2, padding = Space.Xs, tag = "div") {
-                    text("prim.layout.r2.t", "Left B (after vertical divider)", emphasis = TextEmphasis.Caption, tag = "span")
+                surface("prim.layout.r2", tone = SurfaceTone.Surface2.asSignal, padding = Space.Xs, tag = "div") {
+                    text("prim.layout.r2.t", "Left B (after vertical divider)".asSignal, emphasis = TextEmphasis.Caption, tag = "span")
                 }
                 spacer("prim.layout.spacer", size = Space.Xl)
-                surface("prim.layout.r3", tone = SurfaceTone.Info, padding = Space.Xs, tag = "div") {
-                    text("prim.layout.r3.t", "Pushed right by spacer(Space.Xl)", emphasis = TextEmphasis.Caption, tag = "span")
+                surface("prim.layout.r3", tone = SurfaceTone.Info.asSignal, padding = Space.Xs, tag = "div") {
+                    text("prim.layout.r3.t", "Pushed right by spacer(Space.Xl)".asSignal, emphasis = TextEmphasis.Caption, tag = "span")
                 }
             }
-            text("prim.divspacer.lbl.mid", "Horizontal divider() separating the top row from the bottom note:", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            text("prim.divspacer.lbl.mid", "Horizontal divider() separating the top row from the bottom note:".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             divider("prim.layout.hdiv")
-            text("prim.divspacer.lbl.bot", "Content below horizontal <hr> divider().", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+            text("prim.divspacer.lbl.bot", "Content below horizontal <hr> divider().".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
         }
     }
 
@@ -405,17 +406,17 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
         kotlinDsl = """
             containerBox("box", containerName = "demo-card", maxInlineSize = Rem(52.0)) {
                 column("box.col", gap = Space.Sm) {
-                    text("box.lbl", "3-column grid(Fr(1), Fr(1), Fr(1)) + subgrid(spanColumns = 3):", emphasis = TextEmphasis.Caption)
+                    text("box.lbl", "3-column grid(Fr(1), Fr(1), Fr(1)) + subgrid(spanColumns = 3):".asSignal, emphasis = TextEmphasis.Caption)
                     grid("grid", columns = listOf(Fr(1.0), Fr(1.0), Fr(1.0)), gap = Space.Sm) {
                         subgrid("sg", spanColumns = 3, gap = Space.Sm) {
-                            surface("sg1", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
-                                text("sg1.t", "Subgrid Col 1", emphasis = TextEmphasis.Label, tag = "span")
+                            surface("sg1", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
+                                text("sg1.t", "Subgrid Col 1".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                             }
-                            surface("sg2", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
-                                text("sg2.t", "Subgrid Col 2", emphasis = TextEmphasis.Label, tag = "span")
+                            surface("sg2", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
+                                text("sg2.t", "Subgrid Col 2".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                             }
-                            surface("sg3", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
-                                text("sg3.t", "Subgrid Col 3", emphasis = TextEmphasis.Label, tag = "span")
+                            surface("sg3", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
+                                text("sg3.t", "Subgrid Col 3".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                             }
                         }
                     }
@@ -429,21 +430,21 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
             maxInlineSize = Rem(52.0),
         ) {
             column("prim.layout.col", gap = Space.Sm) {
-                text("prim.grid.lbl", "3-column grid(Fr(1), Fr(1), Fr(1)) + subgrid(spanColumns = 3):", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+                text("prim.grid.lbl", "3-column grid(Fr(1), Fr(1), Fr(1)) + subgrid(spanColumns = 3):".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
                 grid(
                     id = "prim.layout.grid",
                     columns = listOf(Fr(1.0), Fr(1.0), Fr(1.0)),
                     gap = Space.Sm,
                 ) {
                     subgrid("prim.layout.subgrid", spanColumns = 3, gap = Space.Sm) {
-                        surface("prim.layout.sg1", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
-                            text("prim.layout.sg1.t", "Subgrid Col 1", emphasis = TextEmphasis.Label, tag = "span")
+                        surface("prim.layout.sg1", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
+                            text("prim.layout.sg1.t", "Subgrid Col 1".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                         }
-                        surface("prim.layout.sg2", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
-                            text("prim.layout.sg2.t", "Subgrid Col 2", emphasis = TextEmphasis.Label, tag = "span")
+                        surface("prim.layout.sg2", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
+                            text("prim.layout.sg2.t", "Subgrid Col 2".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                         }
-                        surface("prim.layout.sg3", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
-                            text("prim.layout.sg3.t", "Subgrid Col 3", emphasis = TextEmphasis.Label, tag = "span")
+                        surface("prim.layout.sg3", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
+                            text("prim.layout.sg3.t", "Subgrid Col 3".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                         }
                     }
                 }
@@ -465,15 +466,15 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
         kotlinDsl = """
             scrollBox("scroll.demo", maxBlockSize = Rem(10.0), axis = ScrollAxis.Block, padding = Space.Xs) {
                 column("scroll.col", gap = Space.Xs) {
-                    stickyBox("sticky.demo", insetBlockStart = Space.None, layer = SurfaceLayer.Sticky, tone = SurfaceTone.Surface2) {
+                    stickyBox("sticky.demo", insetBlockStart = Space.None, layer = SurfaceLayer.Sticky, tone = SurfaceTone.Surface2.asSignal) {
                         row("sticky.row", padding = Space.Xs, justify = FlexJustify.Between) {
-                            text("sticky.lbl", "Sticky Header (SurfaceLayer.Sticky)", emphasis = TextEmphasis.Label, tag = "span")
-                            statusBadge("sticky.badge", "Scroll ↓", tone = BadgeTone.Info)
+                            text("sticky.lbl", "Sticky Header (SurfaceLayer.Sticky)".asSignal, emphasis = TextEmphasis.Label, tag = "span")
+                            statusBadge("sticky.badge", "Scroll ↓".asSignal, tone = BadgeTone.Info.asSignal)
                         }
                     }
                     for (i in 1..6) {
-                        surface("row.${'$'}i", tone = SurfaceTone.Surface1, padding = Space.Sm, tag = "div") {
-                            text("row.${'$'}i.t", "Chronicle event entry #${'$'}i — zero overflow: hidden clipping.", emphasis = TextEmphasis.Caption)
+                        surface("row.${'$'}i", tone = SurfaceTone.Surface1.asSignal, padding = Space.Sm, tag = "div") {
+                            text("row.${'$'}i.t", "Chronicle event entry #${'$'}i — zero overflow: hidden clipping.".asSignal, emphasis = TextEmphasis.Caption)
                         }
                     }
                 }
@@ -491,16 +492,16 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
                     id = "prim.sticky.demo",
                     insetBlockStart = Space.None,
                     layer = SurfaceLayer.Sticky,
-                    tone = SurfaceTone.Surface2,
+                    tone = SurfaceTone.Surface2.asSignal,
                 ) {
                     row("prim.sticky.row", padding = Space.Xs, justify = FlexJustify.Between) {
-                        text("prim.sticky.lbl", "Sticky Header (SurfaceLayer.Sticky)", emphasis = TextEmphasis.Label, tag = "span")
-                        statusBadge("prim.sticky.badge", "Scroll ↓", tone = BadgeTone.Info)
+                        text("prim.sticky.lbl", "Sticky Header (SurfaceLayer.Sticky)".asSignal, emphasis = TextEmphasis.Label, tag = "span")
+                        statusBadge("prim.sticky.badge", "Scroll ↓".asSignal, tone = BadgeTone.Info.asSignal)
                     }
                 }
                 for (i in 1..6) {
-                    surface("prim.scroll.row.$i", tone = SurfaceTone.Surface1, padding = Space.Sm, tag = "div") {
-                        text("prim.scroll.row.$i.t", "Chronicle event entry #$i — zero overflow: hidden clipping.", emphasis = TextEmphasis.Caption)
+                    surface("prim.scroll.row.$i", tone = SurfaceTone.Surface1.asSignal, padding = Space.Sm, tag = "div") {
+                        text("prim.scroll.row.$i.t", "Chronicle event entry #$i — zero overflow: hidden clipping.".asSignal, emphasis = TextEmphasis.Caption)
                     }
                 }
             }
@@ -520,21 +521,21 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
         badgeTone = BadgeTone.Success,
         keywords = "section headingLevel phantom H2 H3 H4 aria-labelledby",
         kotlinDsl = """
-            section("outer", title = "Phantom H2 Section", tone = SurfaceTone.Surface2, padding = Space.Sm) {
-                section("mid", title = "Auto-Scoped H3 Subsection", padding = Space.Xs) {
-                    section("inner", title = "Auto-Scoped H4 Leaf", padding = Space.Xs) {
-                        text("note", "HeadingSectionScope advances H2 → H3 → H4 at compile time with aria-labelledby wired automatically.")
+            section("outer", title = "Phantom H2 Section".asSignal, tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm) {
+                section("mid", title = "Auto-Scoped H3 Subsection".asSignal, padding = Space.Xs) {
+                    section("inner", title = "Auto-Scoped H4 Leaf".asSignal, padding = Space.Xs) {
+                        text("note", "HeadingSectionScope advances H2 → H3 → H4 at compile time with aria-labelledby wired automatically.".asSignal)
                     }
                 }
             }
         """,
     ) {
-        section("prim.phantom.h2", title = "Phantom H2 Section", tone = SurfaceTone.Surface2, padding = Space.Sm) {
-            section("prim.phantom.h3", title = "Auto-Scoped H3 Subsection", padding = Space.Xs) {
-                section("prim.phantom.h4", title = "Auto-Scoped H4 Leaf", padding = Space.Xs) {
+        section("prim.phantom.h2", title = "Phantom H2 Section".asSignal, tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm) {
+            section("prim.phantom.h3", title = "Auto-Scoped H3 Subsection".asSignal, padding = Space.Xs) {
+                section("prim.phantom.h4", title = "Auto-Scoped H4 Leaf".asSignal, padding = Space.Xs) {
                     text(
                         "prim.phantom.note",
-                        "HeadingSectionScope advances H2 → H3 → H4 at compile time with aria-labelledby wired automatically.",
+                        "HeadingSectionScope advances H2 → H3 → H4 at compile time with aria-labelledby wired automatically.".asSignal,
                         tone = TextTone.Secondary,
                         emphasis = TextEmphasis.Caption,
                     )
@@ -557,39 +558,39 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
         keywords = "landmarkNav aside article mainShell landmarks nav main a11y",
         kotlinDsl = """
             grid("pair", columns = RepeatAutoFit(Rem(14.0)), gap = Space.Sm) {
-                article("art", ariaLabel = "Sample semantic article", tone = SurfaceTone.Surface2, padding = Space.Sm) {
-                    text("art.h", "Semantic <article>", emphasis = TextEmphasis.Label)
-                    text("art.p", "Self-contained composition container with SurfaceContext.")
+                article("art", ariaLabel = "Sample semantic article".asSignal, tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm) {
+                    text("art.h", "Semantic <article>".asSignal, emphasis = TextEmphasis.Label)
+                    text("art.p", "Self-contained composition container with SurfaceContext.".asSignal)
                 }
-                aside("aside", ariaLabel = "Complementary landmark notes", tone = SurfaceTone.Surface2, padding = Space.Sm) {
-                    text("aside.h", "Complementary <aside>", emphasis = TextEmphasis.Label)
-                    landmarkNav("nav", ariaLabel = "Landmark primitive navigation") {
+                aside("aside", ariaLabel = "Complementary landmark notes".asSignal, tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm) {
+                    text("aside.h", "Complementary <aside>".asSignal, emphasis = TextEmphasis.Label)
+                    landmarkNav("nav", ariaLabel = "Landmark primitive navigation".asSignal) {
                         row("links", gap = Space.Xs) {
-                            link("l1", c.landmarkNavOverview, "Overview Link", variant = LinkVariant.Nav)
-                            link("l2", c.landmarkNavTokens, "Tokens Link", variant = LinkVariant.Nav)
+                            link("l1", c.landmarkNavOverview, "Overview Link".asSignal, variant = LinkVariant.Nav.asSignal)
+                            link("l2", c.landmarkNavTokens, "Tokens Link".asSignal, variant = LinkVariant.Nav.asSignal)
                         }
                     }
                 }
             }
             showWhen("live", condition = store.mainLandmarkOwner.map { it == MainLandmarkOwner.MainShellPrimitive }) {
                 mainShell("shell", header = { /* banner */ }, footer = { /* contentinfo */ }) {
-                    text("body", "Live <main> landmark emitted by mainShell (100dvh grid shell).")
+                    text("body", "Live <main> landmark emitted by mainShell (100dvh grid shell).".asSignal)
                 }
             }
         """,
     ) {
         column("prim.landmarks.col", gap = Space.Md) {
             grid("prim.landmarks.pair", columns = RepeatAutoFit(Rem(14.0)), gap = Space.Sm) {
-                article("prim.article.demo", ariaLabel = "Sample semantic article", tone = SurfaceTone.Surface2, padding = Space.Sm) {
-                    text("prim.article.title", "Semantic <article>", emphasis = TextEmphasis.Label)
-                    text("prim.article.body", "Self-contained composition container with SurfaceContext.", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+                article("prim.article.demo", ariaLabel = "Sample semantic article".asSignal, tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm) {
+                    text("prim.article.title", "Semantic <article>".asSignal, emphasis = TextEmphasis.Label)
+                    text("prim.article.body", "Self-contained composition container with SurfaceContext.".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
                 }
-                aside("prim.aside.demo", ariaLabel = "Complementary landmark notes", tone = SurfaceTone.Surface2, padding = Space.Sm) {
-                    text("prim.aside.title", "Complementary <aside>", emphasis = TextEmphasis.Label)
-                    landmarkNav("prim.landmarknav.demo", ariaLabel = "Landmark primitive navigation") {
+                aside("prim.aside.demo", ariaLabel = "Complementary landmark notes".asSignal, tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm) {
+                    text("prim.aside.title", "Complementary <aside>".asSignal, emphasis = TextEmphasis.Label)
+                    landmarkNav("prim.landmarknav.demo", ariaLabel = "Landmark primitive navigation".asSignal) {
                         row("prim.landmarknav.links", gap = Space.Xs) {
-                            link("prim.landmarknav.l1", c.landmarkNavOverview, "Overview Link", variant = LinkVariant.Nav)
-                            link("prim.landmarknav.l2", c.landmarkNavTokens, "Tokens Link", variant = LinkVariant.Nav)
+                            link("prim.landmarknav.l1", c.landmarkNavOverview, "Overview Link".asSignal, variant = LinkVariant.Nav.asSignal)
+                            link("prim.landmarknav.l2", c.landmarkNavTokens, "Tokens Link".asSignal, variant = LinkVariant.Nav.asSignal)
                         }
                     }
                 }
@@ -603,18 +604,18 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
                     id = "prim.mainshell.demo",
                     header = {
                         row("prim.mainshell.hdr", padding = Space.Sm, justify = FlexJustify.Between) {
-                            text("prim.mainshell.hdr.t", "mainShell <header> banner", emphasis = TextEmphasis.Label, tag = "span")
-                            statusBadge("prim.mainshell.hdr.b", "Active <main>", tone = BadgeTone.Success)
+                            text("prim.mainshell.hdr.t", "mainShell <header> banner".asSignal, emphasis = TextEmphasis.Label, tag = "span")
+                            statusBadge("prim.mainshell.hdr.b", "Active <main>".asSignal, tone = BadgeTone.Success.asSignal)
                         }
                     },
                     footer = {
                         row("prim.mainshell.ftr", padding = Space.Sm, justify = FlexJustify.Between) {
-                            text("prim.mainshell.ftr.t", "mainShell <footer> contentinfo", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption, tag = "span")
-                            statusBadge("prim.mainshell.ftr.b", "Single <main> Verified", tone = BadgeTone.Info)
+                            text("prim.mainshell.ftr.t", "mainShell <footer> contentinfo".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption, tag = "span")
+                            statusBadge("prim.mainshell.ftr.b", "Single <main> Verified".asSignal, tone = BadgeTone.Info.asSignal)
                         }
                     },
                 ) {
-                    text("prim.mainshell.body", "Live <main> landmark emitted by mainShell (100dvh grid shell). Part 2's appShell preview is on standby so the document maintains a single <main> landmark.")
+                    text("prim.mainshell.body", "Live <main> landmark emitted by mainShell (100dvh grid shell). Part 2's appShell preview is on standby so the document maintains a single <main> landmark.".asSignal)
                 }
             }
 
@@ -622,15 +623,15 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
                 id = "prim.mainshell.standby.wrap",
                 condition = store.mainLandmarkOwner.map { it != MainLandmarkOwner.MainShellPrimitive },
             ) {
-                surface("prim.mainshell.standby", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                surface("prim.mainshell.standby", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                     row("prim.mainshell.standby.row", justify = FlexJustify.Between, align = FlexAlign.Center) {
                         text(
                             "prim.mainshell.standby.t",
-                            "On standby (WCAG a11y.single-main): Part 2's appShell preview currently holds the page's single <main> landmark. Click below to hand <main> to mainShell.",
+                            "On standby (WCAG a11y.single-main): Part 2's appShell preview currently holds the page's single <main> landmark. Click below to hand <main> to mainShell.".asSignal,
                             tone = TextTone.Secondary,
                             emphasis = TextEmphasis.Caption,
                         )
-                        button("prim.mainshell.btn.activate", c.activateMainShellPreview, "Mount Live mainShell (<main>)", variant = ButtonVariant.Primary)
+                        button("prim.mainshell.btn.activate", c.activateMainShellPreview, "Mount Live mainShell (<main>)".asSignal, variant = ButtonVariant.Primary.asSignal)
                     }
                 }
             }
@@ -652,18 +653,18 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
         kotlinDsl = """
             column("a11y.col", gap = Space.Sm) {
                 row("a11y.controls", gap = Space.Md, align = FlexAlign.Center) {
-                    button("live.btn", c.announceLive, "Broadcast Live Status", variant = ButtonVariant.Secondary)
-                    switchToggle("sw", c.showWhenToggle, label = "Mount showWhen Panel")
-                    visuallyHidden("vh.cue", "Visually hidden screen-reader cue active in DOM.")
+                    button("live.btn", c.announceLive, "Broadcast Live Status".asSignal, variant = ButtonVariant.Secondary.asSignal)
+                    switchToggle("sw", c.showWhenToggle, label = "Mount showWhen Panel".asSignal)
+                    visuallyHidden("vh.cue", "Visually hidden screen-reader cue active in DOM.".asSignal)
                 }
                 liveRegion("live.region", politeness = LivePoliteness.Polite) {
-                    surface("live.box", tone = SurfaceTone.Info, padding = Space.Sm, tag = "div") {
+                    surface("live.box", tone = SurfaceTone.Info.asSignal, padding = Space.Sm, tag = "div") {
                         text("live.text", store.liveAnnouncementText, emphasis = TextEmphasis.Caption)
                     }
                 }
                 showWhen("showwhen.box", condition = store.showWhenVisible) {
-                    surface("showwhen.panel", tone = SurfaceTone.Success, padding = Space.Sm, tag = "div") {
-                        text("showwhen.txt", "showWhen is currently MOUNTED. Toggle the switch above to surgically unmount/remount this subtree.")
+                    surface("showwhen.panel", tone = SurfaceTone.Success.asSignal, padding = Space.Sm, tag = "div") {
+                        text("showwhen.txt", "showWhen is currently MOUNTED. Toggle the switch above to surgically unmount/remount this subtree.".asSignal)
                     }
                 }
             }
@@ -671,18 +672,18 @@ private fun TopologyScope.renderLayoutAndLandmarksPrimitives(
     ) {
         column("prim.a11y.col", gap = Space.Sm) {
             row("prim.a11y.controls", gap = Space.Md, align = FlexAlign.Center) {
-                button("prim.live.btn", c.announceLive, "Broadcast Live Status", variant = ButtonVariant.Secondary)
-                switchToggle("prim.showwhen.sw", c.showWhenToggle, label = "Mount showWhen Panel")
-                visuallyHidden("prim.vh.cue", "Visually hidden screen-reader cue active in DOM.")
+                button("prim.live.btn", c.announceLive, "Broadcast Live Status".asSignal, variant = ButtonVariant.Secondary.asSignal)
+                switchToggle("prim.showwhen.sw", c.showWhenToggle, label = "Mount showWhen Panel".asSignal)
+                visuallyHidden("prim.vh.cue", "Visually hidden screen-reader cue active in DOM.".asSignal)
             }
             liveRegion("prim.live.region", politeness = LivePoliteness.Polite) {
-                surface("prim.live.box", tone = SurfaceTone.Info, padding = Space.Sm, tag = "div") {
+                surface("prim.live.box", tone = SurfaceTone.Info.asSignal, padding = Space.Sm, tag = "div") {
                     text("prim.live.text", store.liveAnnouncementText, emphasis = TextEmphasis.Caption)
                 }
             }
             showWhen("prim.showwhen.box", condition = store.showWhenVisible) {
-                surface("prim.showwhen.panel", tone = SurfaceTone.Success, padding = Space.Sm, tag = "div") {
-                    text("prim.showwhen.txt", "showWhen is currently MOUNTED. Toggle the switch above to surgically unmount/remount this subtree.", emphasis = TextEmphasis.Caption)
+                surface("prim.showwhen.panel", tone = SurfaceTone.Success.asSignal, padding = Space.Sm, tag = "div") {
+                    text("prim.showwhen.txt", "showWhen is currently MOUNTED. Toggle the switch above to surgically unmount/remount this subtree.".asSignal, emphasis = TextEmphasis.Caption)
                 }
             }
         }
@@ -706,15 +707,15 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
         keywords = "heading text readoutHandle typography emphasis tone apca",
         kotlinDsl = """
             column("typo.col", gap = Space.Sm) {
-                heading("h4", level = 4, text = "Heading Level 4 · Display Scale")
-                text("lead", "Lead emphasis text paired with OKLCH theme typography.", emphasis = TextEmphasis.Lead)
+                heading("h4", level = 4, text = "Heading Level 4 · Display Scale".asSignal)
+                text("lead", "Lead emphasis text paired with OKLCH theme typography.".asSignal, emphasis = TextEmphasis.Lead)
                 text("readout", c.themeSummaryReadout, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             }
         """,
     ) {
         column("prim.typo.col", gap = Space.Sm) {
-            heading("prim.typo.h4", level = 4, text = "Heading Level 4 · Display Scale")
-            text("prim.typo.lead", "Lead emphasis text paired with OKLCH theme typography.", emphasis = TextEmphasis.Lead)
+            heading("prim.typo.h4", level = 4, text = "Heading Level 4 · Display Scale".asSignal)
+            text("prim.typo.lead", "Lead emphasis text paired with OKLCH theme typography.".asSignal, emphasis = TextEmphasis.Lead)
             text("prim.typo.readout", c.themeSummaryReadout, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
         }
     }
@@ -733,23 +734,23 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
         kotlinDsl = """
             column("rich.col", gap = Space.Sm) {
                 inlineText("rich") {
-                    text("Inline rich text: ")
-                    strong("strong")
-                    text(", ")
-                    em("emphasized")
-                    text(", ")
-                    code("BlokContract")
-                    text(", ")
-                    kbd("Cmd+K")
-                    text(", ")
-                    mark("APCA verified")
-                    text(", and ")
-                    externalLink("Kotlin Multiplatform", "https://kotlinlang.org")
-                    text(".")
+                    text("Inline rich text: ".asSignal)
+                    strong("strong".asSignal)
+                    text(", ".asSignal)
+                    em("emphasized".asSignal)
+                    text(", ".asSignal)
+                    code("BlokContract".asSignal)
+                    text(", ".asSignal)
+                    kbd("Cmd+K".asSignal)
+                    text(", ".asSignal)
+                    mark("APCA verified".asSignal)
+                    text(", and ".asSignal)
+                    externalLink("Kotlin Multiplatform".asSignal, "https://kotlinlang.org")
+                    text(".".asSignal)
                 }
                 codeBlock(
                     id = "code",
-                    code = "val report = SemanticAuditor.audit(doc, chronicle, theme)\nassertTrue(report.passed)",
+                    code = "val report = SemanticAuditor.audit(doc, chronicle, theme)\nassertTrue(report.passed)".asSignal,
                     language = "kotlin",
                 )
             }
@@ -757,23 +758,23 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
     ) {
         column("prim.rich.col", gap = Space.Sm) {
             inlineText("prim.typo.inline") {
-                text("Inline rich text: ")
-                strong("strong")
-                text(", ")
-                em("emphasized")
-                text(", ")
-                code("BlokContract")
-                text(", ")
-                kbd("Cmd+K")
-                text(", ")
-                mark("APCA verified")
-                text(", and ")
-                externalLink("Kotlin Multiplatform", "https://kotlinlang.org")
-                text(".")
+                text("Inline rich text: ".asSignal)
+                strong("strong".asSignal)
+                text(", ".asSignal)
+                em("emphasized".asSignal)
+                text(", ".asSignal)
+                code("BlokContract".asSignal)
+                text(", ".asSignal)
+                kbd("Cmd+K".asSignal)
+                text(", ".asSignal)
+                mark("APCA verified".asSignal)
+                text(", and ".asSignal)
+                externalLink("Kotlin Multiplatform".asSignal, "https://kotlinlang.org")
+                text(".".asSignal)
             }
             codeBlock(
                 id = "prim.typo.code",
-                code = "val report = SemanticAuditor.audit(doc, chronicle, theme)\nassertTrue(report.passed)",
+                code = "val report = SemanticAuditor.audit(doc, chronicle, theme)\nassertTrue(report.passed)".asSignal,
                 language = "kotlin",
             )
         }
@@ -793,17 +794,17 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
         kotlinDsl = """
             grid("media.grid", columns = RepeatAutoFit(Rem(14.0)), gap = Space.Md) {
                 column("img.col", gap = Space.Xs) {
-                    text("img.lbl", "aspectBox(16/9) + img(AltText.Description)", emphasis = TextEmphasis.Label, tag = "span")
+                    text("img.lbl", "aspectBox(16/9) + img(AltText.Description)".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                     aspectBox("frame", ratio = "16 / 9") {
-                        img("img", src = darkSvgUri, alt = AltText.Description("Blok OKLCH media card preview"), fit = MediaFit.Cover, radius = Radii.Sm)
+                        img("img", src = darkSvgUri.asSignal, alt = AltText.Description("Blok OKLCH media card preview"), fit = MediaFit.Cover, radius = Radii.Sm)
                     }
                 }
                 column("pic.col", gap = Space.Xs) {
-                    text("pic.lbl", "picture + media <source> + intrinsic dims", emphasis = TextEmphasis.Label, tag = "span")
+                    text("pic.lbl", "picture + media <source> + intrinsic dims".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                     picture(
                         id = "pic",
                         sources = listOf(PictureSource(srcset = darkSvgUri, media = "(prefers-color-scheme: dark)", type = "image/svg+xml")),
-                        fallbackSrc = lightSvgUri,
+                        fallbackSrc = lightSvgUri.asSignal,
                         alt = AltText.Description("Art-directed picture primitive sample"),
                         widthPx = 320,
                         heightPx = 180,
@@ -815,11 +816,11 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
     ) {
         grid("prim.media.grid", columns = RepeatAutoFit(Rem(14.0)), gap = Space.Md) {
             column("prim.media.img.col", gap = Space.Xs) {
-                text("prim.media.img.lbl", "aspectBox(16/9) + img(AltText.Description)", emphasis = TextEmphasis.Label, tag = "span")
+                text("prim.media.img.lbl", "aspectBox(16/9) + img(AltText.Description)".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                 aspectBox("prim.aspect.demo", ratio = "16 / 9") {
                     img(
                         id = "prim.img.demo",
-                        src = DEMO_SVG_DARK_DATA_URI,
+                        src = DEMO_SVG_DARK_DATA_URI.asSignal,
                         alt = AltText.Description("Blok OKLCH media card preview"),
                         fit = MediaFit.Cover,
                         radius = Radii.Sm,
@@ -827,13 +828,13 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
                 }
             }
             column("prim.media.pic.col", gap = Space.Xs) {
-                text("prim.media.pic.lbl", "picture + media <source> + intrinsic dims", emphasis = TextEmphasis.Label, tag = "span")
+                text("prim.media.pic.lbl", "picture + media <source> + intrinsic dims".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                 picture(
                     id = "prim.picture.demo",
                     sources = listOf(
                         PictureSource(srcset = DEMO_SVG_DARK_DATA_URI, media = "(prefers-color-scheme: dark)", type = "image/svg+xml"),
                     ),
-                    fallbackSrc = DEMO_SVG_LIGHT_DATA_URI,
+                    fallbackSrc = DEMO_SVG_LIGHT_DATA_URI.asSignal,
                     alt = AltText.Description("Art-directed picture primitive sample"),
                     widthPx = 320,
                     heightPx = 180,
@@ -856,28 +857,28 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
         keywords = "svg meter gauge vector chart graphics",
         kotlinDsl = """
             grid("gauges", columns = RepeatAutoFit(Rem(15.0)), gap = Space.Md) {
-                surface("svg.card", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                surface("svg.card", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                     column("svg.col", gap = Space.Xs) {
                         row("svg.hdr", justify = FlexJustify.Between) {
-                            text("svg.lbl", "Reactive svg()", emphasis = TextEmphasis.Label, tag = "span")
+                            text("svg.lbl", "Reactive svg()".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                             text("svg.val", store.svgPulseLabel, emphasis = TextEmphasis.Code, tag = "span")
                         }
-                        svg("svg.demo", viewBox = "0 0 200 28", accessibleLabel = "Reactive throughput bar", inlineSize = Percent(100.0), blockSize = Px(28)) {
+                        svg("svg.demo", viewBox = "0 0 200 28", accessibleLabel = "Reactive throughput bar".asSignal, inlineSize = Percent(100.0), blockSize = Px(28)) {
                             rect(x = "0", y = "4", width = "200", height = "20", rx = "6", fill = "var(--blok-surface-1)")
                             rect(x = "4", y = "8", height = "12", rx = "4", fill = "var(--blok-focus-ring)") { attr("width", store.svgBarWidthAttr) }
                         }
                         row("svg.btns", gap = Space.Xs) {
-                            button("svg.dec", c.svgPulseDec, "SVG -12%", variant = ButtonVariant.Ghost)
-                            button("svg.inc", c.svgPulseInc, "SVG +12%", variant = ButtonVariant.Secondary)
+                            button("svg.dec", c.svgPulseDec, "SVG -12%".asSignal, variant = ButtonVariant.Ghost.asSignal)
+                            button("svg.inc", c.svgPulseInc, "SVG +12%".asSignal, variant = ButtonVariant.Secondary.asSignal)
                         }
                     }
                 }
-                surface("meter.card", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                surface("meter.card", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                     column("meter.col", gap = Space.Xs) {
-                        meter("meter.demo", value = store.meterDoubleValue, min = 0.0, max = 100.0, low = 30.0, high = 80.0, optimum = 90.0, label = "Cluster Capacity Meter", valueText = store.meterValueText)
+                        meter("meter.demo", value = store.meterDoubleValue, min = 0.0, max = 100.0, low = 30.0, high = 80.0, optimum = 90.0, label = "Cluster Capacity Meter".asSignal, valueText = store.meterValueText)
                         row("meter.btns", gap = Space.Xs) {
-                            button("meter.dec", c.meterDec, "Meter -10%", variant = ButtonVariant.Ghost)
-                            button("meter.inc", c.meterInc, "Meter +10%", variant = ButtonVariant.Secondary)
+                            button("meter.dec", c.meterDec, "Meter -10%".asSignal, variant = ButtonVariant.Ghost.asSignal)
+                            button("meter.inc", c.meterInc, "Meter +10%".asSignal, variant = ButtonVariant.Secondary.asSignal)
                         }
                     }
                 }
@@ -885,16 +886,16 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
         """,
     ) {
         grid("prim.gauges.grid", columns = RepeatAutoFit(Rem(15.0)), gap = Space.Md) {
-            surface("prim.svg.card", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+            surface("prim.svg.card", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                 column("prim.svg.col", gap = Space.Xs) {
                     row("prim.svg.hdr", justify = FlexJustify.Between) {
-                        text("prim.svg.lbl", "Reactive svg()", emphasis = TextEmphasis.Label, tag = "span")
+                        text("prim.svg.lbl", "Reactive svg()".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                         text("prim.svg.val", store.svgPulseLabel, tone = TextTone.Secondary, emphasis = TextEmphasis.Code, tag = "span")
                     }
                     svg(
                         id = "prim.svg.demo",
                         viewBox = "0 0 200 28",
-                        accessibleLabel = "Reactive throughput bar",
+                        accessibleLabel = "Reactive throughput bar".asSignal,
                         inlineSize = Percent(100.0),
                         blockSize = Px(28),
                     ) {
@@ -904,13 +905,13 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
                         }
                     }
                     row("prim.svg.btns", gap = Space.Xs) {
-                        button("prim.svg.btn.dec", c.svgPulseDec, "SVG -12%", variant = ButtonVariant.Ghost)
-                        button("prim.svg.btn.inc", c.svgPulseInc, "SVG +12%", variant = ButtonVariant.Secondary)
+                        button("prim.svg.btn.dec", c.svgPulseDec, "SVG -12%".asSignal, variant = ButtonVariant.Ghost.asSignal)
+                        button("prim.svg.btn.inc", c.svgPulseInc, "SVG +12%".asSignal, variant = ButtonVariant.Secondary.asSignal)
                     }
                 }
             }
 
-            surface("prim.meter.card", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+            surface("prim.meter.card", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                 column("prim.meter.col", gap = Space.Xs) {
                     meter(
                         id = "prim.meter.demo",
@@ -920,12 +921,12 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
                         low = 30.0,
                         high = 80.0,
                         optimum = 90.0,
-                        label = "Cluster Capacity Meter",
+                        label = "Cluster Capacity Meter".asSignal,
                         valueText = store.meterValueText,
                     )
                     row("prim.meter.btns", gap = Space.Xs) {
-                        button("prim.meter.btn.dec", c.meterDec, "Meter -10%", variant = ButtonVariant.Ghost)
-                        button("prim.meter.btn.inc", c.meterInc, "Meter +10%", variant = ButtonVariant.Secondary)
+                        button("prim.meter.btn.dec", c.meterDec, "Meter -10%".asSignal, variant = ButtonVariant.Ghost.asSignal)
+                        button("prim.meter.btn.inc", c.meterInc, "Meter +10%".asSignal, variant = ButtonVariant.Secondary.asSignal)
                     }
                 }
             }
@@ -945,56 +946,56 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
         keywords = "list ul ol li descriptionList dl dt dd metadata",
         kotlinDsl = """
             grid("lists", columns = RepeatAutoFit(Rem(13.0)), gap = Space.Md) {
-                surface("ul.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                surface("ul.box", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                     column("ul.col", gap = Space.Xs) {
-                        text("ul.title", "Unordered list(ordered = false)", emphasis = TextEmphasis.Label, tag = "span")
+                        text("ul.title", "Unordered list(ordered = false)".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                         list("ul.demo", ordered = false) {
-                            item("ul.1") { text("ul.1.t", "• Zero VDOM diffing", emphasis = TextEmphasis.Caption, tag = "span") }
-                            item("ul.2") { text("ul.2.t", "• Bijective handle accounting", emphasis = TextEmphasis.Caption, tag = "span") }
+                            item("ul.1") { text("ul.1.t", "• Zero VDOM diffing".asSignal, emphasis = TextEmphasis.Caption, tag = "span") }
+                            item("ul.2") { text("ul.2.t", "• Bijective handle accounting".asSignal, emphasis = TextEmphasis.Caption, tag = "span") }
                         }
                     }
                 }
-                surface("ol.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                surface("ol.box", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                     column("ol.col", gap = Space.Xs) {
-                        text("ol.title", "Ordered list(ordered = true)", emphasis = TextEmphasis.Label, tag = "span")
+                        text("ol.title", "Ordered list(ordered = true)".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                         list("ol.demo", ordered = true) {
-                            item("ol.1") { text("ol.1.t", "1. Declare BlokStore & Contract", emphasis = TextEmphasis.Caption, tag = "span") }
-                            item("ol.2") { text("ol.2.t", "2. Audit headlessly on JVM/JS", emphasis = TextEmphasis.Caption, tag = "span") }
+                            item("ol.1") { text("ol.1.t", "1. Declare BlokStore & Contract".asSignal, emphasis = TextEmphasis.Caption, tag = "span") }
+                            item("ol.2") { text("ol.2.t", "2. Audit headlessly on JVM/JS".asSignal, emphasis = TextEmphasis.Caption, tag = "span") }
                         }
                     }
                 }
-                surface("dl.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                surface("dl.box", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                     descriptionList("dl.demo", columns = 2, gap = Space.Sm) {
-                        entry("dl.e1", term = "Engine", detail = "MVCC Chronicle")
-                        entry("dl.e2", term = "Targets", detail = "JVM · JS · WasmJS")
+                        entry("dl.e1", term = "Engine".asSignal, detail = "MVCC Chronicle".asSignal)
+                        entry("dl.e2", term = "Targets".asSignal, detail = "JVM · JS · WasmJS".asSignal)
                     }
                 }
             }
         """,
     ) {
         grid("prim.lists.grid", columns = RepeatAutoFit(Rem(13.0)), gap = Space.Md) {
-            surface("prim.ul.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+            surface("prim.ul.box", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                 column("prim.ul.col", gap = Space.Xs) {
-                    text("prim.ul.title", "Unordered list(ordered = false)", emphasis = TextEmphasis.Label, tag = "span")
+                    text("prim.ul.title", "Unordered list(ordered = false)".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                     list("prim.ul.demo", ordered = false) {
-                        item("prim.ul.1") { text("prim.ul.1.t", "• Zero VDOM diffing", emphasis = TextEmphasis.Caption, tag = "span") }
-                        item("prim.ul.2") { text("prim.ul.2.t", "• Bijective handle accounting", emphasis = TextEmphasis.Caption, tag = "span") }
+                        item("prim.ul.1") { text("prim.ul.1.t", "• Zero VDOM diffing".asSignal, emphasis = TextEmphasis.Caption, tag = "span") }
+                        item("prim.ul.2") { text("prim.ul.2.t", "• Bijective handle accounting".asSignal, emphasis = TextEmphasis.Caption, tag = "span") }
                     }
                 }
             }
-            surface("prim.ol.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+            surface("prim.ol.box", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                 column("prim.ol.col", gap = Space.Xs) {
-                    text("prim.ol.title", "Ordered list(ordered = true)", emphasis = TextEmphasis.Label, tag = "span")
+                    text("prim.ol.title", "Ordered list(ordered = true)".asSignal, emphasis = TextEmphasis.Label, tag = "span")
                     list("prim.ol.demo", ordered = true) {
-                        item("prim.ol.1") { text("prim.ol.1.t", "1. Declare BlokStore & Contract", emphasis = TextEmphasis.Caption, tag = "span") }
-                        item("prim.ol.2") { text("prim.ol.2.t", "2. Audit headlessly on JVM/JS", emphasis = TextEmphasis.Caption, tag = "span") }
+                        item("prim.ol.1") { text("prim.ol.1.t", "1. Declare BlokStore & Contract".asSignal, emphasis = TextEmphasis.Caption, tag = "span") }
+                        item("prim.ol.2") { text("prim.ol.2.t", "2. Audit headlessly on JVM/JS".asSignal, emphasis = TextEmphasis.Caption, tag = "span") }
                     }
                 }
             }
-            surface("prim.dl.box", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+            surface("prim.dl.box", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                 descriptionList("prim.dl.demo", columns = 2, gap = Space.Sm) {
-                    entry("prim.dl.e1", term = "Engine", detail = "MVCC Chronicle")
-                    entry("prim.dl.e2", term = "Targets", detail = "JVM · JS · WasmJS")
+                    entry("prim.dl.e1", term = "Engine".asSignal, detail = "MVCC Chronicle".asSignal)
+                    entry("prim.dl.e2", term = "Targets".asSignal, detail = "JVM · JS · WasmJS".asSignal)
                 }
             }
         }
@@ -1014,13 +1015,13 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
         keywords = "table thead tbody tbodyKeyed tr th td aria-sort listHandle",
         kotlinDsl = """
             scrollBox("tbl.scroll", maxBlockSize = Rem(16.0), axis = ScrollAxis.Both) {
-                table("tbl", caption = "Primitive Semantic Table (tbodyKeyed)") {
+                table("tbl", caption = "Primitive Semantic Table (tbodyKeyed)".asSignal) {
                     thead("thead") {
                         tr("hdr") {
-                            th("h.svc", "Service", scope = TableHeaderScope.Col)
-                            th("h.reg", "Region", scope = TableHeaderScope.Col)
-                            th("h.lat", "Latency", scope = TableHeaderScope.Col, align = CellAlign.End, sort = constSignal(SortDirection.Ascending))
-                            th("h.act", "Action", scope = TableHeaderScope.Col, align = CellAlign.End)
+                            th("h.svc", "Service".asSignal, scope = TableHeaderScope.Col)
+                            th("h.reg", "Region".asSignal, scope = TableHeaderScope.Col)
+                            th("h.lat", "Latency".asSignal, scope = TableHeaderScope.Col, align = CellAlign.End, sort = constSignal(SortDirection.Ascending))
+                            th("h.act", "Action".asSignal, scope = TableHeaderScope.Col, align = CellAlign.End)
                         }
                     }
                     tbodyKeyed("tbody", handle = c.primTableRows, emptyColSpan = 4) { key, itemSignal, rowContract ->
@@ -1029,7 +1030,7 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
                             td("row.${'$'}key.reg") { text("r.${'$'}key", itemSignal.map { it.region }, emphasis = TextEmphasis.Caption, tag = "span") }
                             td("row.${'$'}key.lat", align = CellAlign.End) { text("l.${'$'}key", itemSignal.map { "${'$'}{it.latencyMs} ms" }, emphasis = TextEmphasis.Code, tag = "span") }
                             td("row.${'$'}key.act", align = CellAlign.End) {
-                                button("btn.${'$'}key", rowContract.bumpLatency, "Ping", variant = ButtonVariant.Ghost, accessibleLabel = itemSignal.map { "Ping ${'$'}{it.name}" })
+                                button("btn.${'$'}key", rowContract.bumpLatency, "Ping".asSignal, variant = ButtonVariant.Ghost.asSignal, accessibleLabel = itemSignal.map { "Ping ${'$'}{it.name}" })
                             }
                         }
                     }
@@ -1038,13 +1039,13 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
         """,
     ) {
         scrollBox("prim.table.scroll", maxBlockSize = Rem(16.0), axis = ScrollAxis.Both) {
-            table("prim.table.demo", caption = "Primitive Semantic Table (tbodyKeyed)") {
+            table("prim.table.demo", caption = "Primitive Semantic Table (tbodyKeyed)".asSignal) {
                 thead("prim.table.thead") {
                     tr("prim.table.hdr") {
-                        th("prim.table.h.svc", "Service", scope = TableHeaderScope.Col)
-                        th("prim.table.h.reg", "Region", scope = TableHeaderScope.Col)
-                        th("prim.table.h.lat", "Latency", scope = TableHeaderScope.Col, align = CellAlign.End, sort = constSignal(SortDirection.Ascending))
-                        th("prim.table.h.act", "Action", scope = TableHeaderScope.Col, align = CellAlign.End)
+                        th("prim.table.h.svc", "Service".asSignal, scope = TableHeaderScope.Col)
+                        th("prim.table.h.reg", "Region".asSignal, scope = TableHeaderScope.Col)
+                        th("prim.table.h.lat", "Latency".asSignal, scope = TableHeaderScope.Col, align = CellAlign.End, sort = constSignal(SortDirection.Ascending))
+                        th("prim.table.h.act", "Action".asSignal, scope = TableHeaderScope.Col, align = CellAlign.End)
                     }
                 }
                 tbodyKeyed(
@@ -1066,8 +1067,8 @@ private fun TopologyScope.renderContentAndMediaPrimitives(
                             button(
                                 id = "prim.table.row.$key.btn",
                                 handle = rowContract.bumpLatency,
-                                label = "Ping",
-                                variant = ButtonVariant.Ghost,
+                                label = "Ping".asSignal,
+                                variant = ButtonVariant.Ghost.asSignal,
                                 accessibleLabel = itemSignal.map { "Ping ${it.name}" },
                             )
                         }
@@ -1097,18 +1098,18 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
         kotlinDsl = """
             column("btn.col", gap = Space.Md) {
                 row("btn.variants", gap = Space.Sm, wrap = true) {
-                    button("v.primary", c.btnPrimary, "Primary Variant", variant = ButtonVariant.Primary)
-                    button("v.secondary", c.btnSecondary, "Secondary Variant", variant = ButtonVariant.Secondary)
-                    button("v.danger", c.btnDanger, "Danger Variant", variant = ButtonVariant.Danger)
-                    button("v.ghost", c.btnGhost, "Ghost Variant", variant = ButtonVariant.Ghost)
+                    button("v.primary", c.btnPrimary, "Primary Variant".asSignal, variant = ButtonVariant.Primary.asSignal)
+                    button("v.secondary", c.btnSecondary, "Secondary Variant".asSignal, variant = ButtonVariant.Secondary.asSignal)
+                    button("v.danger", c.btnDanger, "Danger Variant".asSignal, variant = ButtonVariant.Danger.asSignal)
+                    button("v.ghost", c.btnGhost, "Ghost Variant".asSignal, variant = ButtonVariant.Ghost.asSignal)
                 }
                 text("btn.log", store.buttonClickLog, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
                 divider("btn.div")
-                surface("guard.demo", tone = SurfaceTone.Surface2, padding = Space.Md, tag = "div") {
+                surface("guard.demo", tone = SurfaceTone.Surface2.asSignal, padding = Space.Md, tag = "div") {
                     column("guard.col", gap = Space.Sm) {
                         row("guard.row", gap = Space.Md, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
-                            switchToggle("guard.sw", c.guardLockToggle, label = "Safety Lock Invariant Engaged")
-                            button("guard.launch", c.guardedLaunch, "Launch Canary", variant = ButtonVariant.Primary)
+                            switchToggle("guard.sw", c.guardLockToggle, label = "Safety Lock Invariant Engaged".asSignal)
+                            button("guard.launch", c.guardedLaunch, "Launch Canary".asSignal, variant = ButtonVariant.Primary.asSignal)
                         }
                         text("guard.status", store.launchStatusText, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
                     }
@@ -1118,18 +1119,18 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
     ) {
         column("prim.btn.col", gap = Space.Md) {
             row("prim.btn.variants", gap = Space.Sm, wrap = true) {
-                button("prim.btn.v.primary", c.btnPrimary, "Primary Variant", variant = ButtonVariant.Primary)
-                button("prim.btn.v.secondary", c.btnSecondary, "Secondary Variant", variant = ButtonVariant.Secondary)
-                button("prim.btn.v.danger", c.btnDanger, "Danger Variant", variant = ButtonVariant.Danger)
-                button("prim.btn.v.ghost", c.btnGhost, "Ghost Variant", variant = ButtonVariant.Ghost)
+                button("prim.btn.v.primary", c.btnPrimary, "Primary Variant".asSignal, variant = ButtonVariant.Primary.asSignal)
+                button("prim.btn.v.secondary", c.btnSecondary, "Secondary Variant".asSignal, variant = ButtonVariant.Secondary.asSignal)
+                button("prim.btn.v.danger", c.btnDanger, "Danger Variant".asSignal, variant = ButtonVariant.Danger.asSignal)
+                button("prim.btn.v.ghost", c.btnGhost, "Ghost Variant".asSignal, variant = ButtonVariant.Ghost.asSignal)
             }
             text("prim.btn.log", store.buttonClickLog, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             divider("prim.btn.div")
-            surface("prim.guard.demo", tone = SurfaceTone.Surface2, padding = Space.Md, tag = "div") {
+            surface("prim.guard.demo", tone = SurfaceTone.Surface2.asSignal, padding = Space.Md, tag = "div") {
                 column("prim.guard.col", gap = Space.Sm) {
                     row("prim.guard.row", gap = Space.Md, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
-                        switchToggle("prim.guard.sw", c.guardLockToggle, label = "Safety Lock Invariant Engaged")
-                        button("prim.guard.launch.btn", c.guardedLaunch, "Launch Canary", variant = ButtonVariant.Primary)
+                        switchToggle("prim.guard.sw", c.guardLockToggle, label = "Safety Lock Invariant Engaged".asSignal)
+                        button("prim.guard.launch.btn", c.guardedLaunch, "Launch Canary".asSignal, variant = ButtonVariant.Primary.asSignal)
                     }
                     text("prim.guard.status", store.launchStatusText, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
                 }
@@ -1154,13 +1155,13 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
                 textInput(
                     id = "prim.inp.email",
                     handle = c.primEmail,
-                    label = "On-Call Email (InputKind.Email)",
-                    placeholder = "engineer@blok.dev",
+                    label = "On-Call Email (InputKind.Email)".asSignal,
+                    placeholder = "engineer@blok.dev".asSignal,
                     kind = InputKind.Email,
                 )
                 row("prim.form.footer", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
                     text("prim.form.result", store.primFormResult, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
-                    button("prim.form.submit.btn", c.primFormSubmitBtn, "Submit Primitive Form", variant = ButtonVariant.Primary)
+                    button("prim.form.submit.btn", c.primFormSubmitBtn, "Submit Primitive Form".asSignal, variant = ButtonVariant.Primary.asSignal)
                 }
             }
         """,
@@ -1169,13 +1170,13 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
             textInput(
                 id = "prim.inp.email",
                 handle = c.primEmail,
-                label = "On-Call Email (InputKind.Email)",
-                placeholder = "engineer@blok.dev",
+                label = "On-Call Email (InputKind.Email)".asSignal,
+                placeholder = "engineer@blok.dev".asSignal,
                 kind = InputKind.Email,
             )
             row("prim.form.footer", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between, wrap = true) {
                 text("prim.form.result", store.primFormResult, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
-                button("prim.form.submit.btn", c.primFormSubmitBtn, "Submit Primitive Form", variant = ButtonVariant.Primary)
+                button("prim.form.submit.btn", c.primFormSubmitBtn, "Submit Primitive Form".asSignal, variant = ButtonVariant.Primary.asSignal)
             }
         }
     }
@@ -1195,8 +1196,8 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
             textArea(
                 id = "prim.inp.notes",
                 handle = c.primNotes,
-                label = "Release Verification Notes (textArea)",
-                placeholder = "Describe rollout invariants...",
+                label = "Release Verification Notes (textArea)".asSignal,
+                placeholder = "Describe rollout invariants...".asSignal,
                 rows = 3,
             )
         """,
@@ -1204,8 +1205,8 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
         textArea(
             id = "prim.inp.notes",
             handle = c.primNotes,
-            label = "Release Verification Notes (textArea)",
-            placeholder = "Describe rollout invariants...",
+            label = "Release Verification Notes (textArea)".asSignal,
+            placeholder = "Describe rollout invariants...".asSignal,
             rows = 3,
         )
     }
@@ -1226,14 +1227,14 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
                 numberInput(
                     id = "replicas",
                     handle = c.primReplicas,
-                    label = "Cluster Replicas",
-                    unitSuffix = "pods",
+                    label = "Cluster Replicas".asSignal,
+                    unitSuffix = "pods".asSignal,
                 )
                 rangeInput(
                     id = "threshold",
                     handle = c.primThreshold,
-                    label = "SLO Alert Threshold",
-                    valueSuffix = "%",
+                    label = "SLO Alert Threshold".asSignal,
+                    valueSuffix = "%".asSignal,
                 )
             }
         """,
@@ -1242,14 +1243,14 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
             numberInput(
                 id = "prim.inp.replicas",
                 handle = c.primReplicas,
-                label = "Cluster Replicas",
-                unitSuffix = "pods",
+                label = "Cluster Replicas".asSignal,
+                unitSuffix = "pods".asSignal,
             )
             rangeInput(
                 id = "prim.inp.threshold",
                 handle = c.primThreshold,
-                label = "SLO Alert Threshold",
-                valueSuffix = "%",
+                label = "SLO Alert Threshold".asSignal,
+                valueSuffix = "%".asSignal,
             )
         }
     }
@@ -1270,13 +1271,13 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
                 checkbox(
                     id = "consent",
                     handle = c.primConsent,
-                    label = "Require change-control sign-off",
-                    hint = "Uncheck to see FormHandle SimulatedGuard block submission.",
+                    label = "Require change-control sign-off".asSignal,
+                    hint = "Uncheck to see FormHandle SimulatedGuard block submission.".asSignal,
                 )
                 switchToggle(
                     id = "autoaudit",
                     handle = c.primAutoAudit,
-                    label = "Continuous SemanticAuditor Mode",
+                    label = "Continuous SemanticAuditor Mode".asSignal,
                 )
             }
         """,
@@ -1285,13 +1286,13 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
             checkbox(
                 id = "prim.inp.consent",
                 handle = c.primConsent,
-                label = "Require change-control sign-off",
-                hint = "Uncheck to see FormHandle SimulatedGuard block submission.",
+                label = "Require change-control sign-off".asSignal,
+                hint = "Uncheck to see FormHandle SimulatedGuard block submission.".asSignal,
             )
             switchToggle(
                 id = "prim.inp.autoaudit",
                 handle = c.primAutoAudit,
-                label = "Continuous SemanticAuditor Mode",
+                label = "Continuous SemanticAuditor Mode".asSignal,
             )
         }
     }
@@ -1311,7 +1312,7 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
             checkboxGroup(
                 id = "prim.inp.caps",
                 handle = c.primCapabilities,
-                label = "Enabled Capabilities (Tri-State Select All)",
+                label = "Enabled Capabilities (Tri-State Select All)".asSignal,
                 showSelectAll = true,
                 layout = FlexDirection.Column,
             )
@@ -1320,7 +1321,7 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
         checkboxGroup(
             id = "prim.inp.caps",
             handle = c.primCapabilities,
-            label = "Enabled Capabilities (Tri-State Select All)",
+            label = "Enabled Capabilities (Tri-State Select All)".asSignal,
             showSelectAll = true,
             layout = FlexDirection.Column,
         )
@@ -1342,14 +1343,14 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
                 choiceGroup(
                     id = "strategy",
                     handle = c.primStrategy,
-                    label = "Deployment Strategy (choiceGroup)",
+                    label = "Deployment Strategy (choiceGroup)".asSignal,
                     layout = FlexDirection.Row,
                 )
                 selectField(
                     id = "region",
                     handle = c.primRegion,
-                    label = "Target Region (selectField)",
-                    hint = "Shares ChoiceHandle with choiceGroup.",
+                    label = "Target Region (selectField)".asSignal,
+                    hint = "Shares ChoiceHandle with choiceGroup.".asSignal,
                 )
             }
         """,
@@ -1358,14 +1359,14 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
             choiceGroup(
                 id = "prim.inp.strategy",
                 handle = c.primStrategy,
-                label = "Deployment Strategy (choiceGroup)",
+                label = "Deployment Strategy (choiceGroup)".asSignal,
                 layout = FlexDirection.Row,
             )
             selectField(
                 id = "prim.inp.region",
                 handle = c.primRegion,
-                label = "Target Region (selectField)",
-                hint = "Shares ChoiceHandle with choiceGroup.",
+                label = "Target Region (selectField)".asSignal,
+                hint = "Shares ChoiceHandle with choiceGroup.".asSignal,
             )
         }
     }
@@ -1383,22 +1384,22 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
         keywords = "link navigationHandle href aria-current router spa",
         kotlinDsl = """
             column("links.col", gap = Space.Sm) {
-                text("links.title", "link() Variants (NavigationHandle)", emphasis = TextEmphasis.Label)
+                text("links.title", "link() Variants (NavigationHandle)".asSignal, emphasis = TextEmphasis.Label)
                 row("links.row", gap = Space.Sm, align = FlexAlign.Center, wrap = true) {
-                    link("l.inline", c.primLinkInline, "Inline Route", variant = LinkVariant.Inline)
-                    link("l.nav", c.primLinkNav, "Nav Route", variant = LinkVariant.Nav)
-                    link("l.btn", c.primLinkButton, "Button Route", variant = LinkVariant.Button)
+                    link("l.inline", c.primLinkInline, "Inline Route".asSignal, variant = LinkVariant.Inline.asSignal)
+                    link("l.nav", c.primLinkNav, "Nav Route".asSignal, variant = LinkVariant.Nav.asSignal)
+                    link("l.btn", c.primLinkButton, "Button Route".asSignal, variant = LinkVariant.Button.asSignal)
                 }
                 text("links.status", store.primRouteStatus, tone = TextTone.Secondary, emphasis = TextEmphasis.Code)
             }
         """,
     ) {
         column("prim.links.col", gap = Space.Sm) {
-            text("prim.links.title", "link() Variants (NavigationHandle)", emphasis = TextEmphasis.Label)
+            text("prim.links.title", "link() Variants (NavigationHandle)".asSignal, emphasis = TextEmphasis.Label)
             row("prim.links.row", gap = Space.Sm, align = FlexAlign.Center, wrap = true) {
-                link("prim.link.v.inline", c.primLinkInline, "Inline Route", variant = LinkVariant.Inline)
-                link("prim.link.v.nav", c.primLinkNav, "Nav Route", variant = LinkVariant.Nav)
-                link("prim.link.v.button", c.primLinkButton, "Button Route", variant = LinkVariant.Button)
+                link("prim.link.v.inline", c.primLinkInline, "Inline Route".asSignal, variant = LinkVariant.Inline.asSignal)
+                link("prim.link.v.nav", c.primLinkNav, "Nav Route".asSignal, variant = LinkVariant.Nav.asSignal)
+                link("prim.link.v.button", c.primLinkButton, "Button Route".asSignal, variant = LinkVariant.Button.asSignal)
             }
             text("prim.links.status", store.primRouteStatus, tone = TextTone.Secondary, emphasis = TextEmphasis.Code)
         }
@@ -1420,12 +1421,12 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
                 fileDropZone(
                     id = "upload",
                     handle = c.primFileDrop,
-                    label = "Upload Manifests (fileDropZone)",
-                    hint = "Drop real files or click Simulate Sample File below.",
+                    label = "Upload Manifests (fileDropZone)".asSignal,
+                    hint = "Drop real files or click Simulate Sample File below.".asSignal,
                 )
                 row("files.actions", gap = Space.Xs) {
-                    button("sample", c.simulateFileBtn, "Simulate Sample File", variant = ButtonVariant.Secondary)
-                    button("clear", c.clearFilesBtn, "Clear Files", variant = ButtonVariant.Ghost)
+                    button("sample", c.simulateFileBtn, "Simulate Sample File".asSignal, variant = ButtonVariant.Secondary.asSignal)
+                    button("clear", c.clearFilesBtn, "Clear Files".asSignal, variant = ButtonVariant.Ghost.asSignal)
                 }
                 text("summary", store.selectedFilesSummary, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             }
@@ -1435,12 +1436,12 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
             fileDropZone(
                 id = "prim.filedrop.demo",
                 handle = c.primFileDrop,
-                label = "Upload Manifests (fileDropZone)",
-                hint = "Drop real files or click Simulate Sample File below.",
+                label = "Upload Manifests (fileDropZone)".asSignal,
+                hint = "Drop real files or click Simulate Sample File below.".asSignal,
             )
             row("prim.files.actions", gap = Space.Xs) {
-                button("prim.files.sample", c.simulateFileBtn, "Simulate Sample File", variant = ButtonVariant.Secondary)
-                button("prim.files.clear", c.clearFilesBtn, "Clear Files", variant = ButtonVariant.Ghost)
+                button("prim.files.sample", c.simulateFileBtn, "Simulate Sample File".asSignal, variant = ButtonVariant.Secondary.asSignal)
+                button("prim.files.clear", c.clearFilesBtn, "Clear Files".asSignal, variant = ButtonVariant.Ghost.asSignal)
             }
             text("prim.files.summary", store.selectedFilesSummary, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
         }
@@ -1461,19 +1462,19 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
         kotlinDsl = """
             column("keyed.col", gap = Space.Sm) {
                 row("keyed.toolbar", gap = Space.Sm) {
-                    button("add", c.addQueueItem, "Add Keyed Item", variant = ButtonVariant.Primary)
-                    button("rev", c.reverseQueue, "Reverse Order (moveBefore)", variant = ButtonVariant.Secondary)
+                    button("add", c.addQueueItem, "Add Keyed Item".asSignal, variant = ButtonVariant.Primary.asSignal)
+                    button("rev", c.reverseQueue, "Reverse Order (moveBefore)".asSignal, variant = ButtonVariant.Secondary.asSignal)
                 }
                 keyed("list", handle = c.queueList, layout = LayoutKind.Stack, emptyText = "Queue empty — click Add Keyed Item above.") { key, itemSignal, itemContract ->
-                    surface("card.${'$'}key", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                    surface("card.${'$'}key", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                         row("row.${'$'}key", justify = FlexJustify.Between, align = FlexAlign.Center) {
                             row("info.${'$'}key", gap = Space.Sm, align = FlexAlign.Center) {
-                                statusBadge("prio.${'$'}key", itemSignal.map { it.priority }, tone = BadgeTone.Info)
+                                statusBadge("prio.${'$'}key", itemSignal.map { it.priority }, tone = BadgeTone.Info.asSignal)
                                 text("title.${'$'}key", itemSignal.map { "${'$'}{it.title} · clicks: ${'$'}{it.clicks}" }, emphasis = TextEmphasis.Label, tag = "span")
                             }
                             row("acts.${'$'}key", gap = Space.Xs) {
-                                button("bump.${'$'}key", itemContract.bump, "Bump (+1)", variant = ButtonVariant.Secondary, accessibleLabel = itemSignal.map { "Bump ${'$'}{it.title}" })
-                                button("rm.${'$'}key", itemContract.remove, "Remove", variant = ButtonVariant.Ghost, accessibleLabel = itemSignal.map { "Remove ${'$'}{it.title}" })
+                                button("bump.${'$'}key", itemContract.bump, "Bump (+1)".asSignal, variant = ButtonVariant.Secondary.asSignal, accessibleLabel = itemSignal.map { "Bump ${'$'}{it.title}" })
+                                button("rm.${'$'}key", itemContract.remove, "Remove".asSignal, variant = ButtonVariant.Ghost.asSignal, accessibleLabel = itemSignal.map { "Remove ${'$'}{it.title}" })
                             }
                         }
                     }
@@ -1483,8 +1484,8 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
     ) {
         column("prim.keyed.col", gap = Space.Sm) {
             row("prim.keyed.toolbar", gap = Space.Sm) {
-                button("prim.keyed.btn.add", c.addQueueItem, "Add Keyed Item", variant = ButtonVariant.Primary)
-                button("prim.keyed.btn.rev", c.reverseQueue, "Reverse Order (moveBefore)", variant = ButtonVariant.Secondary)
+                button("prim.keyed.btn.add", c.addQueueItem, "Add Keyed Item".asSignal, variant = ButtonVariant.Primary.asSignal)
+                button("prim.keyed.btn.rev", c.reverseQueue, "Reverse Order (moveBefore)".asSignal, variant = ButtonVariant.Secondary.asSignal)
             }
             keyed(
                 id = "prim.keyed.list",
@@ -1492,10 +1493,10 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
                 layout = LayoutKind.Stack,
                 emptyText = "Queue empty — click Add Keyed Item above.",
             ) { key, itemSignal, itemContract ->
-                surface("prim.keyed.card.$key", tone = SurfaceTone.Surface2, padding = Space.Sm, tag = "div") {
+                surface("prim.keyed.card.$key", tone = SurfaceTone.Surface2.asSignal, padding = Space.Sm, tag = "div") {
                     row("prim.keyed.row.$key", justify = FlexJustify.Between, align = FlexAlign.Center) {
                         row("prim.keyed.info.$key", gap = Space.Sm, align = FlexAlign.Center) {
-                            statusBadge("prim.keyed.prio.$key", itemSignal.map { it.priority }, tone = BadgeTone.Info)
+                            statusBadge("prim.keyed.prio.$key", itemSignal.map { it.priority }, tone = BadgeTone.Info.asSignal)
                             text(
                                 "prim.keyed.title.$key",
                                 itemSignal.map { "${it.title} · clicks: ${it.clicks}" },
@@ -1507,15 +1508,15 @@ private fun TopologyScope.renderControlsAndFormsPrimitives(
                             button(
                                 id = "prim.keyed.bump.$key",
                                 handle = itemContract.bump,
-                                label = "Bump (+1)",
-                                variant = ButtonVariant.Secondary,
+                                label = "Bump (+1)".asSignal,
+                                variant = ButtonVariant.Secondary.asSignal,
                                 accessibleLabel = itemSignal.map { "Bump ${it.title}" },
                             )
                             button(
                                 id = "prim.keyed.rm.$key",
                                 handle = itemContract.remove,
-                                label = "Remove",
-                                variant = ButtonVariant.Ghost,
+                                label = "Remove".asSignal,
+                                variant = ButtonVariant.Ghost.asSignal,
                                 accessibleLabel = itemSignal.map { "Remove ${it.title}" },
                             )
                         }
@@ -1543,13 +1544,13 @@ private fun TopologyScope.renderOverlayPrimitives(
         badgeTone = BadgeTone.Warning,
         keywords = "dialog modal overlayHandle top-layer closedby focus",
         kotlinDsl = """
-            button("open", c.openPrimDialog, "Open Primitive Dialog", variant = ButtonVariant.Primary)
-            dialog("dlg", handle = c.primDialogOverlay, title = "Primitive Modal Dialog") {
+            button("open", c.openPrimDialog, "Open Primitive Dialog".asSignal, variant = ButtonVariant.Primary.asSignal)
+            dialog("dlg", handle = c.primDialogOverlay, title = "Primitive Modal Dialog".asSignal) {
                 column("dlg.body", gap = Space.Md) {
-                    heading("dlg.h2", level = 2, text = "Native Top-Layer <dialog>")
-                    text("dlg.p", "Rendered on SurfaceLayer.Modal with closedby='any' and automatic focus restoration.")
+                    heading("dlg.h2", level = 2, text = "Native Top-Layer <dialog>".asSignal)
+                    text("dlg.p", "Rendered on SurfaceLayer.Modal with closedby='any' and automatic focus restoration.".asSignal)
                     row("dlg.actions", justify = FlexJustify.End) {
-                        button("close", c.closePrimDialog, "Close Dialog", variant = ButtonVariant.Primary)
+                        button("close", c.closePrimDialog, "Close Dialog".asSignal, variant = ButtonVariant.Primary.asSignal)
                     }
                 }
             }
@@ -1557,15 +1558,15 @@ private fun TopologyScope.renderOverlayPrimitives(
     ) {
         column("prim.dlg.wrap", gap = Space.Sm) {
             row("prim.dlg.triggers", gap = Space.Sm, align = FlexAlign.Center) {
-                button("prim.dlg.open.btn", c.openPrimDialog, "Open Primitive Dialog", variant = ButtonVariant.Primary)
-                text("prim.dlg.note", "Opens native <dialog> on SurfaceLayer.Modal (press Esc or click backdrop to close).", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+                button("prim.dlg.open.btn", c.openPrimDialog, "Open Primitive Dialog".asSignal, variant = ButtonVariant.Primary.asSignal)
+                text("prim.dlg.note", "Opens native <dialog> on SurfaceLayer.Modal (press Esc or click backdrop to close).".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             }
-            dialog("prim.dlg.demo", handle = c.primDialogOverlay, title = "Primitive Modal Dialog") {
+            dialog("prim.dlg.demo", handle = c.primDialogOverlay, title = "Primitive Modal Dialog".asSignal) {
                 column("prim.dlg.body", gap = Space.Md) {
-                    heading("prim.dlg.h2", level = 2, text = "Native Top-Layer <dialog>")
-                    text("prim.dlg.p", "Rendered on SurfaceLayer.Modal with closedby='any' and automatic focus restoration.")
+                    heading("prim.dlg.h2", level = 2, text = "Native Top-Layer <dialog>".asSignal)
+                    text("prim.dlg.p", "Rendered on SurfaceLayer.Modal with closedby='any' and automatic focus restoration.".asSignal)
                     row("prim.dlg.actions", justify = FlexJustify.End) {
-                        button("prim.dlg.close.btn", c.closePrimDialog, "Close Dialog", variant = ButtonVariant.Primary)
+                        button("prim.dlg.close.btn", c.closePrimDialog, "Close Dialog".asSignal, variant = ButtonVariant.Primary.asSignal)
                     }
                 }
             }
@@ -1585,12 +1586,12 @@ private fun TopologyScope.renderOverlayPrimitives(
         badgeTone = BadgeTone.Warning,
         keywords = "popover anchor anchorId position-anchor overlayHandle top-layer",
         kotlinDsl = """
-            button("pop.btn", c.togglePrimPopover, "Toggle Anchored Popover", variant = ButtonVariant.Secondary, anchorId = "gallery-prim-pop")
-            popover("pop.gallery.prim", handle = c.primPopoverOverlay, label = "Primitive Anchored Popover", anchorId = "gallery-prim-pop") {
+            button("pop.btn", c.togglePrimPopover, "Toggle Anchored Popover".asSignal, variant = ButtonVariant.Secondary.asSignal, anchorId = "gallery-prim-pop")
+            popover("pop.gallery.prim", handle = c.primPopoverOverlay, label = "Primitive Anchored Popover".asSignal, anchorId = "gallery-prim-pop") {
                 column("pop.body", gap = Space.Sm) {
-                    text("pop.title", "CSS Anchor-Positioned Popover", emphasis = TextEmphasis.Label)
-                    text("pop.desc", "Tethered to --blok-anchor-gallery-prim-pop with top-layer fallback.", emphasis = TextEmphasis.Caption)
-                    button("pop.close", c.closePrimPopover, "Dismiss Popover", variant = ButtonVariant.Ghost)
+                    text("pop.title", "CSS Anchor-Positioned Popover".asSignal, emphasis = TextEmphasis.Label)
+                    text("pop.desc", "Tethered to --blok-anchor-gallery-prim-pop with top-layer fallback.".asSignal, emphasis = TextEmphasis.Caption)
+                    button("pop.close", c.closePrimPopover, "Dismiss Popover".asSignal, variant = ButtonVariant.Ghost.asSignal)
                 }
             }
         """,
@@ -1600,22 +1601,22 @@ private fun TopologyScope.renderOverlayPrimitives(
                 button(
                     id = "prim.pop.toggle.btn",
                     handle = c.togglePrimPopover,
-                    label = "Toggle Anchored Popover",
-                    variant = ButtonVariant.Secondary,
+                    label = "Toggle Anchored Popover".asSignal,
+                    variant = ButtonVariant.Secondary.asSignal,
                     anchorId = "gallery-prim-pop",
                 )
-                text("prim.pop.note", "Tethered via --blok-anchor-gallery-prim-pop.", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+                text("prim.pop.note", "Tethered via --blok-anchor-gallery-prim-pop.".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
             }
             popover(
                 id = "pop.gallery.prim",
                 handle = c.primPopoverOverlay,
-                label = "Primitive Anchored Popover",
+                label = "Primitive Anchored Popover".asSignal,
                 anchorId = "gallery-prim-pop",
             ) {
                 column("prim.pop.body", gap = Space.Sm) {
-                    text("prim.pop.title", "CSS Anchor-Positioned Popover", emphasis = TextEmphasis.Label)
-                    text("prim.pop.desc", "Tethered to --blok-anchor-gallery-prim-pop with top-layer fallback.", tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
-                    button("prim.pop.close.btn", c.closePrimPopover, "Dismiss Popover", variant = ButtonVariant.Ghost)
+                    text("prim.pop.title", "CSS Anchor-Positioned Popover".asSignal, emphasis = TextEmphasis.Label)
+                    text("prim.pop.desc", "Tethered to --blok-anchor-gallery-prim-pop with top-layer fallback.".asSignal, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+                    button("prim.pop.close.btn", c.closePrimPopover, "Dismiss Popover".asSignal, variant = ButtonVariant.Ghost.asSignal)
                 }
             }
         }
@@ -1633,15 +1634,15 @@ private fun TopologyScope.renderOverlayPrimitives(
         guardrails = "Requires a non-blank summary and enforces --blok-target-min touch height on the clickable <summary> row.",
         keywords = "disclosure details summary progressive local chrome",
         kotlinDsl = """
-            disclosure("disc", summary = "Native <details> Disclosure Primitive (click to expand)", initiallyOpen = true) {
-                text("body", "Zero-JS native progressive disclosure with WCAG touch-target height on <summary>.", emphasis = TextEmphasis.Caption)
+            disclosure("disc", summary = "Native <details> Disclosure Primitive (click to expand)".asSignal, initiallyOpen = true) {
+                text("body", "Zero-JS native progressive disclosure with WCAG touch-target height on <summary>.".asSignal, emphasis = TextEmphasis.Caption)
             }
         """,
     ) {
-        disclosure("prim.disclosure.demo", summary = "Native <details> Disclosure Primitive (click to expand)", initiallyOpen = true) {
+        disclosure("prim.disclosure.demo", summary = "Native <details> Disclosure Primitive (click to expand)".asSignal, initiallyOpen = true) {
             text(
                 "prim.disclosure.body",
-                "Zero-JS native progressive disclosure with WCAG touch-target height on <summary>.",
+                "Zero-JS native progressive disclosure with WCAG touch-target height on <summary>.".asSignal,
                 tone = TextTone.Secondary,
                 emphasis = TextEmphasis.Caption,
             )

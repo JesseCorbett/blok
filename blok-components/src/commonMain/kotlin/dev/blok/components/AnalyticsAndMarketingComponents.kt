@@ -1,8 +1,18 @@
 package dev.blok.components
 
 import dev.blok.chronicle.Signal
-import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.asSignal
+import dev.blok.chronicle.combine
+import dev.blok.chronicle.combineAll
+import dev.blok.chronicle.isConstant
 import dev.blok.chronicle.map
+import dev.blok.components.builder.accentCssVar
+import dev.blok.components.builder.cardFrame
+import dev.blok.components.builder.formatChartNumber
+import dev.blok.components.builder.formatSvgCoord
+import dev.blok.components.builder.proportionTrackSvg
+import dev.blok.components.builder.requireNonBlankIfConstant
+import dev.blok.components.builder.sanitizeSvgId
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.NavigationHandle
 import dev.blok.primitives.ButtonVariant
@@ -18,6 +28,7 @@ import dev.blok.primitives.heading
 import dev.blok.primitives.link
 import dev.blok.primitives.list
 import dev.blok.primitives.row
+import dev.blok.primitives.showWhen
 import dev.blok.primitives.surface
 import dev.blok.primitives.svg
 import dev.blok.primitives.text
@@ -34,7 +45,6 @@ import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceTone
 import dev.blok.topology.TopologyScope
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // -----------------------------------------------------------------------------
@@ -47,33 +57,32 @@ import kotlin.math.roundToInt
  * properties so it renders identically in JVM SSR and hydrates surgically with zero JS libraries.
  *
  * @param id Stable node identifier.
- * @param label Mandatory non-blank accessible label describing the metric trend.
+ * @param label Mandatory non-blank reactive accessible label describing the metric trend.
  * @param values Reactive ordered series of numeric samples plotted from inline-start to inline-end.
  * @param summary Optional reactive summary readout displayed beside [label] (e.g., `"+14.2%"`).
- * @param tone Semantic [BadgeTone] resolving the stroke and gradient fill color token.
+ * @param tone Reactive semantic [BadgeTone] resolving the stroke and gradient fill color token.
  * @param fillArea When `true`, renders a subtle vertical `linearGradient` area fill beneath the line.
  * @param width Logical inline width token of the SVG viewport (defaults to `100%`).
  * @param height Logical block height token of the SVG viewport (defaults to `48px`).
- * @param surfaceTone Semantic [SurfaceTone] applied to the enclosing card surface.
+ * @param surfaceTone Reactive semantic [SurfaceTone] applied to the enclosing card surface.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- * @throws IllegalArgumentException if [label] is blank.
+ * @throws IllegalArgumentException if [label] is constant and blank.
  */
 fun TopologyScope.sparkline(
     id: String,
-    label: String,
+    label: Signal<String>,
     values: Signal<List<Double>>,
     summary: Signal<String>? = null,
-    tone: BadgeTone = BadgeTone.Info,
+    tone: Signal<BadgeTone> = BadgeTone.Info.asSignal,
     fillArea: Boolean = true,
     width: LengthToken = Percent(100.0),
     height: LengthToken = Px(48),
-    surfaceTone: SurfaceTone = SurfaceTone.Surface1,
+    surfaceTone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    require(label.isNotBlank()) { "sparkline '$id' label must not be blank" }
+    requireNonBlankIfConstant(label) { "sparkline '$id' label must not be blank" }
 
-    val strokeColor = tone.progressFillCssVar()
-    val secondaryTone = secondaryTextToneFor(surfaceTone)
+    val strokeColorSignal: Signal<String?> = tone.map { it.accentCssVar() }
     val gradientId = "${sanitizeSvgId(id)}-area-grad"
 
     val pointsSignal: Signal<String?> = values.map { series ->
@@ -108,7 +117,7 @@ fun TopologyScope.sparkline(
         }
     }
 
-    surface(
+    cardFrame(
         id = id,
         tone = surfaceTone,
         padding = Space.Md,
@@ -116,186 +125,137 @@ fun TopologyScope.sparkline(
         bordered = true,
         tag = "figure",
         ariaLabel = label,
+        stackGap = Space.Xs,
         modifier = modifier,
     ) {
-        column(id = "$id.stack", gap = Space.Xs) {
-            row(
-                id = "$id.header",
-                gap = Space.Sm,
-                align = FlexAlign.Center,
-                justify = FlexJustify.Between,
-            ) {
+        row(
+            id = "$id.header",
+            gap = Space.Sm,
+            align = FlexAlign.Center,
+            justify = FlexJustify.Between,
+        ) {
+            text(
+                id = "$id.label",
+                content = label,
+                tone = TextTone.Secondary,
+                emphasis = TextEmphasis.Label,
+                tag = "figcaption",
+            )
+            if (summary != null) {
                 text(
-                    id = "$id.label",
-                    content = label,
-                    tone = secondaryTone,
-                    emphasis = TextEmphasis.Label,
-                    tag = "figcaption",
+                    id = "$id.summary",
+                    content = summary,
+                    tone = TextTone.Primary,
+                    emphasis = TextEmphasis.Code,
+                    tag = "span",
                 )
-                if (summary != null) {
-                    text(
-                        id = "$id.summary",
-                        content = summary,
-                        tone = TextTone.Primary,
-                        emphasis = TextEmphasis.Code,
-                        tag = "span",
-                    )
-                }
             }
-            svg(
-                id = "$id.chart",
-                viewBox = "0 0 120 40",
-                accessibleLabel = label,
-                inlineSize = width,
-                blockSize = height,
-            ) {
-                if (fillArea) {
-                    defs {
-                        linearGradient(
-                            id = gradientId,
-                            x1 = "0",
-                            y1 = "0",
-                            x2 = "0",
-                            y2 = "1",
-                        ) {
-                            stop(offset = "0%", stopColor = strokeColor, stopOpacity = "0.32")
-                            stop(offset = "100%", stopColor = strokeColor, stopOpacity = "0.02")
+        }
+        svg(
+            id = "$id.chart",
+            viewBox = "0 0 120 40",
+            accessibleLabel = label,
+            inlineSize = width,
+            blockSize = height,
+        ) {
+            if (fillArea) {
+                defs {
+                    linearGradient(
+                        id = gradientId,
+                        x1 = "0",
+                        y1 = "0",
+                        x2 = "0",
+                        y2 = "1",
+                    ) {
+                        stop(offset = "0%", stopColor = tone.currentUntracked().accentCssVar(), stopOpacity = "0.32") {
+                            attr("stop-color", strokeColorSignal)
+                        }
+                        stop(offset = "100%", stopColor = tone.currentUntracked().accentCssVar(), stopOpacity = "0.02") {
+                            attr("stop-color", strokeColorSignal)
                         }
                     }
-                    path(
-                        fill = "url(#$gradientId)",
-                        stroke = "none",
-                    ) {
-                        attr("d", areaPathSignal)
-                    }
                 }
-                polyline(
-                    fill = "none",
-                    stroke = strokeColor,
-                    strokeWidth = "2",
+                path(
+                    fill = "url(#$gradientId)",
+                    stroke = "none",
                 ) {
-                    attr("points", pointsSignal)
-                    attr("stroke-linecap", "round")
-                    attr("stroke-linejoin", "round")
+                    attr("d", areaPathSignal)
                 }
+            }
+            polyline(
+                fill = "none",
+                strokeWidth = "2",
+            ) {
+                attr("stroke", strokeColorSignal)
+                attr("points", pointsSignal)
+                attr("stroke-linecap", "round")
+                attr("stroke-linejoin", "round")
             }
         }
     }
 }
 
 /**
- * Convenience [sparkline] overload for a static [List] of numeric samples.
- *
- * @param id Stable node identifier.
- * @param label Mandatory non-blank accessible label describing the metric trend.
- * @param values Static ordered list of numeric samples.
- * @param summary Optional static summary readout displayed beside [label].
- * @param tone Semantic [BadgeTone] resolving the stroke and gradient fill color token.
- * @param fillArea When `true`, renders a vertical gradient area fill beneath the line.
- * @param width Logical inline width token of the SVG viewport.
- * @param height Logical block height token of the SVG viewport.
- * @param surfaceTone Semantic [SurfaceTone] applied to the outer card surface.
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- */
-fun TopologyScope.sparkline(
-    id: String,
-    label: String,
-    values: List<Double>,
-    summary: String? = null,
-    tone: BadgeTone = BadgeTone.Info,
-    fillArea: Boolean = true,
-    width: LengthToken = Percent(100.0),
-    height: LengthToken = Px(48),
-    surfaceTone: SurfaceTone = SurfaceTone.Surface1,
-    modifier: StyleModifier = StyleModifier.Empty,
-) = sparkline(
-    id = id,
-    label = label,
-    values = constSignal(values),
-    summary = summary?.let { constSignal(it) },
-    tone = tone,
-    fillArea = fillArea,
-    width = width,
-    height = height,
-    surfaceTone = surfaceTone,
-    modifier = modifier,
-)
-
-/**
  * Single labeled horizontal bar entry rendered inside [barList].
  *
  * @property id Stable unique identifier suffix for this bar row.
- * @property label Non-blank category or series label.
+ * @property label Non-blank reactive category or series label.
  * @property value Reactive numeric value determining bar length relative to the chart scale.
  * @property formattedValue Optional reactive formatted readout displayed at inline-end.
- * @property tone Semantic [BadgeTone] controlling the SVG fill token for this bar.
- * @throws IllegalArgumentException if [id] or [label] is blank.
+ * @property tone Reactive semantic [BadgeTone] controlling the SVG fill token for this bar.
+ * @throws IllegalArgumentException if [id] is blank or [label] is constant and blank.
  */
 data class BarListItem(
     val id: String,
-    val label: String,
+    val label: Signal<String>,
     val value: Signal<Double>,
     val formattedValue: Signal<String>? = null,
-    val tone: BadgeTone = BadgeTone.Info,
+    val tone: Signal<BadgeTone> = BadgeTone.Info.asSignal,
 ) {
     init {
         require(id.isNotBlank()) { "BarListItem.id must not be blank" }
-        require(label.isNotBlank()) { "BarListItem.label must not be blank" }
+        requireNonBlankIfConstant(label) { "BarListItem '$id' label must not be blank" }
     }
-
-    /**
-     * Convenience constructor accepting a static numeric [value] and optional static [formattedValue].
-     */
-    constructor(
-        id: String,
-        label: String,
-        value: Double,
-        formattedValue: String? = null,
-        tone: BadgeTone = BadgeTone.Info,
-    ) : this(
-        id = id,
-        label = label,
-        value = constSignal(value),
-        formattedValue = formattedValue?.let { constSignal(it) },
-        tone = tone,
-    )
 }
 
 /**
  * Horizontal labeled bar chart composed strictly from `:blok-primitives` [surface], [list],
- * [row], [text], and pure-SVG proportional bars with reactive width attributes.
+ * [row], [text], and pure-SVG proportional bars with reactive width attributes and reactive
+ * dynamic scale recalculation.
  *
  * @param id Stable node identifier.
  * @param items Non-empty ordered list of [BarListItem] rows to display.
- * @param title Optional heading rendered above the bar list.
- * @param maxValue Optional explicit positive upper scale bound; when `null`, derives the scale
- *   from the maximum current value across [items].
+ * @param title Optional reactive heading rendered above the bar list.
+ * @param maxValue Optional explicit reactive positive upper scale bound; when `null`, derives the
+ *   scale reactively across all [items] via [combineAll].
  * @param headingLevel Semantic heading rank for [title] (`1..6`, defaults to `3`).
- * @param surfaceTone Semantic [SurfaceTone] applied to the enclosing card surface.
+ * @param surfaceTone Reactive semantic [SurfaceTone] applied to the enclosing card surface.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- * @throws IllegalArgumentException if [items] is empty or [maxValue] is non-positive/non-finite.
+ * @throws IllegalArgumentException if [items] is empty or [maxValue] is constant and non-positive/non-finite.
  */
 fun TopologyScope.barList(
     id: String,
     items: List<BarListItem>,
-    title: String? = null,
-    maxValue: Double? = null,
+    title: Signal<String>? = null,
+    maxValue: Signal<Double>? = null,
     headingLevel: Int = 3,
-    surfaceTone: SurfaceTone = SurfaceTone.Surface1,
+    surfaceTone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
     require(items.isNotEmpty()) { "barList '$id' requires at least one BarListItem" }
-    maxValue?.let {
-        require(it.isFinite() && it > 0.0) { "barList '$id' maxValue must be finite and > 0, got $it" }
+    if (maxValue != null && maxValue.isConstant) {
+        val m = maxValue.currentUntracked()
+        require(m.isFinite() && m > 0.0) { "barList '$id' maxValue must be finite and > 0, got $m" }
     }
 
-    val scaleMax = maxValue ?: items
-        .maxOf { it.value.currentUntracked().coerceAtLeast(0.0) }
-        .let { if (it > 0.0) it else 1.0 }
-    val secondaryTone = secondaryTextToneFor(surfaceTone)
-    val regionLabel = title?.takeIf { it.isNotBlank() } ?: "Bar chart"
+    val scaleMaxSignal: Signal<Double> = maxValue?.map { m ->
+        if (m.isFinite() && m > 0.0) m else 1.0
+    } ?: combineAll(items.map { it.value }, label = "$id.scaleMax") { values ->
+        values.maxOf { it.coerceAtLeast(0.0) }.let { if (it > 0.0) it else 1.0 }
+    }
+    val regionLabel = title?.map { it.ifBlank { "Bar chart" } } ?: "Bar chart".asSignal
 
-    surface(
+    cardFrame(
         id = id,
         tone = surfaceTone,
         padding = Space.Md,
@@ -303,75 +263,68 @@ fun TopologyScope.barList(
         bordered = true,
         tag = "section",
         ariaLabel = regionLabel,
+        stackGap = Space.Sm,
         modifier = modifier,
     ) {
-        column(id = "$id.stack", gap = Space.Sm) {
-            if (!title.isNullOrBlank()) {
-                heading(
-                    id = "$id.title",
-                    level = headingLevel,
-                    text = title,
-                    tone = TextTone.Primary,
-                )
+        if (title != null) {
+            if (title.isConstant) {
+                if (title.currentUntracked().isNotBlank()) {
+                    heading(
+                        id = "$id.title",
+                        level = headingLevel,
+                        text = title,
+                        tone = TextTone.Primary,
+                    )
+                }
+            } else {
+                showWhen(id = "$id.title.show", condition = title.map { it.isNotBlank() }) {
+                    heading(
+                        id = "$id.title",
+                        level = headingLevel,
+                        text = title,
+                        tone = TextTone.Primary,
+                    )
+                }
             }
-            list(id = "$id.list", ordered = false, gap = Space.Sm) {
-                for (entry in items) {
-                    val widthPctSignal: Signal<String?> = entry.value.map { raw ->
-                        val clamped = raw.coerceAtLeast(0.0)
-                        val pct = ((clamped / scaleMax) * 100.0).coerceIn(0.0, 100.0)
-                        formatSvgCoord(pct)
-                    }
-                    val readoutSignal = entry.formattedValue ?: entry.value.map { formatChartNumber(it) }
+        }
+        list(id = "$id.list", ordered = false, gap = Space.Sm) {
+            for (entry in items) {
+                val widthPctSignal: Signal<String?> = combine(entry.value, scaleMaxSignal) { raw, scaleMax ->
+                    val clamped = raw.coerceAtLeast(0.0)
+                    val pct = ((clamped / scaleMax) * 100.0).coerceIn(0.0, 100.0)
+                    formatSvgCoord(pct)
+                }
+                val readoutSignal = entry.formattedValue ?: entry.value.map { formatChartNumber(it) }
 
-                    item(id = "$id.${entry.id}") {
-                        column(id = "$id.${entry.id}.stack", gap = Space.Xs) {
-                            row(
-                                id = "$id.${entry.id}.header",
-                                gap = Space.Sm,
-                                align = FlexAlign.Center,
-                                justify = FlexJustify.Between,
-                            ) {
-                                text(
-                                    id = "$id.${entry.id}.label",
-                                    content = entry.label,
-                                    tone = TextTone.Primary,
-                                    emphasis = TextEmphasis.Label,
-                                    tag = "span",
-                                )
-                                text(
-                                    id = "$id.${entry.id}.value",
-                                    content = readoutSignal,
-                                    tone = secondaryTone,
-                                    emphasis = TextEmphasis.Code,
-                                    tag = "span",
-                                )
-                            }
-                            svg(
-                                id = "$id.${entry.id}.bar",
-                                viewBox = "0 0 100 8",
-                                accessibleLabel = "${entry.label} proportion bar",
-                                inlineSize = Percent(100.0),
-                                blockSize = Px(8),
-                            ) {
-                                rect(
-                                    x = "0",
-                                    y = "0",
-                                    width = "100",
-                                    height = "8",
-                                    rx = "4",
-                                    fill = "var(--blok-surface-2)",
-                                )
-                                rect(
-                                    x = "0",
-                                    y = "0",
-                                    height = "8",
-                                    rx = "4",
-                                    fill = entry.tone.progressFillCssVar(),
-                                ) {
-                                    attr("width", widthPctSignal)
-                                }
-                            }
+                item(id = "$id.${entry.id}") {
+                    column(id = "$id.${entry.id}.stack", gap = Space.Xs) {
+                        row(
+                            id = "$id.${entry.id}.header",
+                            gap = Space.Sm,
+                            align = FlexAlign.Center,
+                            justify = FlexJustify.Between,
+                        ) {
+                            text(
+                                id = "$id.${entry.id}.label",
+                                content = entry.label,
+                                tone = TextTone.Primary,
+                                emphasis = TextEmphasis.Label,
+                                tag = "span",
+                            )
+                            text(
+                                id = "$id.${entry.id}.value",
+                                content = readoutSignal,
+                                tone = TextTone.Secondary,
+                                emphasis = TextEmphasis.Code,
+                                tag = "span",
+                            )
                         }
+                        proportionTrackSvg(
+                            id = "$id.${entry.id}.bar",
+                            accessibleLabel = entry.label.map { "$it proportion bar" },
+                            widthPct = widthPctSignal,
+                            tone = entry.tone,
+                        )
                     }
                 }
             }
@@ -385,44 +338,48 @@ fun TopologyScope.barList(
  * labeling.
  *
  * @param id Stable node identifier.
- * @param label Mandatory non-blank caption describing what the ring measures.
+ * @param label Mandatory non-blank reactive caption describing what the ring measures.
  * @param value Reactive numeric measurement clamped into `0.0..max`.
- * @param max Positive maximum scale value (defaults to `100.0`).
+ * @param max Reactive positive maximum scale value (defaults to `100.0`).
  * @param centerLabel Optional reactive text rendered inside the ring center (defaults to integer percentage).
- * @param detail Optional supporting caption rendered below [label].
- * @param tone Semantic [BadgeTone] controlling the ring stroke token.
+ * @param detail Optional reactive supporting caption rendered below [label].
+ * @param tone Reactive semantic [BadgeTone] controlling the ring stroke token.
  * @param size Logical inline and block size of the square SVG ring (defaults to `112px`).
- * @param surfaceTone Semantic [SurfaceTone] applied to the enclosing figure card.
+ * @param surfaceTone Reactive semantic [SurfaceTone] applied to the enclosing figure card.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- * @throws IllegalArgumentException if [label] is blank or [max] is non-positive/non-finite.
+ * @throws IllegalArgumentException if [label] is constant and blank or [max] is constant and non-positive/non-finite.
  */
 fun TopologyScope.donutMeter(
     id: String,
-    label: String,
+    label: Signal<String>,
     value: Signal<Double>,
-    max: Double = 100.0,
+    max: Signal<Double> = 100.0.asSignal,
     centerLabel: Signal<String>? = null,
     detail: Signal<String>? = null,
-    tone: BadgeTone = BadgeTone.Info,
+    tone: Signal<BadgeTone> = BadgeTone.Info.asSignal,
     size: LengthToken = Px(112),
-    surfaceTone: SurfaceTone = SurfaceTone.Surface1,
+    surfaceTone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    require(label.isNotBlank()) { "donutMeter '$id' label must not be blank" }
-    require(max.isFinite() && max > 0.0) { "donutMeter '$id' max must be finite and > 0, got $max" }
+    requireNonBlankIfConstant(label) { "donutMeter '$id' label must not be blank" }
+    if (max.isConstant) {
+        val m = max.currentUntracked()
+        require(m.isFinite() && m > 0.0) { "donutMeter '$id' max must be finite and > 0, got $m" }
+    }
 
     val radius = 40.0
     val circumference = 2.0 * PI * radius
     val dashArray = formatSvgCoord(circumference)
-    val dashOffsetSignal: Signal<String?> = value.map { current ->
-        val ratio = (current / max).coerceIn(0.0, 1.0)
+    val dashOffsetSignal: Signal<String?> = combine(value, max) { current, m ->
+        val safeMax = if (m.isFinite() && m > 0.0) m else 1.0
+        val ratio = (current / safeMax).coerceIn(0.0, 1.0)
         formatSvgCoord(circumference * (1.0 - ratio))
     }
-    val resolvedCenterLabel = centerLabel ?: value.map { current ->
-        val pct = ((current / max).coerceIn(0.0, 1.0) * 100.0).roundToInt()
+    val resolvedCenterLabel = centerLabel ?: combine(value, max) { current, m ->
+        val safeMax = if (m.isFinite() && m > 0.0) m else 1.0
+        val pct = ((current / safeMax).coerceIn(0.0, 1.0) * 100.0).roundToInt()
         "$pct%"
     }
-    val secondaryTone = secondaryTextToneFor(surfaceTone)
 
     surface(
         id = id,
@@ -459,10 +416,10 @@ fun TopologyScope.donutMeter(
                     cy = "50",
                     r = "40",
                     fill = "none",
-                    stroke = tone.progressFillCssVar(),
                     strokeWidth = "10",
                     transform = "rotate(-90 50 50)",
                 ) {
+                    attr("stroke", tone.map { it.accentCssVar() })
                     attr("stroke-dasharray", dashArray)
                     attr("stroke-dashoffset", dashOffsetSignal)
                     attr("stroke-linecap", "round")
@@ -490,7 +447,7 @@ fun TopologyScope.donutMeter(
                 text(
                     id = "$id.detail",
                     content = detail,
-                    tone = secondaryTone,
+                    tone = TextTone.Secondary,
                     emphasis = TextEmphasis.Caption,
                     tag = "p",
                 )
@@ -498,44 +455,6 @@ fun TopologyScope.donutMeter(
         }
     }
 }
-
-/**
- * Convenience [donutMeter] overload accepting a static [Double] measurement value.
- *
- * @param id Stable node identifier.
- * @param label Mandatory non-blank caption describing what the ring measures.
- * @param value Static numeric measurement clamped into `0.0..max`.
- * @param max Positive maximum scale value (defaults to `100.0`).
- * @param centerLabel Optional static text rendered inside the ring center.
- * @param detail Optional supporting caption rendered below [label].
- * @param tone Semantic [BadgeTone] controlling the ring stroke token.
- * @param size Logical inline and block size of the square SVG ring.
- * @param surfaceTone Semantic [SurfaceTone] applied to the outer figure card.
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- */
-fun TopologyScope.donutMeter(
-    id: String,
-    label: String,
-    value: Double,
-    max: Double = 100.0,
-    centerLabel: String? = null,
-    detail: String? = null,
-    tone: BadgeTone = BadgeTone.Info,
-    size: LengthToken = Px(112),
-    surfaceTone: SurfaceTone = SurfaceTone.Surface1,
-    modifier: StyleModifier = StyleModifier.Empty,
-) = donutMeter(
-    id = id,
-    label = label,
-    value = constSignal(value),
-    max = max,
-    centerLabel = centerLabel?.let { constSignal(it) },
-    detail = detail?.let { constSignal(it) },
-    tone = tone,
-    size = size,
-    surfaceTone = surfaceTone,
-    modifier = modifier,
-)
 
 // -----------------------------------------------------------------------------
 // Marketing & Landing Page Components
@@ -546,26 +465,26 @@ fun TopologyScope.donutMeter(
  * [pricingTierCard]), supporting both [ActionHandle] `<button>` triggers and crawlable
  * [NavigationHandle] button-styled `<a>` links.
  *
- * @param I Intent type dispatched by the underlying contract handle.
+ * @param I Covariant intent type dispatched by the underlying contract handle.
  */
-sealed interface CtaTrigger<I : Any> {
-    /** Non-blank visible CTA label. */
-    val label: String
+sealed interface CtaTrigger<out I : Any> {
+    /** Non-blank reactive visible CTA label. */
+    val label: Signal<String>
 
     /**
      * Action-backed `<button>` CTA trigger bound to an [ActionHandle].
      *
-     * @param I Intent type dispatched when clicked.
+     * @param I Covariant intent type dispatched when clicked.
      * @property handle Contract [ActionHandle] wired to the CTA button.
-     * @property label Non-blank visible button text.
-     * @throws IllegalArgumentException if [label] is blank.
+     * @property label Non-blank reactive visible button text.
+     * @throws IllegalArgumentException if [label] is constant and blank.
      */
-    data class Action<I : Any>(
+    data class Action<out I : Any>(
         val handle: ActionHandle<I>,
-        override val label: String,
+        override val label: Signal<String>,
     ) : CtaTrigger<I> {
         init {
-            require(label.isNotBlank()) { "CtaTrigger.Action label must not be blank" }
+            requireNonBlankIfConstant(label) { "CtaTrigger.Action label must not be blank" }
         }
     }
 
@@ -573,17 +492,17 @@ sealed interface CtaTrigger<I : Any> {
      * Navigation-backed `<a href>` CTA trigger bound to a [NavigationHandle] and styled as a
      * button via [LinkVariant.Button].
      *
-     * @param I Intent type dispatched on plain left-click SPA navigation when configured.
+     * @param I Covariant intent type dispatched on plain left-click SPA navigation when configured.
      * @property handle Contract [NavigationHandle] wired to the CTA link.
-     * @property label Non-blank visible link text.
-     * @throws IllegalArgumentException if [label] is blank.
+     * @property label Non-blank reactive visible link text.
+     * @throws IllegalArgumentException if [label] is constant and blank.
      */
-    data class Link<I : Any>(
+    data class Link<out I : Any>(
         val handle: NavigationHandle<I>,
-        override val label: String,
+        override val label: Signal<String>,
     ) : CtaTrigger<I> {
         init {
-            require(label.isNotBlank()) { "CtaTrigger.Link label must not be blank" }
+            requireNonBlankIfConstant(label) { "CtaTrigger.Link label must not be blank" }
         }
     }
 }
@@ -595,45 +514,54 @@ sealed interface CtaTrigger<I : Any> {
  *
  * @param I Intent type dispatched by the bound CTA handles.
  * @param id Stable node identifier.
- * @param title Non-blank display headline.
- * @param lead Non-blank introductory lead copy.
+ * @param title Non-blank reactive display headline.
+ * @param lead Non-blank reactive introductory lead copy.
  * @param primaryCta Optional primary call-to-action trigger.
  * @param secondaryCta Optional secondary call-to-action trigger.
- * @param eyebrow Optional eyebrow pill badge label displayed above [title].
- * @param eyebrowTone Semantic [BadgeTone] applied to [eyebrow].
+ * @param eyebrow Optional reactive eyebrow pill badge label displayed above [title].
+ * @param eyebrowTone Reactive semantic [BadgeTone] applied to [eyebrow].
  * @param headingLevel Semantic heading rank for [title] (`1..6`, defaults to `1`).
- * @param tone Semantic [SurfaceTone] establishing the hero surface context.
+ * @param tone Reactive semantic [SurfaceTone] establishing the hero surface context.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer surface.
- * @param media Optional visual slot (for example an [dev.blok.primitives.img], `picture`, or
- *   interactive preview card) arranged beside the copy on wide containers and stacked below on narrow ones.
- * @throws IllegalArgumentException if [title] or [lead] is blank.
+ * @param media Optional visual slot arranged beside the copy on wide containers and stacked below on narrow ones.
+ * @throws IllegalArgumentException if [title] or [lead] is constant and blank.
  */
 fun <I : Any> TopologyScope.heroSection(
     id: String,
-    title: String,
-    lead: String,
+    title: Signal<String>,
+    lead: Signal<String>,
     primaryCta: CtaTrigger<I>? = null,
     secondaryCta: CtaTrigger<I>? = null,
-    eyebrow: String? = null,
-    eyebrowTone: BadgeTone = BadgeTone.Info,
+    eyebrow: Signal<String>? = null,
+    eyebrowTone: Signal<BadgeTone> = BadgeTone.Info.asSignal,
     headingLevel: Int = 1,
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
     media: (TopologyScope.() -> Unit)? = null,
 ) {
-    require(title.isNotBlank()) { "heroSection '$id' title must not be blank" }
-    require(lead.isNotBlank()) { "heroSection '$id' lead must not be blank" }
-
-    val secondaryTone = secondaryTextToneFor(tone)
+    requireNonBlankIfConstant(title) { "heroSection '$id' title must not be blank" }
+    requireNonBlankIfConstant(lead) { "heroSection '$id' lead must not be blank" }
 
     val renderCopyBlock: TopologyScope.() -> Unit = {
         column(id = "$id.copy", gap = Space.Md, align = FlexAlign.Start) {
-            if (!eyebrow.isNullOrBlank()) {
-                statusBadge(
-                    id = "$id.eyebrow",
-                    label = eyebrow,
-                    tone = eyebrowTone,
-                )
+            if (eyebrow != null) {
+                if (eyebrow.isConstant) {
+                    if (eyebrow.currentUntracked().isNotBlank()) {
+                        statusBadge(
+                            id = "$id.eyebrow",
+                            label = eyebrow,
+                            tone = eyebrowTone,
+                        )
+                    }
+                } else {
+                    showWhen(id = "$id.eyebrow.show", condition = eyebrow.map { it.isNotBlank() }) {
+                        statusBadge(
+                            id = "$id.eyebrow",
+                            label = eyebrow,
+                            tone = eyebrowTone,
+                        )
+                    }
+                }
             }
             heading(
                 id = "$id.title",
@@ -644,7 +572,7 @@ fun <I : Any> TopologyScope.heroSection(
             text(
                 id = "$id.lead",
                 content = lead,
-                tone = secondaryTone,
+                tone = TextTone.Secondary,
                 emphasis = TextEmphasis.Lead,
                 tag = "p",
             )
@@ -711,25 +639,25 @@ fun <I : Any> TopologyScope.heroSection(
  * Single capability card descriptor rendered inside [featureGrid].
  *
  * @property id Stable unique identifier suffix for this feature card.
- * @property title Non-blank feature title.
- * @property description Non-blank concise explanation of the capability.
- * @property badge Optional short badge pill shown in the card header (e.g., `"Zero-JS"`).
- * @property badgeTone Semantic [BadgeTone] applied to [badge].
+ * @property title Non-blank reactive feature title.
+ * @property description Non-blank reactive concise explanation of the capability.
+ * @property badge Optional reactive short badge pill shown in the card header (e.g., `"Zero-JS"`).
+ * @property badgeTone Reactive semantic [BadgeTone] applied to [badge].
  * @property icon Optional decorative icon builder (such as a `:blok-primitives` [svg]).
- * @throws IllegalArgumentException if [id], [title], or [description] is blank.
+ * @throws IllegalArgumentException if [id] is blank or [title]/[description] is constant and blank.
  */
 data class FeatureItem(
     val id: String,
-    val title: String,
-    val description: String,
-    val badge: String? = null,
-    val badgeTone: BadgeTone = BadgeTone.Info,
+    val title: Signal<String>,
+    val description: Signal<String>,
+    val badge: Signal<String>? = null,
+    val badgeTone: Signal<BadgeTone> = BadgeTone.Info.asSignal,
     val icon: (TopologyScope.() -> Unit)? = null,
 ) {
     init {
         require(id.isNotBlank()) { "FeatureItem.id must not be blank" }
-        require(title.isNotBlank()) { "FeatureItem.title must not be blank" }
-        require(description.isNotBlank()) { "FeatureItem.description must not be blank" }
+        requireNonBlankIfConstant(title) { "FeatureItem '$id' title must not be blank" }
+        requireNonBlankIfConstant(description) { "FeatureItem '$id' description must not be blank" }
     }
 }
 
@@ -741,7 +669,7 @@ data class FeatureItem(
  * @param items Non-empty ordered list of [FeatureItem] cards.
  * @param minCardWidth Minimum inline card width before wrapping onto fewer columns (defaults to `16rem`).
  * @param headingLevel Semantic heading rank for card titles (`1..6`, defaults to `3`).
- * @param tone Semantic [SurfaceTone] applied to each feature card surface.
+ * @param tone Reactive semantic [SurfaceTone] applied to each feature card surface.
  * @param modifier Token-governed [StyleModifier] overrides applied to the grid container.
  * @throws IllegalArgumentException if [items] is empty.
  */
@@ -750,12 +678,10 @@ fun TopologyScope.featureGrid(
     items: List<FeatureItem>,
     minCardWidth: LengthToken = Rem(16.0),
     headingLevel: Int = 3,
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
     require(items.isNotEmpty()) { "featureGrid '$id' requires at least one FeatureItem" }
-
-    val secondaryTone = secondaryTextToneFor(tone)
 
     grid(
         id = id,
@@ -764,7 +690,7 @@ fun TopologyScope.featureGrid(
         modifier = modifier,
     ) {
         for (item in items) {
-            surface(
+            cardFrame(
                 id = "$id.${item.id}",
                 tone = tone,
                 padding = Space.Lg,
@@ -772,39 +698,53 @@ fun TopologyScope.featureGrid(
                 bordered = true,
                 tag = "article",
                 ariaLabel = item.title,
+                stackGap = Space.Sm,
             ) {
-                column(id = "$id.${item.id}.stack", gap = Space.Sm) {
-                    if (item.icon != null || !item.badge.isNullOrBlank()) {
-                        row(
-                            id = "$id.${item.id}.top",
-                            gap = Space.Sm,
-                            align = FlexAlign.Center,
-                            justify = FlexJustify.Between,
-                        ) {
-                            item.icon?.invoke(this)
-                            if (!item.badge.isNullOrBlank()) {
+                val showTopRow = item.icon != null ||
+                    (item.badge != null && !(item.badge.isConstant && item.badge.currentUntracked().isBlank()))
+                if (showTopRow) {
+                    row(
+                        id = "$id.${item.id}.top",
+                        gap = Space.Sm,
+                        align = FlexAlign.Center,
+                        justify = FlexJustify.Between,
+                    ) {
+                        item.icon?.invoke(this)
+                        item.badge?.let { badgeSig ->
+                            if (badgeSig.isConstant) {
                                 statusBadge(
                                     id = "$id.${item.id}.badge",
-                                    label = item.badge,
+                                    label = badgeSig,
                                     tone = item.badgeTone,
                                 )
+                            } else {
+                                showWhen(
+                                    id = "$id.${item.id}.badge.show",
+                                    condition = badgeSig.map { it.isNotBlank() },
+                                ) {
+                                    statusBadge(
+                                        id = "$id.${item.id}.badge",
+                                        label = badgeSig,
+                                        tone = item.badgeTone,
+                                    )
+                                }
                             }
                         }
                     }
-                    heading(
-                        id = "$id.${item.id}.title",
-                        level = headingLevel,
-                        text = item.title,
-                        tone = TextTone.Primary,
-                    )
-                    text(
-                        id = "$id.${item.id}.description",
-                        content = item.description,
-                        tone = secondaryTone,
-                        emphasis = TextEmphasis.Body,
-                        tag = "p",
-                    )
                 }
+                heading(
+                    id = "$id.${item.id}.title",
+                    level = headingLevel,
+                    text = item.title,
+                    tone = TextTone.Primary,
+                )
+                text(
+                    id = "$id.${item.id}.description",
+                    content = item.description,
+                    tone = TextTone.Secondary,
+                    emphasis = TextEmphasis.Body,
+                    tag = "p",
+                )
             }
         }
     }
@@ -814,57 +754,32 @@ fun TopologyScope.featureGrid(
  * Structured pricing plan descriptor rendered by [pricingTierCard].
  *
  * @property id Stable unique tier identifier suffix.
- * @property name Non-blank plan name (e.g., `"Starter"`, `"Pro"`, `"Enterprise"`).
+ * @property name Non-blank reactive plan name (e.g., `"Starter"`, `"Pro"`, `"Enterprise"`).
  * @property price Reactive price readout signal (e.g., `"$49"` or `"Custom"`).
- * @property billingPeriod Optional billing interval suffix (e.g., `"/ month"`).
- * @property summary Optional concise description of who this tier serves.
- * @property highlightBadge Optional highlight pill label (e.g., `"Most Popular"`).
- * @property highlightTone Semantic [BadgeTone] applied to [highlightBadge].
+ * @property billingPeriod Optional reactive billing interval suffix (e.g., `"/ month"`).
+ * @property summary Optional reactive concise description of who this tier serves.
+ * @property highlightBadge Optional reactive highlight pill label (e.g., `"Most Popular"`).
+ * @property highlightTone Reactive semantic [BadgeTone] applied to [highlightBadge].
  * @property featured When `true`, renders with elevated surface contrast and primary CTA emphasis.
- * @property features Non-empty ordered list of included plan capabilities.
- * @throws IllegalArgumentException if [id] or [name] is blank, or if [features] is empty.
+ * @property features Non-empty ordered list of reactive included plan capabilities.
+ * @throws IllegalArgumentException if [id] is blank, [name] is constant and blank, or [features] is empty.
  */
 data class PricingTier(
     val id: String,
-    val name: String,
+    val name: Signal<String>,
     val price: Signal<String>,
-    val billingPeriod: String? = null,
-    val summary: String? = null,
-    val highlightBadge: String? = null,
-    val highlightTone: BadgeTone = BadgeTone.Info,
+    val billingPeriod: Signal<String>? = null,
+    val summary: Signal<String>? = null,
+    val highlightBadge: Signal<String>? = null,
+    val highlightTone: Signal<BadgeTone> = BadgeTone.Info.asSignal,
     val featured: Boolean = false,
-    val features: List<String>,
+    val features: List<Signal<String>>,
 ) {
     init {
         require(id.isNotBlank()) { "PricingTier.id must not be blank" }
-        require(name.isNotBlank()) { "PricingTier.name must not be blank" }
+        requireNonBlankIfConstant(name) { "PricingTier '$id' name must not be blank" }
         require(features.isNotEmpty()) { "PricingTier '$id' requires at least one feature" }
     }
-
-    /**
-     * Convenience constructor accepting a static [price] string.
-     */
-    constructor(
-        id: String,
-        name: String,
-        price: String,
-        billingPeriod: String? = null,
-        summary: String? = null,
-        highlightBadge: String? = null,
-        highlightTone: BadgeTone = BadgeTone.Info,
-        featured: Boolean = false,
-        features: List<String>,
-    ) : this(
-        id = id,
-        name = name,
-        price = constSignal(price),
-        billingPeriod = billingPeriod,
-        summary = summary,
-        highlightBadge = highlightBadge,
-        highlightTone = highlightTone,
-        featured = featured,
-        features = features,
-    )
 }
 
 /**
@@ -887,92 +802,130 @@ fun <I : Any> TopologyScope.pricingTierCard(
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
     val cardTone = if (tier.featured) SurfaceTone.Surface2 else SurfaceTone.Surface1
-    val secondaryTone = secondaryTextToneFor(cardTone)
 
-    surface(
+    cardFrame(
         id = id,
-        tone = cardTone,
+        tone = cardTone.asSignal,
         padding = Space.Lg,
         radius = Radii.Lg,
         bordered = true,
         tag = "article",
-        ariaLabel = "${tier.name} pricing tier",
+        ariaLabel = tier.name.map { "$it pricing tier" },
+        stackGap = Space.Md,
         modifier = modifier,
     ) {
-        column(id = "$id.stack", gap = Space.Md) {
-            row(
-                id = "$id.header",
-                gap = Space.Sm,
-                align = FlexAlign.Center,
-                justify = FlexJustify.Between,
-                wrap = true,
-            ) {
-                heading(
-                    id = "$id.name",
-                    level = headingLevel,
-                    text = tier.name,
-                    tone = TextTone.Primary,
-                )
-                if (!tier.highlightBadge.isNullOrBlank()) {
-                    statusBadge(
-                        id = "$id.badge",
-                        label = tier.highlightBadge,
-                        tone = tier.highlightTone,
-                    )
+        row(
+            id = "$id.header",
+            gap = Space.Sm,
+            align = FlexAlign.Center,
+            justify = FlexJustify.Between,
+            wrap = true,
+        ) {
+            heading(
+                id = "$id.name",
+                level = headingLevel,
+                text = tier.name,
+                tone = TextTone.Primary,
+            )
+            tier.highlightBadge?.let { badgeSig ->
+                if (badgeSig.isConstant) {
+                    if (badgeSig.currentUntracked().isNotBlank()) {
+                        statusBadge(
+                            id = "$id.badge",
+                            label = badgeSig,
+                            tone = tier.highlightTone,
+                        )
+                    }
+                } else {
+                    showWhen(id = "$id.badge.show", condition = badgeSig.map { it.isNotBlank() }) {
+                        statusBadge(
+                            id = "$id.badge",
+                            label = badgeSig,
+                            tone = tier.highlightTone,
+                        )
+                    }
                 }
             }
-            if (!tier.summary.isNullOrBlank()) {
-                text(
-                    id = "$id.summary",
-                    content = tier.summary,
-                    tone = secondaryTone,
-                    emphasis = TextEmphasis.Caption,
-                    tag = "p",
-                )
-            }
-            row(
-                id = "$id.pricing",
-                gap = Space.Xs,
-                align = FlexAlign.Baseline,
-                wrap = true,
-            ) {
-                text(
-                    id = "$id.price",
-                    content = tier.price,
-                    tone = TextTone.Primary,
-                    emphasis = TextEmphasis.Lead,
-                    tag = "p",
-                )
-                if (!tier.billingPeriod.isNullOrBlank()) {
+        }
+        tier.summary?.let { sumSig ->
+            if (sumSig.isConstant) {
+                if (sumSig.currentUntracked().isNotBlank()) {
                     text(
-                        id = "$id.period",
-                        content = tier.billingPeriod,
-                        tone = secondaryTone,
+                        id = "$id.summary",
+                        content = sumSig,
+                        tone = TextTone.Secondary,
                         emphasis = TextEmphasis.Caption,
-                        tag = "span",
+                        tag = "p",
+                    )
+                }
+            } else {
+                showWhen(id = "$id.summary.show", condition = sumSig.map { it.isNotBlank() }) {
+                    text(
+                        id = "$id.summary",
+                        content = sumSig,
+                        tone = TextTone.Secondary,
+                        emphasis = TextEmphasis.Caption,
+                        tag = "p",
                     )
                 }
             }
-            divider(id = "$id.divider")
-            list(id = "$id.features", ordered = false, gap = Space.Xs) {
-                tier.features.forEachIndexed { idx, feature ->
-                    item(id = "$id.feature.$idx") {
+        }
+        row(
+            id = "$id.pricing",
+            gap = Space.Xs,
+            align = FlexAlign.Baseline,
+            wrap = true,
+        ) {
+            text(
+                id = "$id.price",
+                content = tier.price,
+                tone = TextTone.Primary,
+                emphasis = TextEmphasis.Lead,
+                tag = "p",
+            )
+            tier.billingPeriod?.let { periodSig ->
+                if (periodSig.isConstant) {
+                    if (periodSig.currentUntracked().isNotBlank()) {
                         text(
-                            id = "$id.feature.$idx.text",
-                            content = feature,
-                            tone = TextTone.Primary,
-                            emphasis = TextEmphasis.Body,
+                            id = "$id.period",
+                            content = periodSig,
+                            tone = TextTone.Secondary,
+                            emphasis = TextEmphasis.Caption,
+                            tag = "span",
+                        )
+                    }
+                } else {
+                    showWhen(id = "$id.period.show", condition = periodSig.map { it.isNotBlank() }) {
+                        text(
+                            id = "$id.period",
+                            content = periodSig,
+                            tone = TextTone.Secondary,
+                            emphasis = TextEmphasis.Caption,
                             tag = "span",
                         )
                     }
                 }
             }
-            renderCtaTrigger(
-                id = "$id.cta",
-                cta = cta,
-                buttonVariant = if (tier.featured) ButtonVariant.Primary else ButtonVariant.Secondary,
-            )
         }
+        divider(id = "$id.divider")
+        list(id = "$id.features", ordered = false, gap = Space.Xs) {
+            tier.features.forEachIndexed { idx, feature ->
+                item(id = "$id.feature.$idx") {
+                    text(
+                        id = "$id.feature.$idx.text",
+                        content = feature,
+                        tone = TextTone.Primary,
+                        emphasis = TextEmphasis.Body,
+                        tag = "span",
+                    )
+                }
+            }
+        }
+        renderCtaTrigger(
+            id = "$id.cta",
+            cta = cta,
+            buttonVariant = if (tier.featured) ButtonVariant.Primary else ButtonVariant.Secondary,
+        )
     }
 }
 
@@ -990,13 +943,13 @@ private fun <I : Any> TopologyScope.renderCtaTrigger(
             id = id,
             handle = cta.handle,
             label = cta.label,
-            variant = buttonVariant,
+            variant = buttonVariant.asSignal,
         )
         is CtaTrigger.Link -> link(
             id = id,
             handle = cta.handle,
             label = cta.label,
-            variant = LinkVariant.Button,
+            variant = LinkVariant.Button.asSignal,
         )
     }
 }
@@ -1019,33 +972,3 @@ private fun computeSparklineCoords(series: List<Double>): List<Pair<Double, Doub
         x to y
     }
 }
-
-private fun formatSvgCoord(value: Double): String {
-    if (!value.isFinite()) return "0"
-    val tenths = (value * 10.0).roundToInt()
-    val whole = tenths / 10
-    val frac = abs(tenths % 10)
-    return if (frac == 0) {
-        whole.toString()
-    } else if (tenths < 0 && whole == 0) {
-        "-0.$frac"
-    } else {
-        "$whole.$frac"
-    }
-}
-
-private fun formatChartNumber(value: Double): String {
-    if (!value.isFinite()) return "0"
-    val asLong = value.toLong()
-    return if (value == asLong.toDouble() && abs(value) < 1e15) {
-        asLong.toString()
-    } else {
-        formatSvgCoord(value)
-    }
-}
-
-private fun sanitizeSvgId(raw: String): String = buildString(raw.length) {
-    for (ch in raw.trim()) {
-        append(if (ch.isLetterOrDigit() || ch == '-' || ch == '_') ch else '-')
-    }
-}.trim('-').ifEmpty { "svg" }

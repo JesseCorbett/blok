@@ -51,6 +51,7 @@ import dev.blok.style.SurfaceContext
  *   intercept unmodified primary left-clicks (`!metaKey && !ctrlKey && !shiftKey && !altKey && button == 0`)
  *   for SPA routing while preserving Cmd/Ctrl+click, middle-click, and SSR crawlability.
  * @property surfaceContext Resolved OKLCH [SurfaceContext] active at this node for contrast auditing.
+ * @property dynamicSurfaceContext Optional reactive [Signal] of [SurfaceContext] when surface tone or theme mode is dynamic.
  * @property boundHandleId Optional [HandleId] recording which [dev.blok.contract.BlokContract] handle
  *   this interactive control binds for bijective accounting.
  * @property interactive Whether this node represents a user-interactive control subject to
@@ -95,6 +96,7 @@ data class PrimitiveElementNode(
     val onCheckedChange: ((Boolean) -> Any)? = null,
     val onFilesSelected: ((List<SelectedFileMeta>) -> Any)? = null,
     val interceptSpaNavigation: Boolean = false,
+    val dynamicSurfaceContext: Signal<SurfaceContext>? = null,
 ) : SemanticNode
 
 /**
@@ -123,6 +125,7 @@ data class SvgShapeNode(
  * @property viewBox Required SVG `viewBox` attribute string (e.g., `"0 0 24 24"`).
  * @property accessibleLabel Optional accessible name (`aria-label`); when `null`, the SVG is
  *   treated as decorative (`aria-hidden="true"`).
+ * @property dynamicAccessibleLabel Optional reactive `aria-label` signal for `<svg>`.
  * @property classes CSS class names attached to the `<svg>` element.
  * @property inlineStyles Static inline CSS declarations.
  * @property shapes Structured [SvgShapeNode] geometry rendered inside the SVG namespace.
@@ -141,6 +144,7 @@ data class SvgNode(
     val surfaceContext: SurfaceContext? = null,
     val modifier: StyleModifier = StyleModifier.Empty,
     val children: List<SemanticNode> = emptyList(),
+    val dynamicAccessibleLabel: Signal<String?>? = null,
 ) : SemanticNode
 
 /**

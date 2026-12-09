@@ -1,18 +1,19 @@
 package dev.blok.components
 
 import dev.blok.chronicle.Signal
-import dev.blok.chronicle.constSignal
-import dev.blok.contract.ActionHandle
-import dev.blok.primitives.ButtonVariant
+import dev.blok.chronicle.asSignal
+import dev.blok.chronicle.map
+import dev.blok.components.builder.ActionSpec
+import dev.blok.components.builder.actionButtonRow
+import dev.blok.components.builder.cardFrame
+import dev.blok.components.builder.requireNonBlankIfConstant
+import dev.blok.components.builder.toSurfaceTone
 import dev.blok.primitives.TextEmphasis
 import dev.blok.primitives.TextTone
-import dev.blok.primitives.button
 import dev.blok.primitives.column
 import dev.blok.primitives.disclosure
-import dev.blok.primitives.row
 import dev.blok.primitives.surface
 import dev.blok.primitives.text
-import dev.blok.style.FlexAlign
 import dev.blok.style.FlexJustify
 import dev.blok.style.Radii
 import dev.blok.style.Space
@@ -25,105 +26,87 @@ import dev.blok.topology.TopologyScope
 /**
  * Item descriptor for [accordionGroup] backed by a native `<details>` [disclosure] primitive.
  *
- * @property id Stable identifier suffix appended to the group node ID.
- * @property title Non-blank summary trigger text shown on the collapsed header.
+ * @property id Non-blank stable identifier suffix appended to the group node ID.
+ * @property title Non-blank reactive summary trigger text shown on the collapsed header.
  * @property initiallyOpen Whether this accordion section starts expanded.
  * @property content Child topology builder rendered inside the disclosure body.
+ * @throws IllegalArgumentException if [id] is blank or [title] is constant and blank.
  */
 data class AccordionItem(
     val id: String,
-    val title: String,
+    val title: Signal<String>,
     val initiallyOpen: Boolean = false,
     val content: TopologyScope.() -> Unit,
-)
+) {
+    init {
+        require(id.isNotBlank()) { "AccordionItem.id must not be blank" }
+        requireNonBlankIfConstant(title) { "AccordionItem '$id' title must not be blank" }
+    }
+}
 
 /**
  * Semantic feedback banner displaying a prominent [title] and reactive [message] on a
  * tone-matched [surface] with verified ink contrast.
  *
  * @param id Stable node identifier.
- * @param title Non-blank banner heading text.
+ * @param title Non-blank reactive banner heading text.
  * @param message Reactive message body signal.
- * @param tone Semantic [BadgeTone] controlling banner surface, ink, and border tokens.
+ * @param tone Reactive semantic [BadgeTone] controlling banner surface, ink, and border tokens.
  * @param modifier Token-governed [StyleModifier] overrides applied to the banner surface.
- * @throws IllegalArgumentException if [title] is blank.
+ * @throws IllegalArgumentException if [title] is constant and blank.
  */
 fun TopologyScope.alertBanner(
     id: String,
-    title: String,
+    title: Signal<String>,
     message: Signal<String>,
-    tone: BadgeTone = BadgeTone.Info,
+    tone: Signal<BadgeTone> = BadgeTone.Info.asSignal,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
-    require(title.isNotBlank()) { "alertBanner '$id' title must not be blank" }
+    requireNonBlankIfConstant(title) { "alertBanner '$id' title must not be blank" }
 
-    surface(
+    cardFrame(
         id = id,
-        tone = tone.toSurfaceTone(),
+        tone = tone.map { it.toSurfaceTone() },
         padding = Space.Md,
         radius = Radii.Md,
         bordered = true,
         tag = "section",
         ariaLabel = title,
+        stackGap = Space.Xs,
         modifier = modifier,
     ) {
-        column(id = "$id.stack", gap = Space.Xs) {
-            text(
-                id = "$id.title",
-                content = title,
-                tone = TextTone.Primary,
-                emphasis = TextEmphasis.Label,
-                tag = "p",
-            )
-            text(
-                id = "$id.message",
-                content = message,
-                tone = TextTone.Primary,
-                emphasis = TextEmphasis.Body,
-                tag = "p",
-            )
-        }
+        text(
+            id = "$id.title",
+            content = title,
+            tone = TextTone.Primary,
+            emphasis = TextEmphasis.Label,
+            tag = "p",
+        )
+        text(
+            id = "$id.message",
+            content = message,
+            tone = TextTone.Primary,
+            emphasis = TextEmphasis.Body,
+            tag = "p",
+        )
     }
 }
 
 /**
- * Convenience [alertBanner] overload for a static [String] message.
- *
- * @param id Stable node identifier.
- * @param title Non-blank banner heading text.
- * @param message Static banner body text.
- * @param tone Semantic [BadgeTone] controlling banner surface, ink, and border tokens.
- * @param modifier Token-governed [StyleModifier] overrides applied to the banner surface.
- * @throws IllegalArgumentException if [title] is blank.
- */
-fun TopologyScope.alertBanner(
-    id: String,
-    title: String,
-    message: String,
-    tone: BadgeTone = BadgeTone.Info,
-    modifier: StyleModifier = StyleModifier.Empty,
-) = alertBanner(
-    id = id,
-    title = title,
-    message = constSignal(message),
-    tone = tone,
-    modifier = modifier,
-)
-
-/**
  * Sticky mobile-friendly bottom action bar placed on [SurfaceLayer.Sticky] with
- * [TargetDensity.Comfortable] touch targets (`>= 44px`). The first action renders as
- * [ButtonVariant.Primary] and subsequent actions render as [ButtonVariant.Secondary].
+ * [TargetDensity.Comfortable] touch targets (`>= 44px`). When an [ActionSpec] leaves
+ * [ActionSpec.variant] unset, the first action renders as [dev.blok.primitives.ButtonVariant.Primary]
+ * and subsequent actions render as [dev.blok.primitives.ButtonVariant.Secondary].
  *
- * @param I Intent type dispatched by the bound [ActionHandle]s.
+ * @param I Intent type dispatched by the bound [ActionSpec] handles.
  * @param id Stable node identifier.
- * @param actions Non-empty list of `(handle, label)` pairs bound inside the bar.
+ * @param actions Non-empty list of [ActionSpec] descriptors bound inside the bar.
  * @param modifier Token-governed [StyleModifier] overrides composed over comfortable density.
  * @throws IllegalArgumentException if [actions] is empty.
  */
 fun <I : Any> TopologyScope.bottomActionBar(
     id: String,
-    actions: List<Pair<ActionHandle<I>, String>>,
+    actions: List<ActionSpec<I>>,
     modifier: StyleModifier = StyleModifier.Empty,
 ) {
     require(actions.isNotEmpty()) { "bottomActionBar '$id' requires at least one action" }
@@ -133,33 +116,22 @@ fun <I : Any> TopologyScope.bottomActionBar(
 
     surface(
         id = id,
-        tone = SurfaceTone.Elevated,
+        tone = SurfaceTone.Elevated.asSignal,
         layer = SurfaceLayer.Sticky,
         padding = Space.Sm,
         radius = Radii.Md,
         bordered = true,
         tag = "nav",
-        ariaLabel = "Action bar",
+        ariaLabel = "Action bar".asSignal,
         modifier = barModifier,
     ) {
-        row(
+        actionButtonRow(
             id = "$id.row",
-            gap = Space.Sm,
-            align = FlexAlign.Center,
+            actions = actions,
+            itemIdPrefix = id,
             justify = FlexJustify.End,
-            wrap = true,
-        ) {
-            actions.forEachIndexed { index, (handle, label) ->
-                val variant = if (index == 0) ButtonVariant.Primary else ButtonVariant.Secondary
-                button(
-                    id = "$id.action.$index",
-                    handle = handle,
-                    label = label,
-                    variant = variant,
-                    modifier = comfortableDensity,
-                )
-            }
-        }
+            buttonModifier = comfortableDensity,
+        )
     }
 }
 
@@ -170,7 +142,7 @@ fun <I : Any> TopologyScope.bottomActionBar(
  * @param id Stable node identifier.
  * @param items Non-empty list of [AccordionItem] sections to render.
  * @param modifier Token-governed [StyleModifier] overrides applied to the outer column.
- * @throws IllegalArgumentException if [items] is empty or any [AccordionItem.title] is blank.
+ * @throws IllegalArgumentException if [items] is empty.
  */
 fun TopologyScope.accordionGroup(
     id: String,
@@ -183,7 +155,7 @@ fun TopologyScope.accordionGroup(
         for (item in items) {
             surface(
                 id = "$id.${item.id}.card",
-                tone = SurfaceTone.Surface1,
+                tone = SurfaceTone.Surface1.asSignal,
                 padding = Space.Sm,
                 radius = Radii.Md,
                 bordered = true,

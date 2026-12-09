@@ -95,7 +95,7 @@
     <h1 class="cover"><span><span>Package-level</span></span> <span><span>declarations</span></span></h1>
   </div>
   <div class="tabbedcontent">
-    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="TYPE">Types</button><button class="section-tab" data-togglable="FUNCTION,EXTENSION_FUNCTION">Functions</button></div>
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="TYPE">Types</button><button class="section-tab" data-togglable="FUNCTION,EXTENSION_FUNCTION">Functions</button><button class="section-tab" data-togglable="PROPERTY,EXTENSION_PROPERTY">Properties</button></div>
     <div class="tabs-section-body">
       <div data-togglable="TYPE">
         <h2 class="tableheader">Types</h2>
@@ -506,6 +506,40 @@
           </div>
         </div>
       </div>
+      <div data-togglable="EXTENSION_PROPERTY">
+        <h2 class="tableheader">Properties</h2>
+        <div class="table"><a data-name="-1420326739%2FProperties%2F-483618657" anchor-label="asSignal" id="-1420326739%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="as-signal.html"><span>as</span><wbr><span><span>Signal</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1420326739%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><span class="token operator">&lt;</span><a href="as-signal.html">T</a><span class="token operator">&gt; </span><a href="as-signal.html">T</a><span class="token punctuation">.</span><a href="as-signal.html">asSignal</a><span class="token operator">: </span><a href="-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="as-signal.html">T</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Convenience extension wrapping any static value in a constant <a href="-signal/index.html">Signal</a> with zero reactive dependencies (equivalent to <code class="lang-kotlin">constSignal(this)</code>).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1396357127%2FProperties%2F-483618657" anchor-label="isConstant" id="1396357127%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="is-constant.html"><span>is</span><wbr><span><span>Constant</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1396357127%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="-signal/index.html">Signal</a><span class="token operator">&lt;</span><span class="token operator">*</span><span class="token operator">&gt;</span><span class="token punctuation">.</span><a href="is-constant.html">isConstant</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Returns <code class="lang-kotlin">true</code> when this <a href="-signal/index.html">Signal</a> is backed by an immutable constant (<a href="-constant-signal/index.html">ConstantSignal</a>) and can never change across transactions, enabling eager validation and zero-subscription fast paths.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div data-togglable="FUNCTION">
         <h2 class="tableheader">Functions</h2>
         <div class="table"><a data-name="-2064092478%2FFunctions%2F-483618657" anchor-label="combine" id="-2064092478%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
@@ -519,6 +553,21 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="combine.html">A</a><span class="token punctuation">, </span><a href="combine.html">B</a><span class="token punctuation">, </span><a href="combine.html">R</a><span class="token operator">&gt; </span><a href="combine.html"><span class="token function">combine</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">a<span class="token operator">: </span><a href="-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="combine.html">A</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">b<span class="token operator">: </span><a href="-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="combine.html">B</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">label<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"+"</span><span class="token punctuation">, </span></span><span class="parameter ">transform<span class="token operator">: </span><span class="token punctuation">(</span><a href="combine.html">A</a><span class="token punctuation">, </span><a href="combine.html">B</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="combine.html">R</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="combine.html">R</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Combines two reactive <a href="-signal/index.html">Signal</a>s into a derived <a href="-signal/index.html">Signal</a> by applying <a href="combine.html">transform</a> to their latest values, preserving fine-grained dependency tracking across <a href="-chronicle/index.html">Chronicle</a> bindings, <a href="-computed/index.html">Computed</a> signals, MVCC overlays, and <a href="-keyed-signal/index.html">KeyedSignal</a> updates.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1388010133%2FFunctions%2F-483618657" anchor-label="combineAll" id="1388010133%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="combine-all.html"><span>combine</span><wbr><span><span>All</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1388010133%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="combine-all.html">T</a><span class="token punctuation">, </span><a href="combine-all.html">R</a><span class="token operator">&gt; </span><a href="combine-all.html"><span class="token function">combineAll</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">signals<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="combine-all.html">T</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">label<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"combineAll"</span><span class="token punctuation">, </span></span><span class="parameter ">transform<span class="token operator">: </span><span class="token punctuation">(</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="combine-all.html">T</a><span class="token operator">&gt;</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="combine-all.html">R</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="combine-all.html">R</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Combines a list of reactive <a href="-signal/index.html">Signal</a>s into a derived <a href="-signal/index.html">Signal</a> by applying <a href="combine-all.html">transform</a> to their latest values, eagerly folding when every input signal is constant.</p></div></div></div>
                 </div>
               </div>
             </div>

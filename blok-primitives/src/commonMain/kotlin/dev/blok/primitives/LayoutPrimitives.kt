@@ -5,6 +5,8 @@ package dev.blok.primitives
 import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.Signal
+import dev.blok.chronicle.asSignal
+import dev.blok.chronicle.isConstant
 import dev.blok.chronicle.map
 import dev.blok.style.ApcaContrastTier
 import dev.blok.style.FlexAlign
@@ -18,7 +20,7 @@ import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceLayer
 import dev.blok.style.SurfaceTone
 import dev.blok.style.TrackSize
-import dev.blok.style.contextFor
+import dev.blok.style.applyTo
 import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.TopologyScope
 
@@ -42,75 +44,87 @@ enum class ScrollAxis {
  * from [TopologyScope.theme], sets `data-blok-surface` / `data-blok-layer` attributes and
  * logical CSS properties, and builds its child topology within that surface context.
  *
+ * @param R Result type returned by [content].
  * @param id Stable node identifier.
- * @param tone Semantic surface tone resolved against the active theme.
+ * @param tone Reactive semantic surface tone resolved against the active theme.
  * @param layer Semantic stacking tier recorded via `data-blok-layer` (never raw numeric `z-index`).
  * @param padding Logical block and inline padding inside the surface.
  * @param radius Corner radius token.
  * @param bordered Whether to render a 1px token-backed border around the surface.
  * @param tag HTML element tag for the surface container (defaults to `section`).
- * @param ariaLabel Optional accessible label attached as `aria-label`.
+ * @param ariaLabel Optional reactive accessible label attached as `aria-label`.
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder executing with the resolved [dev.blok.style.SurfaceContext].
+ * @return Result returned by [content].
  */
-fun TopologyScope.surface(
+fun <R> TopologyScope.surface(
     id: String,
-    tone: SurfaceTone = SurfaceTone.Surface1,
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
     layer: SurfaceLayer = SurfaceLayer.Base,
     padding: LengthToken = Space.Md,
     radius: RadiusToken = Radii.Md,
     bordered: Boolean = true,
     tag: String = "section",
-    ariaLabel: String? = null,
+    ariaLabel: Signal<String>? = null,
     modifier: StyleModifier = StyleModifier.Empty,
-    content: TopologyScope.() -> Unit,
-) {
-    val childSurface = theme.contextFor(tone, layer, themeMode.currentUntracked())
-    val (bgVar, fgVar, accentVar) = surfaceCssTokens(tone)
+    content: TopologyScope.() -> R,
+): R {
     val attrs = linkedMapOf(
-        "data-blok-surface" to tone.name.lowercase(),
         "data-blok-layer" to layer.cssLayerName,
     )
-    val trimmedLabel = ariaLabel?.takeIf { it.isNotBlank() }
-    if (trimmedLabel != null) {
-        attrs["aria-label"] = trimmedLabel
-    }
-
+    val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
     val styles = linkedMapOf(
-        "background" to bgVar,
-        "color" to fgVar,
-        "--blok-surface-bg" to bgVar,
-        "--blok-surface-fg" to fgVar,
-        "--blok-surface-accent" to accentVar,
         "padding-block" to padding.cssValue,
         "padding-inline" to padding.cssValue,
         "border-radius" to radius.cssValue,
         "min-inline-size" to "0",
     )
-    if (bordered) {
-        styles["border"] = "var(--blok-border-width, 1px) solid ${surfaceBorderToken(tone)}"
-    }
-    applyStyleModifier(modifier, attrs, styles)
+    val dynamicStyles = linkedMapOf<String, Signal<String?>>()
 
+    val (childSurface, childSurfaceSignal) = applySurfaceTone(
+        tone = tone,
+        layer = layer,
+        bordered = bordered,
+        attrs = attrs,
+        dynamicAttrs = dynamicAttrs,
+        styles = styles,
+        dynamicStyles = dynamicStyles,
+    )
+    if (ariaLabel != null) {
+        bindAttr(
+            name = "aria-label",
+            sig = ariaLabel.map { it.takeIf { s -> s.isNotBlank() } },
+            staticAttrs = attrs,
+            dynamicAttrs = dynamicAttrs,
+        )
+    }
+    modifier.applyTo(attrs, styles)
+
+    val (children, result) = buildChildNodesWithResult(childSurface, childSurfaceSignal, content)
     addNode(
         PrimitiveElementNode(
             id = NodeId(id),
             tag = tag,
             staticAttrs = attrs,
+            dynamicAttrs = dynamicAttrs,
             inlineStyles = styles,
+            dynamicStyles = dynamicStyles,
             surfaceContext = childSurface,
-            accessibleLabel = trimmedLabel,
+            dynamicSurfaceContext = childSurfaceSignal.takeUnless { it.isConstant },
+            accessibleLabel = ariaLabel?.currentUntracked()?.takeIf { it.isNotBlank() },
             modifier = modifier,
-            children = buildChildNodes(childSurface, content),
+            children = children,
             contrastTier = ApcaContrastTier.NonText,
         ),
     )
+    return result
 }
 
 /**
  * Horizontal flex container (`flex-direction: row`) with `min-inline-size: 0` to prevent
  * flex-item overflow clipping.
  *
+ * @param R Result type returned by [content].
  * @param id Stable node identifier.
  * @param gap Spacing token between flex children.
  * @param align Cross-axis alignment (`align-items`).
@@ -120,8 +134,9 @@ fun TopologyScope.surface(
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @return Result returned by [content].
  */
-fun TopologyScope.row(
+fun <R> TopologyScope.row(
     id: String,
     gap: LengthToken = Space.Sm,
     align: FlexAlign = FlexAlign.Center,
@@ -130,8 +145,8 @@ fun TopologyScope.row(
     padding: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
-    content: TopologyScope.() -> Unit,
-) {
+    content: TopologyScope.() -> R,
+): R {
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf(
         "display" to "flex",
@@ -143,8 +158,9 @@ fun TopologyScope.row(
         "min-inline-size" to "0",
     )
     applyLogicalPadding(padding, styles)
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
+    val (children, result) = buildChildNodesWithResult(surfaceContext, surfaceContextSignal, content)
     addNode(
         PrimitiveElementNode(
             id = NodeId(id),
@@ -152,16 +168,19 @@ fun TopologyScope.row(
             staticAttrs = attrs,
             inlineStyles = styles,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
-            children = buildChildNodes(surfaceContext, content),
+            children = children,
         ),
     )
+    return result
 }
 
 /**
  * Vertical flex container (`flex-direction: column`) with `min-inline-size: 0` to prevent
  * flex-item overflow clipping.
  *
+ * @param R Result type returned by [content].
  * @param id Stable node identifier.
  * @param gap Spacing token between stacked children.
  * @param align Cross-axis alignment (`align-items`).
@@ -170,8 +189,9 @@ fun TopologyScope.row(
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @return Result returned by [content].
  */
-fun TopologyScope.column(
+fun <R> TopologyScope.column(
     id: String,
     gap: LengthToken = Space.Sm,
     align: FlexAlign = FlexAlign.Stretch,
@@ -179,8 +199,8 @@ fun TopologyScope.column(
     padding: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
-    content: TopologyScope.() -> Unit,
-) {
+    content: TopologyScope.() -> R,
+): R {
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf(
         "display" to "flex",
@@ -191,8 +211,9 @@ fun TopologyScope.column(
         "min-inline-size" to "0",
     )
     applyLogicalPadding(padding, styles)
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
+    val (children, result) = buildChildNodesWithResult(surfaceContext, surfaceContextSignal, content)
     addNode(
         PrimitiveElementNode(
             id = NodeId(id),
@@ -200,15 +221,18 @@ fun TopologyScope.column(
             staticAttrs = attrs,
             inlineStyles = styles,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
-            children = buildChildNodes(surfaceContext, content),
+            children = children,
         ),
     )
+    return result
 }
 
 /**
  * CSS Grid container parameterized by typed [TrackSize] column definitions and `min-inline-size: 0`.
  *
+ * @param R Result type returned by [content].
  * @param id Stable node identifier.
  * @param columns Non-empty list of [TrackSize] definitions for `grid-template-columns`.
  * @param gap Default gap (or column gap when [rowGap] is specified).
@@ -218,9 +242,10 @@ fun TopologyScope.column(
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @return Result returned by [content].
  * @throws IllegalArgumentException if [columns] is empty.
  */
-fun TopologyScope.grid(
+fun <R> TopologyScope.grid(
     id: String,
     columns: List<TrackSize>,
     gap: LengthToken = Space.Md,
@@ -229,10 +254,10 @@ fun TopologyScope.grid(
     padding: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
-    content: TopologyScope.() -> Unit,
-) {
+    content: TopologyScope.() -> R,
+): R {
     require(columns.isNotEmpty()) { "grid '$id' requires at least one column TrackSize" }
-    emitGridNode(
+    return emitGridNode(
         id = id,
         staticColumns = columns,
         reactiveColumns = null,
@@ -250,6 +275,7 @@ fun TopologyScope.grid(
  * Convenience [grid] overload accepting a single [TrackSize] such as
  * [dev.blok.style.RepeatAutoFit] or [dev.blok.style.RepeatAutoFill].
  *
+ * @param R Result type returned by [content].
  * @param id Stable node identifier.
  * @param columns Single [TrackSize] expression for `grid-template-columns`.
  * @param gap Default gap (or column gap when [rowGap] is specified).
@@ -259,8 +285,9 @@ fun TopologyScope.grid(
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @return Result returned by [content].
  */
-fun TopologyScope.grid(
+fun <R> TopologyScope.grid(
     id: String,
     columns: TrackSize,
     gap: LengthToken = Space.Md,
@@ -269,8 +296,8 @@ fun TopologyScope.grid(
     padding: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
-    content: TopologyScope.() -> Unit,
-) = grid(
+    content: TopologyScope.() -> R,
+): R = grid(
     id = id,
     columns = listOf(columns),
     gap = gap,
@@ -286,6 +313,7 @@ fun TopologyScope.grid(
  * Reactive CSS Grid container whose `grid-template-columns` tracks update surgically when
  * [columns] changes (for example, collapsing or restoring a navigation sidebar column).
  *
+ * @param R Result type returned by [content].
  * @param id Stable node identifier.
  * @param columns Reactive [Signal] emitting non-empty lists of [TrackSize] definitions.
  * @param gap Default gap (or column gap when [rowGap] is specified).
@@ -295,9 +323,10 @@ fun TopologyScope.grid(
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @return Result returned by [content].
  * @throws IllegalArgumentException if [columns] evaluates to an empty list.
  */
-fun TopologyScope.grid(
+fun <R> TopologyScope.grid(
     id: String,
     columns: Signal<List<TrackSize>>,
     gap: LengthToken = Space.Md,
@@ -306,23 +335,21 @@ fun TopologyScope.grid(
     padding: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
-    content: TopologyScope.() -> Unit,
-) {
-    emitGridNode(
-        id = id,
-        staticColumns = null,
-        reactiveColumns = columns,
-        gap = gap,
-        rowGap = rowGap,
-        align = align,
-        padding = padding,
-        tag = tag,
-        modifier = modifier,
-        content = content,
-    )
-}
+    content: TopologyScope.() -> R,
+): R = emitGridNode(
+    id = id,
+    staticColumns = null,
+    reactiveColumns = columns,
+    gap = gap,
+    rowGap = rowGap,
+    align = align,
+    padding = padding,
+    tag = tag,
+    modifier = modifier,
+    content = content,
+)
 
-private fun TopologyScope.emitGridNode(
+private fun <R> TopologyScope.emitGridNode(
     id: String,
     staticColumns: List<TrackSize>?,
     reactiveColumns: Signal<List<TrackSize>>?,
@@ -332,8 +359,8 @@ private fun TopologyScope.emitGridNode(
     padding: LengthToken?,
     tag: String,
     modifier: StyleModifier,
-    content: TopologyScope.() -> Unit,
-) {
+    content: TopologyScope.() -> R,
+): R {
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf(
         "display" to "grid",
@@ -350,19 +377,22 @@ private fun TopologyScope.emitGridNode(
         styles["gap"] = gap.cssValue
     }
     applyLogicalPadding(padding, styles)
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
-    val dynamicStyles = if (reactiveColumns != null) {
-        mapOf(
-            "grid-template-columns" to reactiveColumns.map(label = "$id.grid.cols") { tracks ->
+    val dynamicStyles = linkedMapOf<String, Signal<String?>>()
+    if (reactiveColumns != null) {
+        bindStyle(
+            prop = "grid-template-columns",
+            sig = reactiveColumns.map(label = "$id.grid.cols") { tracks ->
                 require(tracks.isNotEmpty()) { "grid '$id' requires at least one column TrackSize" }
                 tracks.joinToString(" ") { it.cssValue }
             },
+            inlineStyles = styles,
+            dynamicStyles = dynamicStyles,
         )
-    } else {
-        emptyMap()
     }
 
+    val (children, result) = buildChildNodesWithResult(surfaceContext, surfaceContextSignal, content)
     addNode(
         PrimitiveElementNode(
             id = NodeId(id),
@@ -371,32 +401,36 @@ private fun TopologyScope.emitGridNode(
             inlineStyles = styles,
             dynamicStyles = dynamicStyles,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
-            children = buildChildNodes(surfaceContext, content),
+            children = children,
         ),
     )
+    return result
 }
 
 /**
  * CSS Grid subgrid container (`display: grid; grid-template-columns: subgrid`) that inherits
  * track sizing from an ancestor [grid].
  *
+ * @param R Result type returned by [content].
  * @param id Stable node identifier.
  * @param spanColumns Optional positive column span (`grid-column: span N`).
  * @param gap Optional gap override for the subgrid tracks.
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @return Result returned by [content].
  * @throws IllegalArgumentException if [spanColumns] is provided and less than `1`.
  */
-fun TopologyScope.subgrid(
+fun <R> TopologyScope.subgrid(
     id: String,
     spanColumns: Int? = null,
     gap: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
-    content: TopologyScope.() -> Unit,
-) {
+    content: TopologyScope.() -> R,
+): R {
     spanColumns?.let { require(it >= 1) { "subgrid '$id' spanColumns must be >= 1, got $it" } }
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf(
@@ -410,8 +444,9 @@ fun TopologyScope.subgrid(
     if (gap != null) {
         styles["gap"] = gap.cssValue
     }
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
+    val (children, result) = buildChildNodesWithResult(surfaceContext, surfaceContextSignal, content)
     addNode(
         PrimitiveElementNode(
             id = NodeId(id),
@@ -419,31 +454,35 @@ fun TopologyScope.subgrid(
             staticAttrs = attrs,
             inlineStyles = styles,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
-            children = buildChildNodes(surfaceContext, content),
+            children = children,
         ),
     )
+    return result
 }
 
 /**
  * Bounded scrollable container that uses logical `overflow-block: auto` / `overflow-inline: auto`
  * (never `overflow: hidden`) and `overscroll-behavior: contain` to prevent scroll chaining.
  *
+ * @param R Result type returned by [content].
  * @param id Stable node identifier.
  * @param maxBlockSize Maximum logical block size before scrolling activates.
  * @param axis Scroll axis policy.
  * @param padding Optional logical padding inside the scroll viewport.
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @return Result returned by [content].
  */
-fun TopologyScope.scrollBox(
+fun <R> TopologyScope.scrollBox(
     id: String,
     maxBlockSize: LengthToken,
     axis: ScrollAxis = ScrollAxis.Block,
     padding: LengthToken? = null,
     modifier: StyleModifier = StyleModifier.Empty,
-    content: TopologyScope.() -> Unit,
-) {
+    content: TopologyScope.() -> R,
+): R {
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf(
         "max-block-size" to maxBlockSize.cssValue,
@@ -458,8 +497,9 @@ fun TopologyScope.scrollBox(
         ScrollAxis.Both -> styles["overflow"] = overflowAuto
     }
     applyLogicalPadding(padding, styles)
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
+    val (children, result) = buildChildNodesWithResult(surfaceContext, surfaceContextSignal, content)
     addNode(
         PrimitiveElementNode(
             id = NodeId(id),
@@ -468,16 +508,19 @@ fun TopologyScope.scrollBox(
             staticAttrs = attrs,
             inlineStyles = styles,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
-            children = buildChildNodes(surfaceContext, content),
+            children = children,
         ),
     )
+    return result
 }
 
 /**
  * Container-query boundary (`container-type: inline-size`) with optional `container-name`,
  * logical `max-inline-size`, and inline centering via `margin-inline: auto`.
  *
+ * @param R Result type returned by [content].
  * @param id Stable node identifier.
  * @param containerName Optional non-blank CSS `container-name`.
  * @param maxInlineSize Optional maximum inline width token.
@@ -486,9 +529,10 @@ fun TopologyScope.scrollBox(
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
+ * @return Result returned by [content].
  * @throws IllegalArgumentException if [containerName] is non-null and blank.
  */
-fun TopologyScope.containerBox(
+fun <R> TopologyScope.containerBox(
     id: String,
     containerName: String? = null,
     maxInlineSize: LengthToken? = null,
@@ -496,8 +540,8 @@ fun TopologyScope.containerBox(
     padding: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
-    content: TopologyScope.() -> Unit,
-) {
+    content: TopologyScope.() -> R,
+): R {
     containerName?.let { require(it.isNotBlank()) { "containerBox '$id' containerName must not be blank" } }
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf(
@@ -516,8 +560,9 @@ fun TopologyScope.containerBox(
         styles["margin-inline"] = "auto"
     }
     applyLogicalPadding(padding, styles)
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
+    val (children, result) = buildChildNodesWithResult(surfaceContext, surfaceContextSignal, content)
     addNode(
         PrimitiveElementNode(
             id = NodeId(id),
@@ -525,10 +570,12 @@ fun TopologyScope.containerBox(
             staticAttrs = attrs,
             inlineStyles = styles,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
-            children = buildChildNodes(surfaceContext, content),
+            children = children,
         ),
     )
+    return result
 }
 
 /**
@@ -564,7 +611,7 @@ fun TopologyScope.divider(
         styles["margin-block"] = Space.Xs.cssValue
         styles["inline-size"] = "100%"
     }
-    applyStyleModifier(modifier, attrs, styles)
+    modifier.applyTo(attrs, styles)
 
     addNode(
         PrimitiveElementNode(
@@ -574,6 +621,7 @@ fun TopologyScope.divider(
             staticAttrs = attrs,
             inlineStyles = styles,
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
             contrastTier = ApcaContrastTier.NonText,
         ),
@@ -603,101 +651,8 @@ fun TopologyScope.spacer(
                 "min-block-size" to css,
             ),
             surfaceContext = surfaceContext,
+            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             contrastTier = ApcaContrastTier.NonText,
         ),
     )
-}
-
-/**
- * Projects token-governed fields from a [StyleModifier] onto the `data-blok-*` attribute map
- * and CSS logical inline-style map of a `:blok-primitives` node.
- *
- * No-ops when [modifier] is [StyleModifier.Empty].
- *
- * @param modifier Token-governed modifier to serialize.
- * @param attrs Mutable static HTML attribute map receiving `data-blok-*` markers.
- * @param styles Mutable inline CSS declaration map receiving logical properties and CSS variables.
- */
-internal fun applyStyleModifier(
-    modifier: StyleModifier,
-    attrs: MutableMap<String, String>,
-    styles: MutableMap<String, String>,
-) {
-    if (modifier.isEmpty) return
-    modifier.padding?.let { pad ->
-        attrs["data-blok-pad"] = pad.name.lowercase()
-        styles["--blok-pad"] = pad.cssVar
-        styles["padding-block"] = pad.cssVar
-        styles["padding-inline"] = pad.cssVar
-    }
-    modifier.gap?.let { gap ->
-        attrs["data-blok-gap"] = gap.name.lowercase()
-        styles["--blok-gap"] = gap.cssVar
-        styles["gap"] = gap.cssVar
-    }
-    modifier.elevation?.let { elev ->
-        attrs["data-blok-elev"] = elev.attrValue
-    }
-    modifier.colSpan?.let { span ->
-        attrs["data-blok-col-span"] = span.toString()
-        styles["--blok-col-span"] = span.toString()
-        styles["grid-column"] = "span $span"
-    }
-    modifier.density?.let { density ->
-        attrs["data-blok-density"] = density.name.lowercase()
-        styles["--blok-target-min"] = "${density.minTargetPx}px"
-    }
-    modifier.containerName?.let { name ->
-        attrs["data-blok-container"] = name
-        styles["container-type"] = "inline-size"
-        styles["container-name"] = name
-    }
-}
-
-private fun applyLogicalPadding(padding: LengthToken?, styles: MutableMap<String, String>) {
-    if (padding != null) {
-        styles["padding-block"] = padding.cssValue
-        styles["padding-inline"] = padding.cssValue
-    }
-}
-
-private fun surfaceCssTokens(tone: SurfaceTone): Triple<String, String, String> = when (tone) {
-    SurfaceTone.Canvas -> Triple("var(--blok-canvas)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-    SurfaceTone.Surface1 -> Triple("var(--blok-surface-1)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-    SurfaceTone.Surface2 -> Triple("var(--blok-surface-2)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-    SurfaceTone.Elevated -> Triple("var(--blok-elevated)", "var(--blok-ink-primary)", "var(--blok-focus-ring)")
-    SurfaceTone.BrandSolid -> Triple(
-        "var(--blok-brand-solid-surface)",
-        "var(--blok-brand-solid-ink)",
-        "var(--blok-focus-ring)",
-    )
-    SurfaceTone.Neutral,
-    SurfaceTone.Accent,
-    SurfaceTone.Info,
-    SurfaceTone.Success,
-    SurfaceTone.Warning,
-    SurfaceTone.Danger,
-    SurfaceTone.Cortex -> {
-        val key = tone.name.lowercase()
-        Triple(
-            "var(--blok-tone-$key-surface)",
-            "var(--blok-tone-$key-ink)",
-            "var(--blok-tone-$key-border)",
-        )
-    }
-}
-
-private fun surfaceBorderToken(tone: SurfaceTone): String = when (tone) {
-    SurfaceTone.Canvas,
-    SurfaceTone.Surface1,
-    SurfaceTone.Surface2,
-    SurfaceTone.Elevated -> "var(--blok-border-subtle)"
-    SurfaceTone.BrandSolid -> "var(--blok-brand-solid-surface)"
-    SurfaceTone.Neutral,
-    SurfaceTone.Accent,
-    SurfaceTone.Info,
-    SurfaceTone.Success,
-    SurfaceTone.Warning,
-    SurfaceTone.Danger,
-    SurfaceTone.Cortex -> "var(--blok-tone-${tone.name.lowercase()}-border)"
 }

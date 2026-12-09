@@ -5,7 +5,9 @@ package dev.blok.components
 import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
+import dev.blok.components.builder.ActionSpec
 import dev.blok.contract.ActionHandle
 import dev.blok.contract.BlokContract
 import dev.blok.contract.Bound
@@ -165,92 +167,92 @@ class ComponentsTest {
                     capturedCommandReceipt += commandBar(
                         id = "cmd.bar",
                         searchHandle = c.search,
-                        searchLabel = "Filter",
-                        searchPlaceholder = "Search workers...",
+                        searchLabel = "Filter".asSignal,
+                        searchPlaceholder = "Search workers...".asSignal,
                         actions = listOf(
-                            c.runAudit to "Run Audit",
-                            c.exportCsv to "Export CSV",
+                            ActionSpec(c.runAudit, "Run Audit".asSignal),
+                            ActionSpec(c.exportCsv, "Export CSV".asSignal),
                         ),
                     )
                     statusBadge(
                         id = "badge.reactive",
                         label = store.statusLabel,
-                        tone = BadgeTone.Info,
+                        tone = BadgeTone.Info.asSignal,
                     )
                     statusBadge(
                         id = "badge.static",
-                        label = "OKLCH Verified",
-                        tone = BadgeTone.Success,
+                        label = "OKLCH Verified".asSignal,
+                        tone = BadgeTone.Success.asSignal,
                     )
                     alertBanner(
                         id = "alert.reactive",
-                        title = "Rollout Status",
+                        title = "Rollout Status".asSignal,
                         message = store.alertMessage,
-                        tone = BadgeTone.Warning,
+                        tone = BadgeTone.Warning.asSignal,
                     )
                     alertBanner(
                         id = "alert.static",
-                        title = "Zero Privilege",
-                        message = "All components compose blok-primitives only.",
-                        tone = BadgeTone.Neutral,
+                        title = "Zero Privilege".asSignal,
+                        message = "All components compose blok-primitives only.".asSignal,
+                        tone = BadgeTone.Neutral.asSignal,
                     )
                     metricCard(
                         id = "metric.uptime",
-                        label = "Cluster Uptime",
+                        label = "Cluster Uptime".asSignal,
                         value = store.metricValue,
                         detail = store.metricDetail,
-                        tone = SurfaceTone.Surface2,
+                        tone = SurfaceTone.Surface2.asSignal,
                         badgeText = store.statusLabel,
-                        badgeTone = BadgeTone.Success,
+                        badgeTone = BadgeTone.Success.asSignal,
                     )
                     progressBar(
                         id = "prog.rollout",
-                        label = "Rollout Completion",
+                        label = "Rollout Completion".asSignal,
                         value = store.progressPct,
-                        max = 100,
-                        suffix = "%",
-                        tone = BadgeTone.Info,
+                        max = 100.asSignal,
+                        suffix = "%".asSignal,
+                        tone = BadgeTone.Info.asSignal,
                     )
                     statStrip(
                         id = "stats.main",
                         items = listOf(
                             StatItem(
                                 id = "workers",
-                                label = "Active Workers",
+                                label = "Active Workers".asSignal,
                                 value = store.activeWorkers,
                                 detail = constSignal("3 availability zones"),
-                                tone = BadgeTone.Info,
+                                tone = BadgeTone.Info.asSignal,
                             ),
                             StatItem(
                                 id = "errors",
-                                label = "Error Budget",
+                                label = "Error Budget".asSignal,
                                 value = constSignal("0.02%"),
-                                tone = BadgeTone.Success,
+                                tone = BadgeTone.Success.asSignal,
                             ),
                         ),
                     )
                     capturedWorkstreamReceipt += workstreamCard(
                         id = "ws.canary",
-                        title = "Canary Wave 3",
-                        subtitle = "Progressive traffic shift",
+                        title = "Canary Wave 3".asSignal,
+                        subtitle = "Progressive traffic shift".asSignal,
                         statusLabel = store.statusLabel,
-                        statusTone = BadgeTone.Info,
+                        statusTone = BadgeTone.Info.asSignal,
                         progress = store.progressPct,
                         primaryAction = c.promote,
-                        primaryLabel = "Promote",
+                        primaryLabel = "Promote".asSignal,
                         secondaryAction = c.pause,
-                        secondaryLabel = "Pause",
+                        secondaryLabel = "Pause".asSignal,
                     )
                     dataTable(
                         id = "tbl.workers",
-                        caption = "Regional Workers",
+                        caption = "Regional Workers".asSignal,
                         items = store.rows,
                         columns = listOf(
-                            DataColumn("id", "ID") { it.id },
-                            DataColumn("region", "Region") { it.region },
-                            DataColumn("status", "Status") { it.status },
-                            DataColumn("load", "Load") { it.loadPct },
-                            DataColumn("owner", "Owner") { it.owner },
+                            DataColumn("id", "ID".asSignal) { it.id },
+                            DataColumn("region", "Region".asSignal) { it.region },
+                            DataColumn("status", "Status".asSignal) { it.status },
+                            DataColumn("load", "Load".asSignal) { it.loadPct },
+                            DataColumn("owner", "Owner".asSignal) { it.owner },
                         ),
                         keyOf = { it.id },
                         emptyText = "No active workers.",
@@ -260,25 +262,25 @@ class ComponentsTest {
                         items = listOf(
                             AccordionItem(
                                 id = "rollback",
-                                title = "Rollback Procedure",
+                                title = "Rollback Procedure".asSignal,
                                 initiallyOpen = true,
                             ) {
-                                text("acc.rollback.txt", "Pause rollout and drain canary pods.")
+                                text("acc.rollback.txt", "Pause rollout and drain canary pods.".asSignal)
                             },
                             AccordionItem(
                                 id = "escalation",
-                                title = "Escalation Policy",
+                                title = "Escalation Policy".asSignal,
                                 initiallyOpen = false,
                             ) {
-                                text("acc.esc.txt", "Page on-call SRE lead.")
+                                text("acc.esc.txt", "Page on-call SRE lead.".asSignal)
                             },
                         ),
                     )
                     bottomActionBar(
                         id = "bar.bottom",
                         actions = listOf(
-                            c.saveAll to "Save Changes",
-                            c.discardAll to "Discard Changes",
+                            ActionSpec(c.saveAll, "Save Changes".asSignal),
+                            ActionSpec(c.discardAll, "Discard Changes".asSignal),
                         ),
                     )
                 },
@@ -397,27 +399,27 @@ class ComponentsTest {
         // Clamping test (> max and < 0) and non-100 max scaling
         scope.progressBar(
             id = "prog.clamped",
-            label = "Quota",
+            label = "Quota".asSignal,
             value = valueCell,
-            max = 80,
-            suffix = "%",
-            tone = BadgeTone.Danger,
+            max = 80.asSignal,
+            suffix = "%".asSignal,
+            tone = BadgeTone.Danger.asSignal,
         )
         scope.progressBar(
             id = "prog.units",
-            label = "Shards",
+            label = "Shards".asSignal,
             value = constSignal(3),
-            max = 5,
-            suffix = "/5",
-            tone = BadgeTone.Success,
+            max = 5.asSignal,
+            suffix = "/5".asSignal,
+            tone = BadgeTone.Success.asSignal,
         )
 
         // Narrow table (<= 3 columns) should NOT emit a scrollBox wrapper
         scope.dataTable(
             id = "tbl.narrow",
-            caption = "Narrow Table",
+            caption = "Narrow Table".asSignal,
             items = rowsCell,
-            columns = listOf(DataColumn("name", "Name") { it }),
+            columns = listOf(DataColumn("name", "Name".asSignal) { it }),
             keyOf = { it },
             modifier = StyleModifier.Empty.padding(SpaceToken.Sm),
         )
@@ -444,13 +446,13 @@ class ComponentsTest {
 
         // Parameter validation guards
         assertFailsWith<IllegalArgumentException> {
-            scope.metricCard("bad.metric", label = "   ", value = constSignal("1"))
+            scope.metricCard("bad.metric", label = "   ".asSignal, value = constSignal("1"))
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.progressBar("bad.prog", label = "CPU", value = constSignal(10), max = 0)
+            scope.progressBar("bad.prog", label = "CPU".asSignal, value = constSignal(10), max = 0.asSignal)
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.alertBanner("bad.alert", title = "", message = "Oops")
+            scope.alertBanner("bad.alert", title = "".asSignal, message = "Oops".asSignal)
         }
         assertFailsWith<IllegalArgumentException> {
             scope.statStrip("bad.strip", emptyList())
@@ -458,7 +460,7 @@ class ComponentsTest {
         assertFailsWith<IllegalArgumentException> {
             scope.dataTable(
                 id = "bad.table",
-                caption = "Empty Cols",
+                caption = "Empty Cols".asSignal,
                 items = constSignal(emptyList<String>()),
                 columns = emptyList(),
                 keyOf = { it },
@@ -477,14 +479,14 @@ class ComponentsTest {
         assertFailsWith<IllegalArgumentException> {
             scope.workstreamCard(
                 id = "bad.ws",
-                title = "Valid",
-                subtitle = "",
+                title = "Valid".asSignal,
+                subtitle = "".asSignal,
                 statusLabel = constSignal("Ok"),
                 progress = constSignal(50),
                 primaryAction = dummyAction,
-                primaryLabel = "Go",
+                primaryLabel = "Go".asSignal,
                 secondaryAction = dummyAction,
-                secondaryLabel = "   ",
+                secondaryLabel = "   ".asSignal,
             )
         }
     }

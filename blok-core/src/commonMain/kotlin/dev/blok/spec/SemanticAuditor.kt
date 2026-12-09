@@ -218,6 +218,7 @@ object SemanticAuditor {
                 val verdict = node.guard?.value
                 val isDisabled = (node.disabled?.value ?: false) || (verdict != null && !verdict.isAllowed)
                 val headingRank = parseHeadingRank(node.tag)
+                val effectiveSurface = node.dynamicSurfaceContext?.value ?: node.surfaceContext
                 listOf(
                     EvaluatedSemanticNode(
                         id = node.id.value,
@@ -230,21 +231,24 @@ object SemanticAuditor {
                         disabled = isDisabled,
                         guardReason = (verdict as? SimulationVerdict.Blocked)?.primaryReason,
                         predictedImpact = (verdict as? SimulationVerdict.Allowed)?.summary,
-                        tone = node.surfaceContext?.tone?.name,
+                        tone = effectiveSurface?.tone?.name,
                         minTargetPx = if (isPrimitiveInteractive(node)) targetDensity.minTargetPx else null,
                         children = node.children.flatMap { evalNode(it, targetDensity) },
                     ),
                 )
             }
-            is SvgNode -> listOf(
-                EvaluatedSemanticNode(
-                    id = node.id.value,
-                    kind = "Svg",
-                    role = if (node.accessibleLabel.isNullOrBlank()) "presentation" else "img",
-                    accessibleName = node.accessibleLabel,
-                    children = node.children.flatMap { evalNode(it, targetDensity) },
-                ),
-            )
+            is SvgNode -> {
+                val effectiveLabel = node.dynamicAccessibleLabel?.value ?: node.accessibleLabel
+                listOf(
+                    EvaluatedSemanticNode(
+                        id = node.id.value,
+                        kind = "Svg",
+                        role = if (effectiveLabel.isNullOrBlank()) "presentation" else "img",
+                        accessibleName = effectiveLabel?.takeIf { it.isNotBlank() },
+                        children = node.children.flatMap { evalNode(it, targetDensity) },
+                    ),
+                )
+            }
             is RawHtmlNode -> listOf(
                 EvaluatedSemanticNode(
                     id = node.id.value,
@@ -267,11 +271,11 @@ object SemanticAuditor {
     }
 
     private fun ReadScope.resolvePrimitiveAccessibleName(node: PrimitiveElementNode): String? {
-        node.accessibleLabel?.takeIf { it.isNotBlank() }?.let { return it }
-        node.staticAttrs["aria-label"]?.takeIf { it.isNotBlank() }?.let { return it }
         node.dynamicAttrs["aria-label"]?.value?.takeIf { it.isNotBlank() }?.let { return it }
-        node.staticAttrs["aria-labelledby"]?.takeIf { it.isNotBlank() }?.let { return it }
+        node.staticAttrs["aria-label"]?.takeIf { it.isNotBlank() }?.let { return it }
+        node.accessibleLabel?.takeIf { it.isNotBlank() }?.let { return it }
         node.dynamicAttrs["aria-labelledby"]?.value?.takeIf { it.isNotBlank() }?.let { return it }
+        node.staticAttrs["aria-labelledby"]?.takeIf { it.isNotBlank() }?.let { return it }
         if (node.tag.equals("img", ignoreCase = true)) {
             node.dynamicAttrs["alt"]?.value?.takeIf { it.isNotBlank() }?.let { return it }
             node.staticAttrs["alt"]?.takeIf { it.isNotBlank() }?.let { return it }
@@ -281,10 +285,10 @@ object SemanticAuditor {
     }
 
     private fun ReadScope.resolveExplicitLandmarkLabel(node: PrimitiveElementNode): String? {
-        node.staticAttrs["aria-label"]?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
         node.dynamicAttrs["aria-label"]?.value?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
-        node.staticAttrs["aria-labelledby"]?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        node.staticAttrs["aria-label"]?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
         node.dynamicAttrs["aria-labelledby"]?.value?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        node.staticAttrs["aria-labelledby"]?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
         node.accessibleLabel?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
         return null
     }
@@ -609,7 +613,8 @@ object SemanticAuditor {
                     else -> when {
                         isPrimitiveInteractive(node) -> ApcaContrastTier.UiControlOrHeading
                         node.text != null -> {
-                            val tone = node.surfaceContext?.tone
+                            val effectiveSurface = node.dynamicSurfaceContext?.value ?: node.surfaceContext
+                            val tone = effectiveSurface?.tone
                             val isTintedTone = tone != null && tone !in setOf(
                                 SurfaceTone.Canvas,
                                 SurfaceTone.Surface1,
@@ -794,7 +799,8 @@ object SemanticAuditor {
                                 )
                             }
                         }
-                        checkSurfaceContrast(node.id.value, node.surfaceContext, resolveContrastTier(node))
+                        val effectiveSurface = node.dynamicSurfaceContext?.value ?: node.surfaceContext
+                        checkSurfaceContrast(node.id.value, effectiveSurface, resolveContrastTier(node))
                         node.children.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
                     }
                     is SvgNode -> {

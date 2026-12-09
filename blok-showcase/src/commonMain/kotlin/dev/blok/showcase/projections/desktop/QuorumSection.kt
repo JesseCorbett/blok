@@ -1,5 +1,6 @@
 package dev.blok.showcase.projections.desktop
 
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.components.BadgeTone
 import dev.blok.components.alertBanner
@@ -37,24 +38,24 @@ internal fun TopologyScope.buildQuorumSection(
     val chronicle = store.chronicle
     surface(
         id = "sec.quorum",
-        tone = SurfaceTone.Canvas,
+        tone = SurfaceTone.Canvas.asSignal,
         padding = Space.Md,
         radius = Radii.Md,
         bordered = false,
         tag = "section",
-        ariaLabel = "Safety Quorum and Release Promotion",
+        ariaLabel = "Safety Quorum and Release Promotion".asSignal,
     ) {
         column(id = "sec.quorum.col", gap = Space.Md) {
-            heading(id = "sec.quorum.h2", level = 2, text = "Safety Quorum & Release Promotion")
+            heading(id = "sec.quorum.h2", level = 2, text = "Safety Quorum & Release Promotion".asSignal)
             text(
                 id = "sec.quorum.sub",
-                content = "Toggle gates, run Handle-First async EffectRuntime scans, configure ClusterPolicySubBlok, and watch SimulatedGuard unlock Production.",
+                content = "Toggle gates, run Handle-First async EffectRuntime scans, configure ClusterPolicySubBlok, and watch SimulatedGuard unlock Production.".asSignal,
                 tone = TextTone.Secondary,
             )
 
             alertBanner(
                 id = "banner.quorum-readiness",
-                title = "Production Quorum Gate Status",
+                title = "Production Quorum Gate Status".asSignal,
                 message = chronicle.computed("ui.quorumBanner") {
                     val passed = store.passedGatesCount.value
                     val active = store.activeSynthesizingCount.value
@@ -64,12 +65,12 @@ internal fun TopologyScope.buildQuorumSection(
                         "Quorum requires 3/3 gates (currently $passed/3) and 0 synthesizing agents (currently $active)."
                     }
                 },
-                tone = BadgeTone.Info,
+                tone = BadgeTone.Info.asSignal,
             )
 
             surface(
                 id = "panel.quorum",
-                tone = SurfaceTone.Surface1,
+                tone = SurfaceTone.Surface1.asSignal,
                 padding = Space.Md,
                 radius = Radii.Md,
             ) {
@@ -84,7 +85,7 @@ internal fun TopologyScope.buildQuorumSection(
                             accessibleLabel = chronicle.computed("ui.gateSecAcc") {
                                 if (store.securityAuditPassed.value) "Toggle Security Audit: PASS gate" else "Toggle Security Audit: FAIL gate"
                             },
-                            variant = ButtonVariant.Secondary,
+                            variant = ButtonVariant.Secondary.asSignal,
                         )
 
                         button(
@@ -96,7 +97,7 @@ internal fun TopologyScope.buildQuorumSection(
                             accessibleLabel = chronicle.computed("ui.gateFuzzAcc") {
                                 if (store.specFuzzerPassed.value) "Toggle Spec Fuzzer: PASS gate" else "Toggle Spec Fuzzer: FAIL gate"
                             },
-                            variant = ButtonVariant.Secondary,
+                            variant = ButtonVariant.Secondary.asSignal,
                         )
 
                         button(
@@ -108,7 +109,7 @@ internal fun TopologyScope.buildQuorumSection(
                             accessibleLabel = chronicle.computed("ui.gateSloAcc") {
                                 if (store.canarySloHealthy.value) "Toggle Canary SLO: PASS gate" else "Toggle Canary SLO: FAIL gate"
                             },
-                            variant = ButtonVariant.Secondary,
+                            variant = ButtonVariant.Secondary.asSignal,
                         )
                     }
 
@@ -121,7 +122,7 @@ internal fun TopologyScope.buildQuorumSection(
                                 val active = store.activeScanId.value
                                 if (active != null) "Re-Run Async Security Scan (#$active active)" else "Run Async Security Scan"
                             },
-                            variant = ButtonVariant.Primary,
+                            variant = ButtonVariant.Primary.asSignal,
                         )
 
                         text(
@@ -136,8 +137,8 @@ internal fun TopologyScope.buildQuorumSection(
                     rangeInput(
                         id = "field.rollback-threshold-slider",
                         handle = contract.rollbackThreshold,
-                        label = "Contract Auto-Rollback Threshold (%)",
-                        valueSuffix = "%",
+                        label = "Contract Auto-Rollback Threshold (%)".asSignal,
+                        valueSuffix = "%".asSignal,
                     )
 
                     // Handle-First Canary & Rollback + SimulatedGuard Production promotion
@@ -145,23 +146,23 @@ internal fun TopologyScope.buildQuorumSection(
                         button(
                             id = "action.promote-canary",
                             handle = contract.approveRelease,
-                            label = "Promote to Canary",
-                            variant = ButtonVariant.Secondary,
+                            label = "Promote to Canary".asSignal,
+                            variant = ButtonVariant.Secondary.asSignal,
                         )
 
                         button(
                             id = "action.promote-production",
                             handle = contract.promoteProduction,
-                            label = "Promote to Production",
+                            label = "Promote to Production".asSignal,
                             accessibleLabel = constSignal("Promote to Production environment"),
-                            variant = ButtonVariant.Primary,
+                            variant = ButtonVariant.Primary.asSignal,
                         )
 
                         button(
                             id = "action.emergency-rollback",
                             handle = contract.resetIncident,
-                            label = "Rollback to Staging",
-                            variant = ButtonVariant.Danger,
+                            label = "Rollback to Staging".asSignal,
+                            variant = ButtonVariant.Danger.asSignal,
                         )
                     }
                 }

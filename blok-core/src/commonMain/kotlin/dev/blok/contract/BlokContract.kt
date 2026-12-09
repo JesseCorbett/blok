@@ -111,7 +111,7 @@ sealed interface ContractHandle {
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this action.
  */
-class ActionHandle<I : Any>(
+class ActionHandle<out I : Any>(
     override val id: HandleId,
     val intent: () -> I,
     guard: Computed<SimulationVerdict>? = null,
@@ -140,7 +140,7 @@ class ActionHandle<I : Any>(
     @Suppress("UNCHECKED_CAST")
     fun bindGuardFactory(factory: IntentGuardFactory<*>, guardNodeId: String = id.value) {
         if (!autoGuard || guard != null) return
-        val typedFactory = factory as? IntentGuardFactory<I> ?: return
+        val typedFactory = factory as? IntentGuardFactory<Any> ?: return
         guard = typedFactory.guardFor(guardNodeId, intent)
     }
 }
@@ -245,7 +245,7 @@ data class SelectedFileMeta(
  * @property requiredField Whether the underlying form input carries `required` / `aria-required="true"`.
  * @property autocomplete Typed HTML `autocomplete` autofill token for the input.
  */
-class TextFieldHandle<I : Any>(
+class TextFieldHandle<out I : Any>(
     override val id: HandleId,
     val value: Signal<String>,
     val onInput: (String) -> I,
@@ -269,7 +269,7 @@ class TextFieldHandle<I : Any>(
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this boolean field.
  */
-class BooleanFieldHandle<I : Any>(
+class BooleanFieldHandle<out I : Any>(
     override val id: HandleId,
     val checked: Signal<Boolean>,
     val onToggle: (Boolean) -> I,
@@ -291,7 +291,7 @@ class BooleanFieldHandle<I : Any>(
  * @property required Whether every projection must bind this handle (defaults to `false`).
  * @property description Human-readable description of this navigation link.
  */
-class NavigationHandle<I : Any>(
+class NavigationHandle<out I : Any>(
     override val id: HandleId,
     val href: Signal<String>,
     val isCurrent: Signal<Boolean> = constSignal(false),
@@ -322,7 +322,7 @@ class NavigationHandle<I : Any>(
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this form.
  */
-class FormHandle<I : Any>(
+class FormHandle<out I : Any>(
     override val id: HandleId,
     val onSubmit: () -> I,
     val dirty: Signal<Boolean> = constSignal(false),
@@ -352,7 +352,7 @@ class FormHandle<I : Any>(
     @Suppress("UNCHECKED_CAST")
     fun bindGuardFactory(factory: IntentGuardFactory<*>, guardNodeId: String = id.value) {
         if (!autoGuard || guard != null) return
-        val typedFactory = factory as? IntentGuardFactory<I> ?: return
+        val typedFactory = factory as? IntentGuardFactory<Any> ?: return
         guard = typedFactory.guardFor(guardNodeId, onSubmit)
     }
 }
@@ -371,7 +371,7 @@ class FormHandle<I : Any>(
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this multi-choice group.
  */
-class MultiChoiceHandle<T, I : Any>(
+class MultiChoiceHandle<T, out I : Any>(
     override val id: HandleId,
     val selected: Signal<Set<T>>,
     val options: List<ChoiceHandleOption<T>>,
@@ -398,7 +398,7 @@ class MultiChoiceHandle<T, I : Any>(
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this numeric field.
  */
-class NumberFieldHandle<I : Any>(
+class NumberFieldHandle<out I : Any>(
     override val id: HandleId,
     val value: Signal<Double>,
     val onChange: (Double) -> I,
@@ -429,7 +429,7 @@ class NumberFieldHandle<I : Any>(
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this file drop zone.
  */
-class FileDropHandle<I : Any>(
+class FileDropHandle<out I : Any>(
     override val id: HandleId,
     val selectedFiles: Signal<List<SelectedFileMeta>>,
     val onFilesSelected: (List<SelectedFileMeta>) -> I,
@@ -456,7 +456,7 @@ class FileDropHandle<I : Any>(
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this range field.
  */
-class RangeFieldHandle<I : Any>(
+class RangeFieldHandle<out I : Any>(
     override val id: HandleId,
     val value: Signal<Int>,
     val min: Int,
@@ -496,7 +496,7 @@ data class ChoiceHandleOption<T>(
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this choice group.
  */
-class ChoiceHandle<T, I : Any>(
+class ChoiceHandle<T, out I : Any>(
     override val id: HandleId,
     val selected: Signal<T>,
     val options: List<ChoiceHandleOption<T>>,
@@ -518,7 +518,7 @@ class ChoiceHandle<T, I : Any>(
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this overlay.
  */
-class OverlayHandle<I : Any>(
+class OverlayHandle<out I : Any>(
     override val id: HandleId,
     val isOpen: Signal<Boolean>,
     val onClose: () -> I,

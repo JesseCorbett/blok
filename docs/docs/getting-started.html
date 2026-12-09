@@ -474,6 +474,7 @@ fun createQuotaDefinition(): BlokDefinition&lt;QuotaStore, QuotaIntent, Unit&gt;
           </div>
           <pre><code class="language-kotlin">package example.quota
 
+import dev.blok.chronicle.asSignal
 import dev.blok.components.BadgeTone
 import dev.blok.components.metricCard
 import dev.blok.components.progressBar
@@ -498,37 +499,37 @@ fun TopologyScope.renderQuotaDesktop(store: QuotaStore) {
     val c = contract as QuotaContract // Provided automatically via BlokDefinition.contractFactory
 
     // surface() updates ambient SurfaceContext (OKLCH background/ink/accent) for nested nodes
-    surface(id = "quota.card", tone = SurfaceTone.Surface1, padding = Space.Lg) {
+    surface(id = "quota.card", tone = SurfaceTone.Surface1.asSignal, padding = Space.Lg) {
         column(id = "quota.stack", gap = Space.Md) {
             row(id = "quota.header", justify = FlexJustify.Between, align = FlexAlign.Center) {
-                heading(id = "quota.title", level = 2, text = "Compute Quota")
-                text(id = "quota.summary", handle = c.summary, tone = TextTone.Secondary, emphasis = TextEmphasis.Caption)
+                heading(id = "quota.title", level = 2, text = "Compute Quota".asSignal)
+                text(id = "quota.summary", handle = c.summary, tone = TextTone.Secondary.asSignal, emphasis = TextEmphasis.Caption.asSignal)
             }
 
             // Zero-privilege components from :blok-components compose :blok-primitives
             metricCard(
                 id = "quota.metric",
-                label = "CPU Saturation",
+                label = "CPU Saturation".asSignal,
                 value = store.chronicle.computed("quota.pctText") { "${store.utilizationPct.value}%" },
                 detail = store.summaryText,
-                tone = SurfaceTone.Surface2,
+                tone = SurfaceTone.Surface2.asSignal,
             )
 
             progressBar(
                 id = "quota.bar",
-                label = "Core Utilization",
+                label = "Core Utilization".asSignal,
                 value = store.utilizationPct,
-                max = 100,
-                tone = BadgeTone.Info,
+                max = 100.asSignal,
+                tone = BadgeTone.Info.asSignal,
             )
 
             // Handle-First controls pair &lt;label&gt;, wire events, and record Bound&lt;H&gt; receipts
-            textInput(id = "quota.name", handle = c.serviceName, label = "Service Name")
-            rangeInput(id = "quota.cores", handle = c.cpuCores, label = "Allocated Cores", valueSuffix = " cores")
+            textInput(id = "quota.name", handle = c.serviceName, label = "Service Name".asSignal)
+            rangeInput(id = "quota.cores", handle = c.cpuCores, label = "Allocated Cores".asSignal, valueSuffix = " cores".asSignal)
 
             row(id = "quota.actions", gap = Space.Sm) {
-                button(id = "quota.btn.scale", handle = c.scaleUp, label = "Scale +2 Cores", variant = ButtonVariant.Primary)
-                button(id = "quota.btn.reset", handle = c.reset, label = "Reset", variant = ButtonVariant.Ghost)
+                button(id = "quota.btn.scale", handle = c.scaleUp, label = "Scale +2 Cores".asSignal, variant = ButtonVariant.Primary.asSignal)
+                button(id = "quota.btn.reset", handle = c.reset, label = "Reset".asSignal, variant = ButtonVariant.Ghost.asSignal)
             }
         }
     }

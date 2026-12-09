@@ -3,6 +3,7 @@ package dev.blok.docs
 import dev.blok.chronicle.Cell
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.Computed
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.components.BadgeTone
 import dev.blok.components.metricCard
@@ -323,66 +324,66 @@ private fun createOklchLabDefinition(initialThemeMode: ThemeMode): BlokDefinitio
                     row("oklch.top", justify = FlexJustify.Between, align = FlexAlign.Center) {
                         text(
                             "oklch.subtitle",
-                            "Pure-Kotlin CSS Color 4 chroma-reduction gamut mapping + W3 APCA Lc",
+                            "Pure-Kotlin CSS Color 4 chroma-reduction gamut mapping + W3 APCA Lc".asSignal,
                             tone = TextTone.Secondary,
                             emphasis = TextEmphasis.Caption,
                         )
-                        statusBadge("oklch.verdict.badge", store.contrastVerdictText, tone = BadgeTone.Info)
+                        statusBadge("oklch.verdict.badge", store.contrastVerdictText, tone = BadgeTone.Info.asSignal)
                     }
 
                     grid("oklch.metrics", columns = RepeatAutoFit(Rem(11.0)), gap = Space.Sm) {
                         metricCard(
                             id = "oklch.card.apca",
-                            label = "APCA Contrast",
+                            label = "APCA Contrast".asSignal,
                             value = store.apcaScoreDisplay,
                             detail = constSignal("Target |Lc| >= 60 body / 75 AAA"),
-                            tone = SurfaceTone.Surface1,
+                            tone = SurfaceTone.Surface1.asSignal,
                         )
                         metricCard(
                             id = "oklch.card.wcag",
-                            label = "WCAG 2.1 Ratio",
+                            label = "WCAG 2.1 Ratio".asSignal,
                             value = store.wcagDisplay,
                             detail = constSignal("Target >= 4.5:1 AA / 7.0:1 AAA"),
-                            tone = SurfaceTone.Surface1,
+                            tone = SurfaceTone.Surface1.asSignal,
                         )
                         metricCard(
                             id = "oklch.card.gamut",
-                            label = "Gamut sRGB Hex",
+                            label = "Gamut sRGB Hex".asSignal,
                             value = store.inkHex,
                             detail = store.surfaceHex,
-                            tone = SurfaceTone.Surface1,
+                            tone = SurfaceTone.Surface1.asSignal,
                         )
                     }
 
                     grid("oklch.sliders", columns = RepeatAutoFit(Rem(15.0)), gap = Space.Md) {
-                        surface("oklch.surface.panel", tone = SurfaceTone.Surface1, padding = Space.Md) {
+                        surface("oklch.surface.panel", tone = SurfaceTone.Surface1.asSignal, padding = Space.Md) {
                             column("oklch.surface.col", gap = Space.Sm) {
-                                heading("oklch.surface.title", level = 2, text = "Surface OKLCH")
-                                rangeInput("oklch.rng.sl", c.surfL, label = "Surface Lightness (L%)", valueSuffix = "%")
-                                rangeInput("oklch.rng.sc", c.surfC, label = "Surface Chroma (x0.01)")
-                                rangeInput("oklch.rng.sh", c.surfH, label = "Surface Hue (deg)", valueSuffix = "°")
+                                heading("oklch.surface.title", level = 2, text = "Surface OKLCH".asSignal)
+                                rangeInput("oklch.rng.sl", c.surfL, label = "Surface Lightness (L%)".asSignal, valueSuffix = "%".asSignal)
+                                rangeInput("oklch.rng.sc", c.surfC, label = "Surface Chroma (x0.01)".asSignal)
+                                rangeInput("oklch.rng.sh", c.surfH, label = "Surface Hue (deg)".asSignal, valueSuffix = "°".asSignal)
                             }
                         }
-                        surface("oklch.ink.panel", tone = SurfaceTone.Surface1, padding = Space.Md) {
+                        surface("oklch.ink.panel", tone = SurfaceTone.Surface1.asSignal, padding = Space.Md) {
                             column("oklch.ink.col", gap = Space.Sm) {
-                                heading("oklch.ink.title", level = 2, text = "Ink OKLCH")
-                                rangeInput("oklch.rng.il", c.inkL, label = "Ink Lightness (L%)", valueSuffix = "%")
-                                rangeInput("oklch.rng.ic", c.inkC, label = "Ink Chroma (x0.01)")
-                                rangeInput("oklch.rng.ih", c.inkH, label = "Ink Hue (deg)", valueSuffix = "°")
+                                heading("oklch.ink.title", level = 2, text = "Ink OKLCH".asSignal)
+                                rangeInput("oklch.rng.il", c.inkL, label = "Ink Lightness (L%)".asSignal, valueSuffix = "%".asSignal)
+                                rangeInput("oklch.rng.ic", c.inkC, label = "Ink Chroma (x0.01)".asSignal)
+                                rangeInput("oklch.rng.ih", c.inkH, label = "Ink Hue (deg)".asSignal, valueSuffix = "°".asSignal)
                             }
                         }
                     }
 
                     row("oklch.presets", gap = Space.Sm) {
-                        button("oklch.btn.dark", c.presetDark, "Dark Indigo", variant = ButtonVariant.Secondary)
-                        button("oklch.btn.light", c.presetLight, "Light Paper", variant = ButtonVariant.Secondary)
-                        button("oklch.btn.fail", c.presetFail, "Low Contrast Pair", variant = ButtonVariant.Danger)
-                        button("oklch.btn.fix", c.autoFix, "Auto-Fix (ensureContrast 7:1)", variant = ButtonVariant.Primary)
+                        button("oklch.btn.dark", c.presetDark, "Dark Indigo".asSignal, variant = ButtonVariant.Secondary.asSignal)
+                        button("oklch.btn.light", c.presetLight, "Light Paper".asSignal, variant = ButtonVariant.Secondary.asSignal)
+                        button("oklch.btn.fail", c.presetFail, "Low Contrast Pair".asSignal, variant = ButtonVariant.Danger.asSignal)
+                        button("oklch.btn.fix", c.autoFix, "Auto-Fix (ensureContrast 7:1)".asSignal, variant = ButtonVariant.Primary.asSignal)
                     }
 
-                    surface("oklch.preview.frame", tone = SurfaceTone.Surface2, padding = Space.Md) {
+                    surface("oklch.preview.frame", tone = SurfaceTone.Surface2.asSignal, padding = Space.Md) {
                         column("oklch.preview.col", gap = Space.Sm) {
-                            heading("oklch.preview.title", level = 2, text = "Live Surface Swatch & CSS Token Readout")
+                            heading("oklch.preview.title", level = 2, text = "Live Surface Swatch & CSS Token Readout".asSignal)
                             rawHtml("oklch.swatch.and.css") {
                                 div {
                                     div {

@@ -5,6 +5,8 @@ package dev.blok.components
 import dev.blok.BlokInternal
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.NodeId
+import dev.blok.chronicle.TransactionOutcome
+import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.map
 import dev.blok.contract.ActionHandle
@@ -419,32 +421,32 @@ class DataCatalogComponentsTest {
                     // 1. Marketing: Hero Section (H1)
                     heroSection(
                         id = "hero.main",
-                        title = "Deterministic Web UIs for Kotlin Teams",
-                        lead = "Compose verified, zero-privilege interfaces with OKLCH contrast guarantees.",
-                        primaryCta = CtaTrigger.Action(c.startTrial, "Start Free Trial"),
-                        secondaryCta = CtaTrigger.Link(c.docsLink, "Read Docs"),
-                        eyebrow = "Blok v0.1",
-                        eyebrowTone = BadgeTone.Info,
+                        title = "Deterministic Web UIs for Kotlin Teams".asSignal,
+                        lead = "Compose verified, zero-privilege interfaces with OKLCH contrast guarantees.".asSignal,
+                        primaryCta = CtaTrigger.Action(c.startTrial, "Start Free Trial".asSignal),
+                        secondaryCta = CtaTrigger.Link(c.docsLink, "Read Docs".asSignal),
+                        eyebrow = "Blok v0.1".asSignal,
+                        eyebrowTone = BadgeTone.Info.asSignal,
                     ) {
                         donutMeter(
                             id = "hero.slo",
-                            label = "SLO Compliance",
+                            label = "SLO Compliance".asSignal,
                             value = store.sloScore,
-                            max = 100.0,
+                            max = 100.0.asSignal,
                             detail = constSignal("30-day rolling window"),
-                            tone = BadgeTone.Success,
+                            tone = BadgeTone.Success.asSignal,
                         )
                     }
 
                     // 2. Upgraded Semantic <table> dataTable with sortable aria-sort, rich ItemC cells & emptyState
                     dataTable(
                         id = "tbl.services",
-                        caption = "Production Services",
+                        caption = "Production Services".asSignal,
                         handle = c.serviceRows,
                         columns = listOf(
                             DataTableColumn.custom(
                                 key = "name",
-                                header = "Service",
+                                header = "Service".asSignal,
                                 sortable = true,
                             ) { item, rowContract ->
                                 link(
@@ -455,31 +457,31 @@ class DataCatalogComponentsTest {
                             },
                             DataTableColumn.custom(
                                 key = "status",
-                                header = "Status",
+                                header = "Status".asSignal,
                             ) { item, _ ->
                                 statusBadge(
                                     id = "${this.id}.status.badge",
                                     label = item.map { it.status },
-                                    tone = BadgeTone.Info,
+                                    tone = BadgeTone.Info.asSignal,
                                 )
                             },
                             DataTableColumn.text(
                                 key = "latency",
-                                header = "Latency",
+                                header = "Latency".asSignal,
                                 align = CellAlign.End,
                                 sortable = true,
                                 emphasis = TextEmphasis.Code,
                             ) { "${it.latencyMs} ms" },
                             DataTableColumn.custom(
                                 key = "actions",
-                                header = "Actions",
+                                header = "Actions".asSignal,
                                 align = CellAlign.End,
                             ) { item, rowContract ->
                                 button(
                                     id = "${this.id}.restart.btn",
                                     handle = rowContract.restart,
-                                    label = "Restart",
-                                    variant = ButtonVariant.Secondary,
+                                    label = "Restart".asSignal,
+                                    variant = ButtonVariant.Secondary.asSignal,
                                     accessibleLabel = item.map { "Restart ${it.name}" },
                                 )
                             },
@@ -490,10 +492,10 @@ class DataCatalogComponentsTest {
                         emptyContent = {
                             emptyState(
                                 id = "tbl.services.emptyState",
-                                title = "No services found",
-                                description = "Restore default production services to continue inspecting traffic.",
+                                title = "No services found".asSignal,
+                                description = "Restore default production services to continue inspecting traffic.".asSignal,
                                 primaryAction = c.restoreServices,
-                                primaryLabel = "Restore Services",
+                                primaryLabel = "Restore Services".asSignal,
                                 icon = {
                                     svg(
                                         id = "tbl.services.emptyIcon",
@@ -528,29 +530,29 @@ class DataCatalogComponentsTest {
                         clearAllAction = c.clearFilters,
                     )
 
-                    // 5. Description Card & Key-Value Grid with Copy buttons
+                    // 5. Description Card & Key-Value Grid with mixed text() + copyable() covariant items
                     descriptionCard(
                         id = "desc.cluster",
-                        title = "Cluster Metadata",
-                        subtitle = "Verified runtime snapshot",
+                        title = "Cluster Metadata".asSignal,
+                        subtitle = "Verified runtime snapshot".asSignal,
                         badgeText = constSignal("Healthy"),
-                        badgeTone = BadgeTone.Success,
+                        badgeTone = BadgeTone.Success.asSignal,
                         items = listOf(
                             KeyValueItem.copyable(
                                 id = "clusterId",
-                                label = "Cluster ID",
+                                label = "Cluster ID".asSignal,
                                 value = constSignal("prod-us-east-01"),
                                 copyAction = c.copyClusterId,
                             ),
                             KeyValueItem.copyable(
                                 id = "commitSha",
-                                label = "Commit SHA",
+                                label = "Commit SHA".asSignal,
                                 value = constSignal("9a4c2f1"),
                                 copyAction = c.copyCommitSha,
                             ),
-                            KeyValueItem(
+                            KeyValueItem.text(
                                 id = "region",
-                                label = "Region",
+                                label = "Region".asSignal,
                                 value = constSignal("us-east-1"),
                             ),
                         ),
@@ -558,13 +560,13 @@ class DataCatalogComponentsTest {
 
                     // 6. Wizard Header (ChoiceHandle) & Read-Only Stepper (ReadoutHandle)
                     val releaseSteps = listOf(
-                        StepItem("configure", ReleaseStep.Configure, "Configure", "Validate cluster parameters"),
-                        StepItem("verify", ReleaseStep.Verify, "Verify", "Run headless SemanticAuditor checks"),
+                        StepItem("configure", ReleaseStep.Configure, "Configure".asSignal, "Validate cluster parameters".asSignal),
+                        StepItem("verify", ReleaseStep.Verify, "Verify".asSignal, "Run headless SemanticAuditor checks".asSignal),
                         StepItem(
                             "promote",
                             ReleaseStep.Promote,
-                            "Promote",
-                            "Roll traffic to 100%",
+                            "Promote".asSignal,
+                            "Roll traffic to 100%".asSignal,
                             status = store.activeStep.map { step ->
                                 when (step) {
                                     ReleaseStep.Promote -> StepStatus.Current
@@ -576,39 +578,39 @@ class DataCatalogComponentsTest {
                     )
                     wizardHeader(
                         id = "wiz.release",
-                        title = "Release Pipeline",
-                        subtitle = "Three-stage guarded rollout",
+                        title = "Release Pipeline".asSignal,
+                        subtitle = "Three-stage guarded rollout".asSignal,
                         steps = releaseSteps,
                         stepHandle = c.wizardStep,
-                        navAriaLabel = "Release wizard steps",
+                        navAriaLabel = "Release wizard steps".asSignal,
                     )
                     stepper(
                         id = "step.readonly",
                         steps = releaseSteps,
                         currentStep = c.pipelineReadout,
-                        ariaLabel = "Pipeline status steps",
+                        ariaLabel = "Pipeline status steps".asSignal,
                     )
 
                     // 7. Timeline Feed / Activity Log
                     activityLog(
                         id = "log.audit",
-                        title = "Deployment Activity",
+                        title = "Deployment Activity".asSignal,
                         entries = listOf(
                             TimelineEntry(
                                 id = "evt1",
-                                timestamp = "2026-12-08 14:20 UTC",
-                                actor = "release-bot",
-                                actorTone = BadgeTone.Info,
-                                title = "Started canary verification",
-                                detail = "Shifted 10% of edge traffic to revision 42.",
-                                diffSnippet = "- trafficWeight: 0\n+ trafficWeight: 10",
+                                timestamp = "2026-12-08 14:20 UTC".asSignal,
+                                actor = "release-bot".asSignal,
+                                actorTone = BadgeTone.Info.asSignal,
+                                title = "Started canary verification".asSignal,
+                                detail = "Shifted 10% of edge traffic to revision 42.".asSignal,
+                                diffSnippet = "- trafficWeight: 0\n+ trafficWeight: 10".asSignal,
                             ),
                             TimelineEntry(
                                 id = "evt2",
-                                timestamp = "2026-12-08 14:25 UTC",
-                                actor = "sre-oncall",
-                                actorTone = BadgeTone.Success,
-                                title = "Approved promotion gate",
+                                timestamp = "2026-12-08 14:25 UTC".asSignal,
+                                actor = "sre-oncall".asSignal,
+                                actorTone = BadgeTone.Success.asSignal,
+                                title = "Approved promotion gate".asSignal,
                             ),
                         ),
                     )
@@ -616,23 +618,23 @@ class DataCatalogComponentsTest {
                     // 8. Generalized Entity Card + Split Pane
                     splitPane(
                         id = "split.inspector",
-                        primaryLabel = "Service overview",
-                        detailLabel = "Telemetry inspector",
+                        primaryLabel = "Service overview".asSignal,
+                        detailLabel = "Telemetry inspector".asSignal,
                         detailOpen = store.detailOpen,
                         primary = {
                             entityCard(
                                 id = "entity.gateway",
-                                title = "Edge Gateway",
-                                subtitle = "Multi-region ingress controller",
+                                title = "Edge Gateway".asSignal,
+                                subtitle = "Multi-region ingress controller".asSignal,
                                 statusLabel = store.entityStatus,
-                                statusTone = BadgeTone.Info,
+                                statusTone = BadgeTone.Info.asSignal,
                                 progress = store.entityProgress,
                                 primaryAction = c.deployEntity,
-                                primaryLabel = "Deploy Gateway",
+                                primaryLabel = "Deploy Gateway".asSignal,
                                 secondaryAction = c.archiveEntity,
-                                secondaryLabel = "Archive Gateway",
+                                secondaryLabel = "Archive Gateway".asSignal,
                                 body = {
-                                    text("entity.gateway.summary", "Serving 48k req/s across 3 zones.")
+                                    text("entity.gateway.summary", "Serving 48k req/s across 3 zones.".asSignal)
                                 },
                             )
                         },
@@ -640,20 +642,20 @@ class DataCatalogComponentsTest {
                             // 9. Pure-SVG Analytics (Sparkline & BarList)
                             sparkline(
                                 id = "spark.latency",
-                                label = "P95 Latency",
+                                label = "P95 Latency".asSignal,
                                 values = store.sparklineSamples,
                                 summary = constSignal("31 ms"),
-                                tone = BadgeTone.Info,
+                                tone = BadgeTone.Info.asSignal,
                                 fillArea = true,
                             )
                             barList(
                                 id = "bars.resources",
-                                title = "Resource Utilization",
+                                title = "Resource Utilization".asSignal,
                                 items = listOf(
-                                    BarListItem("cpu", "CPU", store.cpuLoad, store.cpuLoad.map { "${it.toInt()}%" }, BadgeTone.Warning),
-                                    BarListItem("mem", "Memory", store.memoryLoad, store.memoryLoad.map { "${it.toInt()}%" }, BadgeTone.Success),
+                                    BarListItem("cpu", "CPU".asSignal, store.cpuLoad, store.cpuLoad.map { "${it.toInt()}%" }, BadgeTone.Warning.asSignal),
+                                    BarListItem("mem", "Memory".asSignal, store.memoryLoad, store.memoryLoad.map { "${it.toInt()}%" }, BadgeTone.Success.asSignal),
                                 ),
-                                maxValue = 100.0,
+                                maxValue = 100.0.asSignal,
                             )
                         },
                     )
@@ -665,9 +667,9 @@ class DataCatalogComponentsTest {
                         items = listOf(
                             FeatureItem(
                                 id = "zero-priv",
-                                title = "Zero-Privilege Components",
-                                description = "Built strictly atop public primitives with zero renderer special cases.",
-                                badge = "Core",
+                                title = "Zero-Privilege Components".asSignal,
+                                description = "Built strictly atop public primitives with zero renderer special cases.".asSignal,
+                                badge = "Core".asSignal,
                                 icon = {
                                     svg(
                                         id = "mkt.features.icon.zp",
@@ -682,10 +684,10 @@ class DataCatalogComponentsTest {
                             ),
                             FeatureItem(
                                 id = "pure-svg",
-                                title = "Zero-JS SVG Charts",
-                                description = "Sparklines, bar lists, and donut gauges that SSR and hydrate cleanly.",
-                                badge = "Analytics",
-                                badgeTone = BadgeTone.Success,
+                                title = "Zero-JS SVG Charts".asSignal,
+                                description = "Sparklines, bar lists, and donut gauges that SSR and hydrate cleanly.".asSignal,
+                                badge = "Analytics".asSignal,
+                                badgeTone = BadgeTone.Success.asSignal,
                             ),
                         ),
                     )
@@ -694,29 +696,33 @@ class DataCatalogComponentsTest {
                         headingLevel = 3,
                         tier = PricingTier(
                             id = "starter",
-                            name = "Starter",
-                            price = "$0",
-                            billingPeriod = "/ month",
-                            summary = "For solo builders and open-source tools",
-                            features = listOf("Unlimited components", "Headless JVM audits"),
+                            name = "Starter".asSignal,
+                            price = "$0".asSignal,
+                            billingPeriod = "/ month".asSignal,
+                            summary = "For solo builders and open-source tools".asSignal,
+                            features = listOf("Unlimited components".asSignal, "Headless JVM audits".asSignal),
                         ),
-                        cta = CtaTrigger.Action(c.selectStarter, "Choose Starter"),
+                        cta = CtaTrigger.Action(c.selectStarter, "Choose Starter".asSignal),
                     )
                     pricingTierCard(
                         id = "plan.pro",
                         headingLevel = 3,
                         tier = PricingTier(
                             id = "pro",
-                            name = "Pro",
+                            name = "Pro".asSignal,
                             price = store.proPrice,
-                            billingPeriod = "/ seat / month",
-                            summary = "For engineering teams shipping mission-critical UIs",
-                            highlightBadge = "Most Popular",
-                            highlightTone = BadgeTone.Success,
+                            billingPeriod = "/ seat / month".asSignal,
+                            summary = "For engineering teams shipping mission-critical UIs".asSignal,
+                            highlightBadge = "Most Popular".asSignal,
+                            highlightTone = BadgeTone.Success.asSignal,
                             featured = true,
-                            features = listOf("Everything in Starter", "ChaosExplorer CI verification", "Multi-projection contracts"),
+                            features = listOf(
+                                "Everything in Starter".asSignal,
+                                "ChaosExplorer CI verification".asSignal,
+                                "Multi-projection contracts".asSignal,
+                            ),
                         ),
-                        cta = CtaTrigger.Action(c.selectPro, "Choose Pro"),
+                        cta = CtaTrigger.Action(c.selectPro, "Choose Pro".asSignal),
                     )
 
                     // 11. Command Palette (Cmd+K Modal)
@@ -732,20 +738,20 @@ class DataCatalogComponentsTest {
                     drawerSheet(
                         id = "sheet.inspector",
                         handle = c.drawerOverlay,
-                        title = "Inspector Settings",
-                        subtitle = "Configure live telemetry streams",
+                        title = "Inspector Settings".asSignal,
+                        subtitle = "Configure live telemetry streams".asSignal,
                         placement = DrawerPlacement.End,
                         closeAction = c.closeDrawer,
                         footer = {
                             button(
                                 id = "sheet.inspector.apply",
                                 handle = c.applyDrawer,
-                                label = "Apply Settings",
-                                variant = ButtonVariant.Primary,
+                                label = "Apply Settings".asSignal,
+                                variant = ButtonVariant.Primary.asSignal,
                             )
                         },
                     ) {
-                        text("sheet.inspector.help", "Adjust polling cadence and filter criteria.")
+                        text("sheet.inspector.help", "Adjust polling cadence and filter criteria.".asSignal)
                     }
                 },
             ),
@@ -954,34 +960,34 @@ class DataCatalogComponentsTest {
         scope.filterChipBar(
             id = "chips.static",
             chips = listOf(
-                FilterChip("env", "Env: Prod", dummyActionA, BadgeTone.Success),
-                FilterChip("owner", "Owner: Core", dummyActionB, BadgeTone.Info),
+                FilterChip("env", "Env: Prod".asSignal, dummyActionA, BadgeTone.Success.asSignal),
+                FilterChip("owner", "Owner: Core".asSignal, dummyActionB, BadgeTone.Info.asSignal),
             ),
             clearAllAction = dummyClear,
         )
         scope.timelineFeed(
             id = "timeline.empty",
             entries = emptyList(),
-            title = "Empty Audit Feed",
+            title = "Empty Audit Feed".asSignal,
         )
         scope.entityCard(
             id = "entity.readonly",
-            title = "Read-Only Cluster",
-            subtitle = "No footer actions",
+            title = "Read-Only Cluster".asSignal,
+            subtitle = "No footer actions".asSignal,
             statusLabel = constSignal("Standby"),
-            statusTone = BadgeTone.Neutral,
+            statusTone = BadgeTone.Neutral.asSignal,
         )
         scope.sparkline(
             id = "spark.flat",
-            label = "Flat Metric",
-            values = listOf(5.0, 5.0, 5.0),
+            label = "Flat Metric".asSignal,
+            values = listOf(5.0, 5.0, 5.0).asSignal,
             fillArea = false,
         )
         scope.donutMeter(
             id = "donut.static",
-            label = "Static Ring",
-            value = 100.0,
-            max = 100.0,
+            label = "Static Ring".asSignal,
+            value = 100.0.asSignal,
+            max = 100.0.asSignal,
         )
 
         val doc = scope.buildDocument()
@@ -991,7 +997,7 @@ class DataCatalogComponentsTest {
 
         // Guard validations
         assertFailsWith<IllegalArgumentException> {
-            scope.emptyState("bad.empty", title = "   ", description = "Missing title")
+            scope.emptyState<Nothing>("bad.empty", title = "   ".asSignal, description = "Missing title".asSignal)
         }
         assertFailsWith<IllegalArgumentException> {
             scope.keyValueGrid<Nothing>("bad.kv", items = emptyList())
@@ -1000,17 +1006,152 @@ class DataCatalogComponentsTest {
             scope.barList("bad.bar", items = emptyList())
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.donutMeter("bad.donut", label = "Zero Max", value = 10.0, max = 0.0)
+            scope.donutMeter("bad.donut", label = "Zero Max".asSignal, value = 10.0.asSignal, max = 0.0.asSignal)
         }
         assertFailsWith<IllegalArgumentException> {
-            scope.sparkline("bad.spark", label = " ", values = listOf(1.0))
+            scope.sparkline("bad.spark", label = " ".asSignal, values = listOf(1.0).asSignal)
         }
         assertFailsWith<IllegalArgumentException> {
             scope.featureGrid("bad.feat", items = emptyList())
         }
         assertFailsWith<IllegalArgumentException> {
-            PricingTier(id = "bad", name = "Empty", price = "$0", features = emptyList())
+            PricingTier(id = "bad", name = "Empty".asSignal, price = "$0".asSignal, features = emptyList())
         }
+    }
+
+    @Test
+    fun reactiveStepperBarListKeyedFiltersAndCommandPaletteUpdateWithoutStaleSnapshots() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.precision()
+        val stepCell = chronicle.cell("reg.step", ReleaseStep.Configure)
+        val aValue = chronicle.cell("reg.bar.a", 20.0)
+        val bValue = chronicle.cell("reg.bar.b", 50.0)
+        val filterCell = chronicle.cell(
+            "reg.filters",
+            listOf(ActiveFilter("region", "Region: us-east")),
+        )
+        val cmdCell = chronicle.cell(
+            "reg.cmds",
+            listOf(CommandItem("deploy", "Deploy", tone = BadgeTone.Info)),
+        )
+        val closeLabelCell = chronicle.cell("reg.close", "Close")
+        val paletteTitleCell = chronicle.cell("reg.title", "Palette")
+        val paletteOpenCell = chronicle.cell("reg.open", true)
+        val paletteQueryCell = chronicle.cell("reg.query", "")
+
+        val filterHandle = ListHandle<ActiveFilter, FilterChipItemContract>(
+            id = dev.blok.contract.HandleId("reg.filters.h"),
+            items = filterCell,
+            keyOf = { it.id },
+            itemContract = { key, _ -> FilterChipItemContract(key) },
+        )
+        val cmdHandle = ListHandle<CommandItem, CommandItemContract<CatalogIntent>>(
+            id = dev.blok.contract.HandleId("reg.cmds.h"),
+            items = cmdCell,
+            keyOf = { it.id },
+            itemContract = { key, _ ->
+                CommandItemContract(commandId = key, description = "Run $key") { CatalogIntent.RunCommand(key) }
+            },
+        )
+        val stepReadout = dev.blok.contract.ReadoutHandle(
+            id = dev.blok.contract.HandleId("reg.step.ro"),
+            value = stepCell,
+            formatter = { it.name },
+        )
+        val overlayHandle = dev.blok.contract.OverlayHandle<CatalogIntent>(
+            id = dev.blok.contract.HandleId("reg.pal.ov"),
+            isOpen = paletteOpenCell,
+            onClose = { CatalogIntent.ClosePalette },
+        )
+        val searchHandle = dev.blok.contract.TextFieldHandle<CatalogIntent>(
+            id = dev.blok.contract.HandleId("reg.pal.search"),
+            value = paletteQueryCell,
+            onInput = { CatalogIntent.SetPaletteQuery(it) },
+        )
+        val closeAction = ActionHandle<CatalogIntent>(
+            id = dev.blok.contract.HandleId("reg.pal.close"),
+            intent = { CatalogIntent.ClosePalette },
+        )
+
+        val scope = TopologyScope(id = "doc.regressions", theme = theme)
+        scope.stepper(
+            id = "reg.stepper",
+            steps = listOf(
+                StepItem("cfg", ReleaseStep.Configure, "Configure".asSignal),
+                StepItem("ver", ReleaseStep.Verify, "Verify".asSignal),
+            ),
+            currentStep = stepReadout,
+            ariaLabel = "Release steps".asSignal,
+        )
+        scope.barList(
+            id = "reg.bars",
+            items = listOf(
+                BarListItem("a", "Service A".asSignal, aValue),
+                BarListItem("b", "Service B".asSignal, bValue),
+            ),
+            maxValue = null,
+        )
+        scope.filterChipBar(
+            id = "reg.chipbar",
+            handle = filterHandle,
+            labelOf = { it.label },
+            removeActionOf = { it.remove },
+            toneOf = { if (it.label.contains("ALERT")) BadgeTone.Danger else BadgeTone.Info },
+        )
+        scope.commandPalette(
+            id = "reg.palette",
+            overlayHandle = overlayHandle,
+            searchHandle = searchHandle,
+            resultsHandle = cmdHandle,
+            closeAction = closeAction,
+            title = paletteTitleCell,
+            closeLabel = closeLabelCell,
+        )
+
+        val doc = scope.buildDocument()
+        val nodes = flattenAllNodes(doc.children).associateBy { it.id.value }
+
+        // 1. stepper badge data-blok-surface reacts to stepCell changes
+        val cfgBadge = nodes.getValue("reg.stepper.list.cfg.status") as PrimitiveElementNode
+        val verBadge = nodes.getValue("reg.stepper.list.ver.status") as PrimitiveElementNode
+        assertEquals("info", chronicle.readNow { cfgBadge.dynamicAttrs.getValue("data-blok-surface").value })
+        assertEquals("neutral", chronicle.readNow { verBadge.dynamicAttrs.getValue("data-blok-surface").value })
+        assertTrue(chronicle.transact("NextStep") { stepCell.set(ReleaseStep.Verify) } is TransactionOutcome.Committed)
+        assertEquals("success", chronicle.readNow { cfgBadge.dynamicAttrs.getValue("data-blok-surface").value })
+        assertEquals("info", chronicle.readNow { verBadge.dynamicAttrs.getValue("data-blok-surface").value })
+
+        // 2. barList without explicit maxValue auto-scales reactively when a bar grows past initial max (50 -> 200)
+        val aBarRect = (nodes.getValue("reg.bars.a.bar") as SvgNode).shapes[1]
+        val bBarRect = (nodes.getValue("reg.bars.b.bar") as SvgNode).shapes[1]
+        assertEquals("40", chronicle.readNow { aBarRect.dynamicAttrs.getValue("width").value })
+        assertEquals("100", chronicle.readNow { bBarRect.dynamicAttrs.getValue("width").value })
+        assertTrue(chronicle.transact("SpikeA") { aValue.set(200.0) } is TransactionOutcome.Committed)
+        assertEquals("100", chronicle.readNow { aBarRect.dynamicAttrs.getValue("width").value })
+        assertEquals("25", chronicle.readNow { bBarRect.dynamicAttrs.getValue("width").value })
+
+        // 3. Keyed filterChipBar & commandPalette item tones update via KeyedSignal + closeLabel combine
+        val keyedChips = nodes.getValue("reg.chipbar.chips") as KeyedListNode<ActiveFilter>
+        val chipSig = chronicle.keyedSignal("k.chip", ActiveFilter("region", "Region: us-east"))
+        val chipRow = keyedChips.renderItem("region", chipSig) as PrimitiveElementNode
+        val chipBadge = flattenAllNodes(listOf(chipRow)).first { it.id.value == "reg.chipbar.chip.region" } as PrimitiveElementNode
+        assertEquals("info", chronicle.readNow { chipBadge.dynamicAttrs.getValue("data-blok-surface").value })
+        chipSig.updateValue(ActiveFilter("region", "Region: ALERT"))
+        assertEquals("danger", chronicle.readNow { chipBadge.dynamicAttrs.getValue("data-blok-surface").value })
+        chipSig.dispose()
+
+        val closeBtn = nodes.getValue("reg.palette.close") as PrimitiveElementNode
+        assertEquals("Close Palette", chronicle.readNow { closeBtn.dynamicAttrs.getValue("aria-label").value })
+        assertTrue(chronicle.transact("Retitle") { closeLabelCell.set("Dismiss"); paletteTitleCell.set("Actions") } is TransactionOutcome.Committed)
+        assertEquals("Dismiss Actions", chronicle.readNow { closeBtn.dynamicAttrs.getValue("aria-label").value })
+
+        val keyedCmds = nodes.getValue("reg.palette.results") as KeyedListNode<CommandItem>
+        val cmdSig = chronicle.keyedSignal("k.cmd", CommandItem("deploy", "Deploy", category = "Ops", tone = BadgeTone.Info))
+        val cmdRow = keyedCmds.renderItem("deploy", cmdSig) as PrimitiveElementNode
+        val cmdBadge = flattenAllNodes(listOf(cmdRow)).first { it.id.value == "reg.palette.cmd.deploy.cat" } as PrimitiveElementNode
+        assertEquals("info", chronicle.readNow { cmdBadge.dynamicAttrs.getValue("data-blok-surface").value })
+        cmdSig.updateValue(CommandItem("deploy", "Deploy", category = "Ops", tone = BadgeTone.Warning))
+        assertEquals("warning", chronicle.readNow { cmdBadge.dynamicAttrs.getValue("data-blok-surface").value })
+        cmdSig.dispose()
     }
 
     private fun flattenAllNodes(nodes: List<SemanticNode>): List<SemanticNode> {

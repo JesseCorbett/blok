@@ -245,8 +245,11 @@
                 <td><code>ConstantSignal&lt;T&gt;</code></td>
                 <td>Zero dependencies</td>
                 <td>
-                  Created via <code>constSignal(value)</code> for static literals that satisfy a
-                  <code>Signal&lt;T&gt;</code> parameter without allocating subscriptions.
+                  Created via <code>value.asSignal</code> (<code>val &lt;T&gt; T.asSignal</code>) or
+                  <code>constSignal(value)</code> for static literals that satisfy a
+                  <code>Signal&lt;T&gt;</code> parameter without allocating reactive subscriptions.
+                  <code>Signal.map</code> and <code>combine(...)</code> fold constant inputs eagerly so
+                  static bindings route directly to SSR/DOM attributes and inline styles.
                 </td>
               </tr>
             </tbody>
