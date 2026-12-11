@@ -162,6 +162,7 @@ sealed class HeadingSectionScope<H : HeadingLevel> @BlokInternal constructor(
     guardFactory = parent.activeGuardFactory(),
     sharedBoundHandles = linkedMapOf(),
     sharedMountedContractScopes = mutableListOf(),
+    media = parent.media,
 ) {
     /**
      * Returns an immutable snapshot of the child [SemanticNode]s accumulated in this section scope.

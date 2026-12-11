@@ -38,10 +38,14 @@ import dev.blok.primitives.button
 import dev.blok.primitives.heading
 import dev.blok.primitives.text
 import dev.blok.primitives.textInput
+import dev.blok.spec.AuditSeverity
 import dev.blok.spec.BlokDefinition
 import dev.blok.spec.BlokStore
 import dev.blok.spec.IntentCodec
 import dev.blok.spec.SemanticAuditor
+import dev.blok.style.AnimationSpec
+import dev.blok.style.MotionPreset
+import dev.blok.style.ScopedStyleCollector
 import dev.blok.style.SurfaceLayer
 import dev.blok.style.SurfaceTone
 import dev.blok.style.ThemeMode
@@ -938,6 +942,101 @@ class ShellsFormsOverlaysTest {
 
         val finalAudit = SemanticAuditor.audit(instance.document, chronicle, theme)
         assertTrue(finalAudit.passed, "Expected zero violations after interactive updates: ${finalAudit.violations}")
+    }
+
+    @Test
+    fun motionPresetsAndResponsiveNavAttributesAreAppliedAndAuditCleanly() {
+        val theme = ThemeSpec.synthesize()
+        val instance = buildSuiteDefinition(theme).instantiate()
+        val chronicle = instance.chronicle
+        val doc = instance.document
+        val nodes = flattenNodes(doc.children).associateBy { it.id.value }
+
+        // 1. loadingState: indicator SVG has Spin (isStatusOrLoading = true), skeletonBlocks have Shimmer (isStatusOrLoading = true)
+        val indicatorSvg = nodes.getValue("detail.loading.indicator") as SvgNode
+        val indicatorAnim = indicatorSvg.modifier.animation as? AnimationSpec.Preset
+        assertNotNull(indicatorAnim, "loadingState indicator should carry AnimationSpec.Preset")
+        assertEquals(MotionPreset.Spin, indicatorAnim.preset)
+        assertTrue(indicatorAnim.isStatusOrLoading)
+
+        for (barIndex in 0 until 2) {
+            val bar = nodes.getValue("detail.loading.bar.$barIndex") as PrimitiveElementNode
+            assertEquals("shimmer", bar.staticAttrs["data-blok-motion"])
+            val barAnim = bar.modifier.animation as? AnimationSpec.Preset
+            assertNotNull(barAnim)
+            assertEquals(MotionPreset.Shimmer, barAnim.preset)
+            assertTrue(barAnim.isStatusOrLoading)
+        }
+
+        // 2. skeletonCard: skeletonBlocks carry Pulse (isStatusOrLoading = true)
+        for (blockId in listOf(
+            "detail.skeleton.media",
+            "detail.skeleton.title",
+            "detail.skeleton.line.0",
+            "detail.skeleton.line.1",
+            "detail.skeleton.line.2",
+            "detail.skeleton.footer.0",
+            "detail.skeleton.footer.1",
+        )) {
+            val block = nodes.getValue(blockId) as PrimitiveElementNode
+            assertEquals("pulse", block.staticAttrs["data-blok-motion"], "Expected pulse motion on $blockId")
+            val blockAnim = block.modifier.animation as? AnimationSpec.Preset
+            assertNotNull(blockAnim)
+            assertEquals(MotionPreset.Pulse, blockAnim.preset)
+            assertTrue(blockAnim.isStatusOrLoading)
+        }
+
+        // 3. toastStack: each toast surface carries SlideUp motion
+        val keyedToasts = nodes.getValue("notifications.region.stack.items") as KeyedListNode<ToastItem>
+        val toastSig = chronicle.keyedSignal("motion.toast.t1", ToastItem("t1", "Deployed", "Region us-east", ToastTone.Success))
+        val toastArticle = keyedToasts.renderItem("t1", toastSig) as PrimitiveElementNode
+        assertEquals("slide-up", toastArticle.staticAttrs["data-blok-motion"])
+        toastSig.dispose()
+
+        // 4. drawerSheet: applies drawer-<placement> container name for @starting-style directional transitions
+        val c = instance.contract as ShellSuiteContract
+        val drawerScope = TopologyScope(id = "doc.drawer.check", theme = theme)
+        drawerScope.drawerSheet(
+            id = "iso.drawer.end",
+            handle = c.drawerOverlay,
+            title = "Inspector".asSignal,
+            placement = DrawerPlacement.End,
+        ) {
+            text("iso.drawer.end.body", "Body".asSignal)
+        }
+        drawerScope.drawerSheet(
+            id = "iso.drawer.start",
+            handle = c.drawerOverlay,
+            title = "Nav".asSignal,
+            placement = DrawerPlacement.Start,
+        ) {
+            text("iso.drawer.start.body", "Body".asSignal)
+        }
+        val drawerNodes = drawerScope.buildDocument().children.filterIsInstance<PrimitiveElementNode>().associateBy { it.id.value }
+        assertEquals("drawer-end", drawerNodes.getValue("iso.drawer.end").staticAttrs["data-blok-container"])
+        assertEquals("drawer-start", drawerNodes.getValue("iso.drawer.start").staticAttrs["data-blok-container"])
+
+        // 5. topNavBar: responsive visibility rules on desktop nav & mobile drawer trigger when both drawer + trigger exist
+        val desktopNav = nodes.getValue("top.nav.nav") as PrimitiveElementNode
+        val mobileTrigger = nodes.getValue("top.nav.drawer.trigger") as PrimitiveElementNode
+        assertNotNull(desktopNav.staticAttrs["data-blok-s"], "topNavBar nav should emit data-blok-s when mobileDrawer is wired")
+        assertNotNull(mobileTrigger.staticAttrs["data-blok-s"], "topNavBar drawer trigger should emit data-blok-s when mobileDrawer is wired")
+        val scopedCss = ScopedStyleCollector.collectForTree(doc, theme, chronicle)
+        assertTrue(scopedCss.contains(desktopNav.staticAttrs.getValue("data-blok-s")))
+        assertTrue(scopedCss.contains(mobileTrigger.staticAttrs.getValue("data-blok-s")))
+        assertTrue(scopedCss.contains("display: none"))
+
+        // 6. Standalone loadingState & skeletonCard audit cleanly with zero errors and zero warnings even when busy=false
+        val isolatedScope = TopologyScope(id = "doc.loading.audit", theme = theme)
+        isolatedScope.loadingState(id = "iso.loading", busy = false.asSignal, placeholderRows = 2)
+        isolatedScope.skeletonCard(id = "iso.skeleton", showMedia = true, showFooter = true, busy = false.asSignal)
+        val isolatedAudit = SemanticAuditor.audit(isolatedScope.buildDocument(), chronicle, theme)
+        assertTrue(isolatedAudit.passed, "Expected loadingState & skeletonCard audit pass: ${isolatedAudit.violations}")
+        assertTrue(
+            isolatedAudit.violations.none { it.severity == AuditSeverity.Warning },
+            "Expected zero warnings on loadingState & skeletonCard: ${isolatedAudit.violations}",
+        )
+        assertTrue(isolatedAudit.violations.isEmpty(), "Expected zero total violations: ${isolatedAudit.violations}")
     }
 
     @Test

@@ -10,7 +10,9 @@ import dev.blok.contract.ProjectionId
 import dev.blok.runtime.AgentSnapshot
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.flight.RuntimeMode
+import dev.blok.style.AnimationSpec
 import dev.blok.style.CssSynthesizer
+import dev.blok.style.ScopedStyleCollector
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceContext
 import dev.blok.style.ThemeMode
@@ -98,8 +100,10 @@ object HtmlRenderer {
             if (candidate.contains('-') && SAFE_TAG_REGEX.matches(candidate)) candidate else "blok-embed"
         }
         val css = if (includeStyles) {
-            scopeCssForShadowRoot(CssSynthesizer.synthesize(session.definition.theme))
-                .replace("</style", "<\\/style", ignoreCase = true)
+            val baseCss = scopeCssForShadowRoot(CssSynthesizer.synthesize(session.definition.theme))
+            val scopedCss = ScopedStyleCollector.collectForTree(targetRoot, session.definition.theme, session.chronicle)
+            val combined = if (scopedCss.isNotBlank()) "$baseCss\n$scopedCss" else baseCss
+            combined.replace("</style", "<\\/style", ignoreCase = true)
         } else {
             null
         }
@@ -146,6 +150,8 @@ object HtmlRenderer {
         val root = session.root
         val css = CssSynthesizer.synthesize(session.definition.theme)
             .replace("</style", "<\\/style", ignoreCase = true)
+        val scopedCss = ScopedStyleCollector.collectForTree(root, session.definition.theme, session.chronicle)
+            .replace("</style", "<\\/style", ignoreCase = true)
 
         val snapshotScriptContent = if (includeSnapshotScript) {
             val snap = session.snapshot(source = "jvm-ssr")
@@ -177,6 +183,11 @@ object HtmlRenderer {
             sb.append("<style id=\"blok-synthesized-css\">")
             sb.append(css)
             sb.append("</style>")
+            if (scopedCss.isNotEmpty()) {
+                sb.append("<style id=\"blok-scoped-css\">")
+                sb.append(scopedCss)
+                sb.append("</style>")
+            }
             sb.append("</head>")
             sb.append("<body>")
             sb.append("<div id=\"blok-app\">")
@@ -464,6 +475,7 @@ object HtmlRenderer {
             surfaceContext = effectiveSurface,
             extraRawStyle = inlineFromAttr,
             hasExplicitSurfaceAttr = "data-blok-surface" in attrs,
+            existingAttrs = attrs.keys,
         )
         sb.append('>')
 
@@ -608,6 +620,7 @@ object HtmlRenderer {
         surfaceContext: SurfaceContext?,
         extraRawStyle: String? = null,
         hasExplicitSurfaceAttr: Boolean = false,
+        existingAttrs: Set<String> = emptySet(),
     ) {
         val styleMap = linkedMapOf<String, String>()
         if (surfaceContext != null) {
@@ -624,27 +637,58 @@ object HtmlRenderer {
         }
         if (!modifier.isEmpty) {
             modifier.padding?.let { pad ->
-                sb.append(" data-blok-pad=\"").append(escapeAttr(pad.name.lowercase())).append('"')
+                if ("data-blok-pad" !in existingAttrs) {
+                    sb.append(" data-blok-pad=\"").append(escapeAttr(pad.name.lowercase())).append('"')
+                }
                 styleMap["--blok-pad"] = pad.cssVar
             }
             modifier.gap?.let { gap ->
-                sb.append(" data-blok-gap=\"").append(escapeAttr(gap.name.lowercase())).append('"')
+                if ("data-blok-gap" !in existingAttrs) {
+                    sb.append(" data-blok-gap=\"").append(escapeAttr(gap.name.lowercase())).append('"')
+                }
                 styleMap["--blok-gap"] = gap.cssVar
             }
             modifier.elevation?.let { elev ->
-                sb.append(" data-blok-elev=\"").append(escapeAttr(elev.attrValue)).append('"')
+                if ("data-blok-elev" !in existingAttrs) {
+                    sb.append(" data-blok-elev=\"").append(escapeAttr(elev.attrValue)).append('"')
+                }
             }
             modifier.colSpan?.let { span ->
-                sb.append(" data-blok-col-span=\"").append(span).append('"')
+                if ("data-blok-col-span" !in existingAttrs) {
+                    sb.append(" data-blok-col-span=\"").append(span).append('"')
+                }
                 styleMap["--blok-col-span"] = span.toString()
             }
             modifier.density?.let { density ->
-                sb.append(" data-blok-density=\"").append(escapeAttr(density.name.lowercase())).append('"')
+                if ("data-blok-density" !in existingAttrs) {
+                    sb.append(" data-blok-density=\"").append(escapeAttr(density.name.lowercase())).append('"')
+                }
             }
             modifier.containerName?.let { name ->
-                sb.append(" data-blok-container=\"").append(escapeAttr(name)).append('"')
+                if ("data-blok-container" !in existingAttrs) {
+                    sb.append(" data-blok-container=\"").append(escapeAttr(name)).append('"')
+                }
                 styleMap["container-name"] = name
                 styleMap["container-type"] = "inline-size"
+            }
+            modifier.groupName?.let { name ->
+                if ("data-blok-group" !in existingAttrs) {
+                    sb.append(" data-blok-group=\"").append(escapeAttr(name)).append('"')
+                }
+            }
+            modifier.viewTransitionName?.let { name ->
+                if ("data-blok-vt" !in existingAttrs) {
+                    sb.append(" data-blok-vt=\"").append(escapeAttr(name)).append('"')
+                }
+                styleMap["view-transition-name"] = name
+            }
+            modifier.animation?.let { anim ->
+                if (anim is AnimationSpec.Preset && anim.isUncustomizedPreset() && "data-blok-motion" !in existingAttrs) {
+                    sb.append(" data-blok-motion=\"").append(escapeAttr(anim.preset.kebabName)).append('"')
+                }
+            }
+            if (modifier.hasScopedRules && "data-blok-s" !in existingAttrs) {
+                sb.append(" data-blok-s=\"b_").append(ScopedStyleCollector.styleScopeHash(modifier)).append('"')
             }
         }
         styleMap.putAll(inlineStyles)
@@ -709,6 +753,21 @@ object HtmlRenderer {
         modifier.containerName?.let { name ->
             sb.append(" data-blok-container=\"").append(escapeAttr(name)).append('"')
             styleDecl.append("container-name: ").append(name).append("; container-type: inline-size; ")
+        }
+        modifier.groupName?.let { name ->
+            sb.append(" data-blok-group=\"").append(escapeAttr(name)).append('"')
+        }
+        modifier.viewTransitionName?.let { name ->
+            sb.append(" data-blok-vt=\"").append(escapeAttr(name)).append('"')
+            styleDecl.append("view-transition-name: ").append(name).append("; ")
+        }
+        modifier.animation?.let { anim ->
+            if (anim is AnimationSpec.Preset && anim.isUncustomizedPreset()) {
+                sb.append(" data-blok-motion=\"").append(escapeAttr(anim.preset.kebabName)).append('"')
+            }
+        }
+        if (modifier.hasScopedRules) {
+            sb.append(" data-blok-s=\"b_").append(ScopedStyleCollector.styleScopeHash(modifier)).append('"')
         }
         if (styleDecl.isNotEmpty()) {
             sb.append(" style=\"").append(escapeAttr(styleDecl.toString().trimEnd())).append('"')

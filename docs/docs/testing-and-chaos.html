@@ -161,6 +161,22 @@
                 <td><code>contract.unbound</code>, <code>contract.duplicate</code> &amp; <code>contract.unregistered-interactive</code></td>
                 <td>Strict bijection across root, keyed item (<code>ItemC</code>), and mounted <code>SubBlok</code> contracts: every required handle is bound, single-binding handles are never bound twice, and every interactive primitive or <code>rawHtml</code> action/input/choice binding references a registered handle.</td>
               </tr>
+              <tr>
+                <td><code>motion.flash-frequency</code></td>
+                <td><code>AuditSeverity.Error</code> &mdash; Forbids repeating animations (<code>IterationCount.Infinite</code> or <code>IterationCount.Times(count &gt;= 3)</code>) with effective duration <code>&lt; 340ms</code> (WCAG 2.3.1 Three Flashes threshold).</td>
+              </tr>
+              <tr>
+                <td><code>motion.infinite-without-pause</code></td>
+                <td><code>AuditSeverity.Warning</code> &mdash; Warns when an <code>IterationCount.Infinite</code> animation lacks <code>isStatusOrLoading = true</code> and is outside <code>aria-busy="true"</code>, <code>role="status"</code>, <code>role="progressbar"</code>, or <code>aria-hidden="true"</code>.</td>
+              </tr>
+              <tr>
+                <td><code>motion.duplicate-view-transition</code></td>
+                <td><code>AuditSeverity.Error</code> &mdash; Forbids duplicate active <code>viewTransitionName</code> values across nodes in the evaluated tree (for example, keyed items must incorporate their unique <code>$key</code>).</td>
+              </tr>
+              <tr>
+                <td><code>motion.invalid-group-reference</code></td>
+                <td><code>AuditSeverity.Warning</code> &mdash; Warns when <code>.onGroupHover(name)</code> or <code>.onGroupFocusWithin(name)</code> references a group name not declared by any ancestor's <code>.group(name)</code>.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -189,7 +205,12 @@ val browserReport = SemanticAuditor.audit(
     chronicle = session.chronicle,
     theme = session.definition.theme,
     measuredTargets = mapOf("action.promote-production" to (148.0 to 38.0)),
-)</code></pre>
+)
+
+// Headless responsive &amp; reduced-motion verification (zero Chronicle revision pollution):
+session.updateMediaEnvironment(MediaEnvironment.ReducedMotion)
+assertEquals(true, session.media.prefersReducedMotion.currentUntracked())
+assertEquals(0, session.chronicle.historySize())</code></pre>
         </div>
 
         <h2 id="chaos-explorer">State-Fingerprinted Fuzzing with <code>ChaosExplorer</code></h2>

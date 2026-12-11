@@ -11,6 +11,7 @@ import dev.blok.contract.BlokContract
 import dev.blok.contract.HandleId
 import dev.blok.contract.ProjectionId
 import dev.blok.style.BlokTheme
+import dev.blok.style.MediaSignals
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceContext
 import dev.blok.style.SurfaceTone
@@ -70,6 +71,8 @@ interface IntentGuardFactory<I : Any> {
  *   across parent and nested child scopes for bijective contract verification.
  * @property sharedMountedContractScopes Shared mutable list accumulating nested
  *   [MountedContractScope]s emitted by mounted SubBloks across child scopes.
+ * @property media Reactive [MediaSignals] exposing viewport breakpoints, media queries, and
+ *   accessibility media preferences inside topologies.
  */
 @BlokTopologyDsl
 open class TopologyScope @BlokInternal constructor(
@@ -85,6 +88,7 @@ open class TopologyScope @BlokInternal constructor(
     internal val guardFactory: IntentGuardFactory<*>? = null,
     protected val sharedBoundHandles: MutableMap<HandleId, MutableList<NodeId>> = linkedMapOf(),
     protected val sharedMountedContractScopes: MutableList<MountedContractScope> = mutableListOf(),
+    val media: MediaSignals = MediaSignals.detached(theme.breakpoints),
 ) {
     /**
      * Currently active OKLCH [SurfaceContext] pushed by enclosing surface containers and attached
@@ -246,6 +250,7 @@ open class TopologyScope @BlokInternal constructor(
             guardFactory = guardFactory,
             sharedBoundHandles = sharedBoundHandles,
             sharedMountedContractScopes = sharedMountedContractScopes,
+            media = media,
         )
         val result = childScope.block()
         return childScope.scopeNodes.toList() to result
@@ -259,6 +264,7 @@ open class TopologyScope @BlokInternal constructor(
      * @param condition Reactive boolean [Signal] governing visibility and lifecycle.
      * @param keepAlive When `false` (default), child DOM nodes and subscriptions are lazily mounted
      *   and disposed on toggle; when `true`, they stay mounted and are hidden via `[hidden]`.
+     * @param viewTransition Whether toggling this branch wraps DOM updates in a CSS View Transition.
      * @param block Projection lambda building the conditional subtree.
      * @return Result returned by [block].
      */
@@ -267,6 +273,7 @@ open class TopologyScope @BlokInternal constructor(
         id: String,
         condition: Signal<Boolean>,
         keepAlive: Boolean = false,
+        viewTransition: Boolean = false,
         block: TopologyScope.() -> R,
     ): R {
         val (children, result) = buildChildNodesWithResult(
@@ -280,6 +287,7 @@ open class TopologyScope @BlokInternal constructor(
                 condition = condition,
                 content = children,
                 keepAlive = keepAlive,
+                viewTransition = viewTransition,
             ),
         )
         return result
@@ -295,6 +303,7 @@ open class TopologyScope @BlokInternal constructor(
      * @param keyOf Pure key extractor returning a unique, stable key string for each item.
      * @param layout Container [LayoutKind] CSS layout applied to the list wrapper.
      * @param emptyMessage Fallback message displayed when [items] is empty.
+     * @param viewTransition Whether item additions, removals, and reorders use CSS View Transitions.
      * @param renderItem Projection lambda rendering one item given its stable `key` and reactive `itemSignal`.
      */
     @OptIn(BlokInternal::class)
@@ -304,6 +313,7 @@ open class TopologyScope @BlokInternal constructor(
         keyOf: (T) -> String,
         layout: LayoutKind = LayoutKind.Stack,
         emptyMessage: String = "No matching items.",
+        viewTransition: Boolean = false,
         renderItem: TopologyScope.(key: String, itemSignal: Signal<T>) -> Unit,
     ) {
         val parentSurface = this.surfaceContext
@@ -314,6 +324,7 @@ open class TopologyScope @BlokInternal constructor(
                 keyOf = keyOf,
                 layout = layout,
                 emptyMessage = emptyMessage,
+                viewTransition = viewTransition,
                 renderItem = { key, itemSignal ->
                     val built = buildChildNodes(surfaceContext = parentSurface) {
                         renderItem(key, itemSignal)

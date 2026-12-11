@@ -256,6 +256,7 @@ internal fun <T, ItemC : BlokContract> TopologyScope.buildKeyedItemScoped(
         guardFactory = capturedGuardFactory,
         sharedBoundHandles = linkedMapOf(),
         sharedMountedContractScopes = mutableListOf(),
+        media = this.media,
     )
     val built = itemScope.render(itemContract)
     val rootNode = built.singleOrNull() ?: PrimitiveElementNode(

@@ -45,6 +45,7 @@ import dev.blok.primitives.text
 import dev.blok.primitives.visuallyHidden
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexJustify
+import dev.blok.style.MotionPreset
 import dev.blok.style.Radii
 import dev.blok.style.Rem
 import dev.blok.style.Space
@@ -662,6 +663,7 @@ fun <I : Any> TopologyScope.toastStack(
                 bordered = true,
                 tag = "article",
                 ariaLabel = itemSignal.map(label = "$id.toast.$key.aria") { it.title },
+                modifier = StyleModifier.Empty.animate(MotionPreset.SlideUp),
             ) {
                 column(id = "$id.toast.$key.stack", gap = Space.Xs) {
                     row(
@@ -817,6 +819,7 @@ fun TopologyScope.loadingState(
                         accessibleLabel = null,
                         inlineSize = Rem(1.25),
                         blockSize = Rem(1.25),
+                        modifier = StyleModifier.Empty.animate(MotionPreset.Spin, isStatusOrLoading = true),
                     ) {
                         circle(
                             cx = "12",
@@ -871,6 +874,7 @@ fun TopologyScope.loadingState(
                         tone = blockTone,
                         padding = Space.Sm,
                         spacerSize = Space.Xs,
+                        modifier = StyleModifier.Empty.animate(MotionPreset.Shimmer, isStatusOrLoading = true),
                     )
                 }
             }
@@ -922,6 +926,7 @@ fun TopologyScope.skeletonCard(
                         tone = blockTone,
                         padding = Space.Xl,
                         spacerSize = Space.Xl,
+                        modifier = StyleModifier.Empty.animate(MotionPreset.Pulse, isStatusOrLoading = true),
                     )
                 }
                 skeletonBlock(
@@ -929,6 +934,7 @@ fun TopologyScope.skeletonCard(
                     tone = blockTone,
                     padding = Space.Sm,
                     spacerSize = Space.Sm,
+                    modifier = StyleModifier.Empty.animate(MotionPreset.Pulse, isStatusOrLoading = true),
                 )
                 for (index in 0 until lines) {
                     skeletonBlock(
@@ -936,6 +942,7 @@ fun TopologyScope.skeletonCard(
                         tone = blockTone,
                         padding = Space.Xs,
                         spacerSize = Space.Xs,
+                        modifier = StyleModifier.Empty.animate(MotionPreset.Pulse, isStatusOrLoading = true),
                     )
                 }
                 if (showFooter) {
@@ -951,6 +958,7 @@ fun TopologyScope.skeletonCard(
                             padding = Space.Sm,
                             spacerSize = Space.Lg,
                             radius = Radii.Pill,
+                            modifier = StyleModifier.Empty.animate(MotionPreset.Pulse, isStatusOrLoading = true),
                         )
                         skeletonBlock(
                             id = "$id.footer.1",
@@ -958,6 +966,7 @@ fun TopologyScope.skeletonCard(
                             padding = Space.Sm,
                             spacerSize = Space.Lg,
                             radius = Radii.Pill,
+                            modifier = StyleModifier.Empty.animate(MotionPreset.Pulse, isStatusOrLoading = true),
                         )
                     }
                 }

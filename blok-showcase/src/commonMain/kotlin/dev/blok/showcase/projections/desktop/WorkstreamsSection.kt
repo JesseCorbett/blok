@@ -26,8 +26,12 @@ import dev.blok.showcase.state.AegisStore
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexJustify
 import dev.blok.style.Radii
+import dev.blok.style.ShadowToken
 import dev.blok.style.Space
+import dev.blok.style.StyleModifier
+import dev.blok.style.SurfaceElevation
 import dev.blok.style.SurfaceTone
+import dev.blok.style.TransitionSpec
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.TopologyScope
 
@@ -82,6 +86,7 @@ internal fun TopologyScope.buildWorkstreamMatrixSection(
                 handle = contract.workstreamsList,
                 layout = LayoutKind.AutoCardSubgrid,
                 emptyText = "No agent workstreams match the current filter.",
+                viewTransition = true,
             ) { key, itemSig, itemContract ->
                 buildWorkstreamCard(key, itemSig, itemContract)
             }
@@ -107,6 +112,13 @@ private fun TopologyScope.buildWorkstreamCard(
         radius = Radii.Md,
         tag = "article",
         ariaLabel = "Workstream $key".asSignal,
+        modifier = StyleModifier.Empty
+            .transition(TransitionSpec.Standard)
+            .onHover {
+                elevation = SurfaceElevation.Elevated
+                shadow = ShadowToken.Md
+            }
+            .viewTransition("workstream-$key"),
     ) {
         column(id = "card.$key.col", gap = Space.Sm) {
             row(id = "card.$key.head", gap = Space.Sm, align = FlexAlign.Center, justify = FlexJustify.Between) {

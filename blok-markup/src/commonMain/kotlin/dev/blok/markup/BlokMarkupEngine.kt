@@ -1066,6 +1066,7 @@ object BlokMarkupCompiler {
                 guardFactory = guardFactory,
                 sharedBoundHandles = linkedMapOf(),
                 sharedMountedContractScopes = mutableListOf(),
+                media = parentScope.media,
             )
             val itemCompiler = TemplateCompiler(contract = itemContract, rootId = "$rootId.$key")
             val compiled = itemCompiler.compileChildren(

@@ -78,8 +78,9 @@ enum class SurfaceElevation {
 }
 
 /**
- * Closed, token-governed layout and surface modifier for semantic containers and islands.
- * Exposes only design-token choices—never arbitrary CSS strings or raw pixel overrides.
+ * Closed, token-governed layout, surface, motion, interactive-state, and responsive modifier for
+ * semantic containers and islands. Exposes only design-token choices—never arbitrary CSS strings,
+ * raw `vw`/`vh` viewport units, or `overflow: hidden`.
  *
  * @property padding Optional inner spacing override from [SpaceToken].
  * @property gap Optional child spacing override from [SpaceToken].
@@ -87,7 +88,17 @@ enum class SurfaceElevation {
  * @property colSpan Optional grid column span (`>= 1`).
  * @property density Optional minimum interactive target density override from [TargetDensity].
  * @property containerName Optional non-blank CSS container query name (`container-type: inline-size`).
- * @throws IllegalArgumentException if [colSpan] is `< 1` or [containerName] is blank.
+ * @property transition Optional [TransitionSpec] for compositor-safe interactive property transitions.
+ * @property animation Optional [AnimationSpec] for preset or custom keyframe animations.
+ * @property scrollMotion Optional [ScrollMotionSpec] for scroll-driven `scroll()`/`view()` animations.
+ * @property viewTransitionName Optional CSS `view-transition-name` identifier (`^[a-zA-Z][a-zA-Z0-9_-]*$`, != `"none"`).
+ * @property groupName Optional ancestor group name (`data-blok-group`) targeted by [InteractiveState.GroupHover]
+ *   and [InteractiveState.GroupFocusWithin].
+ * @property stateRules Interactive pseudo-class / ancestor-group [StateStyleRule] overrides.
+ * @property mediaRules Responsive `@media` [MediaStyleRule] overrides.
+ * @property containerRules Responsive `@container` [ContainerStyleRule] overrides.
+ * @throws IllegalArgumentException if [colSpan] is `< 1`, [containerName] is blank, or
+ *   [viewTransitionName] / [groupName] is not a valid CSS identifier.
  */
 @Serializable
 data class StyleModifier(
@@ -97,6 +108,14 @@ data class StyleModifier(
     val colSpan: Int? = null,
     val density: TargetDensity? = null,
     val containerName: String? = null,
+    val transition: TransitionSpec? = null,
+    val animation: AnimationSpec? = null,
+    val scrollMotion: ScrollMotionSpec? = null,
+    val viewTransitionName: String? = null,
+    val groupName: String? = null,
+    val stateRules: List<StateStyleRule> = emptyList(),
+    val mediaRules: List<MediaStyleRule> = emptyList(),
+    val containerRules: List<ContainerStyleRule> = emptyList(),
 ) {
     init {
         colSpan?.let { span ->
@@ -105,11 +124,17 @@ data class StyleModifier(
         containerName?.let { name ->
             require(name.isNotBlank()) { "StyleModifier.containerName must not be blank" }
         }
+        viewTransitionName?.let { name ->
+            requireValidCssIdent(name, "StyleModifier.viewTransitionName")
+        }
+        groupName?.let { name ->
+            requireValidCssIdent(name, "StyleModifier.groupName")
+        }
     }
 
     /**
-     * Returns `true` when every modifier property is unset (`null`), allowing renderers to skip
-     * emitting redundant attributes and inline custom properties.
+     * Returns `true` when every modifier property and rule list is unset/empty, allowing renderers
+     * to skip emitting redundant attributes and inline custom properties.
      */
     @BlokInternal
     val isEmpty: Boolean
@@ -118,7 +143,30 @@ data class StyleModifier(
             elevation == null &&
             colSpan == null &&
             density == null &&
-            containerName == null
+            containerName == null &&
+            transition == null &&
+            animation == null &&
+            scrollMotion == null &&
+            viewTransitionName == null &&
+            groupName == null &&
+            stateRules.isEmpty() &&
+            mediaRules.isEmpty() &&
+            containerRules.isEmpty()
+
+    /**
+     * Returns `true` when this modifier requires scoped stylesheet emission in [ScopedStyleCollector]
+     * (`data-blok-s="b_<hash>"`). Uncustomized [MotionPreset] animations without other scoped rules
+     * are served directly by [CssSynthesizer]'s `[data-blok-motion]` rules.
+     */
+    @OptIn(BlokInternal::class)
+    @BlokInternal
+    val hasScopedRules: Boolean
+        get() = transition != null ||
+            (animation != null && !animation.isUncustomizedPreset()) ||
+            scrollMotion != null ||
+            stateRules.isNotEmpty() ||
+            mediaRules.isNotEmpty() ||
+            containerRules.isNotEmpty()
 
     /**
      * Returns a copy of this modifier with [padding] set to [token].
@@ -171,7 +219,295 @@ data class StyleModifier(
     fun container(name: String): StyleModifier = copy(containerName = name)
 
     /**
-     * Composes two modifiers, preferring non-null properties from [other] over `this`.
+     * Returns a copy of this modifier with [transition] configured to [spec].
+     *
+     * @param spec Declarative [TransitionSpec].
+     * @return Updated [StyleModifier].
+     */
+    fun transition(spec: TransitionSpec): StyleModifier = copy(transition = spec)
+
+    /**
+     * Returns a copy of this modifier with a custom [TransitionSpec] over [properties].
+     *
+     * @param properties Safe [TransitionProperty] groups (defaults to [TransitionProperty.Interactive]).
+     * @param duration Duration token.
+     * @param easing Easing token.
+     * @param delay Initial delay token.
+     * @param reducedMotion Degradation policy under `prefers-reduced-motion: reduce`.
+     * @return Updated [StyleModifier].
+     */
+    fun transition(
+        vararg properties: TransitionProperty,
+        duration: DurationToken = DurationToken.Normal,
+        easing: EasingToken = EasingToken.Standard,
+        delay: DurationToken = DurationToken.Instant,
+        reducedMotion: ReducedMotionPolicy = ReducedMotionPolicy.PreserveNonSpatial,
+    ): StyleModifier = copy(
+        transition = TransitionSpec(
+            properties = if (properties.isEmpty()) listOf(TransitionProperty.Interactive) else properties.toList(),
+            duration = duration,
+            easing = easing,
+            delay = delay,
+            reducedMotion = reducedMotion,
+        ),
+    )
+
+    /**
+     * Returns a copy of this modifier with [animation] configured to [spec].
+     *
+     * @param spec Declarative [AnimationSpec].
+     * @return Updated [StyleModifier].
+     */
+    fun animate(spec: AnimationSpec): StyleModifier = copy(animation = spec)
+
+    /**
+     * Returns a copy of this modifier animated by built-in [MotionPreset] [preset].
+     *
+     * @param preset Built-in [MotionPreset].
+     * @param duration Override duration token (defaults to preset's duration).
+     * @param easing Override easing token (defaults to preset's easing).
+     * @param delay Initial delay token.
+     * @param iterations Repetition count (defaults to preset's count).
+     * @param direction Playback direction.
+     * @param fillMode Style retention mode.
+     * @param reducedMotion Degradation policy under `prefers-reduced-motion: reduce`.
+     * @param isStatusOrLoading Explicit flag marking infinite animations as status/loading indicators.
+     * @return Updated [StyleModifier].
+     */
+    @OptIn(BlokInternal::class)
+    fun animate(
+        preset: MotionPreset,
+        duration: DurationToken = preset.defaultDuration,
+        easing: EasingToken = preset.defaultEasing,
+        delay: DurationToken = DurationToken.Instant,
+        iterations: IterationCount = preset.defaultIterations,
+        direction: AnimationDirection = AnimationDirection.Normal,
+        fillMode: AnimationFillMode = preset.defaultFillMode,
+        reducedMotion: ReducedMotionPolicy = ReducedMotionPolicy.FadeOnly,
+        isStatusOrLoading: Boolean = false,
+    ): StyleModifier = copy(
+        animation = AnimationSpec.Preset(
+            preset = preset,
+            duration = duration,
+            easing = easing,
+            delay = delay,
+            iterations = iterations,
+            direction = direction,
+            fillMode = fillMode,
+            reducedMotion = reducedMotion,
+            isStatusOrLoading = isStatusOrLoading,
+        ),
+    )
+
+    /**
+     * Returns a copy of this modifier animated by a custom validated [KeyframeSpec].
+     *
+     * @param keyframe Validated [KeyframeSpec] built via [keyframes].
+     * @param duration Animation duration token.
+     * @param easing Animation timing function token.
+     * @param delay Initial delay token.
+     * @param iterations Repetition count.
+     * @param direction Playback direction.
+     * @param fillMode Style retention mode.
+     * @param reducedMotion Degradation policy under `prefers-reduced-motion: reduce`.
+     * @param isStatusOrLoading Explicit flag marking infinite animations as status/loading indicators.
+     * @return Updated [StyleModifier].
+     */
+    fun animate(
+        keyframe: KeyframeSpec,
+        duration: DurationToken = DurationToken.Normal,
+        easing: EasingToken = EasingToken.Standard,
+        delay: DurationToken = DurationToken.Instant,
+        iterations: IterationCount = IterationCount.Times(1),
+        direction: AnimationDirection = AnimationDirection.Normal,
+        fillMode: AnimationFillMode = AnimationFillMode.Both,
+        reducedMotion: ReducedMotionPolicy = ReducedMotionPolicy.FadeOnly,
+        isStatusOrLoading: Boolean = false,
+    ): StyleModifier = copy(
+        animation = AnimationSpec.Custom(
+            keyframe = keyframe,
+            duration = duration,
+            easing = easing,
+            delay = delay,
+            iterations = iterations,
+            direction = direction,
+            fillMode = fillMode,
+            reducedMotion = reducedMotion,
+            isStatusOrLoading = isStatusOrLoading,
+        ),
+    )
+
+    /**
+     * Returns a copy of this modifier with [scrollMotion] configured to [spec].
+     *
+     * @param spec Scroll-driven [ScrollMotionSpec].
+     * @return Updated [StyleModifier].
+     */
+    fun scrollMotion(spec: ScrollMotionSpec): StyleModifier = copy(scrollMotion = spec)
+
+    /**
+     * Returns a copy of this modifier configured with a scroll-driven reveal animation.
+     *
+     * @param preset Built-in [ScrollMotionPreset].
+     * @param timeline Timeline source (`View()` or `Scroll()`).
+     * @param range Timeline range (`Entry`, `Cover`, `Contain`, `Exit`).
+     * @param reducedMotion Degradation policy under `prefers-reduced-motion: reduce`.
+     * @return Updated [StyleModifier].
+     */
+    fun scrollReveal(
+        preset: ScrollMotionPreset = ScrollMotionPreset.RevealFade,
+        timeline: ScrollTimelineSpec = ScrollTimelineSpec.View(),
+        range: ScrollRangeSpec = ScrollRangeSpec.Entry,
+        reducedMotion: ReducedMotionPolicy = ReducedMotionPolicy.Disable,
+    ): StyleModifier = copy(
+        scrollMotion = ScrollMotionSpec(
+            preset = preset,
+            timeline = timeline,
+            range = range,
+            reducedMotion = reducedMotion,
+        ),
+    )
+
+    /**
+     * Returns a copy of this modifier declaring a CSS `view-transition-name`.
+     *
+     * @param name Valid non-`'none'` CSS identifier (`^[a-zA-Z][a-zA-Z0-9_-]*$`).
+     * @return Updated [StyleModifier].
+     * @throws IllegalArgumentException if [name] is not a valid identifier or equals `"none"`.
+     */
+    fun viewTransition(name: String): StyleModifier = copy(viewTransitionName = name)
+
+    /**
+     * Returns a copy of this modifier declaring an ancestor group identifier (`data-blok-group`)
+     * for descendant [onGroupHover] and [onGroupFocusWithin] rules.
+     *
+     * @param name Valid non-`'none'` CSS identifier (`^[a-zA-Z][a-zA-Z0-9_-]*$`).
+     * @return Updated [StyleModifier].
+     * @throws IllegalArgumentException if [name] is not a valid identifier or equals `"none"`.
+     */
+    fun group(name: String): StyleModifier = copy(groupName = name)
+
+    /**
+     * Appends an interactive `:hover` [StyleOverride] rule.
+     *
+     * @param block Override configuration block.
+     * @return Updated [StyleModifier].
+     */
+    fun onHover(block: StyleOverrideBuilder.() -> Unit): StyleModifier =
+        addStateRule(InteractiveState.Hover, block)
+
+    /**
+     * Appends an interactive `:focus-visible` [StyleOverride] rule.
+     *
+     * @param block Override configuration block.
+     * @return Updated [StyleModifier].
+     */
+    fun onFocusVisible(block: StyleOverrideBuilder.() -> Unit): StyleModifier =
+        addStateRule(InteractiveState.FocusVisible, block)
+
+    /**
+     * Appends an interactive `:active` [StyleOverride] rule.
+     *
+     * @param block Override configuration block.
+     * @return Updated [StyleModifier].
+     */
+    fun onActive(block: StyleOverrideBuilder.() -> Unit): StyleModifier =
+        addStateRule(InteractiveState.Active, block)
+
+    /**
+     * Appends an interactive `:focus-within` [StyleOverride] rule.
+     *
+     * @param block Override configuration block.
+     * @return Updated [StyleModifier].
+     */
+    fun onFocusWithin(block: StyleOverrideBuilder.() -> Unit): StyleModifier =
+        addStateRule(InteractiveState.FocusWithin, block)
+
+    /**
+     * Appends a descendant group-hover [StyleOverride] rule targeting an ancestor declaring
+     * `.group(groupName)`.
+     *
+     * @param groupName Declared ancestor group identifier.
+     * @param block Override configuration block.
+     * @return Updated [StyleModifier].
+     */
+    fun onGroupHover(groupName: String, block: StyleOverrideBuilder.() -> Unit): StyleModifier =
+        addStateRule(InteractiveState.GroupHover(groupName), block)
+
+    /**
+     * Appends a descendant group-focus-within [StyleOverride] rule targeting an ancestor declaring
+     * `.group(groupName)`.
+     *
+     * @param groupName Declared ancestor group identifier.
+     * @param block Override configuration block.
+     * @return Updated [StyleModifier].
+     */
+    fun onGroupFocusWithin(groupName: String, block: StyleOverrideBuilder.() -> Unit): StyleModifier =
+        addStateRule(InteractiveState.GroupFocusWithin(groupName), block)
+
+    /**
+     * Appends a responsive `@media` [StyleOverride] rule evaluated against [query].
+     *
+     * @param query Typed [MediaQuery] condition.
+     * @param block Override configuration block.
+     * @return Updated [StyleModifier].
+     */
+    fun atMedia(query: MediaQuery, block: StyleOverrideBuilder.() -> Unit): StyleModifier =
+        copy(mediaRules = mediaRules + MediaStyleRule(query, StyleOverrideBuilder().apply(block).build()))
+
+    /**
+     * Appends a mobile-first `@media (min-width: ...)` [StyleOverride] rule active when viewport
+     * width is at least [breakpoint] (inclusive).
+     *
+     * @param breakpoint Minimum [Breakpoint] threshold.
+     * @param block Override configuration block.
+     * @return Updated [StyleModifier].
+     */
+    fun atBreakpoint(breakpoint: Breakpoint, block: StyleOverrideBuilder.() -> Unit): StyleModifier =
+        atMedia(MediaQuery.MinWidth(breakpoint), block)
+
+    /**
+     * Appends an exclusive `@media (max-width: ...)` [StyleOverride] rule active strictly below
+     * [breakpoint] (`viewportWidthRem < threshold(breakpoint)`), guaranteeing zero overlap with
+     * [atBreakpoint].
+     *
+     * @param breakpoint Exclusive upper-bound [Breakpoint] threshold.
+     * @param block Override configuration block.
+     * @return Updated [StyleModifier].
+     */
+    fun belowBreakpoint(breakpoint: Breakpoint, block: StyleOverrideBuilder.() -> Unit): StyleModifier =
+        atMedia(MediaQuery.MaxWidth(breakpoint), block)
+
+    /**
+     * Appends a responsive `@container` inline-size [StyleOverride] rule.
+     *
+     * @param query Typed [ContainerQuery] condition.
+     * @param containerName Optional named container declared via [container].
+     * @param block Override configuration block.
+     * @return Updated [StyleModifier].
+     */
+    fun atContainer(
+        query: ContainerQuery,
+        containerName: String? = null,
+        block: StyleOverrideBuilder.() -> Unit,
+    ): StyleModifier = copy(
+        containerRules = containerRules + ContainerStyleRule(
+            query = query,
+            containerName = containerName,
+            override = StyleOverrideBuilder().apply(block).build(),
+        ),
+    )
+
+    private fun addStateRule(
+        state: InteractiveState,
+        block: StyleOverrideBuilder.() -> Unit,
+    ): StyleModifier = copy(
+        stateRules = stateRules + StateStyleRule(state, StyleOverrideBuilder().apply(block).build()),
+    )
+
+    /**
+     * Composes two modifiers, preferring non-null properties from [other] over `this` and
+     * concatenating state, media, and container override rules in cascade order.
      *
      * @param other Higher-precedence modifier layered on top of `this`.
      * @return Combined [StyleModifier].
@@ -183,6 +519,14 @@ data class StyleModifier(
         colSpan = other.colSpan ?: this.colSpan,
         density = other.density ?: this.density,
         containerName = other.containerName ?: this.containerName,
+        transition = other.transition ?: this.transition,
+        animation = other.animation ?: this.animation,
+        scrollMotion = other.scrollMotion ?: this.scrollMotion,
+        viewTransitionName = other.viewTransitionName ?: this.viewTransitionName,
+        groupName = other.groupName ?: this.groupName,
+        stateRules = this.stateRules + other.stateRules,
+        mediaRules = this.mediaRules + other.mediaRules,
+        containerRules = this.containerRules + other.containerRules,
     )
 
     companion object {
@@ -197,11 +541,14 @@ data class StyleModifier(
  * Projects token-governed fields from this [StyleModifier] onto the `data-blok-*` attribute map
  * and CSS logical inline-style map of a semantic element node.
  *
+ * Emits `data-blok-group`, `view-transition-name` + `data-blok-vt`, `data-blok-motion` (for
+ * uncustomized presets), and `data-blok-s="b_<hash>"` (when scoped CSS rules are present).
  * No-ops when [StyleModifier.isEmpty] is `true`.
  *
  * @param attrs Mutable static HTML attribute map receiving `data-blok-*` markers.
  * @param styles Mutable inline CSS declaration map receiving logical properties and CSS variables.
  */
+@OptIn(BlokInternal::class)
 @BlokInternal
 fun StyleModifier.applyTo(
     attrs: MutableMap<String, String>,
@@ -235,5 +582,20 @@ fun StyleModifier.applyTo(
         attrs["data-blok-container"] = name
         styles["container-type"] = "inline-size"
         styles["container-name"] = name
+    }
+    groupName?.let { name ->
+        attrs["data-blok-group"] = name
+    }
+    viewTransitionName?.let { name ->
+        attrs["data-blok-vt"] = name
+        styles["view-transition-name"] = name
+    }
+    animation?.let { anim ->
+        if (anim is AnimationSpec.Preset && anim.isUncustomizedPreset()) {
+            attrs["data-blok-motion"] = anim.preset.kebabName
+        }
+    }
+    if (hasScopedRules) {
+        attrs["data-blok-s"] = "b_${ScopedStyleCollector.styleScopeHash(this)}"
     }
 }

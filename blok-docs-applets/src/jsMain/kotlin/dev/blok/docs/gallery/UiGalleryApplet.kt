@@ -278,6 +278,27 @@ internal fun createUiGalleryDefinition(
                     }
 
                     renderComponentsSections(store, c)
+
+                    // Motion, Interactive States & Responsive Media Section Header
+                    showWhen(
+                        id = "gallery.hdr.motion.wrap",
+                        condition = store.activeCategory.map {
+                            it == GalleryCategory.All || it == GalleryCategory.MotionAndResponsive
+                        },
+                    ) {
+                        column("gallery.hdr.motion", gap = Space.Xs) {
+                            heading("gallery.h2.motion", level = 2, text = "Part 3 · Motion, Interactive States & Responsive Media".asSignal)
+                            text(
+                                "gallery.sub.motion",
+                                "Declarative StyleModifier motion, @starting-style top-layer transitions, scroll-driven timelines, and live MediaSignals.".asSignal,
+                                tone = TextTone.Secondary,
+                                emphasis = TextEmphasis.Caption,
+                            )
+                            divider("gallery.div.motion")
+                        }
+                    }
+
+                    renderMotionAndMediaSection(store, c)
                 }
             },
         ),

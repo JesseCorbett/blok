@@ -1,0 +1,299 @@
+<!doctype html>
+<html class="no-js" lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
+    <title>Preset</title>
+<link href="../../../../images/logo-icon.svg" rel="icon" type="image/svg"><script>var pathToRoot = "../../../../";</script>
+    <script>document.documentElement.classList.replace("no-js", "js");</script>
+    <script>const storage = localStorage.getItem("dokka-dark-mode")
+      if (storage == null) {
+        const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (osDarkSchemePreferred === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      } else {
+        const savedDarkMode = JSON.parse(storage)
+        if (savedDarkMode === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      }
+    </script>
+<script type="text/javascript" src="../../../../scripts/sourceset_dependencies.js" async></script>
+<link href="../../../../styles/style.css" rel="Stylesheet">
+<link href="../../../../styles/main.css" rel="Stylesheet">
+<link href="../../../../styles/prism.css" rel="Stylesheet">
+<link href="../../../../styles/logo-styles.css" rel="Stylesheet">
+<link href="../../../../ui-kit/ui-kit.min.css" rel="Stylesheet">
+<script type="text/javascript" src="../../../../scripts/safe-local-storage_blocking.js"></script>
+<script type="text/javascript" src="../../../../scripts/navigation-loader.js" async></script>
+<script type="text/javascript" src="../../../../scripts/platform-content-handler.js" async></script>
+<script type="text/javascript" src="../../../../scripts/main.js" defer></script>
+<script type="text/javascript" src="../../../../scripts/prism.js" async></script>
+<script type="text/javascript" src="../../../../ui-kit/ui-kit.min.js" defer></script></head>
+<body>
+<div class="root">
+    <header class="navigation theme-dark" id="navigation-wrapper" role="banner">
+<a class="library-name--link" href="../../../../index.html" tabindex="1">
+                    Blok
+            </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
+        </button>
+        <div class="navigation-controls--break ui-kit_mobile-only"></div>
+        <div class="library-version" id="library-version">0.1.0-experimental
+        </div>
+        <div class="navigation-controls">
+        <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
+                <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true" data-filter=":blok-core/commonMain">common</button>
+            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
+                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox" data-role="dropdown-toggle" aria-controls="platform-tags-listbox" aria-haspopup="listbox" aria-expanded="false" aria-label="Toggle source sets"></button>
+                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox" aria-label="Target filter">
+                    <div class="dropdown--header"><span>Target filter</span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close target filter">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                        <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":blok-core/commonMain" data-filter=":blok-core/commonMain">
+                                <span class="checkbox--icon"></span>
+                                common
+                            </label>
+                        </li>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </ul>
+            <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button" type="button">Switch theme
+            </button>
+            <div class="navigation-controls--btn navigation-controls--btn_search" id="searchBar" role="button">Search in
+                API
+            </div>
+        </div>
+    </header>
+    <div id="container">
+        <nav id="leftColumn" class="sidebar" data-item-type="SECTION" data-item-config="{&quot;defaultSize&quot;: 280, &quot;minSize&quot;: 200, &quot;maxSize&quot;: 400}">
+            <a class="toc--skip-link" href="#main">Skip to content</a>
+            <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list" data-role="dropdown-listbox" aria-label="Table of contents">
+                    <div class="dropdown--header">
+                            <span>
+                                    Blok
+                            </span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                    <div class="sidebar--inner" id="sideMenu"></div>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </nav>
+        <div id="resizer" class="resizer" data-item-type="BAR"></div>
+        <div id="main" data-item-type="SECTION" role="main">
+<div class="main-content" data-page-type="classlike" id="content" pageids="blok-core::dev.blok.style/AnimationSpec.Preset///PointingToDeclaration//-483618657">
+  <div class="breadcrumbs"><a href="../../../index.html">blok-core</a><span class="delimiter">/</span><a href="../../index.html">dev.blok.style</a><span class="delimiter">/</span><a href="../index.html">AnimationSpec</a><span class="delimiter">/</span><span class="current">Preset</span></div>
+  <div class="cover ">
+    <h1 class="cover"><span><span>Preset</span></span></h1>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="index.html">Preset</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>preset<span class="token operator">: </span><a href="../../-motion-preset/index.html">MotionPreset</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>duration<span class="token operator">: </span><a href="../../-duration-token/index.html">DurationToken</a><span class="token operator"> = </span>preset.defaultDuration<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>easing<span class="token operator">: </span><a href="../../-easing-token/index.html">EasingToken</a><span class="token operator"> = </span>preset.defaultEasing<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>delay<span class="token operator">: </span><a href="../../-duration-token/index.html">DurationToken</a><span class="token operator"> = </span>DurationToken.Instant<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>iterations<span class="token operator">: </span><a href="../../-iteration-count/index.html">IterationCount</a><span class="token operator"> = </span>preset.defaultIterations<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>direction<span class="token operator">: </span><a href="../../-animation-direction/index.html">AnimationDirection</a><span class="token operator"> = </span>AnimationDirection.Normal<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>fillMode<span class="token operator">: </span><a href="../../-animation-fill-mode/index.html">AnimationFillMode</a><span class="token operator"> = </span>preset.defaultFillMode<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>reducedMotion<span class="token operator">: </span><a href="../../-reduced-motion-policy/index.html">ReducedMotionPolicy</a><span class="token operator"> = </span>ReducedMotionPolicy.FadeOnly<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>isStatusOrLoading<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">false</span></span></span><span class="token punctuation">)</span> : <a href="../index.html">AnimationSpec</a></div><p class="paragraph">Animation referencing a built-in <a href="../../-motion-preset/index.html">MotionPreset</a>.</p></div></div>
+  </div>
+  <div class="tabbedcontent">
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
+    <div class="tabs-section-body">
+      <div data-togglable="CONSTRUCTOR">
+        <h2 class="tableheader">Constructors</h2>
+        <div class="table"><a data-name="1324127399%2FConstructors%2F-483618657" anchor-label="Preset" id="1324127399%2FConstructors%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-togglable="CONSTRUCTOR" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-preset.html"><span><span>Preset</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1324127399%2FConstructors%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">constructor</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">preset<span class="token operator">: </span><a href="../../-motion-preset/index.html">MotionPreset</a><span class="token punctuation">, </span></span><span class="parameter ">duration<span class="token operator">: </span><a href="../../-duration-token/index.html">DurationToken</a><span class="token operator"> = </span>preset.defaultDuration<span class="token punctuation">, </span></span><span class="parameter ">easing<span class="token operator">: </span><a href="../../-easing-token/index.html">EasingToken</a><span class="token operator"> = </span>preset.defaultEasing<span class="token punctuation">, </span></span><span class="parameter ">delay<span class="token operator">: </span><a href="../../-duration-token/index.html">DurationToken</a><span class="token operator"> = </span>DurationToken.Instant<span class="token punctuation">, </span></span><span class="parameter ">iterations<span class="token operator">: </span><a href="../../-iteration-count/index.html">IterationCount</a><span class="token operator"> = </span>preset.defaultIterations<span class="token punctuation">, </span></span><span class="parameter ">direction<span class="token operator">: </span><a href="../../-animation-direction/index.html">AnimationDirection</a><span class="token operator"> = </span>AnimationDirection.Normal<span class="token punctuation">, </span></span><span class="parameter ">fillMode<span class="token operator">: </span><a href="../../-animation-fill-mode/index.html">AnimationFillMode</a><span class="token operator"> = </span>preset.defaultFillMode<span class="token punctuation">, </span></span><span class="parameter ">reducedMotion<span class="token operator">: </span><a href="../../-reduced-motion-policy/index.html">ReducedMotionPolicy</a><span class="token operator"> = </span>ReducedMotionPolicy.FadeOnly<span class="token punctuation">, </span></span><span class="parameter ">isStatusOrLoading<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">false</span></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="PROPERTY">
+        <h2 class="tableheader">Properties</h2>
+        <div class="table"><a data-name="-851175794%2FProperties%2F-483618657" anchor-label="delay" id="-851175794%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="delay.html"><span><span>delay</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-851175794%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="delay.html">delay</a><span class="token operator">: </span><a href="../../-duration-token/index.html">DurationToken</a></div><div class="brief "><p class="paragraph">Initial delay before starting.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="436249106%2FProperties%2F-483618657" anchor-label="direction" id="436249106%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="direction.html"><span><span>direction</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="436249106%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="direction.html">direction</a><span class="token operator">: </span><a href="../../-animation-direction/index.html">AnimationDirection</a></div><div class="brief "><p class="paragraph">Playback direction across iterations.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="4861237%2FProperties%2F-483618657" anchor-label="duration" id="4861237%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="duration.html"><span><span>duration</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="4861237%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="duration.html">duration</a><span class="token operator">: </span><a href="../../-duration-token/index.html">DurationToken</a></div><div class="brief "><p class="paragraph">Animation duration token.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1708906622%2FProperties%2F-483618657" anchor-label="easing" id="1708906622%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="easing.html"><span><span>easing</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1708906622%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="easing.html">easing</a><span class="token operator">: </span><a href="../../-easing-token/index.html">EasingToken</a></div><div class="brief "><p class="paragraph">Animation timing function token.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-163050173%2FProperties%2F-483618657" anchor-label="fillMode" id="-163050173%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="fill-mode.html"><span>fill</span><wbr><span><span>Mode</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-163050173%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="fill-mode.html">fillMode</a><span class="token operator">: </span><a href="../../-animation-fill-mode/index.html">AnimationFillMode</a></div><div class="brief "><p class="paragraph">Fill mode before delay and after completion.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1750640596%2FProperties%2F-483618657" anchor-label="isStatusOrLoading" id="1750640596%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="is-status-or-loading.html"><span>is</span><wbr><span>Status</span><wbr><span>Or</span><wbr><span><span>Loading</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1750640596%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="is-status-or-loading.html">isStatusOrLoading</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Explicitly marks an infinite animation as a loading/status indicator so <a href="../../../dev.blok.spec/-semantic-auditor/index.html">dev.blok.spec.SemanticAuditor</a> (<code class="lang-kotlin">motion.infinite-without-pause</code>) recognizes it as intentional without requiring an ancestor <code class="lang-kotlin">aria-busy</code>/<code class="lang-kotlin">role="status"</code>/<code class="lang-kotlin">role="progressbar"</code> attribute.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2102061869%2FProperties%2F-483618657" anchor-label="iterations" id="-2102061869%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="iterations.html"><span><span>iterations</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2102061869%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="iterations.html">iterations</a><span class="token operator">: </span><a href="../../-iteration-count/index.html">IterationCount</a></div><div class="brief "><p class="paragraph">Repetition count (<code class="lang-kotlin">Times(n)</code> or <code class="lang-kotlin">Infinite</code>).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1857075894%2FProperties%2F-483618657" anchor-label="preset" id="-1857075894%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="preset.html"><span><span>preset</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1857075894%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="preset.html">preset</a><span class="token operator">: </span><a href="../../-motion-preset/index.html">MotionPreset</a></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="815789085%2FProperties%2F-483618657" anchor-label="reducedMotion" id="815789085%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="reduced-motion.html"><span>reduced</span><wbr><span><span>Motion</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="815789085%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="reduced-motion.html">reducedMotion</a><span class="token operator">: </span><a href="../../-reduced-motion-policy/index.html">ReducedMotionPolicy</a></div><div class="brief "><p class="paragraph">Reduced-motion fallback policy.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="FUNCTION">
+        <h2 class="tableheader">Functions</h2>
+        <div class="table"><a data-name="1141695101%2FFunctions%2F-483618657" anchor-label="isUncustomizedPreset" id="1141695101%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="../is-uncustomized-preset.html"><span>is</span><wbr><span>Uncustomized</span><wbr><span><span>Preset</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1141695101%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="../is-uncustomized-preset.html"><span class="token function">isUncustomizedPreset</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Returns <code class="lang-kotlin">true</code> when this spec is a <a href="index.html">Preset</a> using all default timing/iteration/fill/policy values, allowing rendering directly via <code class="lang-kotlin">[data-blok-motion="..."]</code> without per-node scoped CSS.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    <div class="footer">
+        <div class="footer--container">
+            <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+            <div class="footer--content">
+                <div>
+                    <span>Generated by </span>
+                    <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                        Dokka
+                    </a>
+                    <div>© 2026 Copyright</div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -32,6 +32,7 @@ import dev.blok.primitives.showWhen
 import dev.blok.primitives.surface
 import dev.blok.primitives.text
 import dev.blok.primitives.visuallyHidden
+import dev.blok.style.Breakpoint
 import dev.blok.style.Fixed
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexDirection
@@ -421,12 +422,18 @@ private fun <I : Any, R> TopologyScope.renderTopNavBar(
                 align = FlexAlign.Center,
                 wrap = true,
             ) {
+                val hasResponsiveDrawer = mobileDrawer != null && mobileDrawerTrigger != null
                 if (mobileDrawerTrigger != null) {
                     button(
                         id = "$id.drawer.trigger",
                         handle = mobileDrawerTrigger,
                         label = mobileDrawerTriggerLabel,
                         variant = ButtonVariant.Ghost.asSignal,
+                        modifier = if (hasResponsiveDrawer) {
+                            StyleModifier.Empty.atBreakpoint(Breakpoint.Md) { visible = false }
+                        } else {
+                            StyleModifier.Empty
+                        },
                     )
                 }
                 if (brand != null) {
@@ -438,7 +445,16 @@ private fun <I : Any, R> TopologyScope.renderTopNavBar(
                         content = brand,
                     )
                 }
-                landmarkNav(id = "$id.nav", ariaLabel = ariaLabel, content = navContent)
+                landmarkNav(
+                    id = "$id.nav",
+                    ariaLabel = ariaLabel,
+                    modifier = if (hasResponsiveDrawer) {
+                        StyleModifier.Empty.belowBreakpoint(Breakpoint.Md) { visible = false }
+                    } else {
+                        StyleModifier.Empty
+                    },
+                    content = navContent,
+                )
             }
             if (actions != null) {
                 row(

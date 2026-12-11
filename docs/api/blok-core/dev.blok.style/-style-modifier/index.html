@@ -93,24 +93,24 @@
   <div class="breadcrumbs"><a href="../../index.html">blok-core</a><span class="delimiter">/</span><a href="../index.html">dev.blok.style</a><span class="delimiter">/</span><span class="current">StyleModifier</span></div>
   <div class="cover ">
     <h1 class="cover"><span>Style</span><wbr><span><span>Modifier</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="index.html">StyleModifier</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>padding<span class="token operator">: </span><a href="../-space-token/index.html">SpaceToken</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>gap<span class="token operator">: </span><a href="../-space-token/index.html">SpaceToken</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>elevation<span class="token operator">: </span><a href="../-surface-elevation/index.html">SurfaceElevation</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>colSpan<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>density<span class="token operator">: </span><a href="../-target-density/index.html">TargetDensity</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>containerName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div><p class="paragraph">Closed, token-governed layout and surface modifier for semantic containers and islands. Exposes only design-token choices—never arbitrary CSS strings or raw pixel overrides.</p><h4 class="tableheader">Throws</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-illegal-argument-exception/index.html"><span>Illegal</span><wbr><span>Argument</span><wbr><span><span>Exception</span></span></a></div></span></div><div><div class="title"><p class="paragraph">if <a href="col-span.html">colSpan</a> is <code class="lang-kotlin">&lt; 1</code> or <a href="container-name.html">containerName</a> is blank.</p></div></div></div></div></div></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="index.html">StyleModifier</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>padding<span class="token operator">: </span><a href="../-space-token/index.html">SpaceToken</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>gap<span class="token operator">: </span><a href="../-space-token/index.html">SpaceToken</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>elevation<span class="token operator">: </span><a href="../-surface-elevation/index.html">SurfaceElevation</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>colSpan<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>density<span class="token operator">: </span><a href="../-target-density/index.html">TargetDensity</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>containerName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>transition<span class="token operator">: </span><a href="../-transition-spec/index.html">TransitionSpec</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>animation<span class="token operator">: </span><a href="../-animation-spec/index.html">AnimationSpec</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>scrollMotion<span class="token operator">: </span><a href="../-scroll-motion-spec/index.html">ScrollMotionSpec</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>viewTransitionName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>groupName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>stateRules<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-state-style-rule/index.html">StateStyleRule</a><span class="token operator">&gt;</span><span class="token operator"> = </span>emptyList()<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>mediaRules<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-media-style-rule/index.html">MediaStyleRule</a><span class="token operator">&gt;</span><span class="token operator"> = </span>emptyList()<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>containerRules<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-container-style-rule/index.html">ContainerStyleRule</a><span class="token operator">&gt;</span><span class="token operator"> = </span>emptyList()</span></span><span class="token punctuation">)</span></div><p class="paragraph">Closed, token-governed layout, surface, motion, interactive-state, and responsive modifier for semantic containers and islands. Exposes only design-token choices—never arbitrary CSS strings, raw <code class="lang-kotlin">vw</code>/<code class="lang-kotlin">vh</code> viewport units, or <code class="lang-kotlin">overflow: hidden</code>.</p><h4 class="tableheader">Throws</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-illegal-argument-exception/index.html"><span>Illegal</span><wbr><span>Argument</span><wbr><span><span>Exception</span></span></a></div></span></div><div><div class="title"><p class="paragraph">if <a href="col-span.html">colSpan</a> is <code class="lang-kotlin">&lt; 1</code>, <a href="container-name.html">containerName</a> is blank, or <a href="view-transition-name.html">viewTransitionName</a> / <a href="group-name.html">groupName</a> is not a valid CSS identifier.</p></div></div></div></div></div></div></div>
   </div>
   <div class="tabbedcontent">
     <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button><button class="section-tab" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION,EXTENSION_PROPERTY,EXTENSION_FUNCTION">Members &amp; Extensions</button></div>
     <div class="tabs-section-body">
       <div data-togglable="CONSTRUCTOR">
         <h2 class="tableheader">Constructors</h2>
-        <div class="table"><a data-name="1088824995%2FConstructors%2F-483618657" anchor-label="StyleModifier" id="1088824995%2FConstructors%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+        <div class="table"><a data-name="-1989088612%2FConstructors%2F-483618657" anchor-label="StyleModifier" id="-1989088612%2FConstructors%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
           <div class="table-row table-row_content" data-togglable="CONSTRUCTOR" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
                   <div><a href="-style-modifier.html"><span>Style</span><wbr><span><span>Modifier</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1088824995%2FConstructors%2F-483618657"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1989088612%2FConstructors%2F-483618657"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">constructor</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">padding<span class="token operator">: </span><a href="../-space-token/index.html">SpaceToken</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">gap<span class="token operator">: </span><a href="../-space-token/index.html">SpaceToken</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">elevation<span class="token operator">: </span><a href="../-surface-elevation/index.html">SurfaceElevation</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">colSpan<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">density<span class="token operator">: </span><a href="../-target-density/index.html">TargetDensity</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">containerName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">constructor</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">padding<span class="token operator">: </span><a href="../-space-token/index.html">SpaceToken</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">gap<span class="token operator">: </span><a href="../-space-token/index.html">SpaceToken</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">elevation<span class="token operator">: </span><a href="../-surface-elevation/index.html">SurfaceElevation</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">colSpan<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">density<span class="token operator">: </span><a href="../-target-density/index.html">TargetDensity</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">containerName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">transition<span class="token operator">: </span><a href="../-transition-spec/index.html">TransitionSpec</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">animation<span class="token operator">: </span><a href="../-animation-spec/index.html">AnimationSpec</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">scrollMotion<span class="token operator">: </span><a href="../-scroll-motion-spec/index.html">ScrollMotionSpec</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">viewTransitionName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">groupName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">stateRules<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-state-style-rule/index.html">StateStyleRule</a><span class="token operator">&gt;</span><span class="token operator"> = </span>emptyList()<span class="token punctuation">, </span></span><span class="parameter ">mediaRules<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-media-style-rule/index.html">MediaStyleRule</a><span class="token operator">&gt;</span><span class="token operator"> = </span>emptyList()<span class="token punctuation">, </span></span><span class="parameter ">containerRules<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-container-style-rule/index.html">ContainerStyleRule</a><span class="token operator">&gt;</span><span class="token operator"> = </span>emptyList()</span></span><span class="token punctuation">)</span></div></div></div>
                 </div>
               </div>
             </div>
@@ -138,7 +138,22 @@
       </div>
       <div data-togglable="PROPERTY">
         <h2 class="tableheader">Properties</h2>
-        <div class="table"><a data-name="2064937095%2FProperties%2F-483618657" anchor-label="colSpan" id="2064937095%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+        <div class="table"><a data-name="-1504479699%2FProperties%2F-483618657" anchor-label="animation" id="-1504479699%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="animation.html"><span><span>animation</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1504479699%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="animation.html">animation</a><span class="token operator">: </span><a href="../-animation-spec/index.html">AnimationSpec</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Optional <a href="../-animation-spec/index.html">AnimationSpec</a> for preset or custom keyframe animations.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2064937095%2FProperties%2F-483618657" anchor-label="colSpan" id="2064937095%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
@@ -164,6 +179,21 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="container-name.html">containerName</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Optional non-blank CSS container query name (<code class="lang-kotlin">container-type: inline-size</code>).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1201366675%2FProperties%2F-483618657" anchor-label="containerRules" id="1201366675%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="container-rules.html"><span>container</span><wbr><span><span>Rules</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1201366675%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="container-rules.html">containerRules</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-container-style-rule/index.html">ContainerStyleRule</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Responsive <code class="lang-kotlin">@container</code> <a href="../-container-style-rule/index.html">ContainerStyleRule</a> overrides.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -213,6 +243,36 @@
               </div>
             </div>
           </div>
+<a data-name="-1018389817%2FProperties%2F-483618657" anchor-label="groupName" id="-1018389817%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="group-name.html"><span>group</span><wbr><span><span>Name</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1018389817%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="group-name.html">groupName</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Optional ancestor group name (<code class="lang-kotlin">data-blok-group</code>) targeted by <a href="../-interactive-state/-group-hover/index.html">InteractiveState.GroupHover</a> and <a href="../-interactive-state/-group-focus-within/index.html">InteractiveState.GroupFocusWithin</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1537287196%2FProperties%2F-483618657" anchor-label="hasScopedRules" id="1537287196%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="has-scoped-rules.html"><span>has</span><wbr><span>Scoped</span><wbr><span><span>Rules</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1537287196%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="has-scoped-rules.html">hasScopedRules</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Returns <code class="lang-kotlin">true</code> when this modifier requires scoped stylesheet emission in <a href="../-scoped-style-collector/index.html">ScopedStyleCollector</a> (<code class="lang-kotlin">data-blok-s="b_&lt;hash&gt;"</code>). Uncustomized <a href="../-motion-preset/index.html">MotionPreset</a> animations without other scoped rules are served directly by <a href="../-css-synthesizer/index.html">CssSynthesizer</a>'s <code class="lang-kotlin">[data-blok-motion]</code> rules.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
 <a data-name="1828909390%2FProperties%2F-483618657" anchor-label="isEmpty" id="1828909390%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
             <div class="main-subrow keyValue ">
@@ -223,7 +283,22 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="is-empty.html">isEmpty</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Returns <code class="lang-kotlin">true</code> when every modifier property is unset (<code class="lang-kotlin">null</code>), allowing renderers to skip emitting redundant attributes and inline custom properties.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="is-empty.html">isEmpty</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Returns <code class="lang-kotlin">true</code> when every modifier property and rule list is unset/empty, allowing renderers to skip emitting redundant attributes and inline custom properties.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1710415690%2FProperties%2F-483618657" anchor-label="mediaRules" id="-1710415690%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="media-rules.html"><span>media</span><wbr><span><span>Rules</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1710415690%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="media-rules.html">mediaRules</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-media-style-rule/index.html">MediaStyleRule</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Responsive <code class="lang-kotlin">@media</code> <a href="../-media-style-rule/index.html">MediaStyleRule</a> overrides.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -243,11 +318,86 @@
               </div>
             </div>
           </div>
+<a data-name="-1568031162%2FProperties%2F-483618657" anchor-label="scrollMotion" id="-1568031162%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="scroll-motion.html"><span>scroll</span><wbr><span><span>Motion</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1568031162%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="scroll-motion.html">scrollMotion</a><span class="token operator">: </span><a href="../-scroll-motion-spec/index.html">ScrollMotionSpec</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Optional <a href="../-scroll-motion-spec/index.html">ScrollMotionSpec</a> for scroll-driven <code class="lang-kotlin">scroll()</code>/<code class="lang-kotlin">view()</code> animations.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1278003363%2FProperties%2F-483618657" anchor-label="stateRules" id="1278003363%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="state-rules.html"><span>state</span><wbr><span><span>Rules</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1278003363%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="state-rules.html">stateRules</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../-state-style-rule/index.html">StateStyleRule</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Interactive pseudo-class / ancestor-group <a href="../-state-style-rule/index.html">StateStyleRule</a> overrides.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1946938644%2FProperties%2F-483618657" anchor-label="transition" id="1946938644%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="transition.html"><span><span>transition</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1946938644%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="transition.html">transition</a><span class="token operator">: </span><a href="../-transition-spec/index.html">TransitionSpec</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Optional <a href="../-transition-spec/index.html">TransitionSpec</a> for compositor-safe interactive property transitions.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="876951780%2FProperties%2F-483618657" anchor-label="viewTransitionName" id="876951780%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="view-transition-name.html"><span>view</span><wbr><span>Transition</span><wbr><span><span>Name</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="876951780%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="view-transition-name.html">viewTransitionName</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Optional CSS <code class="lang-kotlin">view-transition-name</code> identifier (<code class="lang-kotlin">^[a-zA-Z][a-zA-Z0-9_-]*$</code>, != <code class="lang-kotlin">"none"</code>).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       <div data-togglable="FUNCTION">
         <h2 class="tableheader">Functions</h2>
-        <div class="table"><a data-name="-1885942419%2FFunctions%2F-483618657" anchor-label="applyTo" id="-1885942419%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+        <div class="table"><a data-name="667223859%2FFunctions%2F-483618657" anchor-label="animate" id="667223859%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="animate.html"><span><span>animate</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="667223859%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="animate.html"><span class="token function">animate</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">spec<span class="token operator">: </span><a href="../-animation-spec/index.html">AnimationSpec</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Returns a copy of this modifier with <a href="animation.html">animation</a> configured to <a href="animate.html">spec</a>.</p></div><div class="symbol monospace"><span class="token keyword">fun </span><a href="animate.html"><span class="token function">animate</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">keyframe<span class="token operator">: </span><a href="../-keyframe-spec/index.html">KeyframeSpec</a><span class="token punctuation">, </span></span><span class="parameter ">duration<span class="token operator">: </span><a href="../-duration-token/index.html">DurationToken</a><span class="token operator"> = </span>DurationToken.Normal<span class="token punctuation">, </span></span><span class="parameter ">easing<span class="token operator">: </span><a href="../-easing-token/index.html">EasingToken</a><span class="token operator"> = </span>EasingToken.Standard<span class="token punctuation">, </span></span><span class="parameter ">delay<span class="token operator">: </span><a href="../-duration-token/index.html">DurationToken</a><span class="token operator"> = </span>DurationToken.Instant<span class="token punctuation">, </span></span><span class="parameter ">iterations<span class="token operator">: </span><a href="../-iteration-count/index.html">IterationCount</a><span class="token operator"> = </span>IterationCount.Times(1)<span class="token punctuation">, </span></span><span class="parameter ">direction<span class="token operator">: </span><a href="../-animation-direction/index.html">AnimationDirection</a><span class="token operator"> = </span>AnimationDirection.Normal<span class="token punctuation">, </span></span><span class="parameter ">fillMode<span class="token operator">: </span><a href="../-animation-fill-mode/index.html">AnimationFillMode</a><span class="token operator"> = </span>AnimationFillMode.Both<span class="token punctuation">, </span></span><span class="parameter ">reducedMotion<span class="token operator">: </span><a href="../-reduced-motion-policy/index.html">ReducedMotionPolicy</a><span class="token operator"> = </span>ReducedMotionPolicy.FadeOnly<span class="token punctuation">, </span></span><span class="parameter ">isStatusOrLoading<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">false</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Returns a copy of this modifier animated by a custom validated <a href="../-keyframe-spec/index.html">KeyframeSpec</a>.</p></div><div class="symbol monospace"><span class="token keyword">fun </span><a href="animate.html"><span class="token function">animate</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">preset<span class="token operator">: </span><a href="../-motion-preset/index.html">MotionPreset</a><span class="token punctuation">, </span></span><span class="parameter ">duration<span class="token operator">: </span><a href="../-duration-token/index.html">DurationToken</a><span class="token operator"> = </span>preset.defaultDuration<span class="token punctuation">, </span></span><span class="parameter ">easing<span class="token operator">: </span><a href="../-easing-token/index.html">EasingToken</a><span class="token operator"> = </span>preset.defaultEasing<span class="token punctuation">, </span></span><span class="parameter ">delay<span class="token operator">: </span><a href="../-duration-token/index.html">DurationToken</a><span class="token operator"> = </span>DurationToken.Instant<span class="token punctuation">, </span></span><span class="parameter ">iterations<span class="token operator">: </span><a href="../-iteration-count/index.html">IterationCount</a><span class="token operator"> = </span>preset.defaultIterations<span class="token punctuation">, </span></span><span class="parameter ">direction<span class="token operator">: </span><a href="../-animation-direction/index.html">AnimationDirection</a><span class="token operator"> = </span>AnimationDirection.Normal<span class="token punctuation">, </span></span><span class="parameter ">fillMode<span class="token operator">: </span><a href="../-animation-fill-mode/index.html">AnimationFillMode</a><span class="token operator"> = </span>preset.defaultFillMode<span class="token punctuation">, </span></span><span class="parameter ">reducedMotion<span class="token operator">: </span><a href="../-reduced-motion-policy/index.html">ReducedMotionPolicy</a><span class="token operator"> = </span>ReducedMotionPolicy.FadeOnly<span class="token punctuation">, </span></span><span class="parameter ">isStatusOrLoading<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">false</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Returns a copy of this modifier animated by built-in <a href="../-motion-preset/index.html">MotionPreset</a> <a href="animate.html">preset</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1885942419%2FFunctions%2F-483618657" anchor-label="applyTo" id="-1885942419%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
           <div class="table-row table-row_content" data-togglable="EXTENSION_FUNCTION" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
@@ -258,6 +408,66 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="index.html">StyleModifier</a><span class="token punctuation">.</span><a href="../apply-to.html"><span class="token function">applyTo</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">attrs<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-mutable-map/index.html">MutableMap</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">styles<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-mutable-map/index.html">MutableMap</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Projects token-governed fields from this <a href="index.html">StyleModifier</a> onto the <code class="lang-kotlin">data-blok-*</code> attribute map and CSS logical inline-style map of a semantic element node.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="379439238%2FFunctions%2F-483618657" anchor-label="atBreakpoint" id="379439238%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="at-breakpoint.html"><span>at</span><wbr><span><span>Breakpoint</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="379439238%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="at-breakpoint.html"><span class="token function">atBreakpoint</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">breakpoint<span class="token operator">: </span><a href="../-breakpoint/index.html">Breakpoint</a><span class="token punctuation">, </span></span><span class="parameter ">block<span class="token operator">: </span><a href="../-style-override-builder/index.html">StyleOverrideBuilder</a><span class="token punctuation">.</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Appends a mobile-first <code class="lang-kotlin">@media (min-width: ...)</code> <a href="../-style-override/index.html">StyleOverride</a> rule active when viewport width is at least <a href="at-breakpoint.html">breakpoint</a> (inclusive).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-801708200%2FFunctions%2F-483618657" anchor-label="atContainer" id="-801708200%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="at-container.html"><span>at</span><wbr><span><span>Container</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-801708200%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="at-container.html"><span class="token function">atContainer</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">query<span class="token operator">: </span><a href="../-container-query/index.html">ContainerQuery</a><span class="token punctuation">, </span></span><span class="parameter ">containerName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">block<span class="token operator">: </span><a href="../-style-override-builder/index.html">StyleOverrideBuilder</a><span class="token punctuation">.</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Appends a responsive <code class="lang-kotlin">@container</code> inline-size <a href="../-style-override/index.html">StyleOverride</a> rule.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="275700120%2FFunctions%2F-483618657" anchor-label="atMedia" id="275700120%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="at-media.html"><span>at</span><wbr><span><span>Media</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="275700120%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="at-media.html"><span class="token function">atMedia</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">query<span class="token operator">: </span><a href="../-media-query/index.html">MediaQuery</a><span class="token punctuation">, </span></span><span class="parameter ">block<span class="token operator">: </span><a href="../-style-override-builder/index.html">StyleOverrideBuilder</a><span class="token punctuation">.</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Appends a responsive <code class="lang-kotlin">@media</code> <a href="../-style-override/index.html">StyleOverride</a> rule evaluated against <a href="at-media.html">query</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1874865820%2FFunctions%2F-483618657" anchor-label="belowBreakpoint" id="1874865820%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="below-breakpoint.html"><span>below</span><wbr><span><span>Breakpoint</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1874865820%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="below-breakpoint.html"><span class="token function">belowBreakpoint</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">breakpoint<span class="token operator">: </span><a href="../-breakpoint/index.html">Breakpoint</a><span class="token punctuation">, </span></span><span class="parameter ">block<span class="token operator">: </span><a href="../-style-override-builder/index.html">StyleOverrideBuilder</a><span class="token punctuation">.</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Appends an exclusive <code class="lang-kotlin">@media (max-width: ...)</code> <a href="../-style-override/index.html">StyleOverride</a> rule active strictly below <a href="below-breakpoint.html">breakpoint</a> (<code class="lang-kotlin">viewportWidthRem &lt; threshold(breakpoint)</code>), guaranteeing zero overlap with <a href="at-breakpoint.html">atBreakpoint</a>.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -337,6 +547,111 @@
               </div>
             </div>
           </div>
+<a data-name="1587607730%2FFunctions%2F-483618657" anchor-label="group" id="1587607730%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="group.html"><span><span>group</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1587607730%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="group.html"><span class="token function">group</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Returns a copy of this modifier declaring an ancestor group identifier (<code class="lang-kotlin">data-blok-group</code>) for descendant <a href="on-group-hover.html">onGroupHover</a> and <a href="on-group-focus-within.html">onGroupFocusWithin</a> rules.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1421060705%2FFunctions%2F-483618657" anchor-label="onActive" id="1421060705%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="on-active.html"><span>on</span><wbr><span><span>Active</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1421060705%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="on-active.html"><span class="token function">onActive</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">block<span class="token operator">: </span><a href="../-style-override-builder/index.html">StyleOverrideBuilder</a><span class="token punctuation">.</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Appends an interactive <code class="lang-kotlin">:active</code> <a href="../-style-override/index.html">StyleOverride</a> rule.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-447950699%2FFunctions%2F-483618657" anchor-label="onFocusVisible" id="-447950699%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="on-focus-visible.html"><span>on</span><wbr><span>Focus</span><wbr><span><span>Visible</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-447950699%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="on-focus-visible.html"><span class="token function">onFocusVisible</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">block<span class="token operator">: </span><a href="../-style-override-builder/index.html">StyleOverrideBuilder</a><span class="token punctuation">.</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Appends an interactive <code class="lang-kotlin">:focus-visible</code> <a href="../-style-override/index.html">StyleOverride</a> rule.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="868650360%2FFunctions%2F-483618657" anchor-label="onFocusWithin" id="868650360%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="on-focus-within.html"><span>on</span><wbr><span>Focus</span><wbr><span><span>Within</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="868650360%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="on-focus-within.html"><span class="token function">onFocusWithin</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">block<span class="token operator">: </span><a href="../-style-override-builder/index.html">StyleOverrideBuilder</a><span class="token punctuation">.</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Appends an interactive <code class="lang-kotlin">:focus-within</code> <a href="../-style-override/index.html">StyleOverride</a> rule.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="37970276%2FFunctions%2F-483618657" anchor-label="onGroupFocusWithin" id="37970276%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="on-group-focus-within.html"><span>on</span><wbr><span>Group</span><wbr><span>Focus</span><wbr><span><span>Within</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="37970276%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="on-group-focus-within.html"><span class="token function">onGroupFocusWithin</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">groupName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">block<span class="token operator">: </span><a href="../-style-override-builder/index.html">StyleOverrideBuilder</a><span class="token punctuation">.</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Appends a descendant group-focus-within <a href="../-style-override/index.html">StyleOverride</a> rule targeting an ancestor declaring <code class="lang-kotlin">.group(groupName)</code>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="481794365%2FFunctions%2F-483618657" anchor-label="onGroupHover" id="481794365%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="on-group-hover.html"><span>on</span><wbr><span>Group</span><wbr><span><span>Hover</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="481794365%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="on-group-hover.html"><span class="token function">onGroupHover</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">groupName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">block<span class="token operator">: </span><a href="../-style-override-builder/index.html">StyleOverrideBuilder</a><span class="token punctuation">.</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Appends a descendant group-hover <a href="../-style-override/index.html">StyleOverride</a> rule targeting an ancestor declaring <code class="lang-kotlin">.group(groupName)</code>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-696372271%2FFunctions%2F-483618657" anchor-label="onHover" id="-696372271%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="on-hover.html"><span>on</span><wbr><span><span>Hover</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-696372271%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="on-hover.html"><span class="token function">onHover</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">block<span class="token operator">: </span><a href="../-style-override-builder/index.html">StyleOverrideBuilder</a><span class="token punctuation">.</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Appends an interactive <code class="lang-kotlin">:hover</code> <a href="../-style-override/index.html">StyleOverride</a> rule.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
 <a data-name="1788787619%2FFunctions%2F-483618657" anchor-label="padding" id="1788787619%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
             <div class="main-subrow keyValue ">
@@ -352,6 +667,36 @@
               </div>
             </div>
           </div>
+<a data-name="186713362%2FFunctions%2F-483618657" anchor-label="scrollMotion" id="186713362%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="scroll-motion.html"><span>scroll</span><wbr><span><span>Motion</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="186713362%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="scroll-motion.html"><span class="token function">scrollMotion</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">spec<span class="token operator">: </span><a href="../-scroll-motion-spec/index.html">ScrollMotionSpec</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Returns a copy of this modifier with <a href="scroll-motion.html">scrollMotion</a> configured to <a href="scroll-motion.html">spec</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1495238312%2FFunctions%2F-483618657" anchor-label="scrollReveal" id="-1495238312%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="scroll-reveal.html"><span>scroll</span><wbr><span><span>Reveal</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1495238312%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="scroll-reveal.html"><span class="token function">scrollReveal</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">preset<span class="token operator">: </span><a href="../-scroll-motion-preset/index.html">ScrollMotionPreset</a><span class="token operator"> = </span>ScrollMotionPreset.RevealFade<span class="token punctuation">, </span></span><span class="parameter ">timeline<span class="token operator">: </span><a href="../-scroll-timeline-spec/index.html">ScrollTimelineSpec</a><span class="token operator"> = </span>ScrollTimelineSpec.View()<span class="token punctuation">, </span></span><span class="parameter ">range<span class="token operator">: </span><a href="../-scroll-range-spec/index.html">ScrollRangeSpec</a><span class="token operator"> = </span>ScrollRangeSpec.Entry<span class="token punctuation">, </span></span><span class="parameter ">reducedMotion<span class="token operator">: </span><a href="../-reduced-motion-policy/index.html">ReducedMotionPolicy</a><span class="token operator"> = </span>ReducedMotionPolicy.Disable</span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Returns a copy of this modifier configured with a scroll-driven reveal animation.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
 <a data-name="625256656%2FFunctions%2F-483618657" anchor-label="then" id="625256656%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
             <div class="main-subrow keyValue ">
@@ -362,7 +707,37 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">infix </span><span class="token keyword">fun </span><a href="then.html"><span class="token function">then</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">other<span class="token operator">: </span><a href="index.html">StyleModifier</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Composes two modifiers, preferring non-null properties from <a href="then.html">other</a> over <code class="lang-kotlin">this</code>.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">infix </span><span class="token keyword">fun </span><a href="then.html"><span class="token function">then</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">other<span class="token operator">: </span><a href="index.html">StyleModifier</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Composes two modifiers, preferring non-null properties from <a href="then.html">other</a> over <code class="lang-kotlin">this</code> and concatenating state, media, and container override rules in cascade order.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1292104850%2FFunctions%2F-483618657" anchor-label="transition" id="1292104850%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="transition.html"><span><span>transition</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1292104850%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="transition.html"><span class="token function">transition</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">spec<span class="token operator">: </span><a href="../-transition-spec/index.html">TransitionSpec</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Returns a copy of this modifier with <a href="transition.html">transition</a> configured to <a href="transition.html">spec</a>.</p></div><div class="symbol monospace"><span class="token keyword">fun </span><a href="transition.html"><span class="token function">transition</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">vararg </span>properties<span class="token operator">: </span><a href="../-transition-property/index.html">TransitionProperty</a><span class="token punctuation">, </span></span><span class="parameter ">duration<span class="token operator">: </span><a href="../-duration-token/index.html">DurationToken</a><span class="token operator"> = </span>DurationToken.Normal<span class="token punctuation">, </span></span><span class="parameter ">easing<span class="token operator">: </span><a href="../-easing-token/index.html">EasingToken</a><span class="token operator"> = </span>EasingToken.Standard<span class="token punctuation">, </span></span><span class="parameter ">delay<span class="token operator">: </span><a href="../-duration-token/index.html">DurationToken</a><span class="token operator"> = </span>DurationToken.Instant<span class="token punctuation">, </span></span><span class="parameter ">reducedMotion<span class="token operator">: </span><a href="../-reduced-motion-policy/index.html">ReducedMotionPolicy</a><span class="token operator"> = </span>ReducedMotionPolicy.PreserveNonSpatial</span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Returns a copy of this modifier with a custom <a href="../-transition-spec/index.html">TransitionSpec</a> over <a href="transition.html">properties</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2067010763%2FFunctions%2F-483618657" anchor-label="viewTransition" id="-2067010763%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="view-transition.html"><span>view</span><wbr><span><span>Transition</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2067010763%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="view-transition.html"><span class="token function">viewTransition</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">StyleModifier</a></div><div class="brief "><p class="paragraph">Returns a copy of this modifier declaring a CSS <code class="lang-kotlin">view-transition-name</code>.</p></div></div></div>
                 </div>
               </div>
             </div>

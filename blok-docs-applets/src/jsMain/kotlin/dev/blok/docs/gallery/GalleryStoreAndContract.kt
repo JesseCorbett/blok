@@ -71,6 +71,7 @@ enum class GalleryCategory(val label: String) {
     DataAndCollections("Data & Collections"),
     FeedbackAndModals("Feedback & Modals"),
     AnalyticsAndMarketing("Analytics & Marketing"),
+    MotionAndResponsive("Motion, States & Responsive"),
 }
 
 @Serializable
@@ -436,6 +437,13 @@ sealed interface GalleryIntent {
 
     @Serializable @SerialName("SelectPricingTier")
     data class SelectPricingTier(val tierName: String) : GalleryIntent
+
+    // Motion, States & Responsive
+    @Serializable @SerialName("SetMotionDialogOpen")
+    data class SetMotionDialogOpen(val open: Boolean) : GalleryIntent
+
+    @Serializable @SerialName("SetMotionPopoverOpen")
+    data class SetMotionPopoverOpen(val open: Boolean) : GalleryIntent
 }
 
 class GalleryStore(
@@ -724,6 +732,10 @@ class GalleryStore(
         if (billingCycle.value == BillingCycle.Monthly) "$199" else "$159"
     }
     val selectedPlanNote: Cell<String> by cell("Toggle Monthly / Annual billing to watch reactive pricingTierCard prices update.")
+
+    // Motion, States & Responsive
+    val motionDialogOpen: Cell<Boolean> by cell(false)
+    val motionPopoverOpen: Cell<Boolean> by cell(false)
 
     // Derived helper readouts for Inspector
     val activeThemeSummary: Computed<String> by computed {
@@ -1647,6 +1659,44 @@ class GalleryContract(store: GalleryStore) : BlokContract() {
         description = "Select Enterprise pricing tier",
         intent = { GalleryIntent.SelectPricingTier("Enterprise") },
     )
+
+    // Motion, States & Responsive
+    val motionDialogOverlay: OverlayHandle<GalleryIntent> = overlay(
+        id = "motion.dialog.overlay",
+        isOpen = store.motionDialogOpen,
+        onOpen = { GalleryIntent.SetMotionDialogOpen(true) },
+        modal = true,
+        description = "Native top-layer @starting-style motion dialog overlay handle",
+        onClose = { GalleryIntent.SetMotionDialogOpen(false) },
+    )
+    val openMotionDialog: ActionHandle<GalleryIntent> = action(
+        id = "motion.dialog.open",
+        description = "Open animated @starting-style modal dialog",
+        intent = { GalleryIntent.SetMotionDialogOpen(true) },
+    )
+    val closeMotionDialog: ActionHandle<GalleryIntent> = action(
+        id = "motion.dialog.close",
+        description = "Close animated @starting-style modal dialog",
+        intent = { GalleryIntent.SetMotionDialogOpen(false) },
+    )
+    val motionPopoverOverlay: OverlayHandle<GalleryIntent> = overlay(
+        id = "motion.popover.overlay",
+        isOpen = store.motionPopoverOpen,
+        onOpen = { GalleryIntent.SetMotionPopoverOpen(true) },
+        modal = false,
+        description = "Native top-layer @starting-style motion popover overlay handle",
+        onClose = { GalleryIntent.SetMotionPopoverOpen(false) },
+    )
+    val toggleMotionPopover: ActionHandle<GalleryIntent> = action(
+        id = "motion.popover.toggle",
+        description = "Toggle animated @starting-style popover",
+        intent = { GalleryIntent.SetMotionPopoverOpen(!store.motionPopoverOpen.currentUntracked()) },
+    )
+    val closeMotionPopover: ActionHandle<GalleryIntent> = action(
+        id = "motion.popover.close",
+        description = "Dismiss animated @starting-style popover",
+        intent = { GalleryIntent.SetMotionPopoverOpen(false) },
+    )
 }
 
 internal fun buildGalleryThemeSpec(
@@ -2228,6 +2278,15 @@ internal fun WriteScope.applyGalleryTransition(store: GalleryStore, intent: Gall
         is GalleryIntent.SelectPricingTier -> {
             store.selectedPlanNote.set("Selected ${intent.tierName} tier (${store.billingCycle.value.label}).")
             recordLog("Selected pricing tier -> ${intent.tierName}")
+        }
+
+        is GalleryIntent.SetMotionDialogOpen -> {
+            store.motionDialogOpen.set(intent.open)
+            recordLog("Motion <dialog> -> ${if (intent.open) "Open" else "Closed"}")
+        }
+        is GalleryIntent.SetMotionPopoverOpen -> {
+            store.motionPopoverOpen.set(intent.open)
+            recordLog("Motion <popover> -> ${if (intent.open) "Open" else "Closed"}")
         }
     }
 }

@@ -1,7 +1,9 @@
 package dev.blok.showcase.projections.desktop
 
 import dev.blok.chronicle.asSignal
+import dev.blok.chronicle.combine
 import dev.blok.chronicle.constSignal
+import dev.blok.chronicle.map
 import dev.blok.components.AccordionItem
 import dev.blok.components.BadgeTone
 import dev.blok.components.StatItem
@@ -9,6 +11,7 @@ import dev.blok.components.accordionGroup
 import dev.blok.components.metricCard
 import dev.blok.components.progressBar
 import dev.blok.components.statStrip
+import dev.blok.components.statusBadge
 import dev.blok.html.rawHtml
 import dev.blok.primitives.ButtonVariant
 import dev.blok.primitives.TextTone
@@ -63,7 +66,32 @@ internal fun TopologyScope.buildTelemetrySection(
         ariaLabel = "Cluster Economics and Telemetry".asSignal,
     ) {
         column(id = "sec.telemetry.col", gap = Space.Md) {
-            heading(id = "sec.telemetry.h2", level = 2, text = "Cluster Economics & Telemetry".asSignal)
+            row(
+                id = "sec.telemetry.header",
+                gap = Space.Sm,
+                align = FlexAlign.Center,
+                justify = dev.blok.style.FlexJustify.Between,
+                wrap = true,
+            ) {
+                heading(id = "sec.telemetry.h2", level = 2, text = "Cluster Economics & Telemetry".asSignal)
+                row(id = "telemetry.media-env", gap = Space.Xs, align = FlexAlign.Center, wrap = true) {
+                    statusBadge(
+                        id = "badge.media-env",
+                        label = combine(
+                            media.breakpoint,
+                            media.prefersReducedMotion,
+                            label = "ui.mediaEnvSummary",
+                        ) { bp, reduced ->
+                            val bpName = bp?.name ?: "Xs"
+                            val motionLabel = if (reduced) "Reduced Motion" else "Full Motion"
+                            "Viewport: $bpName • $motionLabel"
+                        },
+                        tone = media.prefersReducedMotion.map("ui.mediaEnvTone") { reduced ->
+                            if (reduced) BadgeTone.Warning else BadgeTone.Info
+                        },
+                    )
+                }
+            }
             text(
                 id = "sec.telemetry.sub",
                 content = "Fine-grained Chronicle cells, Handle-First components, reactive commonMain SVG sparkline, and Open Shadow DOM SemanticIsland.".asSignal,

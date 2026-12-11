@@ -144,6 +144,7 @@ fun <ParentIntent : Any, ChildStore, ChildIntent : Any>
             themeMode = this.themeMode,
             initialSurfaceContext = this.surfaceContext,
             guardFactory = childGuardFactory,
+            media = this.media,
         )
         childScope.build(childStore)
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Layout, Media &amp; Controls — Blok Docs</title>
-  <meta name="description" content="Complete API reference for all 48 :blok-primitives and TokenAlgebra: safe CSS units, SurfaceContext, layout &amp; sticky containers, phantom-typed sections, landmarks, lists, semantic tables, responsive media, inline rich text, SVG builder, and 17 Handle-First controls.">
+  <meta name="description" content="Complete API reference for all 48 :blok-primitives, TokenAlgebra, StyleModifier motion/state/responsive DSLs, and opt-in View Transitions: safe CSS units, SurfaceContext, layout &amp; sticky containers, phantom-typed sections, landmarks, lists, semantic tables, responsive media, inline rich text, SVG builder, and 17 Handle-First controls.">
   <script>
     (function () {
       try {
@@ -264,7 +264,7 @@
               </tr>
               <tr>
                 <td><code>StyleModifier</code></td>
-                <td>Closed modifier with <code>.padding(SpaceToken)</code>, <code>.gap(SpaceToken)</code>, <code>.elevation(SurfaceElevation)</code>, <code>.colSpan(Int)</code>, <code>.density(TargetDensity)</code>, <code>.container(String)</code>, composed via <code>then</code></td>
+                <td>Closed modifier with layout (<code>.padding</code>, <code>.gap</code>, <code>.elevation</code>, <code>.colSpan</code>, <code>.density</code>, <code>.container</code>), motion (<code>.transition</code>, <code>.animate</code>, <code>.scrollMotion</code>/<code>.scrollReveal</code>, <code>.viewTransition</code>), states (<code>.group</code>, <code>.onHover</code>, <code>.onFocusVisible</code>, <code>.onActive</code>, <code>.onFocusWithin</code>, <code>.onGroupHover</code>, <code>.onGroupFocusWithin</code>), and responsive rules (<code>.atMedia</code>, <code>.atBreakpoint</code>, <code>.belowBreakpoint</code>, <code>.atContainer</code>), composed via <code>then</code></td>
               </tr>
             </tbody>
           </table>
@@ -463,7 +463,7 @@ containerBox(id = "deck.bounds", containerName = "deck", maxInlineSize = Rem(64.
               <tr>
                 <td><code>table</code></td>
                 <td><code>id</code>, <code>caption: Signal&lt;String&gt;</code>, <code>captionVisuallyHidden = false</code>, <code>modifier</code>, <code>content: TableScope.() -&gt; Unit</code></td>
-                <td>Real semantic <code>&lt;table&gt;</code> + <code>&lt;caption&gt;</code> with <code>thead</code>, <code>tbody</code>, <code>tbodyKeyed(id, handle, emptyText, emptyColSpan) { key, item, itemContract -&gt; ... }</code>, <code>tfoot</code>, <code>tr</code>, <code>th(scope: TableHeaderScope, sort: Signal&lt;SortDirection&gt;?, align: CellAlign)</code>, and <code>td(align, colSpan, rowSpan)</code>.</td>
+                <td>Real semantic <code>&lt;table&gt;</code> + <code>&lt;caption&gt;</code> with <code>thead</code>, <code>tbody</code>, <code>tbodyKeyed(id, handle, emptyText, emptyColSpan, viewTransition = false) { key, item, itemContract -&gt; ... }</code>, <code>tfoot</code>, <code>tr</code>, <code>th(scope: TableHeaderScope, sort: Signal&lt;SortDirection&gt;?, align: CellAlign)</code>, and <code>td(align, colSpan, rowSpan)</code>.</td>
               </tr>
               <tr>
                 <td><code>visuallyHidden</code></td>
@@ -477,8 +477,8 @@ containerBox(id = "deck.bounds", containerName = "deck", maxInlineSize = Rem(64.
               </tr>
               <tr>
                 <td><code>showWhen</code></td>
-                <td><code>id</code>, <code>condition: Signal&lt;Boolean&gt;</code> or <code>handle: ReadoutHandle&lt;Boolean&gt;</code> (returns <code>Bound</code>), <code>keepAlive = false</code>, <code>content</code></td>
-                <td>First-class reactive conditional backed by <code>ConditionalNode</code>; lazily mounts/disposes children by default or toggles HTML <code>hidden</code> when <code>keepAlive = true</code>.</td>
+                <td><code>id</code>, <code>condition: Signal&lt;Boolean&gt;</code> or <code>handle: ReadoutHandle&lt;Boolean&gt;</code> (returns <code>Bound</code>), <code>keepAlive = false</code>, <code>viewTransition = false</code>, <code>content</code></td>
+                <td>First-class reactive conditional backed by <code>ConditionalNode</code> (wrapping <code>whenTrue</code>); lazily mounts/disposes children by default or toggles HTML <code>hidden</code> when <code>keepAlive = true</code>, optionally wrapping DOM changes in <code>document.startViewTransition</code> when <code>viewTransition = true</code>.</td>
               </tr>
             </tbody>
           </table>
@@ -732,25 +732,25 @@ svg(
                 <td><code>dialog</code></td>
                 <td><code>OverlayHandle&lt;out I&gt;</code> &rarr; <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code></td>
                 <td><code>id</code>, <code>handle</code>, <code>title: Signal&lt;String&gt;</code>, <code>modifier</code>, <code>content: TopologyScope.() -&gt; R</code> &rarr; <code>Bound</code></td>
-                <td>Native <code>&lt;dialog&gt;</code> in <code>SurfaceLayer.Modal</code> with <code>aria-modal</code>, <code>closedby="any"</code> when modal, and <code>onClose</code> dismissal.</td>
+                <td>Native <code>&lt;dialog&gt;</code> in <code>SurfaceLayer.Modal</code> with <code>aria-modal</code>, <code>closedby="any"</code> when modal, <code>onClose</code> dismissal, and pure-CSS <code>@starting-style</code> + <code>transition-behavior: allow-discrete</code> + <code>overlay</code> enter/exit transitions.</td>
               </tr>
               <tr>
                 <td><code>popover</code></td>
                 <td><code>OverlayHandle&lt;out I&gt;</code> &rarr; <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code></td>
                 <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code>, <code>anchorId: String? = null</code>, <code>modifier</code>, <code>content</code></td>
-                <td>Native <code>popover="auto"</code> top-layer region in <code>SurfaceLayer.Popover</code> wired to <code>handle.isOpen</code>/<code>onClose</code>, with optional CSS Anchor Positioning (<code>position-anchor: --blok-anchor-&lt;anchorId&gt;</code>) tethering directly to a trigger <code>button</code>.</td>
+                <td>Native <code>popover="auto"</code> top-layer region in <code>SurfaceLayer.Popover</code> wired to <code>handle.isOpen</code>/<code>onClose</code>, with optional CSS Anchor Positioning (<code>position-anchor: --blok-anchor-&lt;anchorId&gt;</code>) and pure-CSS <code>@starting-style</code> + <code>allow-discrete</code> + <code>overlay</code> transitions.</td>
               </tr>
               <tr>
                 <td><code>disclosure</code></td>
                 <td>Native HTML (no handle required)</td>
                 <td><code>id</code>, <code>summary: Signal&lt;String&gt;</code>, <code>initiallyOpen = false</code>, <code>modifier</code>, <code>content</code></td>
-                <td>Native <code>&lt;details&gt;&lt;summary&gt;</code> progressive disclosure with keyboard &amp; screen-reader support built in.</td>
+                <td>Native <code>&lt;details class="blok-prim-disclosure"&gt;&lt;summary&gt;</code> progressive disclosure with keyboard &amp; screen-reader support plus native CSS <code>@supports (interpolate-size: allow-keywords)</code> <code>::details-content</code> transitions.</td>
               </tr>
               <tr>
                 <td><code>keyed</code></td>
                 <td><code>ListHandle&lt;T, ItemC&gt;</code> &rarr; <code>Bound&lt;ListHandle&lt;T, ItemC&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>layout: LayoutKind = Stack</code>, <code>emptyText = "No items."</code>, <code>renderItem: TopologyScope.(key, item: Signal&lt;T&gt;, itemContract: ItemC) -&gt; Unit</code></td>
-                <td>Keyed list reconciliation preserving DOM identity per <code>handle.keyOf(item)</code> via <code>Element.moveBefore()</code>, propagating in-place <code>KeyedSignal&lt;T&gt;</code> updates into <code>itemContract</code>, and auditing every item contract strictly.</td>
+                <td><code>id</code>, <code>handle</code>, <code>layout: LayoutKind = Stack</code>, <code>emptyText = "No items."</code>, <code>viewTransition = false</code>, <code>renderItem: TopologyScope.(key, item: Signal&lt;T&gt;, itemContract: ItemC) -&gt; Unit</code></td>
+                <td>Keyed list reconciliation preserving DOM identity per <code>handle.keyOf(item)</code> via <code>Element.moveBefore()</code>, propagating in-place <code>KeyedSignal&lt;T&gt;</code> updates into <code>itemContract</code>, optionally wrapping add/remove/reorder mutations in <code>document.startViewTransition</code> (<code>viewTransition = true</code>), and auditing every item contract strictly.</td>
               </tr>
             </tbody>
           </table>
@@ -792,6 +792,129 @@ svg(
     popover(id = "ctrl.more.pop", handle = c.moreOverlay, label = "Release options".asSignal, anchorId = "release-more") {
         button(id = "ctrl.cancel", handle = c.reset, label = "Reset Draft".asSignal, variant = ButtonVariant.Danger.asSignal)
     }
+}</code></pre>
+        </div>
+
+        <h2 id="motion-states-responsive">StyleModifier: Motion, Interactive States &amp; Responsive DSLs</h2>
+        <p>
+          Every primitive and container accepts a closed, <code>@Serializable</code> <code>StyleModifier</code>
+          compiled into <code>@layer blok.motion</code> and <code>@layer blok.responsive</code> via
+          <code>CssSynthesizer</code> and deterministic 64-bit FNV-1a <code>ScopedStyleCollector</code>
+          (<code>data-blok-s="b_&lt;hash&gt;"</code>). All motion and responsive tokens reject layout-thrashing
+          properties and raw <code>vw</code>/<code>vh</code> units by construction.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>DSL Group</th>
+                <th><code>StyleModifier</code> Methods</th>
+                <th>Supporting Types &amp; Tokens</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Transitions</td>
+                <td><code>.transition(spec: TransitionSpec)</code><br><code>.transition(vararg properties: TransitionProperty, duration, easing, delay, reducedMotion)</code></td>
+                <td>
+                  <code>TransitionSpec.Fast</code>, <code>Standard</code>, <code>Emphasized</code>, <code>Colors</code>;
+                  <code>TransitionProperty</code> (<code>Colors</code>, <code>Opacity</code>, <code>Transform</code>, <code>Shadow</code>, <code>ClipPath</code>, <code>Visual</code>, <code>Interactive</code>, <code>AllSafe</code>);
+                  <code>DurationToken</code> (<code>Instant</code>, <code>Fast</code>, <code>Normal</code>, <code>Emphasized</code>, <code>Slow</code>, <code>Ms(Int)</code>);
+                  <code>EasingToken</code> (<code>Standard</code>, <code>Enter</code>, <code>Exit</code>, <code>Spring</code>, <code>Linear</code>, <code>EaseInOut</code>, <code>CubicBezier</code>);
+                  <code>ReducedMotionPolicy</code> (<code>Disable</code>, <code>FadeOnly</code>, <code>SlowDown</code>, <code>PreserveNonSpatial</code>).
+                </td>
+              </tr>
+              <tr>
+                <td>Keyframe Animations</td>
+                <td><code>.animate(spec: AnimationSpec)</code><br><code>.animate(preset: MotionPreset, duration, easing, delay, iterations, direction, fillMode, reducedMotion, isStatusOrLoading)</code><br><code>.animate(keyframe: KeyframeSpec, ...)</code></td>
+                <td>
+                  <code>MotionPreset</code> (<code>FadeIn</code>, <code>SlideUp</code>, <code>SlideDown</code>, <code>SlideInStart</code>, <code>SlideInEnd</code>, <code>ScaleIn</code>, <code>PopIn</code>, <code>Spin</code>, <code>Pulse</code>, <code>Shimmer</code>);
+                  <code>keyframes(name) { from { ... }; at(50) { ... }; to { ... } }</code> with <code>MotionOffset</code> (<code>Zero</code>, <code>Px</code>, <code>Rem</code>, <code>Percent</code>) and <code>ClipShape</code> (<code>Inset</code>, <code>Circle</code>);
+                  <code>IterationCount</code> (<code>Times</code>, <code>Infinite</code>), <code>AnimationDirection</code>, <code>AnimationFillMode</code>, <code>isStatusOrLoading</code>.
+                </td>
+              </tr>
+              <tr>
+                <td>Scroll-Driven Motion</td>
+                <td><code>.scrollMotion(spec: ScrollMotionSpec)</code><br><code>.scrollReveal(preset, timeline, range, reducedMotion)</code></td>
+                <td>
+                  Compiled strictly inside <code>@media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: view()) { ... } }</code>.
+                  <code>ScrollMotionPreset</code> (<code>RevealFade</code>, <code>RevealSlideUp</code>, <code>RevealScaleIn</code>, <code>ProgressScaleX</code>);
+                  <code>ScrollTimelineSpec.View(axis, insetStart, insetEnd)</code> &amp; <code>ScrollTimelineSpec.Scroll(source, axis)</code>;
+                  <code>ScrollRangeSpec</code> (<code>Entry</code>, <code>Cover</code>, <code>Contain</code>, <code>Exit</code>).
+                </td>
+              </tr>
+              <tr>
+                <td>View Transitions</td>
+                <td><code>.viewTransition(name: String)</code><br>+ <code>viewTransition: Boolean = false</code> on <code>showWhen</code>, <code>whenTrue</code>, <code>keyed</code>, <code>keyedList</code>, <code>tbodyKeyed</code></td>
+                <td>
+                  Validates non-<code>"none"</code> CSS identifiers, emits <code>view-transition-name</code> + <code>data-blok-vt</code>, and wraps structural updates in <code>document.startViewTransition</code> when supported and <code>ThemeSpec.motion.enableViewTransitions</code> is <code>true</code>.
+                </td>
+              </tr>
+              <tr>
+                <td>Interactive States &amp; Groups</td>
+                <td><code>.group(name: String)</code><br><code>.onHover { ... }</code>, <code>.onFocusVisible { ... }</code>, <code>.onActive { ... }</code>, <code>.onFocusWithin { ... }</code><br><code>.onGroupHover(groupName) { ... }</code>, <code>.onGroupFocusWithin(groupName) { ... }</code></td>
+                <td>
+                  Emits <code>data-blok-group</code> on ancestors and targets <code>StyleOverrideBuilder</code> properties:
+                  <code>padding</code>, <code>gap</code>, <code>elevation</code>, <code>colSpan</code>, <code>density</code>, <code>visible</code>, <code>flexDirection</code>, <code>flexAlign</code>, <code>flexJustify</code>, <code>flexWrap</code>, <code>gridColumns</code>, <code>order</code>, <code>maxInlineRem</code>, <code>textAlign</code> (<code>TextAlign</code>), <code>opacity</code>, <code>translateInline</code>/<code>translateBlock</code>, <code>scale</code>, <code>rotateDeg</code>, <code>shadow</code> (<code>ShadowToken</code>), <code>radius</code> (<code>RadiusScale</code>), <code>surfaceTone</code>. Spatial overrides automatically guard behind <code>prefers-reduced-motion: no-preference</code>.
+                </td>
+              </tr>
+              <tr>
+                <td>Responsive Media &amp; Container Rules</td>
+                <td><code>.atMedia(query: MediaQuery) { ... }</code><br><code>.atBreakpoint(bp: Breakpoint) { ... }</code><br><code>.belowBreakpoint(bp: Breakpoint) { ... }</code><br><code>.atContainer(query: ContainerQuery, containerName) { ... }</code></td>
+                <td>
+                  <code>atBreakpoint(bp)</code> is inclusive (<code>&gt;= threshold(bp)</code>) and <code>belowBreakpoint(bp)</code> is exclusive (<code>&lt; threshold(bp)</code>, emitting <code>(max-width: &lt;threshold - 0.001&gt;rem)</code>) for zero overlap across <code>Breakpoint.Sm/Md/Lg/Xl/Xxl</code>. Supports composable <code>MediaQuery</code> (<code>and</code>, <code>or</code>, <code>not</code>, <code>Between</code>, <code>PrefersReducedMotion</code>, <code>Pointer</code>, <code>HoverCapability</code>, <code>Orientation</code>, <code>Print</code>, <code>Screen</code>) and <code>ContainerQuery</code> (<code>MinInline</code>, <code>MaxInline</code>, <code>MinInlinePx</code>, <code>MaxInlinePx</code>, <code>BetweenInline</code>).
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">MotionAndResponsiveRecipe.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">val cardRaise = keyframes("card-rise") {
+    from {
+        opacity = 0.0
+        translateBlock = MotionOffset.Rem(0.75)
+    }
+    to {
+        opacity = 1.0
+        translateBlock = MotionOffset.Zero
+    }
+}
+
+// Group ancestor + interactive hover/focus + responsive breakpoint/container layout + View Transition
+val cardModifier = StyleModifier.Empty
+    .group("workstream-card")
+    .transition(TransitionSpec.Standard)
+    .animate(cardRaise, duration = DurationToken.Emphasized, easing = EasingToken.Enter)
+    .onHover {
+        elevation = SurfaceElevation.Elevated
+        shadow = ShadowToken.Md
+        translateBlock = MotionOffset.Px(-2)
+    }
+    .belowBreakpoint(Breakpoint.Md) {
+        padding = SpaceToken.Sm
+    }
+    .viewTransition("workstream-$key")
+
+surface(id = "card.$key", tone = SurfaceTone.Surface1.asSignal, modifier = cardModifier) {
+    text(
+        id = "card.$key.badge",
+        content = "Inspect".asSignal,
+        modifier = StyleModifier.Empty
+            .transition(TransitionSpec.Colors)
+            .onGroupHover("workstream-card") { surfaceTone = SurfaceTone.Accent },
+    )
+}
+
+// Opt-in View Transition on keyed list reorder / filter changes:
+keyed(id = "list.workstreams", handle = c.workstreams, viewTransition = true) { key, itemSig, itemC -&gt;
+    // Each rendered card carries unique .viewTransition("workstream-$key")
 }</code></pre>
         </div>
 

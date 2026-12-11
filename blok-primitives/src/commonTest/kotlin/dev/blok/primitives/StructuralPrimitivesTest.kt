@@ -12,6 +12,7 @@ import dev.blok.chronicle.map
 import dev.blok.contract.BlokContract
 import dev.blok.contract.Bound
 import dev.blok.contract.ListHandle
+import dev.blok.contract.HandleId
 import dev.blok.contract.ProjectionId
 import dev.blok.contract.ReadoutHandle
 import dev.blok.spec.BlokDefinition
@@ -743,6 +744,58 @@ class StructuralPrimitivesTest {
         assertFailsWith<IllegalArgumentException> {
             scope.meter("bad.lowhigh", value = 10.0.asSignal, min = 0.0, max = 100.0, low = 80.0, high = 20.0, label = "Bad".asSignal)
         }
+    }
+
+    @Test
+    fun showWhenAndTbodyKeyedForwardViewTransitionFlag() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.synthesize()
+        val visibleCell = chronicle.cell("visible", true)
+        val readout = ReadoutHandle<Boolean>(id = HandleId("ro.vis"), value = visibleCell)
+        val rowsHandle = ListHandle<TableRowItem, RowItemContract>(
+            id = HandleId("tbl.vt.rows"),
+            items = constSignal(listOf(TableRowItem("r1", "gateway", 12))),
+            keyOf = { it.id },
+            itemContract = { key, itemSig -> RowItemContract(key, itemSig) },
+        )
+
+        val scope = TopologyScope(id = "doc.vt.struct", theme = theme)
+        scope.showWhen(id = "sw.sig.default", condition = visibleCell) {
+            text("sw.sig.default.txt", "A".asSignal)
+        }
+        scope.showWhen(id = "sw.sig.vt", condition = visibleCell, viewTransition = true) {
+            text("sw.sig.vt.txt", "B".asSignal)
+        }
+        scope.showWhen(id = "sw.ro.default", handle = readout) {
+            text("sw.ro.default.txt", "C".asSignal)
+        }
+        scope.showWhen(id = "sw.ro.vt", handle = readout, viewTransition = true) {
+            text("sw.ro.vt.txt", "D".asSignal)
+        }
+        scope.table(id = "tbl.vt", caption = "Rows".asSignal) {
+            tbodyKeyed(id = "tbl.vt.body.default", handle = rowsHandle) { key, _, rowContract ->
+                tr(id = "tbl.vt.def.$key") {
+                    td(id = "tbl.vt.def.$key.c") { text("tbl.vt.def.$key.txt", rowContract.nameReadout.value) }
+                }
+            }
+            tbodyKeyed(id = "tbl.vt.body.vt", handle = rowsHandle, viewTransition = true) { key, _, rowContract ->
+                tr(id = "tbl.vt.row.$key") {
+                    td(id = "tbl.vt.row.$key.c") { text("tbl.vt.row.$key.txt", rowContract.nameReadout.value) }
+                }
+            }
+        }
+
+        val doc = scope.buildDocument()
+        val conditionals = doc.children.filterIsInstance<ConditionalNode>().associateBy { it.id.value }
+        assertFalse(conditionals.getValue("sw.sig.default").viewTransition)
+        assertTrue(conditionals.getValue("sw.sig.vt").viewTransition)
+        assertFalse(conditionals.getValue("sw.ro.default").viewTransition)
+        assertTrue(conditionals.getValue("sw.ro.vt").viewTransition)
+
+        val tableNode = doc.children.filterIsInstance<PrimitiveElementNode>().single { it.id.value == "tbl.vt" }
+        val keyedBodies = tableNode.children.filterIsInstance<KeyedListNode<*>>().associateBy { it.id.value }
+        assertFalse(keyedBodies.getValue("tbl.vt.body.default").viewTransition)
+        assertTrue(keyedBodies.getValue("tbl.vt.body.vt").viewTransition)
     }
 
     private fun assertNoCssFootguns(nodes: List<SemanticNode>) {

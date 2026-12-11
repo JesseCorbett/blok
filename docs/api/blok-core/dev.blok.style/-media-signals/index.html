@@ -1,0 +1,378 @@
+<!doctype html>
+<html class="no-js" lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
+    <title>MediaSignals</title>
+<link href="../../../images/logo-icon.svg" rel="icon" type="image/svg"><script>var pathToRoot = "../../../";</script>
+    <script>document.documentElement.classList.replace("no-js", "js");</script>
+    <script>const storage = localStorage.getItem("dokka-dark-mode")
+      if (storage == null) {
+        const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (osDarkSchemePreferred === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      } else {
+        const savedDarkMode = JSON.parse(storage)
+        if (savedDarkMode === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      }
+    </script>
+<script type="text/javascript" src="../../../scripts/sourceset_dependencies.js" async></script>
+<link href="../../../styles/style.css" rel="Stylesheet">
+<link href="../../../styles/main.css" rel="Stylesheet">
+<link href="../../../styles/prism.css" rel="Stylesheet">
+<link href="../../../styles/logo-styles.css" rel="Stylesheet">
+<link href="../../../ui-kit/ui-kit.min.css" rel="Stylesheet">
+<script type="text/javascript" src="../../../scripts/safe-local-storage_blocking.js"></script>
+<script type="text/javascript" src="../../../scripts/navigation-loader.js" async></script>
+<script type="text/javascript" src="../../../scripts/platform-content-handler.js" async></script>
+<script type="text/javascript" src="../../../scripts/main.js" defer></script>
+<script type="text/javascript" src="../../../scripts/prism.js" async></script>
+<script type="text/javascript" src="../../../ui-kit/ui-kit.min.js" defer></script></head>
+<body>
+<div class="root">
+    <header class="navigation theme-dark" id="navigation-wrapper" role="banner">
+<a class="library-name--link" href="../../../index.html" tabindex="1">
+                    Blok
+            </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
+        </button>
+        <div class="navigation-controls--break ui-kit_mobile-only"></div>
+        <div class="library-version" id="library-version">0.1.0-experimental
+        </div>
+        <div class="navigation-controls">
+        <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
+                <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true" data-filter=":blok-core/commonMain">common</button>
+            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
+                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox" data-role="dropdown-toggle" aria-controls="platform-tags-listbox" aria-haspopup="listbox" aria-expanded="false" aria-label="Toggle source sets"></button>
+                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox" aria-label="Target filter">
+                    <div class="dropdown--header"><span>Target filter</span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close target filter">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                        <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":blok-core/commonMain" data-filter=":blok-core/commonMain">
+                                <span class="checkbox--icon"></span>
+                                common
+                            </label>
+                        </li>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </ul>
+            <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button" type="button">Switch theme
+            </button>
+            <div class="navigation-controls--btn navigation-controls--btn_search" id="searchBar" role="button">Search in
+                API
+            </div>
+        </div>
+    </header>
+    <div id="container">
+        <nav id="leftColumn" class="sidebar" data-item-type="SECTION" data-item-config="{&quot;defaultSize&quot;: 280, &quot;minSize&quot;: 200, &quot;maxSize&quot;: 400}">
+            <a class="toc--skip-link" href="#main">Skip to content</a>
+            <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list" data-role="dropdown-listbox" aria-label="Table of contents">
+                    <div class="dropdown--header">
+                            <span>
+                                    Blok
+                            </span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                    <div class="sidebar--inner" id="sideMenu"></div>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </nav>
+        <div id="resizer" class="resizer" data-item-type="BAR"></div>
+        <div id="main" data-item-type="SECTION" role="main">
+<div class="main-content" data-page-type="classlike" id="content" pageids="blok-core::dev.blok.style/MediaSignals///PointingToDeclaration//-483618657">
+  <div class="breadcrumbs"><a href="../../index.html">blok-core</a><span class="delimiter">/</span><a href="../index.html">dev.blok.style</a><span class="delimiter">/</span><span class="current">MediaSignals</span></div>
+  <div class="cover ">
+    <h1 class="cover"><span>Media</span><wbr><span><span>Signals</span></span></h1>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="index.html">MediaSignals</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">chronicle<span class="token operator">: </span><a href="../../dev.blok.chronicle/-chronicle/index.html">Chronicle</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>breakpoints<span class="token operator">: </span><a href="../-breakpoint-spec/index.html">BreakpointSpec</a><span class="token operator"> = </span>BreakpointSpec()<span class="token punctuation">, </span></span><span class="parameter ">initial<span class="token operator">: </span><a href="../-media-environment/index.html">MediaEnvironment</a><span class="token operator"> = </span>MediaEnvironment.Desktop</span></span><span class="token punctuation">)</span></div><p class="paragraph">Reactive media-query and viewport environment signals backed by a <a href="../../dev.blok.chronicle/-chronicle/keyed-signal.html">Chronicle.keyedSignal</a> so live viewport/media changes trigger surgical DOM updates without creating MVCC <a href="../../dev.blok.chronicle/-revision-entry/index.html">dev.blok.chronicle.RevisionEntry</a> records in history.</p><p class="paragraph">Exposed on <code class="lang-kotlin">TopologyScope.media</code> and <code class="lang-kotlin">BlokInstance.media</code>. In headless tests, call <a href="update-environment.html">updateEnvironment</a> (or <code class="lang-kotlin">BlokInstance.updateMediaEnvironment</code>) to simulate viewport and media preference changes deterministically; in browser mounts, <code class="lang-kotlin">SurgicalDomMount</code> binds live <code class="lang-kotlin">window.matchMedia</code> listeners via the <code class="lang-kotlin">@BlokInternal</code> override hooks.</p><h4 class="tableheader">Parameters</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span><span>chronicle</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Owning <a href="../../dev.blok.chronicle/-chronicle/index.html">Chronicle</a> hosting the backing keyed signals.</p></div></div></div></div><div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span><span>initial</span></span></u></div></span></div><div><div class="title"><p class="paragraph">Initial <a href="../-media-environment/index.html">MediaEnvironment</a> snapshot (defaults to <a href="../-media-environment/-companion/-desktop.html">MediaEnvironment.Desktop</a>).</p></div></div></div></div></div></div></div>
+  </div>
+  <div class="tabbedcontent">
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
+    <div class="tabs-section-body">
+      <div data-togglable="CONSTRUCTOR">
+        <h2 class="tableheader">Constructors</h2>
+        <div class="table"><a data-name="-651324659%2FConstructors%2F-483618657" anchor-label="MediaSignals" id="-651324659%2FConstructors%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-togglable="CONSTRUCTOR" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-media-signals.html"><span>Media</span><wbr><span><span>Signals</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-651324659%2FConstructors%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">constructor</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">chronicle<span class="token operator">: </span><a href="../../dev.blok.chronicle/-chronicle/index.html">Chronicle</a><span class="token punctuation">, </span></span><span class="parameter ">breakpoints<span class="token operator">: </span><a href="../-breakpoint-spec/index.html">BreakpointSpec</a><span class="token operator"> = </span>BreakpointSpec()<span class="token punctuation">, </span></span><span class="parameter ">initial<span class="token operator">: </span><a href="../-media-environment/index.html">MediaEnvironment</a><span class="token operator"> = </span>MediaEnvironment.Desktop</span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="TYPE">
+        <h2 class="tableheader">Types</h2>
+        <div class="table"><a data-name="2005850751%2FClasslikes%2F-483618657" anchor-label="Companion" id="2005850751%2FClasslikes%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-companion/index.html"><span><span>Companion</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2005850751%2FClasslikes%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">object </span><a href="-companion/index.html">Companion</a></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="PROPERTY">
+        <h2 class="tableheader">Properties</h2>
+        <div class="table"><a data-name="-2097952047%2FProperties%2F-483618657" anchor-label="breakpoint" id="-2097952047%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="breakpoint.html"><span><span>breakpoint</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2097952047%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="breakpoint.html">breakpoint</a><span class="token operator">: </span><a href="../../dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="../-breakpoint/index.html">Breakpoint</a><span class="token operator">?</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Reactive active <a href="../-breakpoint/index.html">Breakpoint</a> (<code class="lang-kotlin">null</code> when narrower than <a href="../-breakpoint-spec/sm.html">BreakpointSpec.sm</a>).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="954250774%2FProperties%2F-483618657" anchor-label="breakpoints" id="954250774%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="breakpoints.html"><span><span>breakpoints</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="954250774%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="breakpoints.html">breakpoints</a><span class="token operator">: </span><a href="../-breakpoint-spec/index.html">BreakpointSpec</a></div><div class="brief "><p class="paragraph"><a href="../-breakpoint-spec/index.html">BreakpointSpec</a> used to evaluate named <a href="../-breakpoint/index.html">Breakpoint</a> queries.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-832998122%2FProperties%2F-483618657" anchor-label="canHover" id="-832998122%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="can-hover.html"><span>can</span><wbr><span><span>Hover</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-832998122%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="can-hover.html">canHover</a><span class="token operator">: </span><a href="../../dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Reactive primary hover capability (<code class="lang-kotlin">hover: hover</code>).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1940574149%2FProperties%2F-483618657" anchor-label="environment" id="1940574149%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="environment.html"><span><span>environment</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1940574149%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="environment.html">environment</a><span class="token operator">: </span><a href="../../dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="../-media-environment/index.html">MediaEnvironment</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Reactive <a href="../-media-environment/index.html">MediaEnvironment</a> snapshot signal.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-650327384%2FProperties%2F-483618657" anchor-label="orientation" id="-650327384%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="orientation.html"><span><span>orientation</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-650327384%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="orientation.html">orientation</a><span class="token operator">: </span><a href="../../dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="../-viewport-orientation/index.html">ViewportOrientation</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Reactive <a href="../-viewport-orientation/index.html">ViewportOrientation</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1149338533%2FProperties%2F-483618657" anchor-label="pointer" id="-1149338533%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="pointer.html"><span><span>pointer</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1149338533%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="pointer.html">pointer</a><span class="token operator">: </span><a href="../../dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="../-pointer-kind/index.html">PointerKind</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Reactive primary <a href="../-pointer-kind/index.html">PointerKind</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1416945219%2FProperties%2F-483618657" anchor-label="prefersColorScheme" id="-1416945219%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="prefers-color-scheme.html"><span>prefers</span><wbr><span>Color</span><wbr><span><span>Scheme</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1416945219%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="prefers-color-scheme.html">prefersColorScheme</a><span class="token operator">: </span><a href="../../dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="../-theme-mode/index.html">ThemeMode</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Reactive <code class="lang-kotlin">prefers-color-scheme</code> preference (<a href="../-theme-mode/index.html">ThemeMode</a>).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1121153218%2FProperties%2F-483618657" anchor-label="prefersContrastMore" id="-1121153218%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="prefers-contrast-more.html"><span>prefers</span><wbr><span>Contrast</span><wbr><span><span>More</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1121153218%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="prefers-contrast-more.html">prefersContrastMore</a><span class="token operator">: </span><a href="../../dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Reactive <code class="lang-kotlin">prefers-contrast: more</code> state.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-340578543%2FProperties%2F-483618657" anchor-label="prefersReducedMotion" id="-340578543%2FProperties%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="prefers-reduced-motion.html"><span>prefers</span><wbr><span>Reduced</span><wbr><span><span>Motion</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-340578543%2FProperties%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="prefers-reduced-motion.html">prefersReducedMotion</a><span class="token operator">: </span><a href="../../dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Reactive <code class="lang-kotlin">prefers-reduced-motion: reduce</code> state.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="FUNCTION">
+        <h2 class="tableheader">Functions</h2>
+        <div class="table"><a data-name="-340709620%2FFunctions%2F-483618657" anchor-label="clearQueryOverrides" id="-340709620%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="clear-query-overrides.html"><span>clear</span><wbr><span>Query</span><wbr><span><span>Overrides</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-340709620%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="clear-query-overrides.html"><span class="token function">clearQueryOverrides</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Clears all per-query browser overrides, restoring pure <a href="../-media-environment/matches.html">MediaEnvironment.matches</a> evaluation.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="746159757%2FFunctions%2F-483618657" anchor-label="matches" id="746159757%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="matches.html"><span><span>matches</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="746159757%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="matches.html"><span class="token function">matches</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">query<span class="token operator">: </span><a href="../-media-query/index.html">MediaQuery</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../dev.blok.chronicle/-signal/index.html">Signal</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Returns a reactive <a href="../../dev.blok.chronicle/-signal/index.html">Signal</a> emitting <code class="lang-kotlin">true</code> while <a href="matches.html">query</a> matches the active media state.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1628955597%2FFunctions%2F-483618657" anchor-label="setQueryOverride" id="-1628955597%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="set-query-override.html"><span>set</span><wbr><span>Query</span><wbr><span><span>Override</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1628955597%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="set-query-override.html"><span class="token function">setQueryOverride</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">queryCss<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">matched<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Sets or clears a live browser <code class="lang-kotlin">matchMedia</code> override for <a href="set-query-override.html">queryCss</a>, surgically notifying any reactive bindings subscribed to <a href="matches.html">matches</a> for that query.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1416192761%2FFunctions%2F-483618657" anchor-label="updateEnvironment" id="1416192761%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="update-environment.html"><span>update</span><wbr><span><span>Environment</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1416192761%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="update-environment.html"><span class="token function">updateEnvironment</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">environment<span class="token operator">: </span><a href="../-media-environment/index.html">MediaEnvironment</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Updates the simulated/observed <a href="../-media-environment/index.html">MediaEnvironment</a>, clearing any live browser <code class="lang-kotlin">matchMedia</code> overrides so headless tests remain deterministic, and surgically patches all dependent bindings without creating an MVCC history revision.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-184139702%2FFunctions%2F-483618657" anchor-label="watchedQueries" id="-184139702%2FFunctions%2F-483618657" data-filterable-set=":blok-core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":blok-core/commonMain" data-filterable-set=":blok-core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="watched-queries.html"><span>watched</span><wbr><span><span>Queries</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-184139702%2FFunctions%2F-483618657"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":blok-core/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="watched-queries.html"><span class="token function">watchedQueries</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-set/index.html">Set</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Returns the set of compiled CSS media-query strings registered via <a href="matches.html">matches</a> so <code class="lang-kotlin">SurgicalDomMount</code> can attach <code class="lang-kotlin">window.matchMedia</code> listeners in browser runtimes.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    <div class="footer">
+        <div class="footer--container">
+            <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+            <div class="footer--content">
+                <div>
+                    <span>Generated by </span>
+                    <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                        Dokka
+                    </a>
+                    <div>© 2026 Copyright</div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

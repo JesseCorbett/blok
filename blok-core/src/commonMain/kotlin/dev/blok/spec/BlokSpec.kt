@@ -14,6 +14,8 @@ import dev.blok.chronicle.TransactionOutcome
 import dev.blok.chronicle.WriteScope
 import dev.blok.contract.BlokContract
 import dev.blok.contract.ProjectionId
+import dev.blok.style.MediaEnvironment
+import dev.blok.style.MediaSignals
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
 import dev.blok.topology.DocumentRootNode
@@ -268,6 +270,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
      * @param guardFactory Factory used to attach simulated-guard [Computed] signals to interactive nodes.
      * @param contract Optional [BlokContract] tracked for bijective handle-binding verification.
      * @param projectionId Identifier of the projection to build.
+     * @param media Reactive [MediaSignals] bound to the resulting [TopologyScope].
      * @return The constructed [DocumentRootNode].
      * @throws IllegalArgumentException if [projectionId] is not defined on this [BlokDefinition].
      */
@@ -276,6 +279,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
         guardFactory: IntentGuardFactory<I>,
         contract: BlokContract?,
         projectionId: ProjectionId,
+        media: MediaSignals = MediaSignals.detached(theme.breakpoints),
     ): DocumentRootNode {
         val allProj = allProjections()
         val projection = allProj[projectionId]
@@ -290,6 +294,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
             title = titleSignal(store),
             themeMode = themeModeSignal(store),
             guardFactory = guardFactory,
+            media = media,
         )
         scope.projection(store)
         return scope.buildDocument()
@@ -307,6 +312,8 @@ class BlokDefinition<Store, I : Any, E : Any>(
      *   into [chronicle] after store/invariant registration (used for forking and SSR hydration).
      * @param initialProjectionId Optional projection to activate initially; defaults to [defaultProjection]
      *   (or the first available projection if [defaultProjection] is not present).
+     * @param initialMedia Initial [MediaEnvironment] snapshot seeded into [BlokInstance.media]
+     *   (defaults to [MediaEnvironment.Desktop]).
      * @return A fully initialized [BlokInstance].
      * @throws IllegalArgumentException if [initialProjectionId] is not a registered projection.
      */
@@ -314,12 +321,14 @@ class BlokDefinition<Store, I : Any, E : Any>(
         chronicle: Chronicle = Chronicle(),
         hydrateFrom: Chronicle? = null,
         initialProjectionId: ProjectionId? = null,
+        initialMedia: MediaEnvironment = MediaEnvironment.Desktop,
     ): BlokInstance<Store, I, E> {
         val store = createStore(chronicle)
         registerInvariants(chronicle, store)
         if (hydrateFrom != null) {
             chronicle.importRawSnapshot(hydrateFrom.exportRawSnapshot(), hydrateFrom.currentRevision)
         }
+        val media = MediaSignals(chronicle, theme.breakpoints, initialMedia)
         val guardFactory = createGuardFactory(chronicle, store)
         val contract = contractFactory?.invoke(store)?.also { it.attachGuardFactory(guardFactory) }
         val allProj = allProjections()
@@ -330,6 +339,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
             guardFactory = guardFactory,
             contract = contract,
             projectionId = resolvedProjection,
+            media = media,
         )
         return BlokInstance(
             definition = this,
@@ -339,6 +349,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
             contract = contract,
             initialProjectionId = resolvedProjection,
             guardFactory = guardFactory,
+            media = media,
         )
     }
 }
@@ -360,6 +371,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
  * @param root Initial [DocumentRootNode] for [initialProjectionId].
  * @param initialProjectionId The [ProjectionId] initially active on this instance.
  * @param guardFactory Optional pre-created [IntentGuardFactory] reused when building additional projections.
+ * @property media Reactive [MediaSignals] bound to this instance's [chronicle].
  */
 class BlokInstance<Store, I : Any, E : Any> @BlokInternal constructor(
     val definition: BlokDefinition<Store, I, E>,
@@ -369,6 +381,7 @@ class BlokInstance<Store, I : Any, E : Any> @BlokInternal constructor(
     val contract: BlokContract? = root.contract,
     initialProjectionId: ProjectionId = root.projectionId,
     private val guardFactory: IntentGuardFactory<I>? = null,
+    val media: MediaSignals = MediaSignals(chronicle, definition.theme.breakpoints),
 ) {
     /** The currently active Semantic IR root document, updated by [switchProjection]. */
     var root: DocumentRootNode = root
@@ -420,6 +433,16 @@ class BlokInstance<Store, I : Any, E : Any> @BlokInternal constructor(
     }
 
     /**
+     * Updates [media] to [environment] (clearing any browser `matchMedia` overrides) and
+     * surgically patches dependent reactive bindings without creating an MVCC history revision.
+     *
+     * @param environment New [MediaEnvironment] snapshot.
+     */
+    fun updateMediaEnvironment(environment: MediaEnvironment) {
+        media.updateEnvironment(environment)
+    }
+
+    /**
      * Builds a fresh [DocumentRootNode] for [projectionId] without altering [activeProjectionId]
      * or notifying projection listeners.
      *
@@ -437,6 +460,7 @@ class BlokInstance<Store, I : Any, E : Any> @BlokInternal constructor(
             guardFactory = gf,
             contract = contract,
             projectionId = projectionId,
+            media = media,
         )
     }
 
@@ -506,6 +530,7 @@ class BlokInstance<Store, I : Any, E : Any> @BlokInternal constructor(
             chronicle = forkedChronicle,
             hydrateFrom = chronicle,
             initialProjectionId = activeProjectionId,
+            initialMedia = media.environment.currentUntracked(),
         )
     }
 }

@@ -400,6 +400,7 @@ enum class OverflowPolicy(
  *
  * @property cssValue Serialized CSS `align-items` keyword emitted by the framework renderer.
  */
+@Serializable
 enum class FlexAlign(
     @property:BlokInternal
     val cssValue: String,
@@ -425,6 +426,7 @@ enum class FlexAlign(
  *
  * @property cssValue Serialized CSS `justify-content` keyword emitted by the framework renderer.
  */
+@Serializable
 enum class FlexJustify(
     @property:BlokInternal
     val cssValue: String,
@@ -453,6 +455,7 @@ enum class FlexJustify(
  *
  * @property cssValue Serialized CSS `flex-direction` keyword emitted by the framework renderer.
  */
+@Serializable
 enum class FlexDirection(
     @property:BlokInternal
     val cssValue: String,
@@ -535,6 +538,7 @@ enum class SurfaceLayer(
 /**
  * Semantic surface tones derived from a [BlokTheme] palette for contrast-tracked containers.
  */
+@Serializable
 enum class SurfaceTone {
     /** Root page canvas background. */
     Canvas,

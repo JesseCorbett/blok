@@ -162,6 +162,72 @@ object JsDomAdapter : AbstractWebDomAdapter() {
 
     override fun encodeUriComponent(value: String): String = js("encodeURIComponent(value)") as String
 
+    override fun readRootFontSizePx(): Double {
+        return try {
+            val raw = js("typeof window !== 'undefined' && typeof document !== 'undefined' && document.documentElement ? parseFloat(window.getComputedStyle(document.documentElement).fontSize) : 16.0") as Double
+            if (raw.isFinite() && raw > 0.0) raw else 16.0
+        } catch (_: Throwable) {
+            16.0
+        }
+    }
+
+    override fun watchMediaQuery(query: String, onChange: (Boolean) -> Unit): () -> Unit {
+        val hasMatchMedia = js("typeof window !== 'undefined' && typeof window.matchMedia === 'function'") as Boolean
+        if (!hasMatchMedia) return {}
+        val winDyn: dynamic = window
+        val mql: dynamic = try {
+            winDyn.matchMedia(query)
+        } catch (_: Throwable) {
+            null
+        } ?: return {}
+        onChange(mql.matches == true)
+        val listener: (Event) -> Unit = { ev ->
+            val dynEv: dynamic = ev
+            val matched = if (dynEv != null && jsTypeOf(dynEv.matches) == "boolean") {
+                dynEv.matches == true
+            } else {
+                mql.matches == true
+            }
+            onChange(matched)
+        }
+        if (jsTypeOf(mql.addEventListener) == "function") {
+            mql.addEventListener("change", listener)
+        }
+        var disposed = false
+        return {
+            if (!disposed) {
+                disposed = true
+                if (jsTypeOf(mql.removeEventListener) == "function") {
+                    mql.removeEventListener("change", listener)
+                }
+            }
+        }
+    }
+
+    override fun readViewportSizeRem(): Pair<Double, Double> {
+        val rootPx = readRootFontSizePx()
+        val widthPx = (js("typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0 ? window.innerWidth : 1440.0") as Number).toDouble()
+        val heightPx = (js("typeof window !== 'undefined' && typeof window.innerHeight === 'number' && window.innerHeight > 0 ? window.innerHeight : 900.0") as Number).toDouble()
+        return (widthPx / rootPx) to (heightPx / rootPx)
+    }
+
+    override fun watchViewportResize(onResize: (widthRem: Double, heightRem: Double) -> Unit): () -> Unit {
+        val hasWindow = js("typeof window !== 'undefined' && typeof window.addEventListener === 'function'") as Boolean
+        if (!hasWindow) return {}
+        val listener: (Event) -> Unit = {
+            val (wRem, hRem) = readViewportSizeRem()
+            onResize(wRem, hRem)
+        }
+        window.addEventListener("resize", listener)
+        var disposed = false
+        return {
+            if (!disposed) {
+                disposed = true
+                window.removeEventListener("resize", listener)
+            }
+        }
+    }
+
     override fun scheduleTimeout(delayMs: Int, callback: () -> Unit) {
         window.setTimeout({
             callback()

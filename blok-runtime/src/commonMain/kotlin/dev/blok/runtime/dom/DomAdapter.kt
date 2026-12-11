@@ -243,4 +243,35 @@ interface DomAdapter {
         formAssociated: Boolean,
         onConnect: (DomElement, CustomElementHandle) -> (() -> Unit),
     )
+
+    /**
+     * Watches a CSS media query string via `window.matchMedia(query)`, immediately invoking
+     * [onChange] with the initial `matches` state and attaching a `"change"` listener.
+     *
+     * @param query Valid CSS media query string (e.g., `"(prefers-reduced-motion: reduce)"`).
+     * @param onChange Callback invoked immediately and whenever the media query match state changes.
+     * @return Disposer function removing the exact `"change"` listener when invoked.
+     */
+    @BlokInternal
+    fun watchMediaQuery(query: String, onChange: (Boolean) -> Unit): () -> Unit = {}
+
+    /**
+     * Reads the current browser viewport `(widthRem, heightRem)` computed as
+     * `window.innerWidth / rootFontSizePx` and `window.innerHeight / rootFontSizePx`, falling back
+     * to `16.0` px per `rem` when root font size is unavailable.
+     *
+     * @return Pair of `(widthRem, heightRem)` in `rem` units.
+     */
+    @BlokInternal
+    fun readViewportSizeRem(): Pair<Double, Double> = 90.0 to 56.25
+
+    /**
+     * Registers a browser `window` `"resize"` listener invoking [onResize] with updated
+     * `(widthRem, heightRem)` values.
+     *
+     * @param onResize Callback receiving updated viewport width and height in `rem`.
+     * @return Disposer function removing the exact `"resize"` listener when invoked.
+     */
+    @BlokInternal
+    fun watchViewportResize(onResize: (widthRem: Double, heightRem: Double) -> Unit): () -> Unit = {}
 }

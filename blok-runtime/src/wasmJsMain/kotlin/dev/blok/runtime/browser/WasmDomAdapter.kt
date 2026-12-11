@@ -111,6 +111,77 @@ private fun jsGetQueryParam(search: String, name: String): String? =
 private fun jsEncodeUriComponent(value: String): String =
     js("encodeURIComponent(value)")
 
+private fun jsHasMatchMedia(): Boolean =
+    js("typeof window !== 'undefined' && typeof window.matchMedia === 'function'")
+
+private fun jsMatchMedia(query: String): JsAny? =
+    js("(function() { try { return window.matchMedia(query); } catch (e) { return null; } })()")
+
+private fun jsMediaQueryMatches(mql: JsAny): Boolean =
+    js("Boolean(mql && mql.matches)")
+
+private fun jsAddMediaQueryListener(mql: JsAny, onChange: (Boolean) -> Unit): JsAny =
+    js(
+        """(function() {
+            var listener = function(ev) {
+                var matched = (ev && typeof ev.matches === 'boolean') ? ev.matches : Boolean(mql && mql.matches);
+                onChange(matched);
+            };
+            if (mql && typeof mql.addEventListener === 'function') {
+                mql.addEventListener('change', listener);
+            }
+            return listener;
+        })()""",
+    )
+
+private fun jsRemoveMediaQueryListener(mql: JsAny, listener: JsAny): Unit =
+    js(
+        """(function() {
+            if (mql && listener && typeof mql.removeEventListener === 'function') {
+                mql.removeEventListener('change', listener);
+            }
+        })()""",
+    )
+
+private fun jsRootFontSizePx(): Double =
+    js(
+        """(function() {
+            try {
+                if (typeof window === 'undefined' || typeof document === 'undefined' || !document.documentElement) return 16.0;
+                var raw = window.getComputedStyle(document.documentElement).fontSize;
+                var parsed = parseFloat(raw);
+                return (Number.isFinite(parsed) && parsed > 0) ? parsed : 16.0;
+            } catch (e) {
+                return 16.0;
+            }
+        })()""",
+    )
+
+private fun jsWindowInnerWidth(): Double =
+    js("(typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0) ? window.innerWidth : 1440.0")
+
+private fun jsWindowInnerHeight(): Double =
+    js("(typeof window !== 'undefined' && typeof window.innerHeight === 'number' && window.innerHeight > 0) ? window.innerHeight : 900.0")
+
+private fun jsAddWindowResizeListener(onResize: () -> Unit): JsAny? =
+    js(
+        """(function() {
+            if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return null;
+            var listener = function() { onResize(); };
+            window.addEventListener('resize', listener);
+            return listener;
+        })()""",
+    )
+
+private fun jsRemoveWindowResizeListener(listener: JsAny?): Unit =
+    js(
+        """(function() {
+            if (typeof window !== 'undefined' && listener && typeof window.removeEventListener === 'function') {
+                window.removeEventListener('resize', listener);
+            }
+        })()""",
+    )
+
 private fun jsSetTimeout(callback: () -> Unit, delayMs: Int): Unit =
     js("void setTimeout(function() { callback(); }, delayMs)")
 
@@ -383,6 +454,43 @@ object WasmDomAdapter : AbstractWebDomAdapter() {
     override fun getQueryParam(search: String, name: String): String? = jsGetQueryParam(search, name)
 
     override fun encodeUriComponent(value: String): String = jsEncodeUriComponent(value)
+
+    override fun readRootFontSizePx(): Double = jsRootFontSizePx()
+
+    override fun watchMediaQuery(query: String, onChange: (Boolean) -> Unit): () -> Unit {
+        if (!jsHasMatchMedia()) return {}
+        val mql = jsMatchMedia(query) ?: return {}
+        onChange(jsMediaQueryMatches(mql))
+        val listener = jsAddMediaQueryListener(mql, onChange)
+        var disposed = false
+        return {
+            if (!disposed) {
+                disposed = true
+                jsRemoveMediaQueryListener(mql, listener)
+            }
+        }
+    }
+
+    override fun readViewportSizeRem(): Pair<Double, Double> {
+        val rootPx = jsRootFontSizePx()
+        val widthPx = jsWindowInnerWidth()
+        val heightPx = jsWindowInnerHeight()
+        return (widthPx / rootPx) to (heightPx / rootPx)
+    }
+
+    override fun watchViewportResize(onResize: (widthRem: Double, heightRem: Double) -> Unit): () -> Unit {
+        val listener = jsAddWindowResizeListener {
+            val (wRem, hRem) = readViewportSizeRem()
+            onResize(wRem, hRem)
+        } ?: return {}
+        var disposed = false
+        return {
+            if (!disposed) {
+                disposed = true
+                jsRemoveWindowResizeListener(listener)
+            }
+        }
+    }
 
     private var nextCustomElementInstanceId: Int = 0
     private val customElementDisposers = mutableMapOf<Int, () -> Unit>()

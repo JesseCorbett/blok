@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Live UI Gallery — Blok Docs</title>
-  <meta name="description" content="Interactive live showcase of all 48 :blok-primitives and 44 zero-privilege :blok-components — built 100% with Blok (BlokStore, BlokContract, SurgicalDomMount, and live ThemeSpec CSS synthesis).">
+  <meta name="description" content="Interactive live showcase of all 48 :blok-primitives, 44 zero-privilege :blok-components, and Motion, Interactive States &amp; Responsive MediaSignals — built 100% with Blok (BlokStore, BlokContract, SurgicalDomMount, ScopedStyleCollector, and live ThemeSpec CSS synthesis).">
   <script>
     (function () {
       try {
@@ -100,12 +100,15 @@
           <div class="docs-prose__kicker">UI &amp; Styling &middot; Interactive Dogfooded Showcase</div>
           <h1>Live Primitives &amp; Components Gallery</h1>
           <p class="docs-prose__lead">
-            Every control, table, chart, form, dialog, popover, and shell below is built <strong>100% with Blok</strong>
+            Every control, table, chart, form, dialog, popover, motion preset, interactive state, and shell below is built <strong>100% with Blok</strong>
             &mdash; running a real <code>BlokStore</code>, bijective <code>BlokContract</code>, zero-VDOM
-            <code>SurgicalDomMount</code>, and live <code>CssSynthesizer.synthesize(activeTheme)</code> synthesis
-            directly in your browser. Switch <code>ThemeSpec</code> presets and <code>TargetDensity</code> live,
-            test <code>SimulatedGuard</code> invariants, sort semantic tables, open overlays and command palettes,
-            and inspect MVCC <code>Chronicle</code> revisions in real time.
+            <code>SurgicalDomMount</code>, deterministic <code>ScopedStyleCollector</code>, live <code>MediaSignals</code>,
+            and <code>CssSynthesizer.synthesize(activeTheme)</code> directly in your browser. Switch
+            <code>ThemeSpec</code> presets and <code>TargetDensity</code> live, explore motion presets,
+            custom <code>keyframes</code>, <code>.onHover</code>/<code>.onGroupHover</code> states,
+            <code>@media</code>/<code>@container</code> responsive cards, top-layer transitions, and
+            scroll-driven reveals, test <code>SimulatedGuard</code> invariants, and inspect MVCC
+            <code>Chronicle</code> revisions in real time.
           </p>
           <div class="callout__actions">
             <a class="btn btn--secondary" href="primitives.html">Primitives Reference (48)</a>
@@ -121,9 +124,9 @@
                 <span class="applet-frame__pulse" aria-hidden="true"></span>
                 Live Kotlin/JS Blok App
               </span>
-              <span class="applet-frame__title">Blok UI Gallery (48 Primitives &middot; 44 Zero-Privilege Components)</span>
+              <span class="applet-frame__title">Blok UI Gallery (48 Primitives &middot; 44 Components &middot; Motion &amp; Responsive)</span>
             </div>
-            <span class="applet-frame__meta">BlokStore + BlokContract + ThemeSpec Presets + SemanticAuditor Verified</span>
+            <span class="applet-frame__meta">BlokStore + BlokContract + ThemeSpec Presets + Scoped CSS + SemanticAuditor Verified</span>
           </div>
           <div class="applet-frame__stage">
             <div class="applet-mount applet-mount-gallery" data-blok-applet="ui-gallery">

@@ -262,6 +262,7 @@ fun TopologyScope.guardAlertBanners(
  * @param padding Logical inner padding token.
  * @param spacerSize Size token applied to the inner [spacer].
  * @param radius Corner radius token.
+ * @param modifier Token-governed [StyleModifier] overrides applied to the placeholder [surface].
  */
 fun TopologyScope.skeletonBlock(
     id: String,
@@ -269,6 +270,7 @@ fun TopologyScope.skeletonBlock(
     padding: LengthToken = Space.Sm,
     spacerSize: LengthToken = padding,
     radius: RadiusToken = Radii.Sm,
+    modifier: StyleModifier = StyleModifier.Empty,
 ) {
     surface(
         id = id,
@@ -277,6 +279,7 @@ fun TopologyScope.skeletonBlock(
         radius = radius,
         bordered = false,
         tag = "div",
+        modifier = modifier,
     ) {
         spacer(id = "$id.fill", size = spacerSize)
     }

@@ -1843,6 +1843,10 @@ fun <I : Any> TopologyScope.popover(
 /**
  * Native `<details><summary>...</summary>...</details>` progressive disclosure primitive.
  *
+ * Emits the `"blok-prim-disclosure"` class on `<details>` so [dev.blok.style.CssSynthesizer]'s
+ * `@supports (interpolate-size: allow-keywords)` `::details-content` smooth open/close transition
+ * applies automatically under `prefers-reduced-motion: no-preference`.
+ *
  * @param R Result type returned by [content].
  * @param id Stable node identifier.
  * @param summary Reactive non-blank summary trigger text.
@@ -1889,6 +1893,7 @@ fun <R> TopologyScope.disclosure(
         PrimitiveElementNode(
             id = NodeId(id),
             tag = "details",
+            classes = listOf("blok-prim-disclosure"),
             staticAttrs = attrs,
             inlineStyles = styles,
             surfaceContext = surfaceContext,
@@ -1915,6 +1920,8 @@ fun <R> TopologyScope.disclosure(
  * @param handle Contract [ListHandle] supplying `items`, `keyOf`, and reactive `itemContract`.
  * @param layout Container [LayoutKind] CSS layout applied to the list wrapper.
  * @param emptyText Message displayed when the list is empty.
+ * @param viewTransition Whether item additions, removals, and reorders participate in CSS View
+ *   Transitions when supported and reduced motion is not active.
  * @param renderItem Child topology builder invoked per item with its stable key, reactive item signal, and typed contract.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
@@ -1923,6 +1930,7 @@ fun <T, ItemC : BlokContract> TopologyScope.keyed(
     handle: ListHandle<T, ItemC>,
     layout: LayoutKind = LayoutKind.Stack,
     emptyText: String = "No items.",
+    viewTransition: Boolean = false,
     renderItem: TopologyScope.(key: String, item: Signal<T>, itemContract: ItemC) -> Unit,
 ): Bound<ListHandle<T, ItemC>> {
     val nodeId = NodeId(id)
@@ -1960,6 +1968,7 @@ fun <T, ItemC : BlokContract> TopologyScope.keyed(
             renderItem = { key, itemSignal -> buildItemScoped(key, itemSignal).rootNode },
             boundHandleId = handle.id,
             itemContractAudit = { key, itemSignal -> buildItemScoped(key, itemSignal) },
+            viewTransition = viewTransition,
         ),
     )
     recordBoundHandle(handle.id, nodeId)

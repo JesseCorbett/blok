@@ -443,7 +443,7 @@ class ContractAndTokensTest {
         assertEquals(IslandIsolation.Light, lightIsland.isolation)
 
         val css = CssSynthesizer.synthesize(theme)
-        assertTrue(css.contains("@layer blok.reset, blok.tokens, blok.layout, blok.primitives, blok.surfaces, blok.overlays, blok.cortex;"))
+        assertTrue(css.contains("@layer blok.reset, blok.tokens, blok.layout, blok.primitives, blok.surfaces, blok.overlays, blok.motion, blok.responsive, blok.cortex;"))
         assertTrue(css.contains("@layer blok.primitives {"))
         assertTrue(css.contains("img, video, svg {"))
         assertTrue(css.contains(".blok-prim-button"))

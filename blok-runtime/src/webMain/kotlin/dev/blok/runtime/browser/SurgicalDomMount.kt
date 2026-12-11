@@ -7,16 +7,22 @@ import dev.blok.chronicle.BindingHandle
 import dev.blok.chronicle.Chronicle
 import dev.blok.chronicle.KeyedSignal
 import dev.blok.chronicle.SimulationVerdict
+import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.isConstant
 import dev.blok.contract.SelectedFileMeta
 import dev.blok.runtime.BlokSession
 import dev.blok.runtime.dom.DomAdapter
 import dev.blok.runtime.dom.DomElement
 import dev.blok.runtime.flight.RuntimeMode
+import dev.blok.style.AnimationSpec
 import dev.blok.style.CssSynthesizer
+import dev.blok.style.MediaEnvironment
+import dev.blok.style.PointerKind
+import dev.blok.style.ScopedStyleCollector
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceContext
 import dev.blok.style.ThemeMode
+import dev.blok.style.ViewportOrientation
 import dev.blok.style.cssTokens
 import dev.blok.topology.ConditionalNode
 import dev.blok.topology.DocumentRootNode
@@ -47,6 +53,7 @@ import org.w3c.dom.Node
 import org.w3c.dom.ParentNode
 import org.w3c.dom.events.Event
 import org.w3c.dom.events.MouseEvent
+import kotlin.math.roundToInt
 
 /**
  * Browser-DOM wrapper implementing [DomElement] around a W3C [Node] (such as an [Element]
@@ -187,6 +194,15 @@ interface BrowserDomAdapter : DomAdapter {
      */
     @BlokInternal
     fun extractFilesFromDropEvent(event: Event): List<SelectedFileMeta>
+
+    /**
+     * Reads the computed document root `font-size` in CSS pixels, falling back to `16.0` when
+     * unavailable.
+     *
+     * @return Document root font size in CSS pixels (`> 0.0`).
+     */
+    @BlokInternal
+    fun readRootFontSizePx(): Double = 16.0
 }
 
 /**
@@ -666,6 +682,143 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     private var seq = 0
     private val openAnchoredPopoverStates: MutableSet<String> = mutableSetOf()
     private val pointerDownOpenAnchors: MutableSet<String> = mutableSetOf()
+    private val activeWatchedQueries: MutableSet<String> = linkedSetOf()
+    private val liveQueryOverrides: MutableMap<String, Boolean> = linkedMapOf()
+    private val isShadowHost: Boolean
+        get() = hostNode.nodeType.toInt() == 11
+    private val scopedStyles = ScopedStyleRegistry()
+
+    private inner class ScopedStyleRegistry {
+        private val registeredHashes = linkedSetOf<String>()
+        private val cssChunks = linkedMapOf<String, String>()
+        private var styleElement: HTMLElement? = null
+
+        fun ensureStyleElement(): HTMLElement? {
+            if (isShadowHost) {
+                val existing = (hostNode as? ParentNode)
+                    ?.querySelector("style[data-blok-scoped=\"true\"]") as? HTMLElement
+                if (existing != null && existing.isConnected) {
+                    styleElement = existing
+                    return existing
+                }
+                val created = (document.createElement("style") as HTMLElement).apply {
+                    setAttribute("data-blok-scoped", "true")
+                }
+                val adopted = (hostNode as? ParentNode)?.querySelector("style[data-blok-adopted]")
+                if (adopted != null && adopted.parentNode === hostNode) {
+                    hostNode.insertBefore(created, adopted.nextSibling)
+                } else {
+                    hostNode.insertBefore(created, hostNode.firstChild)
+                }
+                styleElement = created
+                return created
+            }
+            val existing = document.getElementById("blok-scoped-css") as? HTMLElement
+            if (existing != null) {
+                styleElement = existing
+                return existing
+            }
+            val head = document.head ?: return null
+            val created = (document.createElement("style") as HTMLElement).apply {
+                id = "blok-scoped-css"
+            }
+            val synth = document.getElementById("blok-synthesized-css")
+            if (synth != null && synth.parentNode === head) {
+                head.insertBefore(created, synth.nextSibling)
+            } else {
+                head.appendChild(created)
+            }
+            styleElement = created
+            return created
+        }
+
+        fun registerModifier(modifier: StyleModifier) {
+            if (!modifier.hasScopedRules) return
+            val hash = ScopedStyleCollector.styleScopeHash(modifier)
+            if (!registeredHashes.add(hash)) return
+            val compiled = ScopedStyleCollector.compileModifier(modifier, session.definition.theme)
+            if (compiled.isNotBlank()) {
+                cssChunks[hash] = compiled
+                flush(newlyAddedHashes = listOf(hash))
+            }
+        }
+
+        fun syncTree(node: SemanticNode) {
+            val newlyAdded = mutableListOf<String>()
+
+            fun record(modifier: StyleModifier) {
+                if (!modifier.hasScopedRules) return
+                val hash = ScopedStyleCollector.styleScopeHash(modifier)
+                if (registeredHashes.add(hash)) {
+                    val compiled = ScopedStyleCollector.compileModifier(modifier, session.definition.theme)
+                    if (compiled.isNotBlank()) {
+                        cssChunks[hash] = compiled
+                        newlyAdded.add(hash)
+                    }
+                }
+            }
+
+            fun visit(n: SemanticNode) {
+                when (n) {
+                    is DocumentRootNode -> n.children.forEach(::visit)
+                    is ConditionalNode -> n.content.forEach(::visit)
+                    is KeyedListNode<*> -> {
+                        @Suppress("UNCHECKED_CAST")
+                        val typed = n as KeyedListNode<Any?>
+                        val items = chronicle.readNow { typed.items.value }
+                        for (item in items) {
+                            val key = typed.keyOf(item)
+                            val itemNode = typed.renderItem(key, constSignal(item))
+                            visit(itemNode)
+                        }
+                    }
+                    is PrimitiveElementNode -> {
+                        record(n.modifier)
+                        n.children.forEach(::visit)
+                    }
+                    is SvgNode -> {
+                        record(n.modifier)
+                        n.children.forEach(::visit)
+                    }
+                    is RawHtmlNode -> {
+                        record(n.modifier)
+                        n.children.forEach(::visit)
+                    }
+                    is SemanticIslandNode<*> -> {
+                        record(n.modifier)
+                        n.children.forEach(::visit)
+                    }
+                }
+            }
+
+            visit(node)
+            if (newlyAdded.isNotEmpty() || (cssChunks.isNotEmpty() && styleElement?.isConnected != true)) {
+                flush(newlyAddedHashes = newlyAdded)
+            }
+        }
+
+        private fun flush(newlyAddedHashes: List<String>) {
+            if (cssChunks.isEmpty()) return
+            val previousEl = styleElement
+            val el = ensureStyleElement() ?: return
+            val existingText = el.textContent ?: ""
+            if (existingText.isBlank() || el !== previousEl && isShadowHost) {
+                el.textContent = cssChunks.values.joinToString("\n")
+                return
+            }
+            val missing = buildList {
+                val candidates = if (newlyAddedHashes.isNotEmpty()) newlyAddedHashes else cssChunks.keys.toList()
+                for (hash in candidates) {
+                    if (!existingText.contains("b_$hash")) {
+                        cssChunks[hash]?.let { add(it) }
+                    }
+                }
+            }
+            if (missing.isNotEmpty()) {
+                el.textContent = "$existingText\n${missing.joinToString("\n")}"
+            }
+        }
+    }
 
     private val VOID_HTML_TAGS: Set<String> = setOf(
         "area", "base", "br", "col", "embed", "hr", "img",
@@ -733,7 +886,23 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             injectSynthesizedStyles()
             document.documentElement?.setAttribute("lang", "en")
         }
-        dom.setInnerHtml(hostNode.asDomElement(), "")
+        if (isShadowHost) {
+            var child = hostNode.firstChild
+            while (child != null) {
+                val next = child.nextSibling
+                val keep = (child as? Element)?.let {
+                    it.tagName.equals("STYLE", ignoreCase = true) && it.hasAttribute("data-blok-adopted")
+                } == true
+                if (!keep) {
+                    hostNode.removeChild(child)
+                }
+                child = next
+            }
+        } else {
+            dom.setInnerHtml(hostNode.asDomElement(), "")
+        }
+
+        scopedStyles.syncTree(root)
 
         val shell = document.createElement("div") as HTMLElement
         shell.className = "blok-shell"
@@ -779,6 +948,8 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         // Centralized live announcer regions
         politeRegion = createLiveRegion("blok-live-polite", "polite").also { hostNode.appendChild(it) }
         assertiveRegion = createLiveRegion("blok-live-assertive", "assertive").also { hostNode.appendChild(it) }
+
+        wireLiveMediaSignals(handles)
     }
 
     /**
@@ -810,6 +981,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             ensureSynthesizedStyles()
             document.documentElement?.setAttribute("lang", "en")
         }
+        scopedStyles.syncTree(root)
 
         val nodeIndex = indexExistingNodes(hostNode)
 
@@ -842,6 +1014,110 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             ?: createLiveRegion("blok-live-polite", "polite").also { hostNode.appendChild(it) }
         assertiveRegion = (findInHostById("blok-live-assertive") as? HTMLElement)
             ?: createLiveRegion("blok-live-assertive", "assertive").also { hostNode.appendChild(it) }
+
+        wireLiveMediaSignals(handles)
+    }
+
+    private fun updateMediaEnv(transform: (MediaEnvironment) -> MediaEnvironment) {
+        val prev = session.media.environment.currentUntracked()
+        val next = transform(prev)
+        if (next != prev) {
+            session.media.updateEnvironment(next)
+            for ((queryCss, matched) in liveQueryOverrides) {
+                session.media.setQueryOverride(queryCss, matched)
+            }
+        }
+    }
+
+    private fun syncWatchedMediaQueries(rootScope: HandleScope) {
+        for (queryCss in session.media.watchedQueries()) {
+            if (!activeWatchedQueries.add(queryCss)) continue
+            rootScope.onDispose(
+                dom.watchMediaQuery(queryCss) { matched ->
+                    liveQueryOverrides[queryCss] = matched
+                    session.media.setQueryOverride(queryCss, matched)
+                },
+            )
+        }
+    }
+
+    private fun wireLiveMediaSignals(rootScope: HandleScope) {
+        rootScope.onDispose {
+            activeWatchedQueries.clear()
+            liveQueryOverrides.clear()
+        }
+
+        val (initWRem, initHRem) = dom.readViewportSizeRem()
+        val initRootPx = dom.readRootFontSizePx().takeIf { it.isFinite() && it > 0.0 } ?: 16.0
+        val initWidthPx = (initWRem * initRootPx).roundToInt().coerceAtLeast(1)
+        val initOrientation = if (initHRem >= initWRem) ViewportOrientation.Portrait else ViewportOrientation.Landscape
+        updateMediaEnv { env ->
+            env.copy(
+                viewportWidthPx = initWidthPx,
+                rootFontSizePx = initRootPx,
+                orientation = initOrientation,
+            )
+        }
+
+        rootScope.onDispose(
+            dom.watchViewportResize { widthRem, heightRem ->
+                val rootPx = dom.readRootFontSizePx().takeIf { it.isFinite() && it > 0.0 } ?: 16.0
+                val widthPx = (widthRem * rootPx).roundToInt().coerceAtLeast(1)
+                val orientation = if (heightRem >= widthRem) ViewportOrientation.Portrait else ViewportOrientation.Landscape
+                updateMediaEnv { env ->
+                    env.copy(
+                        viewportWidthPx = widthPx,
+                        rootFontSizePx = rootPx,
+                        orientation = orientation,
+                    )
+                }
+            },
+        )
+
+        rootScope.onDispose(
+            dom.watchMediaQuery("(prefers-reduced-motion: reduce)") { matched ->
+                updateMediaEnv { it.copy(prefersReducedMotion = matched) }
+            },
+        )
+        rootScope.onDispose(
+            dom.watchMediaQuery("(prefers-color-scheme: dark)") { matched ->
+                updateMediaEnv { it.copy(prefersColorScheme = if (matched) ThemeMode.Dark else ThemeMode.Light) }
+            },
+        )
+        rootScope.onDispose(
+            dom.watchMediaQuery("(prefers-contrast: more)") { matched ->
+                updateMediaEnv { it.copy(prefersContrastMore = matched) }
+            },
+        )
+        rootScope.onDispose(
+            dom.watchMediaQuery("(forced-colors: active)") { matched ->
+                updateMediaEnv { it.copy(forcedColors = matched) }
+            },
+        )
+        rootScope.onDispose(
+            dom.watchMediaQuery("(pointer: coarse)") { matched ->
+                updateMediaEnv { it.copy(pointer = if (matched) PointerKind.Coarse else PointerKind.Fine) }
+            },
+        )
+        rootScope.onDispose(
+            dom.watchMediaQuery("(hover: hover)") { matched ->
+                updateMediaEnv { it.copy(canHover = matched) }
+            },
+        )
+        rootScope.onDispose(
+            dom.watchMediaQuery("(orientation: landscape)") { matched ->
+                updateMediaEnv {
+                    it.copy(orientation = if (matched) ViewportOrientation.Landscape else ViewportOrientation.Portrait)
+                }
+            },
+        )
+        rootScope.onDispose(
+            dom.watchMediaQuery("print") { matched ->
+                updateMediaEnv { it.copy(isPrint = matched) }
+            },
+        )
+
+        syncWatchedMediaQueries(rootScope)
     }
 
     private fun findInHost(selector: String): Element? =
@@ -1043,6 +1319,22 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             el.setAttribute("data-blok-container", name)
             dom.setStyleProperty(domEl, "container-name", name)
             dom.setStyleProperty(domEl, "container-type", "inline-size")
+        }
+        modifier.groupName?.let { name ->
+            el.setAttribute("data-blok-group", name)
+        }
+        modifier.viewTransitionName?.let { name ->
+            el.setAttribute("data-blok-vt", name)
+            dom.setStyleProperty(domEl, "view-transition-name", name)
+        }
+        modifier.animation?.let { anim ->
+            if (anim is AnimationSpec.Preset && anim.isUncustomizedPreset()) {
+                el.setAttribute("data-blok-motion", anim.preset.kebabName)
+            }
+        }
+        if (modifier.hasScopedRules) {
+            el.setAttribute("data-blok-s", "b_${ScopedStyleCollector.styleScopeHash(modifier)}")
+            scopedStyles.registerModifier(modifier)
         }
     }
 
@@ -1261,6 +1553,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
+        applyStyleModifier(el, node.modifier)
         val lowerTag = node.tag.trim().lowercase()
         val isVoid = lowerTag in VOID_HTML_TAGS
         val textTargetNode: Node? = if (!isVoid && node.text != null && node.children.isNotEmpty()) {
@@ -1616,6 +1909,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
+        applyStyleModifier(svgEl, node.modifier)
         node.dynamicAccessibleLabel?.let { dynLabel ->
             bindSvgAccessibleLabel(svgEl, node.id.value, dynLabel, scopeHandles)
         }
@@ -1753,6 +2047,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
+        applyStyleModifier(wrapper, node.modifier)
         val domEl = wrapper.asDomElement()
         if (wrapper.childElementCount == 0 && node.html.isNotBlank()) {
             dom.setInnerHtml(domEl, node.html)
@@ -1967,6 +2262,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         @Suppress("UNCHECKED_CAST")
         val typedNode = node as SemanticIslandNode<Any?>
         hostEl.setAttribute("data-blok-isolation", typedNode.isolation.name.lowercase())
+        applyStyleModifier(hostEl, typedNode.modifier)
         bindSemanticIsland(typedNode, hostEl, nodeIndex = nodeIndex, scopeHandles = scopeHandles, isHydrate = true)
     }
 
@@ -2155,8 +2451,24 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                     wrap.appendChild(mountNode(child, scopeHandles))
                 }
             }
+            var initialized = false
+            var lastVisible: Boolean? = null
             scopeHandles += chronicle.subscribeBinding(nextBindingId("cond.${node.id.value}")) {
-                wrap.hidden = !node.condition.value
+                val visible = node.condition.value
+                val changed = initialized && lastVisible != visible
+                val applyMutation: () -> Unit = {
+                    wrap.hidden = !visible
+                }
+                if (changed && node.viewTransition) {
+                    dom.runWithViewTransition(
+                        enabled = session.definition.theme.motion.enableViewTransitions,
+                        domMutate = applyMutation,
+                    )
+                } else {
+                    applyMutation()
+                }
+                lastVisible = visible
+                initialized = true
             }
             return
         }
@@ -2166,34 +2478,54 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             childScope?.disposeAll()
             childScope = null
         }
+        var initialized = false
+        var lastVisible: Boolean? = null
 
         scopeHandles += chronicle.subscribeBinding(nextBindingId("cond.${node.id.value}")) {
-            if (node.condition.value) {
-                if (childScope == null) {
-                    val mountedScope = HandleScope()
-                    if (isHydrate && wrap.children.length > 0) {
-                        for (child in node.content) {
-                            hydrateOrMountInto(child, nodeIndex, wrap, mountedScope)
+            val visible = node.condition.value
+            val changed = initialized && lastVisible != visible
+            val applyMutation: () -> Unit = {
+                if (visible) {
+                    if (childScope == null) {
+                        val mountedScope = HandleScope()
+                        if (!initialized && isHydrate && wrap.children.length > 0) {
+                            for (child in node.content) {
+                                hydrateOrMountInto(child, nodeIndex, wrap, mountedScope)
+                            }
+                        } else {
+                            for (child in node.content) {
+                                wrap.appendChild(mountNode(child, mountedScope))
+                            }
                         }
-                    } else {
+                        childScope = mountedScope
                         for (child in node.content) {
-                            wrap.appendChild(mountNode(child, mountedScope))
+                            scopedStyles.syncTree(child)
                         }
+                        syncWatchedMediaQueries(handles)
                     }
-                    childScope = mountedScope
+                    wrap.hidden = false
+                } else {
+                    childScope?.let {
+                        it.disposeAll()
+                        childScope = null
+                        wrap.textContent = ""
+                    }
+                    if (!initialized && isHydrate && wrap.children.length > 0) {
+                        wrap.textContent = ""
+                    }
+                    wrap.hidden = true
                 }
-                wrap.hidden = false
-            } else {
-                childScope?.let {
-                    it.disposeAll()
-                    childScope = null
-                    wrap.textContent = ""
-                }
-                if (isHydrate && wrap.children.length > 0) {
-                    wrap.textContent = ""
-                }
-                wrap.hidden = true
             }
+            if (changed && node.viewTransition) {
+                dom.runWithViewTransition(
+                    enabled = session.definition.theme.motion.enableViewTransitions,
+                    domMutate = applyMutation,
+                )
+            } else {
+                applyMutation()
+            }
+            lastVisible = visible
+            initialized = true
         }
     }
 
@@ -2304,64 +2636,84 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             remainingSsr.clear()
         }
 
+        var initialized = false
+        var previousKeys: List<String> = emptyList()
+
         scopeHandles += chronicle.subscribeBinding(nextBindingId("keyed.${typed.id.value}")) {
             val currentItems = typed.items.value
             val desiredKeys = currentItems.map { typed.keyOf(it) }
-            val desiredSet = desiredKeys.toSet()
+            val keysChanged = initialized && desiredKeys != previousKeys
 
-            // Remove vanished keys & dispose their KeyedSignal + surgical bindings
-            val removedKeys = mounted.keys.filter { it !in desiredSet }
-            for (rk in removedKeys) {
-                val entry = mounted.remove(rk) ?: continue
-                entry.signal.dispose()
-                entry.itemScope.disposeAll()
-                entry.element.parentNode?.removeChild(entry.element)
-            }
+            val applyMutation: () -> Unit = {
+                val desiredSet = desiredKeys.toSet()
 
-            emptyEl.hidden = currentItems.isNotEmpty()
+                // Remove vanished keys & dispose their KeyedSignal + surgical bindings
+                val removedKeys = mounted.keys.filter { it !in desiredSet }
+                for (rk in removedKeys) {
+                    val entry = mounted.remove(rk) ?: continue
+                    entry.signal.dispose()
+                    entry.itemScope.disposeAll()
+                    entry.element.parentNode?.removeChild(entry.element)
+                }
 
-            // Create, hydrate, or update items in O(1), then atomically position in exact order with moveBefore()
-            var anchor: Node? = null
-            for (idx in currentItems.indices.reversed()) {
-                val item = currentItems[idx]
-                val key = desiredKeys[idx]
-                val existing = mounted[key]
-                val el = if (existing != null) {
-                    existing.signal.updateValue(item)
-                    existing.element
-                } else {
-                    val ssrEl = remainingSsr.remove(key)
-                    val itemSignal = chronicle.keyedSignal(
-                        id = "${typed.id.value}.item.$key",
-                        initial = item,
-                        label = "KeyedItem($key)",
-                    )
-                    val itemScope = HandleScope()
-                    val semNode = typed.renderItem(key, itemSignal)
-                    val resolvedEl = if (ssrEl != null && nodeIndex.containsKey(semNode.id.value)) {
-                        hydrateNode(semNode, nodeIndex, itemScope)
-                        ssrEl
+                emptyEl.hidden = currentItems.isNotEmpty()
+
+                // Create, hydrate, or update items in O(1), then atomically position in exact order with moveBefore()
+                var anchor: Node? = null
+                for (idx in currentItems.indices.reversed()) {
+                    val item = currentItems[idx]
+                    val key = desiredKeys[idx]
+                    val existing = mounted[key]
+                    val el = if (existing != null) {
+                        existing.signal.updateValue(item)
+                        existing.element
                     } else {
-                        ssrEl?.parentNode?.removeChild(ssrEl)
-                        mountNode(semNode, itemScope).also {
-                            it.setAttribute("data-blok-key", key)
+                        val ssrEl = remainingSsr.remove(key)
+                        val itemSignal = chronicle.keyedSignal(
+                            id = "${typed.id.value}.item.$key",
+                            initial = item,
+                            label = "KeyedItem($key)",
+                        )
+                        val itemScope = HandleScope()
+                        val semNode = typed.renderItem(key, itemSignal)
+                        val resolvedEl = if (ssrEl != null && nodeIndex.containsKey(semNode.id.value)) {
+                            hydrateNode(semNode, nodeIndex, itemScope)
+                            ssrEl
+                        } else {
+                            ssrEl?.parentNode?.removeChild(ssrEl)
+                            mountNode(semNode, itemScope).also {
+                                it.setAttribute("data-blok-key", key)
+                            }
                         }
+                        scopedStyles.syncTree(semNode)
+                        syncWatchedMediaQueries(handles)
+                        mounted[key] = MountedKeyedItem(itemSignal, resolvedEl, itemScope)
+                        resolvedEl
                     }
-                    mounted[key] = MountedKeyedItem(itemSignal, resolvedEl, itemScope)
-                    resolvedEl
+                    if (el.parentNode !== container || el.nextSibling !== anchor) {
+                        dom.atomicMoveOrInsert(container, el, anchor)
+                    }
+                    anchor = el
                 }
-                if (el.parentNode !== container || el.nextSibling !== anchor) {
-                    dom.atomicMoveOrInsert(container, el, anchor)
+
+                if (remainingSsr.isNotEmpty()) {
+                    for ((_, staleEl) in remainingSsr) {
+                        staleEl.parentNode?.removeChild(staleEl)
+                    }
+                    remainingSsr.clear()
                 }
-                anchor = el
             }
 
-            if (remainingSsr.isNotEmpty()) {
-                for ((_, staleEl) in remainingSsr) {
-                    staleEl.parentNode?.removeChild(staleEl)
-                }
-                remainingSsr.clear()
+            if (keysChanged && typed.viewTransition) {
+                dom.runWithViewTransition(
+                    enabled = session.definition.theme.motion.enableViewTransitions,
+                    domMutate = applyMutation,
+                )
+            } else {
+                applyMutation()
             }
+            previousKeys = desiredKeys
+            initialized = true
         }
     }
 }

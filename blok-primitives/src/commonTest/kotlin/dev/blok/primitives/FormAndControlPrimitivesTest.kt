@@ -18,6 +18,8 @@ import dev.blok.contract.ChoiceHandle
 import dev.blok.contract.ChoiceHandleOption
 import dev.blok.contract.FileDropHandle
 import dev.blok.contract.FormHandle
+import dev.blok.contract.HandleId
+import dev.blok.contract.ListHandle
 import dev.blok.contract.MultiChoiceHandle
 import dev.blok.contract.NavigationHandle
 import dev.blok.contract.NumberFieldHandle
@@ -30,9 +32,12 @@ import dev.blok.spec.BlokStore
 import dev.blok.spec.IntentCodec
 import dev.blok.spec.SemanticAuditor
 import dev.blok.style.FlexDirection
+import dev.blok.style.MediaEnvironment
+import dev.blok.style.MediaSignals
 import dev.blok.style.SurfaceTone
 import dev.blok.style.ThemeMode
 import dev.blok.style.ThemeSpec
+import dev.blok.topology.KeyedListNode
 import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.SemanticNode
 import dev.blok.topology.TopologyScope
@@ -43,6 +48,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private enum class CloudRegion {
@@ -531,6 +537,83 @@ class FormAndControlPrimitivesTest {
         assertFailsWith<IllegalArgumentException> { scope.checkboxGroup("bad.grp", contract.channels, label = "".asSignal) }
         assertFailsWith<IllegalArgumentException> { scope.numberInput("bad.num", contract.replicas, label = "".asSignal) }
         assertFailsWith<IllegalArgumentException> { scope.fileDropZone("bad.file", contract.traceFiles, label = "".asSignal) }
+    }
+
+    @Test
+    fun disclosureClassDialogPopoverInlineStylesAndKeyedViewTransitionAndMediaPropagation() {
+        val chronicle = Chronicle()
+        val theme = ThemeSpec.synthesize()
+        val media = MediaSignals(chronicle, initial = MediaEnvironment.Mobile)
+
+        val itemName = chronicle.keyedSignal("item.name", "alpha")
+        val itemHandle = ListHandle<String, BlokContract>(
+            id = HandleId("items"),
+            items = constSignal(listOf("alpha")),
+            keyOf = { it },
+            itemContract = { _, _ -> object : BlokContract() {} },
+        )
+        val dialogOverlay = OverlayHandle<ControlSuiteIntent>(
+            id = HandleId("dlg.ov"),
+            isOpen = constSignal(false),
+            onClose = { ControlSuiteIntent.ClosePopover },
+            modal = true,
+        )
+        val popoverOverlay = OverlayHandle<ControlSuiteIntent>(
+            id = HandleId("pop.ov"),
+            isOpen = constSignal(false),
+            onClose = { ControlSuiteIntent.ClosePopover },
+            modal = false,
+        )
+
+        val scope = TopologyScope(
+            id = "doc.motion.controls",
+            theme = theme,
+            media = media,
+        )
+
+        scope.disclosure(id = "disc.1", summary = "Details".asSignal) {
+            text("disc.body", "Hidden details".asSignal)
+        }
+        scope.dialog(id = "dlg.1", handle = dialogOverlay, title = "Confirm".asSignal) {
+            text("dlg.body", "Dialog body".asSignal)
+        }
+        scope.popover(id = "pop.1", handle = popoverOverlay, label = "Menu".asSignal) {
+            text("pop.body", "Popover body".asSignal)
+        }
+        scope.keyed(id = "list.default", handle = itemHandle) { key, _, _ ->
+            text("item.default.$key", itemName)
+        }
+
+        var capturedItemMedia: MediaSignals? = null
+        scope.keyed(id = "list.vt", handle = itemHandle, viewTransition = true) { key, _, _ ->
+            capturedItemMedia = this.media
+            text("item.vt.$key", itemName)
+        }
+
+        val doc = scope.buildDocument()
+        val nodes = indexNodes(doc.children)
+
+        val discNode = nodes.getValue("disc.1")
+        assertEquals("details", discNode.tag)
+        assertTrue("blok-prim-disclosure" in discNode.classes)
+
+        val dlgNode = nodes.getValue("dlg.1")
+        assertFalse("display" in dlgNode.inlineStyles)
+        assertFalse("opacity" in dlgNode.inlineStyles)
+
+        val popNode = nodes.getValue("pop.1")
+        assertFalse("display" in popNode.inlineStyles)
+        assertFalse("opacity" in popNode.inlineStyles)
+
+        val defaultKeyed = doc.children.filterIsInstance<KeyedListNode<*>>().first { it.id.value == "list.default" }
+        assertFalse(defaultKeyed.viewTransition)
+
+        @Suppress("UNCHECKED_CAST")
+        val vtKeyed = doc.children.filterIsInstance<KeyedListNode<String>>().first { it.id.value == "list.vt" }
+        assertTrue(vtKeyed.viewTransition)
+        vtKeyed.renderItem("alpha", itemName)
+        assertSame(media, capturedItemMedia, "keyed item scope must inherit parent TopologyScope.media")
+        itemName.dispose()
     }
 
     private fun indexNodes(nodes: List<SemanticNode>): Map<String, PrimitiveElementNode> {

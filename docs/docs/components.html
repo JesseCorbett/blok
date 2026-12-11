@@ -214,7 +214,7 @@
               <tr>
                 <td><code>topNavBar</code></td>
                 <td>Overload 1: <code>items: List&lt;NavLinkItem&lt;I&gt;&gt;</code>; Overload 2: <code>routeChoice: ChoiceHandle&lt;T, I&gt;</code> (returns <code>Bound</code>). Both support <code>ariaLabel = "Primary navigation"</code>, <code>brand</code>, <code>actions</code>, optional <code>mobileDrawer: OverlayHandle&lt;I&gt;?</code> + <code>mobileDrawerTrigger: ActionHandle&lt;I&gt;?</code>, <code>tone</code>.</td>
-                <td>Horizontal navigation bar wrapping <code>landmarkNav</code> + <code>link(LinkVariant.Nav)</code> (or <code>choiceGroup</code>) with optional native <code>&lt;dialog&gt;</code> mobile drawer.</td>
+                <td>Horizontal navigation bar wrapping <code>landmarkNav</code> + <code>link(LinkVariant.Nav)</code> (or <code>choiceGroup</code>) with optional native <code>&lt;dialog&gt;</code> mobile drawer. Uses pure-CSS <code>atBreakpoint(Breakpoint.Md) { visible = false }</code> on the trigger and <code>belowBreakpoint(Breakpoint.Md) { visible = false }</code> on the nav links when a mobile drawer is configured.</td>
               </tr>
               <tr>
                 <td><code>sideNav</code></td>
@@ -295,7 +295,7 @@
               <tr>
                 <td><code>drawerSheet</code></td>
                 <td><code>id</code>, <code>handle: OverlayHandle&lt;I&gt;</code>, <code>title</code>, <code>subtitle</code>, <code>placement: DrawerPlacement</code> (<code>End</code>, <code>Start</code>, <code>Bottom</code>), <code>closeAction</code>, <code>footer</code>, <code>content</code>. Returns <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code>.</td>
-                <td>Slide-over sheet or mobile bottom sheet built on native <code>dialog</code> with named CSS container (<code>drawer-end|start|bottom</code>) and a <code>72dvh</code>-bounded <code>scrollBox</code> body (zero raw <code>vh</code>).</td>
+                <td>Slide-over sheet or mobile bottom sheet built on native <code>dialog</code> with named CSS container (<code>.container("drawer-end|start|bottom")</code>) triggering pure-CSS <code>@starting-style</code> directional transitions in <code>@layer blok.overlays</code> and a <code>72dvh</code>-bounded <code>scrollBox</code> body (zero raw <code>vh</code>).</td>
               </tr>
             </tbody>
           </table>
@@ -415,12 +415,12 @@
               <tr>
                 <td><code>toastStack</code> &amp; <code>notificationRegion</code></td>
                 <td><code>id</code>, <code>handle: ListHandle&lt;ToastItem, ToastItemContract&lt;I&gt;&gt;</code> (<code>ToastTone</code>, per-item <code>dismiss</code> &amp; optional secondary <code>action</code>), <code>politeness = Polite</code>, <code>dismissLabel</code>; <code>notificationRegion</code> wraps in an overlay <code>&lt;section&gt;</code>. Returns <code>Bound</code>.</td>
-                <td>Chronicle-backed transient notifications inside <code>liveRegion</code> + <code>keyed</code> on <code>SurfaceLayer.Overlay</code>, making async toasts 100% deterministic in <code>AsyncChaosDriver</code>.</td>
+                <td>Chronicle-backed transient notifications inside <code>liveRegion</code> + <code>keyed</code> on <code>SurfaceLayer.Overlay</code>, animating each toast card with <code>MotionPreset.SlideUp</code> while remaining 100% deterministic in <code>AsyncChaosDriver</code>.</td>
               </tr>
               <tr>
                 <td><code>loadingState</code> &amp; <code>skeletonCard</code></td>
                 <td><code>loadingState(id, label, detail, busy, placeholderRows = 3, tone)</code>; <code>skeletonCard(id, label, lines = 3, showMedia, showFooter, busy, tone)</code></td>
-                <td>Reduced-motion-safe <code>liveRegion(busy = ...)</code> placeholders using surface tokens and decorative SVG ring with zero layout shift.</td>
+                <td>Reduced-motion-safe <code>liveRegion(busy = ...)</code> placeholders using surface tokens: <code>loadingState</code> composes <code>MotionPreset.Spin</code> on its indicator SVG + <code>MotionPreset.Shimmer</code> on placeholder bars, and <code>skeletonCard</code> applies <code>MotionPreset.Pulse</code> (all marked <code>isStatusOrLoading = true</code>).</td>
               </tr>
               <tr>
                 <td><code>accordionGroup</code></td>
@@ -480,6 +480,45 @@
             </tbody>
           </table>
         </div>
+
+        <h2 id="built-in-motion-and-responsive">Built-In Component Motion &amp; Responsive Behaviors</h2>
+        <p>
+          Because motion, interactive states, and responsive breakpoints live directly on public
+          <code>StyleModifier</code>, built-in components achieve polished transitions and mobile adaptation
+          with zero internal hooks or JS layout listeners:
+        </p>
+        <ul>
+          <li>
+            <strong><code>loadingState</code></strong>: Animates its circular SVG progress indicator with
+            <code>StyleModifier.Empty.animate(MotionPreset.Spin, isStatusOrLoading = true)</code> and each
+            placeholder row with <code>MotionPreset.Shimmer</code> (<code>isStatusOrLoading = true</code>) inside
+            <code>liveRegion(busy = ...)</code>.
+          </li>
+          <li>
+            <strong><code>skeletonCard</code></strong>: Applies
+            <code>StyleModifier.Empty.animate(MotionPreset.Pulse, isStatusOrLoading = true)</code> across media,
+            title, line, and pill footer skeleton blocks, suppressing animation cleanly under
+            <code>prefers-reduced-motion: reduce</code>.
+          </li>
+          <li>
+            <strong><code>toastStack</code></strong>: Enters each keyed toast <code>surface</code> using
+            <code>StyleModifier.Empty.animate(MotionPreset.SlideUp)</code> inside <code>liveRegion</code>.
+          </li>
+          <li>
+            <strong><code>drawerSheet</code></strong>: Attaches
+            <code>StyleModifier.Empty.container("drawer-${placement.name.lowercase()}")</code> onto
+            <code>dialog(...)</code> so <code>CssSynthesizer</code>'s <code>@layer blok.overlays</code>
+            <code>@starting-style</code> rules slide drawers smoothly from the inline-end, inline-start, or
+            block-end edge.
+          </li>
+          <li>
+            <strong><code>topNavBar</code></strong>: When <code>mobileDrawer</code> and
+            <code>mobileDrawerTrigger</code> are provided, hides the drawer trigger at
+            <code>atBreakpoint(Breakpoint.Md) { visible = false }</code> and hides the inline
+            <code>landmarkNav</code> links at <code>belowBreakpoint(Breakpoint.Md) { visible = false }</code>
+            with zero overlap and zero JavaScript resize handlers.
+          </li>
+        </ul>
 
         <h2 id="component-recipes">Complete Kotlin Composition Recipes</h2>
         <div class="code-block">

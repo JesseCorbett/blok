@@ -149,6 +149,8 @@ class UiGalleryAuditTest {
         session.dispatch(GalleryIntent.SetMenuPopoverOpen(true))
         session.dispatch(GalleryIntent.SetCommandPaletteOpen(true))
         session.dispatch(GalleryIntent.SetDrawerOpen(true))
+        session.dispatch(GalleryIntent.SetMotionDialogOpen(true))
+        session.dispatch(GalleryIntent.SetMotionPopoverOpen(true))
 
         val openOverlaysReport = SemanticAuditor.audit(session.instance.buildDocument(), session.chronicle, def.theme)
         assertTrue(

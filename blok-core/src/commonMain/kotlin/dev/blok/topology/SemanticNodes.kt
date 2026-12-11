@@ -128,6 +128,8 @@ data class DocumentRootNode @BlokInternal constructor(
  *   table row collections use `"tbody"` so keyed `<tr>` items render directly inside `<tbody>`).
  * @property emptyColSpan Optional `colspan` used for the empty-state fallback `<td colspan="...">`
  *   when [containerTag] is `"tbody"` (defaults to `999` when omitted).
+ * @property viewTransition Whether item additions, removals, and reorders participate in CSS
+ *   View Transitions (`document.startViewTransition`) when supported and motion is allowed.
  */
 @BlokInternal
 data class KeyedListNode<T>(
@@ -141,6 +143,7 @@ data class KeyedListNode<T>(
     val itemContractAudit: ((key: String, itemSignal: Signal<T>) -> KeyedItemAuditResult)? = null,
     val containerTag: String = "div",
     val emptyColSpan: Int? = null,
+    val viewTransition: Boolean = false,
 ) : SemanticNode
 
 /**
@@ -152,6 +155,7 @@ data class KeyedListNode<T>(
  * @property condition Reactive boolean signal controlling branch visibility/lifecycle.
  * @property content Child [SemanticNode]s rendered while [condition] is `true`.
  * @property keepAlive Whether to keep child DOM nodes and subscriptions alive while hidden.
+ * @property viewTransition Whether branch toggles participate in CSS View Transitions when supported.
  */
 @BlokInternal
 data class ConditionalNode(
@@ -159,6 +163,7 @@ data class ConditionalNode(
     val condition: Signal<Boolean>,
     val content: List<SemanticNode>,
     val keepAlive: Boolean = false,
+    val viewTransition: Boolean = false,
 ) : SemanticNode
 
 /**

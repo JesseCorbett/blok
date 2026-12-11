@@ -15,6 +15,8 @@ import dev.blok.spec.ChaosExplorer
 import dev.blok.spec.ChaosReport
 import dev.blok.spec.EvaluatedSemanticNode
 import dev.blok.spec.SemanticAuditor
+import dev.blok.style.MediaEnvironment
+import dev.blok.style.MediaSignals
 import dev.blok.topology.ConditionalNode
 import dev.blok.topology.DocumentRootNode
 import dev.blok.topology.KeyedListNode
@@ -83,6 +85,21 @@ class BlokSession<Store, I : Any, E : Any>(
      * All projection identifiers declared by the underlying [BlokDefinition].
      */
     val availableProjections: Set<ProjectionId> get() = instance.availableProjections
+
+    /**
+     * Reactive [MediaSignals] bound to this session's [chronicle], exposing viewport breakpoints,
+     * user accessibility/color preferences, and reactive `matches(...)` media-query signals.
+     */
+    val media: MediaSignals get() = instance.media
+
+    /**
+     * Updates [media] to [environment] (clearing any browser `matchMedia` overrides) and
+     * surgically patches dependent reactive bindings without creating an MVCC history revision.
+     *
+     * @param environment New [MediaEnvironment] snapshot.
+     */
+    fun updateMediaEnvironment(environment: MediaEnvironment) =
+        instance.updateMediaEnvironment(environment)
 
     /**
      * Switches the active UI projection without mutating [dev.blok.chronicle.Chronicle] state or revision history,

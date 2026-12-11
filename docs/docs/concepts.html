@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Core Concepts — Blok Docs</title>
-  <meta name="description" content="Deep dive into Blok Chronicle MVCC snapshots and sparse deltas, Cell/Computed/KeyedSignal/BlokStore delegates, DomainInvariants, CoalescePolicy, AutoIntentCodec, and OKLCH + APCA Lc theming.">
+  <meta name="description" content="Deep dive into Blok Chronicle MVCC snapshots and sparse deltas, Cell/Computed/KeyedSignal/BlokStore delegates, DomainInvariants, CoalescePolicy, AutoIntentCodec, 8-dimension OKLCH + APCA theming (BreakpointSpec &amp; MotionSpec), MediaSignals, and Hybrid CSS Synthesis.">
   <script>
     (function () {
       try {
@@ -227,9 +227,10 @@
                 <td><code>KeyedSignal&lt;T&gt;</code></td>
                 <td>Zero MVCC overhead</td>
                 <td>
-                  High-frequency or ephemeral UI state (e.g., row hover, live projection badge). Updated via
-                  <code>updateValue(newValue)</code>, triggering surgical binding patches without writing a
-                  <code>RevisionEntry</code>. Dispose when no longer needed via <code>dispose()</code>.
+                  High-frequency or ephemeral UI state (e.g., row hover, live projection badge, and
+                  <code>MediaSignals</code> viewport/media state). Updated via <code>updateValue(newValue)</code>,
+                  triggering surgical binding patches without writing a <code>RevisionEntry</code>. Dispose
+                  when no longer needed via <code>dispose()</code>.
                 </td>
               </tr>
               <tr>
@@ -442,8 +443,8 @@ val catalog = AutoIntentCatalogBuilder&lt;AppStore, AppIntent&gt;(AppIntent.seri
             and <code>NonText</code> (<code>|Lc| &gt;= 30</code>).
           </li>
           <li>
-            <strong>7-Dimension <code>ThemeSpec</code> &amp; 4 Presets</strong>:
-            <code>ThemeSpec.synthesize(...)</code> configures 7 <code>@Serializable</code> design-system
+            <strong>8-Dimension <code>ThemeSpec</code> &amp; 4 Presets</strong>:
+            <code>ThemeSpec.synthesize(...)</code> configures 8 <code>@Serializable</code> design-system
             dimensions—<code>ColorProfile</code> (including distinct <code>Tone.Info</code>, solid
             <code>SurfaceTone.BrandSolid</code> CTAs, <code>inkMuted</code>, and perceptual OKLCH hover/active
             state tokens replacing <code>filter: brightness</code>), <code>TypographySpec</code> / <code>TypeScale</code>
@@ -451,9 +452,15 @@ val catalog = AutoIntentCatalogBuilder&lt;AppStore, AppIntent&gt;(AppIntent.seri
             (<code>Sharp</code>, <code>Crisp</code>, <code>Rounded</code>, <code>Soft</code>, <code>PillControls</code>),
             <code>SpacingSpec</code>, <code>SurfaceStyle</code> (<code>FlatBordered</code>, <code>SubtleShadow</code>,
             <code>LayeredElevated</code>, <code>HighContrastBordered</code> with <code>&gt;= 3:1</code> borders),
-            <code>MotionSpec</code> (zeroed under <code>prefers-reduced-motion</code>), and <code>InteractionSpec</code>—or
-            pick a one-line preset: <code>ThemeSpec.precision()</code>, <code>ThemeSpec.editorial()</code>,
-            <code>ThemeSpec.saasClean()</code>, or <code>ThemeSpec.touchKiosk()</code>.
+            expanded <code>MotionSpec</code> (<code>fastMs</code>, <code>normalMs</code>, <code>emphasizedMs</code>,
+            <code>slowMs = 420</code>, <code>easingStandard</code>, <code>easingEnter</code>, <code>easingExit</code>,
+            <code>easingSpring</code>, and <code>enableViewTransitions</code>, zeroed under
+            <code>prefers-reduced-motion: reduce</code>), <code>InteractionSpec</code>, and
+            <strong>Dimension 8: <code>BreakpointSpec</code></strong> (monotonic <code>rem</code> thresholds for
+            <code>Breakpoint.Sm</code> <code>40rem</code>, <code>Md</code> <code>48rem</code>,
+            <code>Lg</code> <code>64rem</code>, <code>Xl</code> <code>80rem</code>, and
+            <code>Xxl</code> <code>96rem</code>)—or pick a one-line preset: <code>ThemeSpec.precision()</code>,
+            <code>ThemeSpec.editorial()</code>, <code>ThemeSpec.saasClean()</code>, or <code>ThemeSpec.touchKiosk()</code>.
           </li>
         </ul>
 
@@ -463,7 +470,7 @@ val catalog = AutoIntentCatalogBuilder&lt;AppStore, AppIntent&gt;(AppIntent.seri
             <span class="code-block__lang">Kotlin</span>
             <button type="button" class="code-copy-btn">Copy</button>
           </div>
-          <pre><code class="language-kotlin">// Start from a preset (precision, editorial, saasClean, touchKiosk) or configure all 7 dimensions:
+          <pre><code class="language-kotlin">// Start from a preset (precision, editorial, saasClean, touchKiosk) or configure all 8 dimensions:
 val theme = ThemeSpec.synthesize(
     name = "Acme Cloud",
     colors = ColorProfile(
@@ -475,6 +482,8 @@ val theme = ThemeSpec.synthesize(
     typography = TypographySpec(scale = TypeScale.MajorThird),
     shape = ShapeProfile.Rounded,
     surfaceStyle = SurfaceStyle.SubtleShadow,
+    motion = MotionSpec(slowMs = 420, enableViewTransitions = true),
+    breakpoints = BreakpointSpec(sm = Rem(40.0), md = Rem(48.0), lg = Rem(64.0), xl = Rem(80.0), xxl = Rem(96.0)),
     targetDensity = TargetDensity.Standard,
 )
 
@@ -516,6 +525,122 @@ val accessibleInk = seedInk
               </div>
             </div>
           </div>
+        </div>
+
+        <h2 id="media-signals">MediaSignals: Zero-MVCC Reactive Viewport &amp; Preference Signals</h2>
+        <p>
+          While pure CSS <code>@media</code> and <code>@container</code> rules handle layout shifts without
+          re-rendering, topologies sometimes need reactive Kotlin values driven by viewport breakpoints or user
+          accessibility preferences (e.g., swapping compact labels or showing an indicator).
+          <code>MediaSignals</code> exposes those signals on <code>TopologyScope.media</code>,
+          <code>BlokInstance.media</code>, and <code>BlokSession.media</code>:
+        </p>
+        <ul>
+          <li>
+            <strong>Zero MVCC Revision Pollution</strong>: <code>MediaSignals</code> backs its
+            <code>MediaEnvironment</code> snapshot and per-query match state with
+            <code>Chronicle.keyedSignal</code> (<code>__blok.media.env</code> and
+            <code>__blok.media.match.&lt;css&gt;</code>), so resizing the browser window triggers surgical DOM
+            patches without writing <code>RevisionEntry</code> history records or firing domain invariants.
+          </li>
+          <li>
+            <strong>Reactive Signals</strong>: Read <code>media.environment</code>,
+            <code>media.breakpoint: Signal&lt;Breakpoint?&gt;</code>, <code>media.prefersReducedMotion</code>,
+            <code>media.prefersColorScheme</code>, <code>media.prefersContrastMore</code>,
+            <code>media.pointer</code>, <code>media.canHover</code>, <code>media.orientation</code>, or track
+            arbitrary queries via <code>media.matches(query: MediaQuery): Signal&lt;Boolean&gt;</code>.
+          </li>
+          <li>
+            <strong>Live Browser Binding &amp; Headless Simulation</strong>: In browser mounts,
+            <code>SurgicalDomMount</code> attaches live <code>window.matchMedia</code> and viewport
+            <code>resize</code> listeners automatically. In headless JVM/Node tests, call
+            <code>instance.updateMediaEnvironment(MediaEnvironment.Mobile)</code> (or
+            <code>session.updateMediaEnvironment(...)</code>), which also clears any browser
+            <code>matchMedia</code> overrides for deterministic testing.
+          </li>
+        </ul>
+
+        <div class="code-block">
+          <div class="code-block__header">
+            <span class="code-block__label">ResponsiveMediaBadge.kt</span>
+            <span class="code-block__lang">Kotlin</span>
+            <button type="button" class="code-copy-btn">Copy</button>
+          </div>
+          <pre><code class="language-kotlin">// Inside any TopologyScope projection:
+val isCompact = media.matches(MediaQuery.MaxWidth(Breakpoint.Md))
+val bpLabel = combine(media.breakpoint, media.prefersReducedMotion) { bp, reduced -&gt;
+    val tier = bp?.name ?: "Xs"
+    if (reduced) "$tier · Reduced Motion" else tier
+}
+text(id = "env.badge", content = bpLabel, tag = "span")
+
+// In headless JVM tests (writes zero Chronicle RevisionEntry records):
+session.updateMediaEnvironment(MediaEnvironment.Mobile)
+assertEquals(null, session.media.breakpoint.currentUntracked())
+assertEquals(0, session.chronicle.historySize())</code></pre>
+        </div>
+
+        <h2 id="hybrid-css-synthesis">Hybrid CSS Synthesis &amp; Pure-CSS Progressive Enhancement</h2>
+        <p>
+          Blok combines a pre-synthesized global stylesheet with deterministic scoped per-modifier CSS across
+          <strong>9 explicit cascade layers</strong>:
+          <code>@layer blok.reset, blok.tokens, blok.layout, blok.primitives, blok.surfaces, blok.overlays, blok.motion, blok.responsive, blok.cortex;</code>.
+        </p>
+
+        <div class="table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Pipeline Stage</th>
+                <th>Target / Selector</th>
+                <th>What It Emits</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>CssSynthesizer.synthesize(theme)</code></td>
+                <td><code>&lt;style id="blok-synthesized-css"&gt;</code></td>
+                <td>
+                  Global tokens for all 8 <code>ThemeSpec</code> dimensions (<code>--blok-duration-*</code>,
+                  <code>--blok-ease-*</code>), pre-synthesized <code>@layer blok.motion</code> presets
+                  (<code>[data-blok-motion="fade-in|slide-up|..."]</code> + <code>blok-*</code> &amp;
+                  <code>blok-scroll-*</code> keyframes), <code>@layer blok.overlays</code> top-layer
+                  <code>&lt;dialog&gt;</code> / <code>[popover]</code> / <code>drawer-*</code> transitions, and
+                  <code>@layer blok.primitives</code> <code>&lt;details class="blok-prim-disclosure"&gt;</code>
+                  transitions.
+                </td>
+              </tr>
+              <tr>
+                <td><code>ScopedStyleCollector</code> (<code>@BlokInternal</code>)</td>
+                <td><code>&lt;style id="blok-scoped-css"&gt;</code> &amp; <code>data-blok-s="b_&lt;hash&gt;"</code></td>
+                <td>
+                  Computes a deterministic platform-independent 64-bit FNV-1a lowercase hex hash over canonical
+                  <code>StyleModifier</code> JSON (identical across JVM, JS, and WasmJS) when
+                  <code>hasScopedRules</code> is <code>true</code>. Walks both active and inactive
+                  <code>ConditionalNode</code> branches and <code>KeyedListNode</code> items to emit deduplicated
+                  <code>@keyframes</code>, <code>@layer blok.motion</code>, and
+                  <code>@layer blok.responsive</code> rules. Inlined into Open Declarative Shadow DOM embeds
+                  (<code>HtmlRenderer.renderEmbed</code>) and kept in sync dynamically by
+                  <code>SurgicalDomMount</code>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout--info" role="note">
+          <div class="callout__title">Pure-CSS Progressive Enhancement Browser Policy</div>
+          <p>
+            Blok never ships JavaScript exit-animation timers or scroll-animation polyfills. Top-layer
+            <code>&lt;dialog&gt;</code>, <code>[popover]</code>, and <code>drawerSheet</code> enter/exit
+            transitions use native <code>@starting-style</code>, separate
+            <code>transition-behavior: allow-discrete</code>, and <code>overlay</code>; native
+            <code>&lt;details&gt;</code> disclosure expansion uses
+            <code>@supports (interpolate-size: allow-keywords)</code> with <code>::details-content</code>;
+            and scroll-driven animations compile inside
+            <code>@media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: view()) { ... } }</code>.
+            Older browsers degrade cleanly to instant transitions and final revealed states with zero JS runtime cost.
+          </p>
         </div>
 
         <nav class="docs-pager" aria-label="Pagination">

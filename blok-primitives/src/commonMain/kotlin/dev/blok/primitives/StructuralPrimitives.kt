@@ -949,6 +949,7 @@ class TableBodyScope internal constructor(
      * @param handle Contract [ListHandle] providing reactive `items`, `keyOf`, and `itemContract`.
      * @param emptyText Accessible fallback message displayed when [handle] has no rows.
      * @param emptyColSpan Optional explicit `colspan` for the empty-state fallback `<td>` (defaults to `999`).
+     * @param viewTransition Whether row additions, removals, and reorders participate in CSS View Transitions.
      * @param renderRow [TableSectionScope] builder rendering the row(s) via [tr] for each item.
      * @return [Bound] receipt confirming [handle] was bound to the topology.
      */
@@ -957,6 +958,7 @@ class TableBodyScope internal constructor(
         handle: ListHandle<T, ItemC>,
         emptyText: String = "No rows.",
         emptyColSpan: Int? = null,
+        viewTransition: Boolean = false,
         renderRow: TableSectionScope.(key: String, item: Signal<T>, itemContract: ItemC) -> Unit,
     ): Bound<ListHandle<T, ItemC>> {
         emptyColSpan?.let { require(it >= 1) { "keyed table '$id' emptyColSpan must be >= 1, got $it" } }
@@ -993,6 +995,7 @@ class TableBodyScope internal constructor(
                 itemContractAudit = { key, itemSignal -> buildRowScoped(key, itemSignal) },
                 containerTag = "tbody",
                 emptyColSpan = emptyColSpan,
+                viewTransition = viewTransition,
             ),
         )
         parentScope.recordBoundHandle(handle.id, nodeId)
@@ -1073,6 +1076,7 @@ class TableScope internal constructor(
      * @param handle Contract [ListHandle] providing reactive `items`, `keyOf`, and `itemContract`.
      * @param emptyText Accessible fallback message rendered in a spanning empty row when [handle] has no rows.
      * @param emptyColSpan Optional explicit `colspan` for the empty-state fallback `<td>` (defaults to `999`).
+     * @param viewTransition Whether row additions, removals, and reorders participate in CSS View Transitions.
      * @param renderRow [TableSectionScope] builder rendering the row(s) via [TableSectionScope.tr] for each item.
      * @return [Bound] receipt confirming [handle] was bound to the topology.
      */
@@ -1081,12 +1085,14 @@ class TableScope internal constructor(
         handle: ListHandle<T, ItemC>,
         emptyText: String = "No rows.",
         emptyColSpan: Int? = null,
+        viewTransition: Boolean = false,
         renderRow: TableSectionScope.(key: String, item: Signal<T>, itemContract: ItemC) -> Unit,
     ): Bound<ListHandle<T, ItemC>> = TableBodyScope(parentScope, sections).keyed(
         id = id,
         handle = handle,
         emptyText = emptyText,
         emptyColSpan = emptyColSpan,
+        viewTransition = viewTransition,
         renderRow = renderRow,
     )
 
@@ -1393,6 +1399,7 @@ fun <R> TopologyScope.liveRegion(
  * @param id Stable node identifier for the conditional host container.
  * @param condition Reactive boolean [Signal] governing visibility and lifecycle.
  * @param keepAlive Whether to keep child DOM nodes and subscriptions alive while hidden.
+ * @param viewTransition Whether toggling this branch wraps DOM updates in a CSS View Transition.
  * @param content Child topology builder rendered while [condition] is `true`.
  * @return Result returned by [content].
  */
@@ -1400,11 +1407,13 @@ fun <R> TopologyScope.showWhen(
     id: String,
     condition: Signal<Boolean>,
     keepAlive: Boolean = false,
+    viewTransition: Boolean = false,
     content: TopologyScope.() -> R,
 ): R = whenTrue(
     id = id,
     condition = condition,
     keepAlive = keepAlive,
+    viewTransition = viewTransition,
     block = content,
 )
 
@@ -1415,6 +1424,7 @@ fun <R> TopologyScope.showWhen(
  * @param id Stable node identifier for the conditional host container.
  * @param handle Contract [ReadoutHandle] supplying the reactive boolean visibility signal.
  * @param keepAlive Whether to keep child DOM nodes and subscriptions alive while hidden.
+ * @param viewTransition Whether toggling this branch wraps DOM updates in a CSS View Transition.
  * @param content Child topology builder rendered while [handle] evaluates to `true`.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
@@ -1422,12 +1432,14 @@ fun TopologyScope.showWhen(
     id: String,
     handle: ReadoutHandle<Boolean>,
     keepAlive: Boolean = false,
+    viewTransition: Boolean = false,
     content: TopologyScope.() -> Unit,
 ): Bound<ReadoutHandle<Boolean>> {
     whenTrue(
         id = id,
         condition = handle.value,
         keepAlive = keepAlive,
+        viewTransition = viewTransition,
         block = content,
     )
     recordBoundHandle(handle.id, NodeId(id))

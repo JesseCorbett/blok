@@ -8,7 +8,8 @@ import kotlin.math.roundToInt
 /**
  * Internal stylesheet compiler that transforms a verified [ThemeSpec] and semantic layout
  * primitives into a structured `@layer` stylesheet (`blok.reset`, `blok.tokens`, `blok.layout`,
- * `blok.primitives`, `blok.surfaces`, `blok.overlays`, `blok.cortex`).
+ * `blok.primitives`, `blok.surfaces`, `blok.overlays`, `blok.motion`, `blok.responsive`,
+ * `blok.cortex`).
  *
  * Emits CSS logical properties, container queries, CSS subgrid, dynamic viewport units (with zero
  * raw `vw`/`vh`), safe alignment, perceptual OKLCH hover/active tokens, accessible `:focus-visible`
@@ -45,7 +46,7 @@ object CssSynthesizer {
         }
 
         return """
-@layer blok.reset, blok.tokens, blok.layout, blok.primitives, blok.surfaces, blok.overlays, blok.cortex;
+@layer blok.reset, blok.tokens, blok.layout, blok.primitives, blok.surfaces, blok.overlays, blok.motion, blok.responsive, blok.cortex;
 
 @layer blok.reset {
   *, *::before, *::after {
@@ -131,6 +132,7 @@ $lightVars
       --blok-duration-fast: 0ms;
       --blok-duration-normal: 0ms;
       --blok-duration-emphasized: 0ms;
+      --blok-duration-slow: 0ms;
     }
   }
   @media (prefers-contrast: more) {
@@ -479,6 +481,26 @@ $lightVars
   .blok-prim-dialog::backdrop {
     background: oklch(0% 0 0 / 0.58);
     backdrop-filter: blur(var(--blok-backdrop-blur));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (interpolate-size: allow-keywords) {
+      details.blok-prim-disclosure {
+        interpolate-size: allow-keywords;
+      }
+      details.blok-prim-disclosure::details-content {
+        block-size: 0;
+        overflow-y: clip;
+        opacity: 0;
+        transition-property: block-size, opacity, content-visibility;
+        transition-duration: var(--blok-duration-normal);
+        transition-timing-function: var(--blok-ease-standard);
+        transition-behavior: allow-discrete;
+      }
+      details.blok-prim-disclosure[open]::details-content {
+        block-size: auto;
+        opacity: 1;
+      }
+    }
   }
   :where(.blok-prim-button, .blok-prim-input, .blok-prim-textarea, .blok-prim-select, .blok-prim-switch, .blok-prim-link, .blok-prim-file-drop, [data-blok-prim] :is(a:any-link, button, input, select, textarea, summary, [tabindex])):focus-visible {
     outline: var(--blok-focus-width) solid var(--blok-focus-ring);
@@ -985,6 +1007,98 @@ $lightVars
     [popover]:not(.\:popover-open) {
       display: none;
     }
+  }
+  dialog.blok-prim-dialog,
+  dialog.blok-dialog,
+  .blok-popover {
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: var(--blok-duration-normal);
+    transition-timing-function: var(--blok-ease-exit);
+    transition-behavior: allow-discrete;
+  }
+  dialog.blok-prim-dialog[open],
+  dialog.blok-dialog[open],
+  .blok-popover:is(:popover-open, .\:popover-open) {
+    opacity: 1;
+    transition-timing-function: var(--blok-ease-enter);
+  }
+  @starting-style {
+    dialog.blok-prim-dialog[open],
+    dialog.blok-dialog[open],
+    .blok-popover:is(:popover-open, .\:popover-open) {
+      opacity: 0;
+    }
+  }
+  dialog.blok-prim-dialog::backdrop,
+  dialog.blok-dialog::backdrop {
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: var(--blok-duration-normal);
+    transition-timing-function: var(--blok-ease-standard);
+    transition-behavior: allow-discrete;
+  }
+  dialog.blok-prim-dialog[open]::backdrop,
+  dialog.blok-dialog[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    dialog.blok-prim-dialog[open]::backdrop,
+    dialog.blok-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.blok-prim-dialog,
+    dialog.blok-dialog,
+    .blok-popover {
+      transform: translateY(0.5rem) scale(0.98);
+    }
+    dialog.blok-prim-dialog[open],
+    dialog.blok-dialog[open],
+    .blok-popover:is(:popover-open, .\:popover-open) {
+      transform: translateY(0) scale(1);
+    }
+    @starting-style {
+      dialog.blok-prim-dialog[open],
+      dialog.blok-dialog[open],
+      .blok-popover:is(:popover-open, .\:popover-open) {
+        transform: translateY(0.5rem) scale(0.98);
+      }
+    }
+    [data-blok-container="drawer-end"] {
+      transform: translateX(100%);
+    }
+    [data-blok-container="drawer-end"][open] {
+      transform: translateX(0);
+    }
+    @starting-style {
+      [data-blok-container="drawer-end"][open] {
+        transform: translateX(100%);
+      }
+    }
+    [data-blok-container="drawer-start"] {
+      transform: translateX(-100%);
+    }
+    [data-blok-container="drawer-start"][open] {
+      transform: translateX(0);
+    }
+    @starting-style {
+      [data-blok-container="drawer-start"][open] {
+        transform: translateX(-100%);
+      }
+    }
+    [data-blok-container="drawer-bottom"] {
+      transform: translateY(100%);
+    }
+    [data-blok-container="drawer-bottom"][open] {
+      transform: translateY(0);
+    }
+    @starting-style {
+      [data-blok-container="drawer-bottom"][open] {
+        transform: translateY(100%);
+      }
+    }
   }$disableViewTransitionsBlock
   @media (prefers-reduced-motion: reduce) {
     ::view-transition-group(*),
@@ -1003,6 +1117,100 @@ $lightVars
       transition: none;
     }
   }
+}
+
+@layer blok.motion {
+  @keyframes blok-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes blok-slide-up {
+    from { opacity: 0; translate: 0 0.75rem; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes blok-slide-down {
+    from { opacity: 0; translate: 0 -0.75rem; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes blok-slide-in-start {
+    from { opacity: 0; translate: -1rem 0; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes blok-slide-in-end {
+    from { opacity: 0; translate: 1rem 0; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes blok-scale-in {
+    from { opacity: 0; scale: 0.95; }
+    to { opacity: 1; scale: 1; }
+  }
+  @keyframes blok-pop-in {
+    from { opacity: 0; scale: 0.9; }
+    to { opacity: 1; scale: 1; }
+  }
+  @keyframes blok-spin {
+    from { rotate: 0deg; }
+    to { rotate: 360deg; }
+  }
+  @keyframes blok-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+  @keyframes blok-shimmer {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 0.95; }
+  }
+  @keyframes blok-scroll-reveal-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes blok-scroll-reveal-slide-up {
+    from { opacity: 0; translate: 0 1.5rem; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes blok-scroll-reveal-scale-in {
+    from { opacity: 0; scale: 0.94; }
+    to { opacity: 1; scale: 1; }
+  }
+  @keyframes blok-scroll-progress-scale-x {
+    from { transform: scaleX(0); transform-origin: 0% 50%; }
+    to { transform: scaleX(1); transform-origin: 0% 50%; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-blok-motion="fade-in"] {
+      animation: blok-fade-in var(--blok-duration-normal) var(--blok-ease-enter) both;
+    }
+    [data-blok-motion="slide-up"] {
+      animation: blok-slide-up var(--blok-duration-normal) var(--blok-ease-enter) both;
+    }
+    [data-blok-motion="slide-down"] {
+      animation: blok-slide-down var(--blok-duration-normal) var(--blok-ease-enter) both;
+    }
+    [data-blok-motion="slide-in-start"] {
+      animation: blok-slide-in-start var(--blok-duration-normal) var(--blok-ease-enter) both;
+    }
+    [data-blok-motion="slide-in-end"] {
+      animation: blok-slide-in-end var(--blok-duration-normal) var(--blok-ease-enter) both;
+    }
+    [data-blok-motion="scale-in"] {
+      animation: blok-scale-in var(--blok-duration-normal) var(--blok-ease-enter) both;
+    }
+    [data-blok-motion="pop-in"] {
+      animation: blok-pop-in var(--blok-duration-emphasized) var(--blok-ease-spring) both;
+    }
+    [data-blok-motion="spin"] {
+      animation: blok-spin 1000ms linear infinite;
+    }
+    [data-blok-motion="pulse"] {
+      animation: blok-pulse 1600ms ease-in-out infinite;
+    }
+    [data-blok-motion="shimmer"] {
+      animation: blok-shimmer 1800ms linear infinite;
+    }
+  }
+}
+
+@layer blok.responsive {
 }
 
 @layer blok.cortex {
@@ -1197,7 +1405,11 @@ $lightVars
         sb.appendLine("    --blok-duration-fast: ${motion.fastMs}ms;")
         sb.appendLine("    --blok-duration-normal: ${motion.normalMs}ms;")
         sb.appendLine("    --blok-duration-emphasized: ${motion.emphasizedMs}ms;")
+        sb.appendLine("    --blok-duration-slow: ${motion.slowMs}ms;")
         sb.appendLine("    --blok-ease-standard: ${motion.easingStandard};")
+        sb.appendLine("    --blok-ease-enter: ${motion.easingEnter};")
+        sb.appendLine("    --blok-ease-exit: ${motion.easingExit};")
+        sb.appendLine("    --blok-ease-spring: ${motion.easingSpring};")
 
         // Interaction tokens (Dimension 7)
         sb.appendLine("    --blok-focus-width: ${interaction.focusRingWidthPx}px;")

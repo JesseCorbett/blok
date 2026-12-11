@@ -12,6 +12,9 @@ import dev.blok.contract.HandleId
 import dev.blok.contract.ProjectionId
 import dev.blok.style.ApcaContrastTier
 import dev.blok.style.ContrastAuditEntry
+import dev.blok.style.InteractiveState
+import dev.blok.style.IterationCount
+import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceContext
 import dev.blok.style.SurfaceTone
 import dev.blok.style.TargetDensity
@@ -107,7 +110,8 @@ data class EvaluatedSemanticNode(
 /**
  * Complete audit result produced by [SemanticAuditor.audit].
  *
- * @property passed `true` when [violations] is empty.
+ * @property passed `true` when [violations] contains no [AuditSeverity.Error] entries
+ *   (advisory [AuditSeverity.Warning] and [AuditSeverity.Info] entries may still be present).
  * @property totalNodes Total number of evaluated nodes traversed in the active document tree.
  * @property interactiveNodes Number of interactive primitive and island nodes inspected.
  * @property violations List of all detected [AuditViolation]s across a11y, contract, and contrast rules.
@@ -383,6 +387,14 @@ object SemanticAuditor {
      *   alt attributes (including fallback `<img>` elements inside `<picture>`).
      * - `contract.unbound`, `contract.duplicate`, & `contract.unregistered-interactive` — strict
      *   bijective binding across root, keyed item (`ItemC`), and mounted SubBlok [BlokContract]s.
+     * - `motion.flash-frequency` — forbids repeating animations (`Infinite` or `Times >= 3`) with
+     *   effective duration `< 340ms` (WCAG 2.3.1 Three Flashes threshold).
+     * - `motion.infinite-without-pause` — warns when an `Infinite` animation lacks
+     *   `isStatusOrLoading = true` and is outside `aria-busy="true"`, `role="status"`,
+     *   `role="progressbar"`, or `aria-hidden="true"`.
+     * - `motion.duplicate-view-transition` — forbids duplicate active `view-transition-name` values.
+     * - `motion.invalid-group-reference` — warns when `GroupHover` / `GroupFocusWithin` references
+     *   an undeclared ancestor group.
      *
      * @param root The Semantic IR [DocumentRootNode] to verify.
      * @param chronicle The [Chronicle] providing reactive signal state.
@@ -602,6 +614,77 @@ object SemanticAuditor {
 
         chronicle.readNow {
             val navLandmarks = mutableListOf<Pair<String, String?>>()
+            val seenViewTransitionNames = linkedMapOf<String, String>()
+
+            fun auditNodeMotion(
+                nodeId: String,
+                modifier: StyleModifier,
+                activeGroups: Set<String>,
+                insideStatusOrHidden: Boolean,
+            ) {
+                modifier.animation?.let { anim ->
+                    val isRepeating = when (val count = anim.iterations) {
+                        IterationCount.Infinite -> true
+                        is IterationCount.Times -> count.count >= 3
+                    }
+                    val effectiveMs = anim.duration.resolveMs(theme.motion)
+                    if (isRepeating && effectiveMs < 340) {
+                        violations.add(
+                            AuditViolation(
+                                ruleId = "motion.flash-frequency",
+                                nodeId = nodeId,
+                                message = "Repeating animation on '$nodeId' has effective duration ${effectiveMs}ms (< 340ms WCAG 2.3.1 threshold).",
+                                severity = AuditSeverity.Error,
+                            ),
+                        )
+                    }
+                    if (anim.iterations == IterationCount.Infinite &&
+                        !anim.isStatusOrLoading &&
+                        !insideStatusOrHidden
+                    ) {
+                        violations.add(
+                            AuditViolation(
+                                ruleId = "motion.infinite-without-pause",
+                                nodeId = nodeId,
+                                message = "Infinite animation on '$nodeId' is not marked isStatusOrLoading=true and is not inside aria-busy=\"true\", role=\"status\", role=\"progressbar\", or aria-hidden=\"true\".",
+                                severity = AuditSeverity.Warning,
+                            ),
+                        )
+                    }
+                }
+                modifier.viewTransitionName?.let { vtName ->
+                    val existingNodeId = seenViewTransitionNames[vtName]
+                    if (existingNodeId != null && existingNodeId != nodeId) {
+                        violations.add(
+                            AuditViolation(
+                                ruleId = "motion.duplicate-view-transition",
+                                nodeId = nodeId,
+                                message = "Duplicate active viewTransitionName '$vtName' on '$nodeId' (already declared on '$existingNodeId').",
+                                severity = AuditSeverity.Error,
+                            ),
+                        )
+                    } else {
+                        seenViewTransitionNames[vtName] = nodeId
+                    }
+                }
+                for (rule in modifier.stateRules) {
+                    val referencedGroup = when (val state = rule.state) {
+                        is InteractiveState.GroupHover -> state.groupName
+                        is InteractiveState.GroupFocusWithin -> state.groupName
+                        else -> null
+                    }
+                    if (referencedGroup != null && referencedGroup !in activeGroups) {
+                        violations.add(
+                            AuditViolation(
+                                ruleId = "motion.invalid-group-reference",
+                                nodeId = nodeId,
+                                message = "State rule on '$nodeId' references undeclared ancestor group '$referencedGroup'.",
+                                severity = AuditSeverity.Warning,
+                            ),
+                        )
+                    }
+                }
+            }
 
             fun resolveContrastTier(node: PrimitiveElementNode): ApcaContrastTier {
                 node.contrastTier?.let { return it }
@@ -658,6 +741,8 @@ object SemanticAuditor {
                 node: SemanticNode,
                 activeContract: BlokContract?,
                 mountedByRootId: Map<NodeId, MountedContractScope>,
+                activeGroups: Set<String> = emptySet(),
+                insideStatusOrHidden: Boolean = false,
             ) {
                 val matchedScope = mountedByRootId[node.id]
                 val effectiveContract = matchedScope?.contract ?: activeContract
@@ -675,11 +760,15 @@ object SemanticAuditor {
                         } else {
                             effectiveMounted
                         }
-                        node.children.forEach { auditRawNode(it, docContract, docMounted) }
+                        node.children.forEach {
+                            auditRawNode(it, docContract, docMounted, activeGroups, insideStatusOrHidden)
+                        }
                     }
                     is ConditionalNode -> {
                         if (node.condition.value) {
-                            node.content.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
+                            node.content.forEach {
+                                auditRawNode(it, effectiveContract, effectiveMounted, activeGroups, insideStatusOrHidden)
+                            }
                         }
                     }
                     is KeyedListNode<*> -> {
@@ -699,30 +788,54 @@ object SemanticAuditor {
                                     node = itemAudit.rootNode,
                                     activeContract = itemAudit.itemContract,
                                     mountedByRootId = indexMountedScopes(itemAudit.mountedScopes),
+                                    activeGroups = activeGroups,
+                                    insideStatusOrHidden = insideStatusOrHidden,
                                 )
                             } else {
                                 auditRawNode(
                                     node = typed.renderItem(key, dev.blok.chronicle.constSignal(item)),
                                     activeContract = effectiveContract,
                                     mountedByRootId = effectiveMounted,
+                                    activeGroups = activeGroups,
+                                    insideStatusOrHidden = insideStatusOrHidden,
                                 )
                             }
                         }
                     }
                     is SemanticIslandNode<*> -> {
-                        if (node.manifest.role.trim().equals("navigation", ignoreCase = true)) {
+                        val islandRole = node.manifest.role.trim().lowercase()
+                        if (islandRole == "navigation") {
                             navLandmarks.add(
                                 node.id.value to node.manifest.accessibleName.value.trim().takeIf { it.isNotBlank() },
                             )
                         }
-                        node.children.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
+                        val nextStatusOrHidden = insideStatusOrHidden || islandRole == "status" || islandRole == "progressbar"
+                        auditNodeMotion(node.id.value, node.modifier, activeGroups, nextStatusOrHidden)
+                        val nextGroups = node.modifier.groupName?.let { activeGroups + it } ?: activeGroups
+                        node.children.forEach {
+                            auditRawNode(it, effectiveContract, effectiveMounted, nextGroups, nextStatusOrHidden)
+                        }
                     }
                     is PrimitiveElementNode -> {
                         val lowerTag = node.tag.lowercase()
-                        val effectiveRole = node.role?.trim()?.lowercase() ?: inferPrimitiveRole(node)
+                        val effectiveRole = node.role?.trim()?.lowercase()
+                            ?: node.dynamicAttrs["role"]?.value?.trim()?.lowercase()
+                            ?: node.staticAttrs["role"]?.trim()?.lowercase()
+                            ?: inferPrimitiveRole(node)
                         if (effectiveRole == "navigation") {
                             navLandmarks.add(node.id.value to resolveExplicitLandmarkLabel(node))
                         }
+                        val ariaBusy = (node.dynamicAttrs["aria-busy"]?.value ?: node.staticAttrs["aria-busy"])
+                            ?.equals("true", ignoreCase = true) == true
+                        val ariaHidden = (node.dynamicAttrs["aria-hidden"]?.value ?: node.staticAttrs["aria-hidden"])
+                            ?.equals("true", ignoreCase = true) == true
+                        val nextStatusOrHidden = insideStatusOrHidden ||
+                            ariaBusy ||
+                            ariaHidden ||
+                            effectiveRole == "status" ||
+                            effectiveRole == "progressbar"
+                        auditNodeMotion(node.id.value, node.modifier, activeGroups, nextStatusOrHidden)
+                        val nextGroups = node.modifier.groupName?.let { activeGroups + it } ?: activeGroups
                         val isPureDisclosureChrome = lowerTag in setOf("details", "summary") &&
                             node.onClick == null && node.onInput == null && node.onChange == null && node.onClose == null
                         val isNonMutatingExternalLink = lowerTag == "a" &&
@@ -801,13 +914,21 @@ object SemanticAuditor {
                         }
                         val effectiveSurface = node.dynamicSurfaceContext?.value ?: node.surfaceContext
                         checkSurfaceContrast(node.id.value, effectiveSurface, resolveContrastTier(node))
-                        node.children.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
+                        node.children.forEach {
+                            auditRawNode(it, effectiveContract, effectiveMounted, nextGroups, nextStatusOrHidden)
+                        }
                     }
                     is SvgNode -> {
+                        auditNodeMotion(node.id.value, node.modifier, activeGroups, insideStatusOrHidden)
+                        val nextGroups = node.modifier.groupName?.let { activeGroups + it } ?: activeGroups
                         checkSurfaceContrast(node.id.value, node.surfaceContext, ApcaContrastTier.NonText)
-                        node.children.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
+                        node.children.forEach {
+                            auditRawNode(it, effectiveContract, effectiveMounted, nextGroups, insideStatusOrHidden)
+                        }
                     }
                     is RawHtmlNode -> {
+                        auditNodeMotion(node.id.value, node.modifier, activeGroups, insideStatusOrHidden)
+                        val nextGroups = node.modifier.groupName?.let { activeGroups + it } ?: activeGroups
                         if (effectiveContract != null) {
                             for (binding in node.bindings) {
                                 val interactiveBinding: Pair<String, HandleId?>? = when (binding) {
@@ -841,7 +962,9 @@ object SemanticAuditor {
                             }
                         }
                         checkSurfaceContrast(node.id.value, node.surfaceContext, ApcaContrastTier.NonText)
-                        node.children.forEach { auditRawNode(it, effectiveContract, effectiveMounted) }
+                        node.children.forEach {
+                            auditRawNode(it, effectiveContract, effectiveMounted, nextGroups, insideStatusOrHidden)
+                        }
                     }
                 }
             }
@@ -890,7 +1013,7 @@ object SemanticAuditor {
         auditMountedScopesRecursive(root.mountedContractScopes, root.projectionId.value)
 
         return SemanticAuditReport(
-            passed = violations.isEmpty(),
+            passed = violations.none { it.severity == AuditSeverity.Error },
             totalNodes = totalNodes,
             interactiveNodes = interactiveNodes,
             violations = violations,

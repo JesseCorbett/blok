@@ -300,28 +300,114 @@ enum class SurfaceStyle(val defaultBorderWidthPx: Int) {
 
 /**
  * Motion timing and View Transitions specification synthesizing `--blok-duration-*` and
- * `--blok-ease-standard`, automatically zeroed under `@media (prefers-reduced-motion: reduce)`.
+ * `--blok-ease-*`, automatically zeroed under `@media (prefers-reduced-motion: reduce)`.
  *
  * @property fastMs Micro-interaction duration in milliseconds (hover, focus, toggle).
  * @property normalMs Standard UI transition duration in milliseconds.
  * @property emphasizedMs Larger layout or overlay transition duration in milliseconds.
+ * @property slowMs Deliberate or ambient motion duration in milliseconds.
  * @property easingStandard CSS timing function string (`--blok-ease-standard`).
+ * @property easingEnter CSS decelerating timing function for entering elements (`--blok-ease-enter`).
+ * @property easingExit CSS accelerating timing function for exiting elements (`--blok-ease-exit`).
+ * @property easingSpring CSS overshoot spring timing function for expressive reveals (`--blok-ease-spring`).
  * @property enableViewTransitions Whether CSS View Transitions animations are enabled when motion is allowed.
- * @throws IllegalArgumentException if any duration is negative or [easingStandard] is blank.
+ * @throws IllegalArgumentException if any duration is negative or any easing string is blank.
  */
 @Serializable
 data class MotionSpec(
     val fastMs: Int = 100,
     val normalMs: Int = 180,
     val emphasizedMs: Int = 280,
+    val slowMs: Int = 420,
     val easingStandard: String = "cubic-bezier(0.2, 0, 0, 1)",
+    val easingEnter: String = "cubic-bezier(0, 0, 0.2, 1)",
+    val easingExit: String = "cubic-bezier(0.4, 0, 1, 1)",
+    val easingSpring: String = "cubic-bezier(0.34, 1.56, 0.64, 1)",
     val enableViewTransitions: Boolean = true,
 ) {
     init {
         require(fastMs >= 0) { "MotionSpec.fastMs must be >= 0, got $fastMs" }
         require(normalMs >= 0) { "MotionSpec.normalMs must be >= 0, got $normalMs" }
         require(emphasizedMs >= 0) { "MotionSpec.emphasizedMs must be >= 0, got $emphasizedMs" }
+        require(slowMs >= 0) { "MotionSpec.slowMs must be >= 0, got $slowMs" }
         require(easingStandard.isNotBlank()) { "MotionSpec.easingStandard must not be blank" }
+        require(easingEnter.isNotBlank()) { "MotionSpec.easingEnter must not be blank" }
+        require(easingExit.isNotBlank()) { "MotionSpec.easingExit must not be blank" }
+        require(easingSpring.isNotBlank()) { "MotionSpec.easingSpring must not be blank" }
+    }
+}
+
+/**
+ * Semantic responsive viewport breakpoint tiers mapped to monotonic [Rem] thresholds in
+ * [BreakpointSpec].
+ */
+@Serializable
+enum class Breakpoint {
+    /** Small viewport threshold (`>= 40rem` / `640px` at 16px root). */
+    Sm,
+
+    /** Medium viewport threshold (`>= 48rem` / `768px` at 16px root). */
+    Md,
+
+    /** Large viewport threshold (`>= 64rem` / `1024px` at 16px root). */
+    Lg,
+
+    /** Extra-large viewport threshold (`>= 80rem` / `1280px` at 16px root). */
+    Xl,
+
+    /** Double-extra-large viewport threshold (`>= 96rem` / `1536px` at 16px root). */
+    Xxl,
+}
+
+/**
+ * Monotonic viewport breakpoint thresholds in `rem` used by `@media` compilation and headless
+ * [MediaSignals] evaluation.
+ *
+ * Enforces `0 < sm < md < lg < xl < xxl`.
+ *
+ * @property sm Threshold for [Breakpoint.Sm] (defaults to `40rem`).
+ * @property md Threshold for [Breakpoint.Md] (defaults to `48rem`).
+ * @property lg Threshold for [Breakpoint.Lg] (defaults to `64rem`).
+ * @property xl Threshold for [Breakpoint.Xl] (defaults to `80rem`).
+ * @property xxl Threshold for [Breakpoint.Xxl] (defaults to `96rem`).
+ * @throws IllegalArgumentException if thresholds are not strictly positive and monotonically increasing.
+ */
+@Serializable
+data class BreakpointSpec(
+    val sm: Rem = Rem(40.0),
+    val md: Rem = Rem(48.0),
+    val lg: Rem = Rem(64.0),
+    val xl: Rem = Rem(80.0),
+    val xxl: Rem = Rem(96.0),
+) {
+    init {
+        require(sm.value > 0.0) { "BreakpointSpec.sm must be > 0, got ${sm.value}rem" }
+        require(sm.value < md.value) {
+            "BreakpointSpec thresholds must strictly increase: sm=${sm.value}rem >= md=${md.value}rem"
+        }
+        require(md.value < lg.value) {
+            "BreakpointSpec thresholds must strictly increase: md=${md.value}rem >= lg=${lg.value}rem"
+        }
+        require(lg.value < xl.value) {
+            "BreakpointSpec thresholds must strictly increase: lg=${lg.value}rem >= xl=${xl.value}rem"
+        }
+        require(xl.value < xxl.value) {
+            "BreakpointSpec thresholds must strictly increase: xl=${xl.value}rem >= xxl=${xxl.value}rem"
+        }
+    }
+
+    /**
+     * Returns the configured `rem` threshold for [bp].
+     *
+     * @param bp Target [Breakpoint] tier.
+     * @return Minimum `rem` threshold corresponding to [bp].
+     */
+    fun threshold(bp: Breakpoint): Rem = when (bp) {
+        Breakpoint.Sm -> sm
+        Breakpoint.Md -> md
+        Breakpoint.Lg -> lg
+        Breakpoint.Xl -> xl
+        Breakpoint.Xxl -> xxl
     }
 }
 
@@ -771,6 +857,7 @@ data class ContrastAuditEntry(
  * @property borderWidthPx Base border thickness in CSS pixels (`1` or `2`).
  * @property motion [MotionSpec] governing transition durations, easing, and View Transitions.
  * @property interaction [InteractionSpec] governing hover/active lightness shifts and focus rings.
+ * @property breakpoints [BreakpointSpec] governing responsive viewport breakpoint thresholds.
  * @throws IllegalArgumentException if [borderWidthPx] is not in `1..2`.
  */
 @Serializable
@@ -787,6 +874,7 @@ data class ThemeSpec(
     val borderWidthPx: Int = surfaceStyle.defaultBorderWidthPx,
     val motion: MotionSpec = MotionSpec(),
     val interaction: InteractionSpec = InteractionSpec(),
+    val breakpoints: BreakpointSpec = BreakpointSpec(),
 ) {
     init {
         require(borderWidthPx in 1..2) {
@@ -921,6 +1009,7 @@ data class ThemeSpec(
          * @param interaction [InteractionSpec] driving hover/active lightness shifts and focus rings.
          * @param targetDensity Minimum interactive target density preset (`>= 24px` floor enforced).
          * @param borderWidthPx Base border width in pixels (`1..2`, defaulting to [SurfaceStyle.defaultBorderWidthPx]).
+         * @param breakpoints [BreakpointSpec] governing responsive viewport breakpoint thresholds.
          * @return Verified dual-mode [ThemeSpec].
          */
         fun synthesize(
@@ -934,6 +1023,7 @@ data class ThemeSpec(
             interaction: InteractionSpec = InteractionSpec(),
             targetDensity: TargetDensity = TargetDensity.Standard,
             borderWidthPx: Int = surfaceStyle.defaultBorderWidthPx,
+            breakpoints: BreakpointSpec = BreakpointSpec(),
         ): ThemeSpec {
             val dark = buildPalette(ThemeMode.Dark, colors, surfaceStyle, interaction)
             val light = buildPalette(ThemeMode.Light, colors, surfaceStyle, interaction)
@@ -950,6 +1040,7 @@ data class ThemeSpec(
                 borderWidthPx = borderWidthPx,
                 motion = motion,
                 interaction = interaction,
+                breakpoints = breakpoints,
             )
         }
 
