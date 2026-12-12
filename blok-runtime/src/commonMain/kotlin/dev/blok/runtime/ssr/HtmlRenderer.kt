@@ -46,7 +46,7 @@ object HtmlRenderer {
     )
 
     private val BOOLEAN_HTML_ATTRS: Set<String> = setOf(
-        "novalidate", "required", "multiple", "selected", "checked", "open", "disabled", "hidden",
+        "novalidate", "required", "multiple", "selected", "checked", "open", "disabled", "hidden", "readonly",
     )
 
     private val SAFE_TAG_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9-]*$")
@@ -62,8 +62,8 @@ object HtmlRenderer {
     fun scopeCssForShadowRoot(synthesizedCss: String): String {
         val scoped = synthesizedCss
             .replace(":root,", ":root, :host,")
-            .replace(":root[data-blok-theme=\"dark\"]", ":root[data-blok-theme=\"dark\"], :host([data-blok-theme=\"dark\"]), .blok-shell[data-blok-theme=\"dark\"]")
-            .replace(":root[data-blok-theme=\"light\"]", ":root[data-blok-theme=\"light\"], :host([data-blok-theme=\"light\"]), .blok-shell[data-blok-theme=\"light\"]")
+            .replace(":root[data-blok-theme=\"dark\"]", ":root[data-blok-theme=\"dark\"], :host([data-blok-theme=\"dark\"]), .blok-shell[data-blok-theme=\"dark\"], .blok-root[data-blok-theme=\"dark\"]")
+            .replace(":root[data-blok-theme=\"light\"]", ":root[data-blok-theme=\"light\"], :host([data-blok-theme=\"light\"]), .blok-shell[data-blok-theme=\"light\"], .blok-root[data-blok-theme=\"light\"]")
         return buildString(scoped.length + 256) {
             append(scoped)
             append("\n:host { display: block; color-scheme: dark light; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; line-height: 1.5; }\n")
@@ -139,6 +139,7 @@ object HtmlRenderer {
      * @param scriptSrc URL path for the client JS or WasmJS bootstrap script tag.
      * @param includeSnapshotScript `true` to embed an initial `<script id="blok-snapshot" type="application/json">` payload.
      * @param runtimeMode Execution mode emitted into `<meta name="blok-runtime-mode">`.
+     * @param faviconHref Optional URL or data URI emitted as `<link rel="icon" href="...">` inside `<head>`.
      * @return Complete HTML5 document string ready to serve over HTTP.
      */
     fun <Store, I : Any, E : Any> renderDocument(
@@ -146,6 +147,7 @@ object HtmlRenderer {
         scriptSrc: String = "/blok-showcase.js",
         includeSnapshotScript: Boolean = true,
         runtimeMode: RuntimeMode = RuntimeMode.Development,
+        faviconHref: String? = null,
     ): String {
         val root = session.root
         val css = CssSynthesizer.synthesize(session.definition.theme)
@@ -180,6 +182,11 @@ object HtmlRenderer {
             sb.append("<title>")
             sb.append(escapeHtml(docTitle))
             sb.append("</title>")
+            if (!faviconHref.isNullOrBlank()) {
+                sb.append("<link rel=\"icon\" href=\"")
+                sb.append(escapeAttr(faviconHref))
+                sb.append("\">")
+            }
             sb.append("<style id=\"blok-synthesized-css\">")
             sb.append(css)
             sb.append("</style>")
@@ -214,29 +221,43 @@ object HtmlRenderer {
         root: DocumentRootNode,
         themeModeAttr: String?,
     ) {
-        sb.append("<div class=\"blok-shell\" data-blok-root=\"")
-        sb.append(escapeAttr(root.id.value))
-        sb.append('"')
-        if (themeModeAttr != null) {
-            sb.append(" data-blok-theme=\"").append(escapeAttr(themeModeAttr)).append('"')
+        if (root.fullBleedShell) {
+            sb.append("<div class=\"blok-root\" data-blok-root=\"")
+            sb.append(escapeAttr(root.id.value))
+            sb.append("\" data-blok-full-bleed=\"true\"")
+            if (themeModeAttr != null) {
+                sb.append(" data-blok-theme=\"").append(escapeAttr(themeModeAttr)).append('"')
+            }
+            sb.append('>')
+            for (child in root.children) {
+                appendNode(sb, child)
+            }
+            sb.append("</div>") // .blok-root
+        } else {
+            sb.append("<div class=\"blok-shell\" data-blok-root=\"")
+            sb.append(escapeAttr(root.id.value))
+            sb.append('"')
+            if (themeModeAttr != null) {
+                sb.append(" data-blok-theme=\"").append(escapeAttr(themeModeAttr)).append('"')
+            }
+            sb.append('>')
+
+            // Skip link (WCAG 2.4.1)
+            sb.append("<a class=\"blok-skip-link visually-hidden\" href=\"#blok-main-heading\">Skip to main content</a>")
+
+            sb.append("<main class=\"blok-main\" data-blok-node=\"landmark.main\">")
+            sb.append("<div class=\"blok-stack\">")
+            sb.append("<h1 id=\"blok-main-heading\" class=\"blok-h1\" tabindex=\"-1\">")
+            sb.append(escapeHtml(root.title.value))
+            sb.append("</h1>")
+            sb.append("</div>")
+            for (child in root.children) {
+                appendNode(sb, child)
+            }
+            sb.append("</main>")
+
+            sb.append("</div>") // .blok-shell
         }
-        sb.append('>')
-
-        // Skip link (WCAG 2.4.1)
-        sb.append("<a class=\"blok-skip-link visually-hidden\" href=\"#blok-main-heading\">Skip to main content</a>")
-
-        sb.append("<main class=\"blok-main\" data-blok-node=\"landmark.main\">")
-        sb.append("<div class=\"blok-stack\">")
-        sb.append("<h1 id=\"blok-main-heading\" class=\"blok-h1\" tabindex=\"-1\">")
-        sb.append(escapeHtml(root.title.value))
-        sb.append("</h1>")
-        sb.append("</div>")
-        for (child in root.children) {
-            appendNode(sb, child)
-        }
-        sb.append("</main>")
-
-        sb.append("</div>") // .blok-shell
 
         // Centralized live announcer regions
         sb.append("<div class=\"visually-hidden\" aria-live=\"polite\" aria-atomic=\"true\" id=\"blok-live-polite\"></div>")
@@ -260,34 +281,50 @@ object HtmlRenderer {
                 val safeTag = sanitizeTagName(typed.containerTag, defaultTag = "div")
                 val isTableBody = safeTag.equals("tbody", ignoreCase = true)
                 val currentItems = typed.items.value
+                val effectiveLayout = typed.layoutSignal?.value ?: typed.layout
                 sb.append('<').append(safeTag)
+                val layoutStyles = linkedMapOf<String, String>()
                 if (!isTableBody) {
-                    val containerClass = when (typed.layout) {
+                    val containerClass = when (effectiveLayout) {
                         LayoutKind.AutoCardSubgrid -> "blok-card-subgrid-host"
                         LayoutKind.SplitGrid -> "blok-split-grid"
                         LayoutKind.Row -> "blok-row"
-                        else -> "blok-stack"
+                        is LayoutKind.Columns -> {
+                            layoutStyles["grid-template-columns"] = "repeat(${effectiveLayout.count}, minmax(0, 1fr))"
+                            layoutStyles["--blok-grid-cols"] = effectiveLayout.count.toString()
+                            "blok-cols-grid"
+                        }
+                        LayoutKind.Stack -> "blok-stack"
                     }
                     sb.append(" class=\"").append(containerClass).append('"')
                 }
                 sb.append(" data-blok-node=\"").append(escapeAttr(typed.id.value)).append('"')
                 appendKeyAttr(sb, keyAttr)
+                appendCombinedStylesAndModifier(
+                    sb = sb,
+                    modifier = typed.modifier,
+                    inlineStyles = layoutStyles,
+                    dynamicStyles = emptyMap(),
+                    surfaceContext = null,
+                )
                 sb.append('>')
 
-                if (isTableBody) {
-                    val colSpan = (typed.emptyColSpan ?: 999).coerceAtLeast(1)
-                    sb.append("<tr class=\"blok-empty-row\"")
-                    if (currentItems.isNotEmpty()) sb.append(" hidden")
-                    sb.append("><td colspan=\"").append(colSpan)
-                        .append("\" class=\"blok-subtitle\">")
-                        .append(escapeHtml(typed.emptyMessage))
-                        .append("</td></tr>")
-                } else {
-                    sb.append("<p class=\"blok-subtitle\"")
-                    if (currentItems.isNotEmpty()) sb.append(" hidden")
-                    sb.append('>')
-                    sb.append(escapeHtml(typed.emptyMessage))
-                    sb.append("</p>")
+                if (!typed.suppressEmptyText) {
+                    if (isTableBody) {
+                        val colSpan = (typed.emptyColSpan ?: 999).coerceAtLeast(1)
+                        sb.append("<tr class=\"blok-empty-row\"")
+                        if (currentItems.isNotEmpty()) sb.append(" hidden")
+                        sb.append("><td colspan=\"").append(colSpan)
+                            .append("\" class=\"blok-subtitle\">")
+                            .append(escapeHtml(typed.emptyMessage))
+                            .append("</td></tr>")
+                    } else {
+                        sb.append("<p class=\"blok-subtitle\"")
+                        if (currentItems.isNotEmpty()) sb.append(" hidden")
+                        sb.append('>')
+                        sb.append(escapeHtml(typed.emptyMessage))
+                        sb.append("</p>")
+                    }
                 }
 
                 for (item in currentItems) {
@@ -300,7 +337,8 @@ object HtmlRenderer {
 
             is ConditionalNode -> {
                 val visible = node.condition.value
-                sb.append("<div class=\"blok-stack\" data-blok-node=\"")
+                val condClass = if (node.flat) "blok-contents" else "blok-stack"
+                sb.append("<div class=\"").append(condClass).append("\" data-blok-node=\"")
                     .append(escapeAttr(node.id.value)).append('"')
                 appendKeyAttr(sb, keyAttr)
                 if (!visible) sb.append(" hidden")
@@ -317,6 +355,9 @@ object HtmlRenderer {
                 val accName = node.manifest.accessibleName.value
                 val tone = node.manifest.tone.value.name.lowercase()
                 val summary = node.summaryText.value
+                val effectiveIslandMod = node.dynamicModifier?.value?.let { dyn ->
+                    if (node.modifier.isEmpty) dyn else node.modifier then dyn
+                } ?: node.modifier
                 sb.append("<div class=\"blok-island\" data-blok-node=\"")
                     .append(escapeAttr(node.id.value))
                     .append("\" data-blok-island=\"").append(escapeAttr(node.manifest.islandType))
@@ -327,7 +368,7 @@ object HtmlRenderer {
                     sb.append(" role=\"").append(escapeAttr(node.manifest.role)).append('"')
                 }
                 appendKeyAttr(sb, keyAttr)
-                appendStyleModifier(sb, node.modifier)
+                appendStyleModifier(sb, effectiveIslandMod)
                 sb.append(" aria-label=\"").append(escapeAttr(accName))
                     .append("\" data-tone=\"").append(escapeAttr(tone)).append("\">")
                 sb.append("<p class=\"blok-subtitle\" data-blok-island-fallback=\"")
@@ -401,6 +442,9 @@ object HtmlRenderer {
         node.checked?.let { sig ->
             if (sig.value) attrs["checked"] = null else attrs.remove("checked")
         }
+        node.readOnly?.let { sig ->
+            if (sig.value) attrs["readonly"] = null else attrs.remove("readonly")
+        }
         val isButton = lowerTag == "button"
         val guardVerdict = node.guard?.value
         val isDisabled = (node.disabled?.value == true) || (guardVerdict != null && !guardVerdict.isAllowed)
@@ -467,9 +511,12 @@ object HtmlRenderer {
             if (v != null) dynamicStyleValues[prop] = v
         }
         val effectiveSurface = node.dynamicSurfaceContext?.value ?: node.surfaceContext
+        val effectiveModifier = node.dynamicModifier?.value?.let { dyn ->
+            if (node.modifier.isEmpty) dyn else node.modifier then dyn
+        } ?: node.modifier
         appendCombinedStylesAndModifier(
             sb = sb,
-            modifier = node.modifier,
+            modifier = effectiveModifier,
             inlineStyles = node.inlineStyles,
             dynamicStyles = dynamicStyleValues,
             surfaceContext = effectiveSurface,
@@ -538,10 +585,13 @@ object HtmlRenderer {
         if (node.classes.isNotEmpty()) {
             sb.append(" class=\"").append(escapeAttr(node.classes.joinToString(" "))).append('"')
         }
+        val effectiveSvgMod = node.dynamicModifier?.value?.let { dyn ->
+            if (node.modifier.isEmpty) dyn else node.modifier then dyn
+        } ?: node.modifier
         appendKeyAttr(sb, keyAttr)
         appendCombinedStylesAndModifier(
             sb = sb,
-            modifier = node.modifier,
+            modifier = effectiveSvgMod,
             inlineStyles = node.inlineStyles,
             dynamicStyles = emptyMap(),
             surfaceContext = node.surfaceContext,
@@ -596,10 +646,13 @@ object HtmlRenderer {
         if (node.classes.isNotEmpty()) {
             sb.append(" class=\"").append(escapeAttr(node.classes.joinToString(" "))).append('"')
         }
+        val effectiveRawMod = node.dynamicModifier?.value?.let { dyn ->
+            if (node.modifier.isEmpty) dyn else node.modifier then dyn
+        } ?: node.modifier
         appendKeyAttr(sb, keyAttr)
         appendCombinedStylesAndModifier(
             sb = sb,
-            modifier = node.modifier,
+            modifier = effectiveRawMod,
             inlineStyles = node.inlineStyles,
             dynamicStyles = emptyMap(),
             surfaceContext = node.surfaceContext,
@@ -623,13 +676,9 @@ object HtmlRenderer {
         existingAttrs: Set<String> = emptySet(),
     ) {
         val styleMap = linkedMapOf<String, String>()
-        if (surfaceContext != null) {
+        if (surfaceContext != null && hasExplicitSurfaceAttr) {
             val tone = surfaceContext.tone
-            val key = tone.name.lowercase()
             val tokens = tone.cssTokens()
-            if (!hasExplicitSurfaceAttr) {
-                sb.append(" data-blok-surface=\"").append(escapeAttr(key)).append('"')
-            }
             styleMap["--blok-surface-bg"] = tokens.bg
             styleMap["--blok-surface-fg"] = tokens.fg
             styleMap["--blok-surface-fg-secondary"] = tokens.fgSecondary
@@ -685,6 +734,11 @@ object HtmlRenderer {
             modifier.animation?.let { anim ->
                 if (anim is AnimationSpec.Preset && anim.isUncustomizedPreset() && "data-blok-motion" !in existingAttrs) {
                     sb.append(" data-blok-motion=\"").append(escapeAttr(anim.preset.kebabName)).append('"')
+                }
+            }
+            modifier.baseOverride.customTone?.let { toneName ->
+                if ("data-blok-custom-tone" !in existingAttrs) {
+                    sb.append(" data-blok-custom-tone=\"").append(escapeAttr(toneName)).append('"')
                 }
             }
             if (modifier.hasScopedRules && "data-blok-s" !in existingAttrs) {
@@ -765,6 +819,9 @@ object HtmlRenderer {
             if (anim is AnimationSpec.Preset && anim.isUncustomizedPreset()) {
                 sb.append(" data-blok-motion=\"").append(escapeAttr(anim.preset.kebabName)).append('"')
             }
+        }
+        modifier.baseOverride.customTone?.let { toneName ->
+            sb.append(" data-blok-custom-tone=\"").append(escapeAttr(toneName)).append('"')
         }
         if (modifier.hasScopedRules) {
             sb.append(" data-blok-s=\"b_").append(ScopedStyleCollector.styleScopeHash(modifier)).append('"')

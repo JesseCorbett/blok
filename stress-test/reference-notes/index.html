@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mochi Notes — Sweet &amp; Cozy Note-Taking</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FFE8EE'/%3E%3Cpath d='M31 15C28 8 20 8 19 14c4 2 9 2 12 1Z' fill='%2382DFB0' stroke='%234B3832' stroke-width='2.2'/%3E%3Cpath d='M12 37c0-15 9-22 20-22s20 7 20 22c0 10-7 14-20 14s-20-4-20-14Z' fill='%23FFFDF9' stroke='%234B3832' stroke-width='2.6'/%3E%3Cellipse cx='21' cy='37' rx='4.2' ry='2.6' fill='%23FF9EB8'/%3E%3Cellipse cx='43' cy='37' rx='4.2' ry='2.6' fill='%23FF9EB8'/%3E%3Ccircle cx='24.5' cy='31.5' r='2.8' fill='%234B3832'/%3E%3Ccircle cx='39.5' cy='31.5' r='2.8' fill='%234B3832'/%3E%3Cpath d='M28.5 36.2Q30.2 38.6 32 36.4Q33.8 38.6 35.5 36.2' fill='none' stroke='%234B3832' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div id="app-shell" class="app-shell" data-mobile-view="list">
+    <!-- Mobile Drawer Backdrop -->
+    <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+    <!-- ============================================================
+         LEFT SIDEBAR: Brand, CTA, Views, Notebooks, Tags, Summary
+         ============================================================ -->
+    <aside id="sidebar" class="sidebar" aria-label="Workspace navigation">
+      <header class="sidebar-header">
+        <div class="brand-lockup">
+          <!-- Cute Mochi Mascot Logo -->
+          <svg class="mochi-mascot" viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+            <circle cx="32" cy="32" r="29" fill="#FFE8EE" />
+            <!-- Soft pastel sticky note peeking behind -->
+            <rect x="35" y="9" width="18" height="18" rx="5" transform="rotate(11 44 18)" fill="#FFE68A" stroke="#4B3832" stroke-width="2" />
+            <!-- Mint sprout leaf -->
+            <path d="M31 16 C28 9, 20 8, 19 14 C23 16, 28 17, 31 16 Z" fill="#82DFB0" stroke="#4B3832" stroke-width="2" stroke-linejoin="round" />
+            <path d="M32 16 C35 9, 43 9, 43 15 C39 17, 35 17, 32 16 Z" fill="#9CE9C2" stroke="#4B3832" stroke-width="2" stroke-linejoin="round" />
+            <!-- Squishy mochi body -->
+            <path d="M12 37 C12 22, 21 15, 32 15 C43 15, 52 22, 52 37 C52 47, 45 51, 32 51 C19 51, 12 47, 12 37 Z" fill="#FFFDF9" stroke="#4B3832" stroke-width="2.4" stroke-linejoin="round" />
+            <!-- Soft blush base highlight -->
+            <path d="M15 41 C18 47, 24 49, 32 49 C40 49, 46 47, 49 41" fill="none" stroke="#FFD6E0" stroke-width="4" stroke-linecap="round" opacity="0.7" />
+            <!-- Rosy cheeks -->
+            <ellipse cx="21.5" cy="37" rx="4.2" ry="2.6" fill="#FF9EB8" opacity="0.8" />
+            <ellipse cx="42.5" cy="37" rx="4.2" ry="2.6" fill="#FF9EB8" opacity="0.8" />
+            <!-- Cute eyes -->
+            <circle cx="24.5" cy="31.5" r="2.6" fill="#4B3832" />
+            <circle cx="39.5" cy="31.5" r="2.6" fill="#4B3832" />
+            <circle cx="23.7" cy="30.6" r="0.9" fill="#FFFFFF" />
+            <circle cx="38.7" cy="30.6" r="0.9" fill="#FFFFFF" />
+            <!-- Happy mochi smile -->
+            <path d="M28.5 36.2 Q30.2 38.6 32 36.4 Q33.8 38.6 35.5 36.2" fill="none" stroke="#4B3832" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <div class="brand-text">
+            <h1 class="brand-title">Mochi Notes</h1>
+            <p class="brand-subtitle">Sweet &amp; cozy notes</p>
+          </div>
+        </div>
+        <button id="sidebar-close-btn" class="icon-btn mobile-only-btn" type="button" aria-label="Close menu">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="sidebar-cta-wrap">
+        <button id="new-note-btn" class="btn-new-note" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>New Note</span>
+        </button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <!-- Views -->
+        <section class="sidebar-section" aria-labelledby="views-heading">
+          <h2 id="views-heading" class="sidebar-heading">Views</h2>
+          <nav id="views-nav" class="sidebar-nav" aria-label="Note views">
+            <button type="button" class="nav-item is-active" data-view="all">
+              <span class="nav-item-main">
+                <svg class="nav-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="4" y="4" width="16" height="16" rx="4" />
+                  <path d="M8 9h8M8 13h8M8 17h5" />
+                </svg>
+                <span class="nav-label">All Notes</span>
+              </span>
+              <span id="count-view-all" class="nav-count">0</span>
+            </button>
+
+            <button type="button" class="nav-item" data-view="pinned">
+              <span class="nav-item-main">
+                <svg class="nav-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 4.5l4.5 4.5-2.5 2.5 1 4.5-4.5-1L9 19.5l-1.5-4.5L3 13.5l4.5-4.5-1-4.5 4.5 1L15 4.5z" />
+                </svg>
+                <span class="nav-label">Pinned</span>
+              </span>
+              <span id="count-view-pinned" class="nav-count">0</span>
+            </button>
+
+            <button type="button" class="nav-item" data-view="favorites">
+              <span class="nav-item-main">
+                <svg class="nav-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20.5s-7.5-4.8-9.2-9.2C1.6 8.1 3.7 4.8 7 4.8c1.9 0 3.7 1 5 2.7 1.3-1.7 3.1-2.7 5-2.7 3.3 0 5.4 3.3 4.2 6.5-1.7 4.4-9.2 9.2-9.2 9.2z" />
+                </svg>
+                <span class="nav-label">Favorites</span>
+              </span>
+              <span id="count-view-favorites" class="nav-count">0</span>
+            </button>
+
+            <button type="button" class="nav-item nav-item-trash" data-view="trash">
+              <span class="nav-item-main">
+                <svg class="nav-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 7h16M9 7V4.8c0-.4.4-.8.8-.8h4.4c.4 0 .8.4.8.8V7M7 7l1 12.2c.1.9.8 1.6 1.7 1.6h4.6c.9 0 1.6-.7 1.7-1.6L17 7" />
+                </svg>
+                <span class="nav-label">Trash</span>
+              </span>
+              <span id="count-view-trash" class="nav-count">0</span>
+            </button>
+          </nav>
+        </section>
+
+        <!-- Color-coded Notebooks -->
+        <section class="sidebar-section" aria-labelledby="notebooks-heading">
+          <h2 id="notebooks-heading" class="sidebar-heading">Notebooks</h2>
+          <nav id="notebooks-nav" class="sidebar-nav" aria-label="Notebooks">
+            <button type="button" class="nav-item notebook-item" data-notebook="personal">
+              <span class="nav-item-main">
+                <span class="notebook-dot" data-notebook="personal" aria-hidden="true"></span>
+                <span class="nav-label">Personal</span>
+              </span>
+              <span id="count-nb-personal" class="nav-count">0</span>
+            </button>
+
+            <button type="button" class="nav-item notebook-item" data-notebook="ideas">
+              <span class="nav-item-main">
+                <span class="notebook-dot" data-notebook="ideas" aria-hidden="true"></span>
+                <span class="nav-label">Ideas</span>
+              </span>
+              <span id="count-nb-ideas" class="nav-count">0</span>
+            </button>
+
+            <button type="button" class="nav-item notebook-item" data-notebook="recipes">
+              <span class="nav-item-main">
+                <span class="notebook-dot" data-notebook="recipes" aria-hidden="true"></span>
+                <span class="nav-label">Recipes</span>
+              </span>
+              <span id="count-nb-recipes" class="nav-count">0</span>
+            </button>
+
+            <button type="button" class="nav-item notebook-item" data-notebook="study">
+              <span class="nav-item-main">
+                <span class="notebook-dot" data-notebook="study" aria-hidden="true"></span>
+                <span class="nav-label">Study</span>
+              </span>
+              <span id="count-nb-study" class="nav-count">0</span>
+            </button>
+          </nav>
+        </section>
+
+        <!-- Tag Filter Chips -->
+        <section class="sidebar-section" aria-labelledby="tags-heading">
+          <div class="sidebar-heading-row">
+            <h2 id="tags-heading" class="sidebar-heading">Tags</h2>
+            <button type="button" id="clear-tag-filter-btn" class="sidebar-clear-link" hidden>Clear</button>
+          </div>
+          <div id="sidebar-tags-list" class="sidebar-tags-list" aria-label="Tag filters"></div>
+          <p id="sidebar-tags-empty" class="sidebar-tags-empty" hidden>Add #tags to notes to filter them here.</p>
+        </section>
+      </div>
+
+      <!-- Daily Notes / Tasks Summary Card -->
+      <section id="daily-summary-card" class="daily-summary-card" aria-label="Daily notes and tasks summary">
+        <div class="summary-header">
+          <span class="summary-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 4.5L18.5 9l-4.6 1.5L12 15l-1.9-4.5L5.5 9l4.6-1.5L12 3z" />
+              <path d="M19 16l.8 1.9L21.7 19l-1.9.8L19 21.7l-.8-1.9L16.3 19l1.9-.8L19 16z" />
+            </svg>
+          </span>
+          <span class="summary-title">Daily Mochi Jar</span>
+        </div>
+
+        <div class="summary-stats">
+          <div class="summary-stat">
+            <strong id="stat-notes-count" class="summary-stat-value">0</strong>
+            <span class="summary-stat-label">Active notes</span>
+          </div>
+          <div class="summary-stat">
+            <strong id="stat-tasks-done" class="summary-stat-value">0/0</strong>
+            <span class="summary-stat-label">Tasks done</span>
+          </div>
+        </div>
+
+        <div class="summary-progress-track" aria-hidden="true">
+          <div id="stat-tasks-bar" class="summary-progress-fill" style="width: 0%"></div>
+        </div>
+        <p id="stat-summary-caption" class="summary-caption">Ready for bright ideas!</p>
+      </section>
+    </aside>
+
+    <!-- ============================================================
+         MIDDLE PANE: Search, Sort, Layout Toggle, Note Cards
+         ============================================================ -->
+    <section id="note-list-pane" class="note-list-pane" data-layout="list" aria-label="Notes list">
+      <!-- Mobile Navigation Header -->
+      <div id="mobile-list-bar" class="mobile-list-bar">
+        <button type="button" id="mobile-menu-btn" class="icon-btn" aria-label="Open menu">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+        <div class="mobile-brand-pill">
+          <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true">
+            <circle cx="32" cy="32" r="29" fill="#FFE8EE" />
+            <path d="M14 37 C14 23, 22 17, 32 17 C42 17, 50 23, 50 37 C50 46, 44 50, 32 50 C20 50, 14 46, 14 37 Z" fill="#FFFDF9" stroke="#4B3832" stroke-width="2.6" />
+            <circle cx="25" cy="32" r="2.5" fill="#4B3832" />
+            <circle cx="39" cy="32" r="2.5" fill="#4B3832" />
+            <ellipse cx="22" cy="37" rx="3.8" ry="2.2" fill="#FF9EB8" />
+            <ellipse cx="42" cy="37" rx="3.8" ry="2.2" fill="#FF9EB8" />
+          </svg>
+          <span id="mobile-bar-title" class="mobile-bar-title">Mochi Notes</span>
+        </div>
+        <button type="button" id="mobile-new-note-btn" class="btn-new-note-sm" aria-label="Create new note">+ New</button>
+      </div>
+
+      <header class="list-pane-header">
+        <div class="list-title-row">
+          <div class="list-title-wrap">
+            <h2 id="list-heading" class="list-heading">All Notes</h2>
+            <span id="list-count-badge" class="list-count-badge">0</span>
+          </div>
+          <div class="list-title-actions">
+            <button type="button" id="reset-filter-btn" class="btn-reset-filter" hidden>Reset filter</button>
+            <button type="button" id="empty-trash-btn" class="btn-soft-danger" hidden>Empty Trash</button>
+          </div>
+        </div>
+
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            id="search-input"
+            class="search-input"
+            placeholder="Search notes, tasks, or #tags..."
+            aria-label="Search notes"
+            autocomplete="off"
+          >
+          <button type="button" id="search-clear-btn" class="search-clear-btn" aria-label="Clear search" hidden>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="list-controls-row">
+          <div class="sort-select-wrap">
+            <label for="sort-select" class="sr-only">Sort notes by</label>
+            <svg class="sort-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 7h12M4 12h9M4 17h6M18 6v12m0 0l-2.5-2.5M18 18l2.5-2.5" />
+            </svg>
+            <select id="sort-select" class="sort-select" aria-label="Sort notes">
+              <option value="updated">Recently Updated</option>
+              <option value="created">Newest Created</option>
+              <option value="title">Title (A–Z)</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </div>
+
+          <div class="layout-toggle" role="group" aria-label="Note layout">
+            <button
+              type="button"
+              id="layout-list-btn"
+              class="layout-btn is-active"
+              data-layout="list"
+              aria-label="List layout"
+              aria-pressed="true"
+              title="List view"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="layout-grid-btn"
+              class="layout-btn"
+              data-layout="grid"
+              aria-label="Cozy Grid layout"
+              aria-pressed="false"
+              title="Cozy Grid view"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="4" width="6.5" height="6.5" rx="1.8" />
+                <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" />
+                <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" />
+                <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div id="notes-scroll-area" class="notes-scroll-area">
+        <!-- Pinned Notes Group -->
+        <div id="pinned-group" class="notes-group">
+          <div class="notes-group-header">
+            <span id="pinned-group-label" class="notes-group-label">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+                <path d="M15.5 3.8l4.7 4.7-2.4 2.4.9 4.5-4.5-.9-4.3 4.3-1.4-4.2-4.2-1.4 4.3-4.3-.9-4.5 4.5.9 3.3-1.5z" />
+              </svg>
+              Pinned
+            </span>
+            <span id="pinned-group-count" class="notes-group-count">0</span>
+          </div>
+          <div id="pinned-notes-list" class="notes-collection"></div>
+        </div>
+
+        <!-- Other Notes Group -->
+        <div id="other-group" class="notes-group">
+          <div class="notes-group-header">
+            <span id="other-group-label" class="notes-group-label">Notes</span>
+            <span id="other-group-count" class="notes-group-count">0</span>
+          </div>
+          <div id="other-notes-list" class="notes-collection"></div>
+        </div>
+
+        <!-- Cute Empty State -->
+        <div id="notes-empty-state" class="notes-empty-state" hidden>
+          <svg class="empty-illustration" viewBox="0 0 200 150" width="176" height="132" aria-hidden="true">
+            <ellipse cx="100" cy="126" rx="68" ry="12" fill="#F4E9DC" />
+            <!-- Pastel notes behind -->
+            <rect x="42" y="34" width="44" height="52" rx="10" transform="rotate(-12 64 60)" fill="#FFF2B8" stroke="#4B3832" stroke-width="2" />
+            <rect x="112" y="30" width="44" height="52" rx="10" transform="rotate(10 134 56)" fill="#CBE8FF" stroke="#4B3832" stroke-width="2" />
+            <!-- Cute mochi holding tiny pencil -->
+            <path d="M68 95 C68 65, 82 54, 100 54 C118 54, 132 65, 132 95 C132 113, 121 120, 100 120 C79 120, 68 113, 68 95 Z" fill="#FFFDF9" stroke="#4B3832" stroke-width="2.4" />
+            <path d="M100 55 C95 45, 84 44, 83 51 C89 54, 96 55, 100 55 Z" fill="#8BE0B5" stroke="#4B3832" stroke-width="2" />
+            <ellipse cx="83" cy="92" rx="6" ry="3.8" fill="#FF9EB8" opacity="0.8" />
+            <ellipse cx="117" cy="92" rx="6" ry="3.8" fill="#FF9EB8" opacity="0.8" />
+            <circle cx="88" cy="83" r="3.4" fill="#4B3832" />
+            <circle cx="112" cy="83" r="3.4" fill="#4B3832" />
+            <circle cx="86.8" cy="81.8" r="1.1" fill="#FFFFFF" />
+            <circle cx="110.8" cy="81.8" r="1.1" fill="#FFFFFF" />
+            <path d="M94.5 91 Q97.2 94.5 100 91.5 Q102.8 94.5 105.5 91" fill="none" stroke="#4B3832" stroke-width="2.2" stroke-linecap="round" />
+            <!-- Sparkles -->
+            <path d="M36 92l2.5 5.5 5.5 2.5-5.5 2.5-2.5 5.5-2.5-5.5-5.5-2.5 5.5-2.5z" fill="#FFB584" />
+            <path d="M164 88l2 4.5 4.5 2-4.5 2-2 4.5-2-4.5-4.5-2 4.5-2z" fill="#FF9EB8" />
+            <circle cx="100" cy="28" r="3.5" fill="#C3A6FF" />
+          </svg>
+          <h3 id="notes-empty-title" class="empty-title">No notes here yet</h3>
+          <p id="notes-empty-subtitle" class="empty-subtitle">Create a sweet pastel note or clear your filters to see your collection.</p>
+          <button type="button" id="empty-new-note-btn" class="btn-new-note btn-empty-cta">+ New Note</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         RIGHT PANE: Toolbar, Swatches, Editor, Checklist, Tags
+         ============================================================ -->
+    <main id="editor-pane" class="editor-pane" aria-label="Note editor">
+      <!-- Editor Empty State -->
+      <div id="editor-empty-state" class="editor-empty-state" hidden>
+        <div class="editor-empty-top-mobile">
+          <button type="button" id="editor-empty-back-btn" class="btn-back mobile-only-btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            <span>Notes</span>
+          </button>
+        </div>
+        <svg class="editor-empty-illustration" viewBox="0 0 220 156" width="200" height="142" aria-hidden="true">
+          <ellipse cx="110" cy="134" rx="76" ry="12" fill="#EFE4D8" />
+          <rect x="44" y="28" width="132" height="96" rx="18" fill="#FFFDF9" stroke="#4B3832" stroke-width="2.4" />
+          <rect x="58" y="44" width="60" height="10" rx="5" fill="#FFD1DE" />
+          <rect x="58" y="64" width="102" height="8" rx="4" fill="#F2E7DC" />
+          <rect x="58" y="80" width="84" height="8" rx="4" fill="#F2E7DC" />
+          <rect x="58" y="96" width="52" height="8" rx="4" fill="#CBE8FF" />
+          <!-- Peeking mochi -->
+          <path d="M132 106 C132 86, 142 78, 156 78 C170 78, 180 86, 180 106 C180 118, 171 124, 156 124 C141 124, 132 118, 132 106 Z" fill="#FFF7D6" stroke="#4B3832" stroke-width="2.2" />
+          <circle cx="148" cy="99" r="2.5" fill="#4B3832" />
+          <circle cx="164" cy="99" r="2.5" fill="#4B3832" />
+          <ellipse cx="144" cy="105" rx="4" ry="2.4" fill="#FF9EB8" />
+          <ellipse cx="168" cy="105" rx="4" ry="2.4" fill="#FF9EB8" />
+          <path d="M152 104 Q156 108 160 104" fill="none" stroke="#4B3832" stroke-width="2" stroke-linecap="round" />
+          <path d="M31 44l2.2 4.8 4.8 2.2-4.8 2.2-2.2 4.8-2.2-4.8-4.8-2.2 4.8-2.2z" fill="#FF9EB8" />
+          <path d="M188 40l2 4.2 4.2 2-4.2 2-2 4.2-2-4.2-4.2-2 4.2-2z" fill="#8BE0B5" />
+        </svg>
+        <h3 class="empty-title">Select or create a note</h3>
+        <p class="empty-subtitle">Pick any pastel card from the list or start a fresh Mochi note to jot down ideas &amp; checklists.</p>
+        <button type="button" id="editor-empty-create-btn" class="btn-new-note">+ New Note</button>
+      </div>
+
+      <!-- Active Note Editor Surface -->
+      <div id="editor-surface" class="editor-surface" data-color="butter">
+        <!-- Trash Recovery Banner -->
+        <div id="trash-banner" class="trash-banner" hidden>
+          <div class="trash-banner-info">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 7h16M9 7V4.8c0-.4.4-.8.8-.8h4.4c.4 0 .8.4.8.8V7M7 7l1 12.2c.1.9.8 1.6 1.7 1.6h4.6c.9 0 1.6-.7 1.7-1.6L17 7" />
+            </svg>
+            <span>This note is in Trash. Restore it to keep editing or delete it permanently.</span>
+          </div>
+          <div class="trash-banner-actions">
+            <button type="button" id="restore-note-btn" class="btn-restore">Restore Note</button>
+            <button type="button" id="permanent-delete-btn" class="btn-soft-danger">Delete Forever</button>
+          </div>
+        </div>
+
+        <!-- Top Toolbar -->
+        <header id="editor-toolbar" class="editor-toolbar">
+          <div class="toolbar-left">
+            <button type="button" id="mobile-back-btn" class="btn-back mobile-only-btn" aria-label="Back to notes list">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+              <span>Notes</span>
+            </button>
+
+            <div class="editor-notebook-wrap">
+              <span id="editor-notebook-dot" class="notebook-dot" data-notebook="personal" aria-hidden="true"></span>
+              <label for="editor-notebook-select" class="sr-only">Notebook</label>
+              <select id="editor-notebook-select" class="editor-notebook-select" aria-label="Notebook">
+                <option value="personal">Personal</option>
+                <option value="ideas">Ideas</option>
+                <option value="recipes">Recipes</option>
+                <option value="study">Study</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </div>
+
+            <div id="color-swatch-picker" class="color-swatch-picker" role="radiogroup" aria-label="Note color theme">
+              <button type="button" class="color-swatch is-active" data-color="butter" role="radio" aria-checked="true" aria-label="Butter yellow" title="Butter"></button>
+              <button type="button" class="color-swatch" data-color="peach" role="radio" aria-checked="false" aria-label="Peach cream" title="Peach"></button>
+              <button type="button" class="color-swatch" data-color="blush" role="radio" aria-checked="false" aria-label="Blush pink" title="Blush"></button>
+              <button type="button" class="color-swatch" data-color="lavender" role="radio" aria-checked="false" aria-label="Lavender mist" title="Lavender"></button>
+              <button type="button" class="color-swatch" data-color="mint" role="radio" aria-checked="false" aria-label="Mint leaf" title="Mint"></button>
+              <button type="button" class="color-swatch" data-color="sky" role="radio" aria-checked="false" aria-label="Sky cloud" title="Sky"></button>
+            </div>
+          </div>
+
+          <div class="toolbar-actions">
+            <button type="button" id="editor-pin-btn" class="toolbar-icon-btn" aria-pressed="false" aria-label="Pin note" title="Pin note">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 4.5l4.5 4.5-2.5 2.5 1 4.5-4.5-1L9 19.5l-1.5-4.5L3 13.5l4.5-4.5-1-4.5 4.5 1L15 4.5z" />
+              </svg>
+            </button>
+
+            <button type="button" id="editor-fav-btn" class="toolbar-icon-btn" aria-pressed="false" aria-label="Favorite note" title="Favorite note">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20.5s-7.5-4.8-9.2-9.2C1.6 8.1 3.7 4.8 7 4.8c1.9 0 3.7 1 5 2.7 1.3-1.7 3.1-2.7 5-2.7 3.3 0 5.4 3.3 4.2 6.5-1.7 4.4-9.2 9.2-9.2 9.2z" />
+              </svg>
+            </button>
+
+            <button type="button" id="editor-duplicate-btn" class="toolbar-icon-btn" aria-label="Duplicate note" title="Duplicate note">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="8" y="8" width="11" height="12" rx="2.5" />
+                <path d="M15 8V6.5A2.5 2.5 0 0012.5 4h-6A2.5 2.5 0 004 6.5v8A2.5 2.5 0 006.5 17H8" />
+              </svg>
+            </button>
+
+            <button type="button" id="editor-delete-btn" class="toolbar-icon-btn toolbar-danger-btn" aria-label="Delete note" title="Delete note">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 7h16M9 7V4.8c0-.4.4-.8.8-.8h4.4c.4 0 .8.4.8.8V7M7 7l1 12.2c.1.9.8 1.6 1.7 1.6h4.6c.9 0 1.6-.7 1.7-1.6L17 7" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- Editor Writing Canvas -->
+        <div id="editor-canvas" class="editor-canvas">
+          <div class="editor-title-block">
+            <input
+              type="text"
+              id="editor-title-input"
+              class="editor-title-input"
+              placeholder="Give your note a sweet title..."
+              aria-label="Note title"
+              maxlength="140"
+            >
+            <div id="editor-meta" class="editor-meta">
+              <span id="editor-updated-at" class="meta-item">Edited just now</span>
+              <span class="meta-sep" aria-hidden="true">&bull;</span>
+              <span id="editor-word-count" class="meta-item">0 words</span>
+              <span class="meta-sep" aria-hidden="true">&bull;</span>
+              <span id="editor-checklist-summary" class="meta-item">0 tasks</span>
+            </div>
+          </div>
+
+          <textarea
+            id="editor-body-input"
+            class="editor-body-input"
+            placeholder="Write down ideas, recipes, journal thoughts, or cozy reminders..."
+            aria-label="Note body"
+            rows="7"
+          ></textarea>
+
+          <!-- Interactive Checklist Section -->
+          <section id="editor-checklist-section" class="editor-panel-card" aria-labelledby="checklist-heading">
+            <div class="panel-card-header">
+              <div class="panel-heading-group">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="4" y="4" width="16" height="16" rx="4" />
+                  <path d="M8.5 12.5l2.3 2.3 4.8-5.1" />
+                </svg>
+                <h3 id="checklist-heading" class="panel-heading">Checklist</h3>
+              </div>
+              <span id="checklist-count-badge" class="panel-badge">0/0</span>
+            </div>
+
+            <div class="checklist-progress-track" aria-hidden="true">
+              <div id="checklist-progress-fill" class="checklist-progress-fill" style="width: 0%"></div>
+            </div>
+
+            <ul id="checklist-items" class="checklist-items" aria-label="Checklist items"></ul>
+
+            <form id="checklist-add-form" class="checklist-add-form">
+              <input
+                type="text"
+                id="checklist-add-input"
+                class="checklist-add-input"
+                placeholder="Add a task item..."
+                aria-label="Add checklist item"
+                maxlength="160"
+              >
+              <button type="submit" id="checklist-add-btn" class="btn-inline-add">Add</button>
+            </form>
+          </section>
+
+          <!-- Interactive Tags Section -->
+          <section id="editor-tags-section" class="editor-panel-card" aria-labelledby="editor-tags-heading">
+            <div class="panel-card-header">
+              <div class="panel-heading-group">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18" />
+                </svg>
+                <h3 id="editor-tags-heading" class="panel-heading">Tags</h3>
+              </div>
+            </div>
+
+            <div id="editor-tags-container" class="editor-tags-container">
+              <div id="editor-tags-list" class="editor-tags-list"></div>
+              <form id="tag-add-form" class="tag-add-form">
+                <input
+                  type="text"
+                  id="tag-add-input"
+                  class="tag-add-input"
+                  placeholder="+ Add tag"
+                  aria-label="Add tag"
+                  maxlength="28"
+                >
+                <button type="submit" id="tag-add-btn" class="btn-inline-add-sm">Add</button>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ============================================================
+       DELETE CONFIRMATION MODAL
+       ============================================================ -->
+  <div id="delete-modal-backdrop" class="modal-backdrop" hidden>
+    <div id="delete-modal" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" aria-describedby="delete-modal-message">
+      <div class="modal-icon-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 7h16M9 7V4.8c0-.4.4-.8.8-.8h4.4c.4 0 .8.4.8.8V7M7 7l1 12.2c.1.9.8 1.6 1.7 1.6h4.6c.9 0 1.6-.7 1.7-1.6L17 7" />
+          <path d="M10 11.5v5M14 11.5v5" />
+        </svg>
+      </div>
+      <h3 id="delete-modal-title" class="modal-title">Move note to Trash?</h3>
+      <p id="delete-modal-message" class="modal-message">This note will be moved to Trash. You can restore it or undo right away.</p>
+      <div class="modal-actions">
+        <button type="button" id="delete-modal-cancel-btn" class="btn-modal-cancel">Cancel</button>
+        <button type="button" id="delete-modal-confirm-btn" class="btn-modal-confirm">Move to Trash</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       UNDO TOAST NOTIFICATION AREA
+       ============================================================ -->
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true">
+    <div id="toast" class="toast" role="status" hidden>
+      <span class="toast-dot" aria-hidden="true"></span>
+      <span id="toast-message" class="toast-message">Note updated</span>
+      <button type="button" id="toast-undo-btn" class="toast-undo-btn" hidden>Undo</button>
+      <button type="button" id="toast-close-btn" class="toast-close-btn" aria-label="Dismiss notification">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       OPTIONAL HTML TEMPLATES FOR CLEAN JS CLONING
+       ============================================================ -->
+  <template id="note-card-template">
+    <article class="note-card" data-note-id="" data-color="butter" tabindex="0">
+      <div class="note-card-top">
+        <span class="note-card-notebook" data-notebook="personal">
+          <span class="notebook-dot" data-notebook="personal" aria-hidden="true"></span>
+          <span class="note-card-notebook-label">Personal</span>
+        </span>
+        <div class="note-card-actions">
+          <button type="button" class="note-card-action-btn note-card-pin-btn" data-action="toggle-pin" aria-label="Pin note" title="Pin note">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 4.5l4.5 4.5-2.5 2.5 1 4.5-4.5-1L9 19.5l-1.5-4.5L3 13.5l4.5-4.5-1-4.5 4.5 1L15 4.5z" />
+            </svg>
+          </button>
+          <button type="button" class="note-card-action-btn note-card-fav-btn" data-action="toggle-favorite" aria-label="Favorite note" title="Favorite note">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20.5s-7.5-4.8-9.2-9.2C1.6 8.1 3.7 4.8 7 4.8c1.9 0 3.7 1 5 2.7 1.3-1.7 3.1-2.7 5-2.7 3.3 0 5.4 3.3 4.2 6.5-1.7 4.4-9.2 9.2-9.2 9.2z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <h3 class="note-card-title"></h3>
+      <p class="note-card-excerpt"></p>
+      <div class="note-card-tags"></div>
+      <div class="note-card-footer">
+        <span class="note-card-checklist-badge" hidden>
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12.5l4.2 4.2L19 7" />
+          </svg>
+          <span class="note-card-checklist-text">0/0</span>
+        </span>
+        <span class="note-card-time"></span>
+      </div>
+    </article>
+  </template>
+
+  <template id="checklist-item-template">
+    <li class="checklist-item" data-item-id="">
+      <label class="checklist-label">
+        <input type="checkbox" class="checklist-checkbox">
+        <span class="checklist-custom-box" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12.5l4.2 4.2L19 7" />
+          </svg>
+        </span>
+        <span class="checklist-text"></span>
+      </label>
+      <button type="button" class="checklist-remove-btn" aria-label="Remove item" title="Remove item">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </li>
+  </template>
+
+  <template id="editor-tag-template">
+    <span class="editor-tag-chip" data-tag="">
+      <span class="editor-tag-label"></span>
+      <button type="button" class="tag-remove-btn" aria-label="Remove tag" title="Remove tag">
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </span>
+  </template>
+
+  <template id="sidebar-tag-template">
+    <button type="button" class="tag-filter-chip" data-tag="">
+      <span class="tag-filter-name"></span>
+      <span class="tag-filter-count">0</span>
+    </button>
+  </template>
+</body>
+</html>

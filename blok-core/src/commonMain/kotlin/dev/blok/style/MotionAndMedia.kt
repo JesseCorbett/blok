@@ -6,10 +6,24 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val CSS_IDENT_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9_-]*$")
+private val FORBIDDEN_RAW_VIEWPORT_UNIT_REGEX = Regex(
+    pattern = "(?:^|[^a-zA-Z])(vw|vh)(?:$|[^a-zA-Z])",
+    option = RegexOption.IGNORE_CASE,
+)
 
 internal fun requireValidCssIdent(value: String, fieldName: String) {
     require(CSS_IDENT_REGEX.matches(value) && !value.equals("none", ignoreCase = true)) {
         "$fieldName must be a valid non-'none' CSS identifier matching ^[a-zA-Z][a-zA-Z0-9_-]*$, got '$value'"
+    }
+}
+
+internal fun requireSafeCssValue(value: String, fieldName: String) {
+    require(value.isNotBlank()) { "$fieldName must not be blank" }
+    require(!FORBIDDEN_RAW_VIEWPORT_UNIT_REGEX.containsMatchIn(value)) {
+        "$fieldName must not use raw 'vw' or 'vh' units (use dvh, svh, cqi, rem, px, or % instead): '$value'"
+    }
+    require(value.none { it == ';' || it == '{' || it == '}' || it == '<' || it == '>' || it == '\n' || it == '\r' }) {
+        "$fieldName contains disallowed CSS syntax characters: '$value'"
     }
 }
 
@@ -1278,10 +1292,136 @@ sealed interface InteractiveState {
 }
 
 /**
- * Token-governed visual and layout overrides applied conditionally by [StateStyleRule],
- * [MediaStyleRule], and [ContainerStyleRule].
+ * CSS `position` scheme token for [StyleOverride] and [StyleModifier].
  *
- * @throws IllegalArgumentException if any numeric bound is violated.
+ * @property cssValue Internal CSS `position` keyword.
+ */
+@Serializable
+enum class CssPosition(
+    @property:BlokInternal
+    val cssValue: String,
+) {
+    /** Positioned relative to normal flow (`relative`). */
+    Relative("relative"),
+
+    /** Positioned relative to the viewport (`fixed`). */
+    Fixed("fixed"),
+
+    /** Hybrid relative/fixed positioning within its scroll container (`sticky`). */
+    Sticky("sticky"),
+
+    /** Positioned relative to the nearest positioned ancestor (`absolute`). */
+    Absolute("absolute"),
+}
+
+/**
+ * Constrained CSS `display` mode token for [StyleOverride] and [StyleModifier].
+ *
+ * @property cssValue Internal CSS `display` keyword.
+ */
+@Serializable
+enum class CssDisplay(
+    @property:BlokInternal
+    val cssValue: String,
+) {
+    /** Removes the element from visual layout and accessibility tree (`none`). */
+    None("none"),
+
+    /** Standard block-level container (`block`). */
+    Block("block"),
+
+    /** Block-level flex container (`flex`). */
+    Flex("flex"),
+
+    /** Inline-level flex container (`inline-flex`). */
+    InlineFlex("inline-flex"),
+
+    /** Replaces the element box with its children in the parent layout (`contents`). */
+    Contents("contents"),
+}
+
+/**
+ * Constrained CSS `border-style` token for [StyleOverride] and [StyleModifier].
+ *
+ * @property cssValue Internal CSS `border-style` keyword.
+ */
+@Serializable
+enum class CssBorderStyle(
+    @property:BlokInternal
+    val cssValue: String,
+) {
+    /** Continuous solid border (`solid`). */
+    Solid("solid"),
+
+    /** Dashed border for add-item dropzones or trashed cards (`dashed`). */
+    Dashed("dashed"),
+
+    /** Removes border stroke (`none`). */
+    None("none"),
+}
+
+/**
+ * Constrained CSS `text-transform` token for [StyleOverride] and [StyleModifier].
+ *
+ * @property cssValue Internal CSS `text-transform` keyword.
+ */
+@Serializable
+enum class CssTextTransform(
+    @property:BlokInternal
+    val cssValue: String,
+) {
+    /** Natural character casing (`none`). */
+    None("none"),
+
+    /** All-caps section header casing (`uppercase`). */
+    Uppercase("uppercase"),
+}
+
+/**
+ * Constrained CSS `text-decoration-line` token for [StyleOverride] and [StyleModifier].
+ *
+ * @property cssValue Internal CSS `text-decoration` keyword.
+ */
+@Serializable
+enum class CssTextDecoration(
+    @property:BlokInternal
+    val cssValue: String,
+) {
+    /** No text decoration line (`none`). */
+    None("none"),
+
+    /** Strikethrough line for completed checklist items (`line-through`). */
+    LineThrough("line-through"),
+}
+
+/**
+ * Validated 2-stop OKLCH CSS `linear-gradient(...)` specification for [StyleOverride] and [StyleModifier].
+ *
+ * @property start Starting OKLCH color stop.
+ * @property end Ending OKLCH color stop.
+ * @property angleDeg Gradient direction angle in degrees (defaults to `180`, top-to-bottom).
+ */
+@Serializable
+data class LinearGradientSpec(
+    val start: Oklch,
+    val end: Oklch,
+    val angleDeg: Int = 180,
+) {
+    /** Serialized CSS `linear-gradient(...)` expression. */
+    @BlokInternal
+    val cssValue: String
+        get() = "linear-gradient(${angleDeg}deg, ${start.toCss()}, ${end.toCss()})"
+}
+
+/**
+ * Token-governed visual and layout overrides applied directly via [StyleModifier.baseOverride]
+ * or conditionally by [StateStyleRule], [MediaStyleRule], and [ContainerStyleRule].
+ *
+ * Rejects raw `vw`/`vh` viewport units and disallowed CSS syntax characters while preferring CSS
+ * logical properties (`inline-size`, `block-size`, `inset-block-*`, `inset-inline-*`,
+ * `border-inline-start-*`, `overflow: clip`).
+ *
+ * @throws IllegalArgumentException if any numeric bound, CSS identifier, or safe length check is violated.
  */
 @Serializable
 data class StyleOverride(
@@ -1307,6 +1447,48 @@ data class StyleOverride(
     val shadow: ShadowToken? = null,
     val radius: RadiusScale? = null,
     val surfaceTone: SurfaceTone? = null,
+    val customTone: String? = null,
+    val customBg: Oklch? = null,
+    val customFg: Oklch? = null,
+    val borderColor: Oklch? = null,
+    val customAccent: Oklch? = null,
+    val linearGradient: LinearGradientSpec? = null,
+    val inlineSize: String? = null,
+    val minInlineSize: String? = null,
+    val maxInlineSize: String? = null,
+    val blockSize: String? = null,
+    val minBlockSize: String? = null,
+    val maxBlockSize: String? = null,
+    val flex: String? = null,
+    val flexGrow: Int? = null,
+    val flexShrink: Int? = null,
+    val alignSelf: String? = null,
+    val marginInlineStart: String? = null,
+    val marginInline: String? = null,
+    val overflowClip: Boolean? = null,
+    val overflowBlockAuto: Boolean? = null,
+    val position: CssPosition? = null,
+    val insetBlockStart: String? = null,
+    val insetBlockEnd: String? = null,
+    val insetInlineStart: String? = null,
+    val insetInlineEnd: String? = null,
+    val zIndex: Int? = null,
+    val display: CssDisplay? = null,
+    val borderStyle: CssBorderStyle? = null,
+    val borderWidth: String? = null,
+    val borderInlineStartWidth: String? = null,
+    val borderInlineStartColor: Oklch? = null,
+    val borderInlineEndWidth: String? = null,
+    val borderBlockEndWidth: String? = null,
+    val ringWidth: String? = null,
+    val ringColor: Oklch? = null,
+    val backdropBlur: String? = null,
+    val fontSize: String? = null,
+    val fontWeight: Int? = null,
+    val letterSpacing: String? = null,
+    val textTransform: CssTextTransform? = null,
+    val textDecoration: CssTextDecoration? = null,
+    val lineClamp: Int? = null,
 ) {
     init {
         colSpan?.let { require(it >= 1) { "StyleOverride.colSpan must be >= 1, got $it" } }
@@ -1323,12 +1505,128 @@ data class StyleOverride(
         rotateDeg?.let {
             require(it.isFinite()) { "StyleOverride.rotateDeg must be finite, got $it" }
         }
+        customTone?.let { requireValidCssIdent(it, "StyleOverride.customTone") }
+        inlineSize?.let { requireSafeCssValue(it, "StyleOverride.inlineSize") }
+        minInlineSize?.let { requireSafeCssValue(it, "StyleOverride.minInlineSize") }
+        maxInlineSize?.let { requireSafeCssValue(it, "StyleOverride.maxInlineSize") }
+        blockSize?.let { requireSafeCssValue(it, "StyleOverride.blockSize") }
+        minBlockSize?.let { requireSafeCssValue(it, "StyleOverride.minBlockSize") }
+        maxBlockSize?.let { requireSafeCssValue(it, "StyleOverride.maxBlockSize") }
+        flex?.let { requireSafeCssValue(it, "StyleOverride.flex") }
+        flexGrow?.let { require(it >= 0) { "StyleOverride.flexGrow must be >= 0, got $it" } }
+        flexShrink?.let { require(it >= 0) { "StyleOverride.flexShrink must be >= 0, got $it" } }
+        alignSelf?.let { requireSafeCssValue(it, "StyleOverride.alignSelf") }
+        marginInlineStart?.let { requireSafeCssValue(it, "StyleOverride.marginInlineStart") }
+        marginInline?.let { requireSafeCssValue(it, "StyleOverride.marginInline") }
+        insetBlockStart?.let { requireSafeCssValue(it, "StyleOverride.insetBlockStart") }
+        insetBlockEnd?.let { requireSafeCssValue(it, "StyleOverride.insetBlockEnd") }
+        insetInlineStart?.let { requireSafeCssValue(it, "StyleOverride.insetInlineStart") }
+        insetInlineEnd?.let { requireSafeCssValue(it, "StyleOverride.insetInlineEnd") }
+        borderWidth?.let { requireSafeCssValue(it, "StyleOverride.borderWidth") }
+        borderInlineStartWidth?.let { requireSafeCssValue(it, "StyleOverride.borderInlineStartWidth") }
+        borderInlineEndWidth?.let { requireSafeCssValue(it, "StyleOverride.borderInlineEndWidth") }
+        borderBlockEndWidth?.let { requireSafeCssValue(it, "StyleOverride.borderBlockEndWidth") }
+        ringWidth?.let { requireSafeCssValue(it, "StyleOverride.ringWidth") }
+        backdropBlur?.let { requireSafeCssValue(it, "StyleOverride.backdropBlur") }
+        fontSize?.let { requireSafeCssValue(it, "StyleOverride.fontSize") }
+        fontWeight?.let { require(it in 100..900) { "StyleOverride.fontWeight must be in 100..900, got $it" } }
+        letterSpacing?.let { requireSafeCssValue(it, "StyleOverride.letterSpacing") }
+        lineClamp?.let { require(it >= 1) { "StyleOverride.lineClamp must be >= 1, got $it" } }
+    }
+
+    /**
+     * Returns `true` when every field on this [StyleOverride] is `null`.
+     */
+    @BlokInternal
+    val isEmpty: Boolean
+        get() = this == Empty
+
+    /**
+     * Layers [other] on top of `this`, preferring non-null properties from [other].
+     *
+     * @param other Higher-precedence [StyleOverride].
+     * @return Combined [StyleOverride].
+     */
+    fun merge(other: StyleOverride): StyleOverride {
+        if (other == Empty) return this
+        if (this == Empty) return other
+        return StyleOverride(
+            padding = other.padding ?: padding,
+            gap = other.gap ?: gap,
+            elevation = other.elevation ?: elevation,
+            colSpan = other.colSpan ?: colSpan,
+            density = other.density ?: density,
+            visible = other.visible ?: visible,
+            flexDirection = other.flexDirection ?: flexDirection,
+            flexAlign = other.flexAlign ?: flexAlign,
+            flexJustify = other.flexJustify ?: flexJustify,
+            flexWrap = other.flexWrap ?: flexWrap,
+            gridColumns = other.gridColumns ?: gridColumns,
+            order = other.order ?: order,
+            maxInlineRem = other.maxInlineRem ?: maxInlineRem,
+            textAlign = other.textAlign ?: textAlign,
+            opacity = other.opacity ?: opacity,
+            translateInline = other.translateInline ?: translateInline,
+            translateBlock = other.translateBlock ?: translateBlock,
+            scale = other.scale ?: scale,
+            rotateDeg = other.rotateDeg ?: rotateDeg,
+            shadow = other.shadow ?: shadow,
+            radius = other.radius ?: radius,
+            surfaceTone = other.surfaceTone ?: surfaceTone,
+            customTone = other.customTone ?: customTone,
+            customBg = other.customBg ?: customBg,
+            customFg = other.customFg ?: customFg,
+            borderColor = other.borderColor ?: borderColor,
+            customAccent = other.customAccent ?: customAccent,
+            linearGradient = other.linearGradient ?: linearGradient,
+            inlineSize = other.inlineSize ?: inlineSize,
+            minInlineSize = other.minInlineSize ?: minInlineSize,
+            maxInlineSize = other.maxInlineSize ?: maxInlineSize,
+            blockSize = other.blockSize ?: blockSize,
+            minBlockSize = other.minBlockSize ?: minBlockSize,
+            maxBlockSize = other.maxBlockSize ?: maxBlockSize,
+            flex = other.flex ?: flex,
+            flexGrow = other.flexGrow ?: flexGrow,
+            flexShrink = other.flexShrink ?: flexShrink,
+            alignSelf = other.alignSelf ?: alignSelf,
+            marginInlineStart = other.marginInlineStart ?: marginInlineStart,
+            marginInline = other.marginInline ?: marginInline,
+            overflowClip = other.overflowClip ?: overflowClip,
+            overflowBlockAuto = other.overflowBlockAuto ?: overflowBlockAuto,
+            position = other.position ?: position,
+            insetBlockStart = other.insetBlockStart ?: insetBlockStart,
+            insetBlockEnd = other.insetBlockEnd ?: insetBlockEnd,
+            insetInlineStart = other.insetInlineStart ?: insetInlineStart,
+            insetInlineEnd = other.insetInlineEnd ?: insetInlineEnd,
+            zIndex = other.zIndex ?: zIndex,
+            display = other.display ?: display,
+            borderStyle = other.borderStyle ?: borderStyle,
+            borderWidth = other.borderWidth ?: borderWidth,
+            borderInlineStartWidth = other.borderInlineStartWidth ?: borderInlineStartWidth,
+            borderInlineStartColor = other.borderInlineStartColor ?: borderInlineStartColor,
+            borderInlineEndWidth = other.borderInlineEndWidth ?: borderInlineEndWidth,
+            borderBlockEndWidth = other.borderBlockEndWidth ?: borderBlockEndWidth,
+            ringWidth = other.ringWidth ?: ringWidth,
+            ringColor = other.ringColor ?: ringColor,
+            backdropBlur = other.backdropBlur ?: backdropBlur,
+            fontSize = other.fontSize ?: fontSize,
+            fontWeight = other.fontWeight ?: fontWeight,
+            letterSpacing = other.letterSpacing ?: letterSpacing,
+            textTransform = other.textTransform ?: textTransform,
+            textDecoration = other.textDecoration ?: textDecoration,
+            lineClamp = other.lineClamp ?: lineClamp,
+        )
+    }
+
+    companion object {
+        /** Neutral identity [StyleOverride] with all fields unset. */
+        val Empty: StyleOverride = StyleOverride()
     }
 }
 
 /**
- * Mutable DSL builder for constructing [StyleOverride] instances inside `onHover`, `atMedia`,
- * `atBreakpoint`, and `atContainer` blocks.
+ * Mutable DSL builder for constructing [StyleOverride] instances inside `base`, `onHover`,
+ * `atMedia`, `atBreakpoint`, `belowBreakpoint`, and `atContainer` blocks.
  */
 @BlokStyleDsl
 class StyleOverrideBuilder {
@@ -1398,6 +1696,144 @@ class StyleOverrideBuilder {
     /** Surface tone override. */
     var surfaceTone: SurfaceTone? = null
 
+    /** Named [CustomToneSpec] key registered in `ThemeSpec.customTones`. */
+    var customTone: String? = null
+
+    /** Direct OKLCH background color override. */
+    var customBg: Oklch? = null
+
+    /** Direct OKLCH foreground color override. */
+    var customFg: Oklch? = null
+
+    /** Direct OKLCH border color override. */
+    var borderColor: Oklch? = null
+
+    /** Alias for [borderColor]. */
+    var customBorderColor: Oklch?
+        get() = borderColor
+        set(value) {
+            borderColor = value
+        }
+
+    /** Direct OKLCH accent color override (`accent-color` / `--blok-surface-accent`). */
+    var customAccent: Oklch? = null
+
+    /** 2-stop OKLCH `linear-gradient` background image override. */
+    var linearGradient: LinearGradientSpec? = null
+
+    /** Logical `inline-size` CSS length (never raw `vw`/`vh`). */
+    var inlineSize: String? = null
+
+    /** Logical `min-inline-size` CSS length. */
+    var minInlineSize: String? = null
+
+    /** Logical `max-inline-size` CSS length. */
+    var maxInlineSize: String? = null
+
+    /** Logical `block-size` CSS length (use `dvh`, never raw `vh`). */
+    var blockSize: String? = null
+
+    /** Logical `min-block-size` CSS length. */
+    var minBlockSize: String? = null
+
+    /** Logical `max-block-size` CSS length. */
+    var maxBlockSize: String? = null
+
+    /** CSS `flex` shorthand (e.g., `"1 1 auto"` or `"1"`). */
+    var flex: String? = null
+
+    /** CSS `flex-grow` factor (`>= 0`). */
+    var flexGrow: Int? = null
+
+    /** CSS `flex-shrink` factor (`>= 0`). */
+    var flexShrink: Int? = null
+
+    /** CSS `align-self` alignment keyword (e.g., `"stretch"`, `"center"`). */
+    var alignSelf: String? = null
+
+    /** Logical `margin-inline-start` CSS length or `"auto"`. */
+    var marginInlineStart: String? = null
+
+    /** Logical `margin-inline` CSS length or `"auto"`. */
+    var marginInline: String? = null
+
+    /** When `true`, emits `overflow: clip` (never `overflow: hidden`); when `false`, `overflow: visible`. */
+    var overflowClip: Boolean? = null
+
+    /** When `true`, enables block-axis scrolling (`overflow-block: auto; overscroll-behavior: contain; min-block-size: 0`). */
+    var overflowBlockAuto: Boolean? = null
+
+    /** CSS `position` scheme (`Relative`, `Fixed`, `Sticky`, `Absolute`). */
+    var position: CssPosition? = null
+
+    /** Logical `inset-block-start` CSS length. */
+    var insetBlockStart: String? = null
+
+    /** Logical `inset-block-end` CSS length. */
+    var insetBlockEnd: String? = null
+
+    /** Logical `inset-inline-start` CSS length. */
+    var insetInlineStart: String? = null
+
+    /** Logical `inset-inline-end` CSS length. */
+    var insetInlineEnd: String? = null
+
+    /** CSS stacking `z-index` integer. */
+    var zIndex: Int? = null
+
+    /** CSS `display` mode (`None`, `Block`, `Flex`, `InlineFlex`, `Contents`). */
+    var display: CssDisplay? = null
+
+    /** CSS `border-style` (`Solid`, `Dashed`, `None`). */
+    var borderStyle: CssBorderStyle? = null
+
+    /** CSS `border-width` length (e.g., `"1.5px"` or `"2px"`). */
+    var borderWidth: String? = null
+
+    /** Logical `border-inline-start-width` length (e.g., `"4px"` for card accent stripe). */
+    var borderInlineStartWidth: String? = null
+
+    /** Logical `border-inline-start-color` OKLCH color. */
+    var borderInlineStartColor: Oklch? = null
+
+    /** Logical `border-inline-end-width` length (e.g., `"1px"` pane divider). */
+    var borderInlineEndWidth: String? = null
+
+    /** Logical `border-block-end-width` length (e.g., `"1px"` toolbar divider). */
+    var borderBlockEndWidth: String? = null
+
+    /** Outer focus/selection ring thickness rendered via `box-shadow: 0 0 0 <ringWidth> <ringColor>`. */
+    var ringWidth: String? = null
+
+    /** OKLCH color for the outer ring rendered by [ringWidth]. */
+    var ringColor: Oklch? = null
+
+    /** CSS `backdrop-filter: blur(<radius>)` length (e.g., `"6px"`). */
+    var backdropBlur: String? = null
+
+    /** CSS `font-size` length (e.g., `"1.72rem"` or `"0.79rem"`). */
+    var fontSize: String? = null
+
+    /** Numeric CSS `font-weight` (`100..900`). */
+    var fontWeight: Int? = null
+
+    /** CSS `letter-spacing` length (e.g., `"0.08em"`). */
+    var letterSpacing: String? = null
+
+    /** CSS `text-transform` (`None`, `Uppercase`). */
+    var textTransform: CssTextTransform? = null
+
+    /** CSS `text-decoration` (`None`, `LineThrough`). */
+    var textDecoration: CssTextDecoration? = null
+
+    /** Maximum number of visible lines (`>= 1`) clamped with `-webkit-line-clamp` and `overflow: clip`. */
+    var lineClamp: Int? = null
+
+    /** Convenience setter configuring a 2-stop OKLCH [linearGradient]. */
+    fun linearGradient(start: Oklch, end: Oklch, angleDeg: Int = 180) {
+        linearGradient = LinearGradientSpec(start = start, end = end, angleDeg = angleDeg)
+    }
+
     /** Convenience setter accepting vararg [ResponsiveTrack] items for [gridColumns]. */
     fun gridColumns(vararg tracks: ResponsiveTrack) {
         gridColumns = tracks.toList()
@@ -1431,6 +1867,48 @@ class StyleOverrideBuilder {
         shadow = shadow,
         radius = radius,
         surfaceTone = surfaceTone,
+        customTone = customTone,
+        customBg = customBg,
+        customFg = customFg,
+        borderColor = borderColor,
+        customAccent = customAccent,
+        linearGradient = linearGradient,
+        inlineSize = inlineSize,
+        minInlineSize = minInlineSize,
+        maxInlineSize = maxInlineSize,
+        blockSize = blockSize,
+        minBlockSize = minBlockSize,
+        maxBlockSize = maxBlockSize,
+        flex = flex,
+        flexGrow = flexGrow,
+        flexShrink = flexShrink,
+        alignSelf = alignSelf,
+        marginInlineStart = marginInlineStart,
+        marginInline = marginInline,
+        overflowClip = overflowClip,
+        overflowBlockAuto = overflowBlockAuto,
+        position = position,
+        insetBlockStart = insetBlockStart,
+        insetBlockEnd = insetBlockEnd,
+        insetInlineStart = insetInlineStart,
+        insetInlineEnd = insetInlineEnd,
+        zIndex = zIndex,
+        display = display,
+        borderStyle = borderStyle,
+        borderWidth = borderWidth,
+        borderInlineStartWidth = borderInlineStartWidth,
+        borderInlineStartColor = borderInlineStartColor,
+        borderInlineEndWidth = borderInlineEndWidth,
+        borderBlockEndWidth = borderBlockEndWidth,
+        ringWidth = ringWidth,
+        ringColor = ringColor,
+        backdropBlur = backdropBlur,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        letterSpacing = letterSpacing,
+        textTransform = textTransform,
+        textDecoration = textDecoration,
+        lineClamp = lineClamp,
     )
 }
 

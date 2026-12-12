@@ -257,11 +257,12 @@ class BlokSession<Store, I : Any, E : Any>(
                         val current = found.checked?.let { sig -> chronicle.readNow { sig.value } } ?: false
                         found.onCheckedChange?.invoke(!current) as? I
                     }
+                    found.onEnter != null -> found.onEnter?.invoke() as? I
                     else -> null
                 }
                 if (intent != null) dispatchInteractive(intent)
                 else DispatchResponseDto(
-                    accepted = found.onClick != null || found.onSubmit != null || found.onCheckedChange != null,
+                    accepted = found.onClick != null || found.onSubmit != null || found.onCheckedChange != null || found.onEnter != null,
                     revision = chronicle.currentRevision.value,
                     intentName = "PrimitiveClick($nodeId)",
                 )
@@ -286,6 +287,14 @@ class BlokSession<Store, I : Any, E : Any>(
         val found = findSemanticNode(nodeId)
         return when (found) {
             is PrimitiveElementNode -> {
+                val isReadOnly = found.readOnly?.let { sig -> chronicle.readNow { sig.value } } == true
+                if (isReadOnly) {
+                    return DispatchResponseDto(
+                        accepted = false,
+                        revision = chronicle.currentRevision.value,
+                        intentName = "ReadOnlyInput($nodeId)",
+                    )
+                }
                 val callback = found.onInput ?: found.onChange
                 @Suppress("UNCHECKED_CAST")
                 val intent = callback?.invoke(rawValue) as? I
@@ -300,6 +309,43 @@ class BlokSession<Store, I : Any, E : Any>(
                 accepted = false,
                 revision = chronicle.currentRevision.value,
                 intentName = "UnknownInputNode($nodeId)",
+            )
+        }
+    }
+
+    /**
+     * Simulates pressing `Enter` on the semantic input node identified by [nodeId] by invoking its
+     * bound `onEnter` handler (unless disabled or read-only) and dispatching any resulting intent.
+     *
+     * @param nodeId Semantic node identifier of the target input control.
+     * @return [DispatchResponseDto] for the resulting intent, or a rejected response if no matching `onEnter` handler exists.
+     */
+    fun pressEnterNode(nodeId: String): DispatchResponseDto {
+        val found = findSemanticNode(nodeId)
+        return when (found) {
+            is PrimitiveElementNode -> {
+                val isReadOnly = found.readOnly?.let { sig -> chronicle.readNow { sig.value } } == true
+                val isDisabled = found.disabled?.let { sig -> chronicle.readNow { sig.value } } == true
+                if (isReadOnly || isDisabled || found.onEnter == null) {
+                    return DispatchResponseDto(
+                        accepted = false,
+                        revision = chronicle.currentRevision.value,
+                        intentName = "EnterBlocked($nodeId)",
+                    )
+                }
+                @Suppress("UNCHECKED_CAST")
+                val intent = found.onEnter?.invoke() as? I
+                if (intent != null) dispatchInteractive(intent)
+                else DispatchResponseDto(
+                    accepted = true,
+                    revision = chronicle.currentRevision.value,
+                    intentName = "PrimitiveEnter($nodeId)",
+                )
+            }
+            else -> DispatchResponseDto(
+                accepted = false,
+                revision = chronicle.currentRevision.value,
+                intentName = "UnknownEnterNode($nodeId)",
             )
         }
     }

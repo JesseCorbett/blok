@@ -52,6 +52,7 @@ import org.w3c.dom.MessageEvent
 import org.w3c.dom.Node
 import org.w3c.dom.ParentNode
 import org.w3c.dom.events.Event
+import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.events.MouseEvent
 import kotlin.math.roundToInt
 
@@ -417,6 +418,8 @@ abstract class AbstractWebDomAdapter : BrowserDomAdapter {
             val control: Element? = when {
                 el.matches("button, input, select, textarea") -> el
                 el.classList.contains("blok-field") -> el.querySelector("input, select, textarea")
+                el.getAttribute("tabindex") == "0" &&
+                    (el.getAttribute("role") == "button" || el.getAttribute("role") == "radio") -> el
                 el.hasAttribute("data-blok-island") &&
                     el.getAttribute("data-blok-keyboard-model") != "none" -> el
                 else -> null
@@ -758,11 +761,21 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                 }
             }
 
+            fun recordNode(staticMod: StyleModifier, dynamicMod: dev.blok.chronicle.Signal<StyleModifier>?) {
+                record(staticMod)
+                if (dynamicMod != null) {
+                    val dynVal = chronicle.readNow { dynamicMod.value }
+                    val effective = if (staticMod.isEmpty) dynVal else staticMod then dynVal
+                    record(effective)
+                }
+            }
+
             fun visit(n: SemanticNode) {
                 when (n) {
                     is DocumentRootNode -> n.children.forEach(::visit)
                     is ConditionalNode -> n.content.forEach(::visit)
                     is KeyedListNode<*> -> {
+                        record(n.modifier)
                         @Suppress("UNCHECKED_CAST")
                         val typed = n as KeyedListNode<Any?>
                         val items = chronicle.readNow { typed.items.value }
@@ -773,19 +786,19 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                         }
                     }
                     is PrimitiveElementNode -> {
-                        record(n.modifier)
+                        recordNode(n.modifier, n.dynamicModifier)
                         n.children.forEach(::visit)
                     }
                     is SvgNode -> {
-                        record(n.modifier)
+                        recordNode(n.modifier, n.dynamicModifier)
                         n.children.forEach(::visit)
                     }
                     is RawHtmlNode -> {
-                        record(n.modifier)
+                        recordNode(n.modifier, n.dynamicModifier)
                         n.children.forEach(::visit)
                     }
                     is SemanticIslandNode<*> -> {
-                        record(n.modifier)
+                        recordNode(n.modifier, n.dynamicModifier)
                         n.children.forEach(::visit)
                     }
                 }
@@ -905,43 +918,53 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         scopedStyles.syncTree(root)
 
         val shell = document.createElement("div") as HTMLElement
-        shell.className = "blok-shell"
-        shell.setAttribute("data-blok-root", root.id.value)
+        if (root.fullBleedShell) {
+            shell.className = "blok-root"
+            shell.setAttribute("data-blok-root", root.id.value)
+            shell.setAttribute("data-blok-full-bleed", "true")
+            bindDocumentSignals(shell)
+            for (child in root.children) {
+                shell.appendChild(mountNode(child, handles))
+            }
+        } else {
+            shell.className = "blok-shell"
+            shell.setAttribute("data-blok-root", root.id.value)
 
-        // Skip link (WCAG 2.4.1)
-        val skipLink = document.createElement("a") as HTMLElement
-        skipLink.className = "blok-skip-link visually-hidden"
-        skipLink.setAttribute("href", "#blok-main-heading")
-        skipLink.textContent = "Skip to main content"
-        shell.appendChild(skipLink)
+            // Skip link (WCAG 2.4.1)
+            val skipLink = document.createElement("a") as HTMLElement
+            skipLink.className = "blok-skip-link visually-hidden"
+            skipLink.setAttribute("href", "#blok-main-heading")
+            skipLink.textContent = "Skip to main content"
+            shell.appendChild(skipLink)
 
-        // Sync document title & theme mode surgically
-        bindDocumentSignals(shell)
+            // Sync document title & theme mode surgically
+            bindDocumentSignals(shell)
 
-        // Single mandatory <main> landmark + <h1>
-        val mainEl = document.createElement("main") as HTMLElement
-        mainEl.className = "blok-main"
-        mainEl.setAttribute("data-blok-node", "landmark.main")
+            // Single mandatory <main> landmark + <h1>
+            val mainEl = document.createElement("main") as HTMLElement
+            mainEl.className = "blok-main"
+            mainEl.setAttribute("data-blok-node", "landmark.main")
 
-        val titleWrap = document.createElement("div") as HTMLElement
-        titleWrap.className = "blok-row"
-        val h1 = document.createElement("h1") as HTMLElement
-        h1.id = "blok-main-heading"
-        h1.className = "blok-h1"
-        h1.setAttribute("tabindex", "-1")
-        handles += chronicle.subscribeBinding(nextBindingId("main.h1")) {
-            h1.textContent = root.title.value
+            val titleWrap = document.createElement("div") as HTMLElement
+            titleWrap.className = "blok-row"
+            val h1 = document.createElement("h1") as HTMLElement
+            h1.id = "blok-main-heading"
+            h1.className = "blok-h1"
+            h1.setAttribute("tabindex", "-1")
+            handles += chronicle.subscribeBinding(nextBindingId("main.h1")) {
+                h1.textContent = root.title.value
+            }
+            titleWrap.appendChild(h1)
+            if (runtimeMode == RuntimeMode.Development && onToggleCortex != null) {
+                titleWrap.appendChild(createCortexToggleButton(onToggleCortex))
+            }
+            mainEl.appendChild(titleWrap)
+
+            for (child in root.children) {
+                mainEl.appendChild(mountNode(child, handles))
+            }
+            shell.appendChild(mainEl)
         }
-        titleWrap.appendChild(h1)
-        if (runtimeMode == RuntimeMode.Development && onToggleCortex != null) {
-            titleWrap.appendChild(createCortexToggleButton(onToggleCortex))
-        }
-        mainEl.appendChild(titleWrap)
-
-        for (child in root.children) {
-            mainEl.appendChild(mountNode(child, handles))
-        }
-        shell.appendChild(mainEl)
 
         hostNode.appendChild(shell)
 
@@ -988,25 +1011,31 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         // Sync document title & theme mode surgically
         bindDocumentSignals(shellEl)
 
-        // Hydrate single mandatory <main> landmark + <h1>
-        val mainEl = nodeIndex["landmark.main"] ?: (findInHost("main.blok-main") as? HTMLElement)
-        if (mainEl != null) {
-            val h1 = (findInHostById("blok-main-heading") as? HTMLElement)
-                ?: (mainEl.querySelector("h1.blok-h1") as? HTMLElement)
-            if (h1 != null) {
-                handles += chronicle.subscribeBinding(nextBindingId("main.h1")) {
-                    h1.textContent = root.title.value
+        if (root.fullBleedShell) {
+            for (child in root.children) {
+                hydrateOrMountInto(child, nodeIndex, shellEl, handles)
+            }
+        } else {
+            // Hydrate single mandatory <main> landmark + <h1>
+            val mainEl = nodeIndex["landmark.main"] ?: (findInHost("main.blok-main") as? HTMLElement)
+            if (mainEl != null) {
+                val h1 = (findInHostById("blok-main-heading") as? HTMLElement)
+                    ?: (mainEl.querySelector("h1.blok-h1") as? HTMLElement)
+                if (h1 != null) {
+                    handles += chronicle.subscribeBinding(nextBindingId("main.h1")) {
+                        h1.textContent = root.title.value
+                    }
+                }
+                if (runtimeMode == RuntimeMode.Development && onToggleCortex != null) {
+                    if (findInHostById("blok-cortex-toggle") == null) {
+                        val headerRow = h1?.parentElement ?: mainEl
+                        headerRow.appendChild(createCortexToggleButton(onToggleCortex))
+                    }
                 }
             }
-            if (runtimeMode == RuntimeMode.Development && onToggleCortex != null) {
-                if (findInHostById("blok-cortex-toggle") == null) {
-                    val headerRow = h1?.parentElement ?: mainEl
-                    headerRow.appendChild(createCortexToggleButton(onToggleCortex))
-                }
+            for (child in root.children) {
+                hydrateOrMountInto(child, nodeIndex, mainEl, handles)
             }
-        }
-        for (child in root.children) {
-            hydrateOrMountInto(child, nodeIndex, mainEl, handles)
         }
 
         // Resolve centralized live announcer regions by ID
@@ -1332,10 +1361,104 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                 el.setAttribute("data-blok-motion", anim.preset.kebabName)
             }
         }
+        modifier.baseOverride.customTone?.let { toneName ->
+            el.setAttribute("data-blok-custom-tone", toneName)
+        }
         if (modifier.hasScopedRules) {
             el.setAttribute("data-blok-s", "b_${ScopedStyleCollector.styleScopeHash(modifier)}")
             scopedStyles.registerModifier(modifier)
         }
+    }
+
+    private fun applyStyleModifierTransition(
+        el: Element,
+        previous: StyleModifier?,
+        next: StyleModifier,
+    ) {
+        val domEl = el.asDomElement()
+        if (previous != null && !previous.isEmpty) {
+            if (previous.padding != null && next.padding == null) {
+                el.removeAttribute("data-blok-pad")
+                dom.removeStyleProperty(domEl, "--blok-pad")
+            }
+            if (previous.gap != null && next.gap == null) {
+                el.removeAttribute("data-blok-gap")
+                dom.removeStyleProperty(domEl, "--blok-gap")
+            }
+            if (previous.elevation != null && next.elevation == null) {
+                el.removeAttribute("data-blok-elev")
+            }
+            if (previous.colSpan != null && next.colSpan == null) {
+                el.removeAttribute("data-blok-col-span")
+                dom.removeStyleProperty(domEl, "--blok-col-span")
+            }
+            if (previous.density != null && next.density == null) {
+                el.removeAttribute("data-blok-density")
+            }
+            if (previous.containerName != null && next.containerName == null) {
+                el.removeAttribute("data-blok-container")
+                dom.removeStyleProperty(domEl, "container-name")
+                dom.removeStyleProperty(domEl, "container-type")
+            }
+            if (previous.groupName != null && next.groupName == null) {
+                el.removeAttribute("data-blok-group")
+            }
+            if (previous.viewTransitionName != null && next.viewTransitionName == null) {
+                el.removeAttribute("data-blok-vt")
+                dom.removeStyleProperty(domEl, "view-transition-name")
+            }
+            val prevPreset = (previous.animation as? AnimationSpec.Preset)?.takeIf { it.isUncustomizedPreset() }
+            val nextPreset = (next.animation as? AnimationSpec.Preset)?.takeIf { it.isUncustomizedPreset() }
+            if (prevPreset != null && nextPreset == null) {
+                el.removeAttribute("data-blok-motion")
+            }
+            if (previous.baseOverride.customTone != null && next.baseOverride.customTone == null) {
+                el.removeAttribute("data-blok-custom-tone")
+            }
+            if (previous.hasScopedRules && !next.hasScopedRules) {
+                el.removeAttribute("data-blok-s")
+            }
+        }
+        applyStyleModifier(el, next)
+    }
+
+    private fun bindStyleModifier(
+        el: Element,
+        staticModifier: StyleModifier,
+        dynamicModifier: dev.blok.chronicle.Signal<StyleModifier>?,
+        nodeId: String,
+        scopeHandles: HandleScope,
+    ) {
+        if (dynamicModifier == null) {
+            applyStyleModifier(el, staticModifier)
+            return
+        }
+        if (dynamicModifier.isConstant) {
+            val dynVal = dynamicModifier.currentUntracked()
+            val effective = if (staticModifier.isEmpty) dynVal else staticModifier then dynVal
+            applyStyleModifier(el, effective)
+            return
+        }
+        var prev: StyleModifier? = null
+        scopeHandles += chronicle.subscribeBinding(nextBindingId("mod.$nodeId")) {
+            val dynVal = dynamicModifier.value
+            val next = if (staticModifier.isEmpty) dynVal else staticModifier then dynVal
+            if (prev != next) {
+                applyStyleModifierTransition(el, prev, next)
+                prev = next
+            }
+        }
+    }
+
+    private fun isEventFromNestedInteractive(event: Event, host: Element): Boolean {
+        var cur: Node? = event.target as? Node
+        while (cur != null && cur !== host) {
+            if (cur is Element && cur.matches("button, a, input, select, textarea, label, summary, [role=\"button\"], [role=\"radio\"], [role=\"checkbox\"]")) {
+                return true
+            }
+            cur = cur.parentNode
+        }
+        return false
     }
 
     private fun applySurfaceContext(
@@ -1490,7 +1613,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                 el.setAttribute(k, v)
             }
         }
-        applyStyleModifier(el, node.modifier)
+        bindStyleModifier(el, node.modifier, node.dynamicModifier, node.id.value, scopeHandles)
         val initialSurface = node.dynamicSurfaceContext?.currentUntracked() ?: node.surfaceContext
         applySurfaceContext(
             el,
@@ -1553,7 +1676,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
-        applyStyleModifier(el, node.modifier)
+        bindStyleModifier(el, node.modifier, node.dynamicModifier, node.id.value, scopeHandles)
         val lowerTag = node.tag.trim().lowercase()
         val isVoid = lowerTag in VOID_HTML_TAGS
         val textTargetNode: Node? = if (!isVoid && node.text != null && node.children.isNotEmpty()) {
@@ -1672,6 +1795,17 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             }
         }
 
+        node.readOnly?.let { roSig ->
+            scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.ro.${node.id.value}")) {
+                val isReadOnly = roSig.value
+                when (el) {
+                    is HTMLInputElement -> el.readOnly = isReadOnly
+                    is HTMLTextAreaElement -> el.readOnly = isReadOnly
+                }
+                if (isReadOnly) el.setAttribute("readonly", "") else el.removeAttribute("readonly")
+            }
+        }
+
         node.indeterminate?.let { indSig ->
             scopeHandles += chronicle.subscribeBinding(nextBindingId("prim.ind.${node.id.value}")) {
                 val isIndeterminate = indSig.value
@@ -1743,6 +1877,9 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                 }
             }
             addManagedListener(el, "click", scopeHandles) { ev ->
+                if (node.ignoreNestedInteractiveClicks && isEventFromNestedInteractive(ev, el)) {
+                    return@addManagedListener
+                }
                 if (triggerAnchorName != null && pointerDownOpenAnchors.remove(triggerAnchorName)) {
                     // On browsers that fire native popover light-dismiss `toggle` before `click`,
                     // `onClose()` already closed this anchored popover during this pointer gesture.
@@ -1765,6 +1902,34 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                     return@addManagedListener
                 }
                 dispatchCallbackResult(onClick())
+            }
+            if (node.activateOnEnterOrSpace) {
+                addManagedListener(el, "keydown", scopeHandles) { ev ->
+                    val kb = ev as? KeyboardEvent ?: return@addManagedListener
+                    if (kb.key != "Enter" && kb.key != " ") return@addManagedListener
+                    if (node.ignoreNestedInteractiveClicks && isEventFromNestedInteractive(ev, el)) {
+                        return@addManagedListener
+                    }
+                    if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") == "true") {
+                        announceBlockedAction(el, node.guard)
+                        return@addManagedListener
+                    }
+                    kb.preventDefault()
+                    dispatchCallbackResult(onClick())
+                }
+            }
+        }
+
+        node.onEnter?.let { onEnter ->
+            addManagedListener(el, "keydown", scopeHandles) { ev ->
+                val kb = ev as? KeyboardEvent ?: return@addManagedListener
+                if (kb.key != "Enter") return@addManagedListener
+                if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") == "true" || el.hasAttribute("readonly")) {
+                    return@addManagedListener
+                }
+                kb.preventDefault()
+                kb.stopPropagation()
+                dispatchCallbackResult(onEnter())
             }
         }
 
@@ -1888,7 +2053,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         if (node.classes.isNotEmpty()) {
             svgEl.setAttribute("class", node.classes.joinToString(" "))
         }
-        applyStyleModifier(svgEl, node.modifier)
+        bindStyleModifier(svgEl, node.modifier, node.dynamicModifier, node.id.value, scopeHandles)
         applySurfaceContext(svgEl, node.surfaceContext, explicitSurface = false)
         val domEl = svgEl.asDomElement()
         for ((k, v) in node.inlineStyles) {
@@ -1909,7 +2074,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
-        applyStyleModifier(svgEl, node.modifier)
+        bindStyleModifier(svgEl, node.modifier, node.dynamicModifier, node.id.value, scopeHandles)
         node.dynamicAccessibleLabel?.let { dynLabel ->
             bindSvgAccessibleLabel(svgEl, node.id.value, dynLabel, scopeHandles)
         }
@@ -2027,7 +2192,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         if (node.classes.isNotEmpty()) {
             wrapper.className = node.classes.joinToString(" ")
         }
-        applyStyleModifier(wrapper, node.modifier)
+        bindStyleModifier(wrapper, node.modifier, node.dynamicModifier, node.id.value, scopeHandles)
         applySurfaceContext(wrapper, node.surfaceContext, explicitSurface = false)
         val domEl = wrapper.asDomElement()
         for ((k, v) in node.inlineStyles) {
@@ -2047,7 +2212,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
-        applyStyleModifier(wrapper, node.modifier)
+        bindStyleModifier(wrapper, node.modifier, node.dynamicModifier, node.id.value, scopeHandles)
         val domEl = wrapper.asDomElement()
         if (wrapper.childElementCount == 0 && node.html.isNotBlank()) {
             dom.setInnerHtml(domEl, node.html)
@@ -2248,7 +2413,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         if (typedNode.manifest.role.isNotBlank()) {
             hostEl.setAttribute("role", typedNode.manifest.role)
         }
-        applyStyleModifier(hostEl, typedNode.modifier)
+        bindStyleModifier(hostEl, typedNode.modifier, typedNode.dynamicModifier, typedNode.id.value, scopeHandles)
         bindSemanticIsland(typedNode, hostEl, nodeIndex = emptyMap(), scopeHandles = scopeHandles, isHydrate = false)
         return hostEl
     }
@@ -2262,7 +2427,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         @Suppress("UNCHECKED_CAST")
         val typedNode = node as SemanticIslandNode<Any?>
         hostEl.setAttribute("data-blok-isolation", typedNode.isolation.name.lowercase())
-        applyStyleModifier(hostEl, typedNode.modifier)
+        bindStyleModifier(hostEl, typedNode.modifier, typedNode.dynamicModifier, typedNode.id.value, scopeHandles)
         bindSemanticIsland(typedNode, hostEl, nodeIndex = nodeIndex, scopeHandles = scopeHandles, isHydrate = true)
     }
 
@@ -2419,7 +2584,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         scopeHandles: HandleScope,
     ): HTMLElement {
         val wrap = document.createElement("div") as HTMLElement
-        wrap.className = "blok-stack"
+        wrap.className = if (node.flat) "blok-contents" else "blok-stack"
         wrap.setAttribute("data-blok-node", node.id.value)
         bindConditional(node, wrap, nodeIndex = emptyMap(), scopeHandles = scopeHandles, isHydrate = false)
         return wrap
@@ -2529,6 +2694,37 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         }
     }
 
+    private fun applyKeyedLayout(container: HTMLElement, layout: LayoutKind) {
+        val domEl = container.asDomElement()
+        when (layout) {
+            LayoutKind.AutoCardSubgrid -> {
+                container.className = "blok-card-subgrid-host"
+                dom.removeStyleProperty(domEl, "grid-template-columns")
+                dom.removeStyleProperty(domEl, "--blok-grid-cols")
+            }
+            LayoutKind.SplitGrid -> {
+                container.className = "blok-split-grid"
+                dom.removeStyleProperty(domEl, "grid-template-columns")
+                dom.removeStyleProperty(domEl, "--blok-grid-cols")
+            }
+            LayoutKind.Row -> {
+                container.className = "blok-row"
+                dom.removeStyleProperty(domEl, "grid-template-columns")
+                dom.removeStyleProperty(domEl, "--blok-grid-cols")
+            }
+            is LayoutKind.Columns -> {
+                container.className = "blok-cols-grid"
+                dom.setStyleProperty(domEl, "grid-template-columns", "repeat(${layout.count}, minmax(0, 1fr))")
+                dom.setStyleProperty(domEl, "--blok-grid-cols", layout.count.toString())
+            }
+            LayoutKind.Stack -> {
+                container.className = "blok-stack"
+                dom.removeStyleProperty(domEl, "grid-template-columns")
+                dom.removeStyleProperty(domEl, "--blok-grid-cols")
+            }
+        }
+    }
+
     /**
      * Keyed list reconciler using O(1) [KeyedSignal] per item and atomic `Element.moveBefore()`
      * to preserve focus, animations, and internal element state during sort/filter reordering.
@@ -2543,19 +2739,19 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         val isTableBody = tagName == "tbody"
         val container = document.createElement(tagName) as HTMLElement
         if (!isTableBody) {
-            container.className = when (typed.layout) {
-                LayoutKind.AutoCardSubgrid -> "blok-card-subgrid-host"
-                LayoutKind.SplitGrid -> "blok-split-grid"
-                LayoutKind.Row -> "blok-row"
-                else -> "blok-stack"
-            }
+            val initialLayout = typed.layoutSignal?.currentUntracked() ?: typed.layout
+            applyKeyedLayout(container, initialLayout)
         }
         container.setAttribute("data-blok-node", typed.id.value)
+        applyStyleModifier(container, typed.modifier)
 
-        val emptyEl = createKeyedEmptyElement(typed, isTableBody)
-        container.appendChild(emptyEl)
+        val emptyEl = if (typed.suppressEmptyText) {
+            null
+        } else {
+            createKeyedEmptyElement(typed, isTableBody).also { container.appendChild(it) }
+        }
 
-        bindKeyedList(typed, container, emptyEl, ssrItemsByKey = emptyMap(), nodeIndex = emptyMap(), scopeHandles = scopeHandles)
+        bindKeyedList(typed, container, emptyEl, isTableBody = isTableBody, ssrItemsByKey = emptyMap(), nodeIndex = emptyMap(), scopeHandles = scopeHandles)
         return container
     }
 
@@ -2568,11 +2764,16 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
         @Suppress("UNCHECKED_CAST")
         val typed = node as KeyedListNode<Any?>
         val isTableBody = typed.containerTag.trim().equals("tbody", ignoreCase = true)
-        val emptyClass = if (isTableBody) "blok-empty-row" else "blok-subtitle"
-        val emptyEl = findChildByClass(container, emptyClass)
-            ?: createKeyedEmptyElement(typed, isTableBody).also {
-                container.insertBefore(it, container.firstChild)
-            }
+        applyStyleModifier(container, typed.modifier)
+        val emptyEl = if (typed.suppressEmptyText) {
+            null
+        } else {
+            val emptyClass = if (isTableBody) "blok-empty-row" else "blok-subtitle"
+            findChildByClass(container, emptyClass)
+                ?: createKeyedEmptyElement(typed, isTableBody).also {
+                    container.insertBefore(it, container.firstChild)
+                }
+        }
 
         val ssrItemsByKey = linkedMapOf<String, Element>()
         for (i in 0 until container.children.length) {
@@ -2581,7 +2782,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
             ssrItemsByKey[key] = child
         }
 
-        bindKeyedList(typed, container, emptyEl, ssrItemsByKey = ssrItemsByKey, nodeIndex = nodeIndex, scopeHandles = scopeHandles)
+        bindKeyedList(typed, container, emptyEl, isTableBody = isTableBody, ssrItemsByKey = ssrItemsByKey, nodeIndex = nodeIndex, scopeHandles = scopeHandles)
     }
 
     private fun createKeyedEmptyElement(
@@ -2613,11 +2814,22 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
     private fun bindKeyedList(
         typed: KeyedListNode<Any?>,
         container: HTMLElement,
-        emptyEl: HTMLElement,
+        emptyEl: HTMLElement?,
+        isTableBody: Boolean,
         ssrItemsByKey: Map<String, Element>,
         nodeIndex: Map<String, Element>,
         scopeHandles: HandleScope,
     ) {
+        val layoutSig = if (!isTableBody) typed.layoutSignal else null
+        if (layoutSig != null) {
+            if (layoutSig.isConstant) {
+                applyKeyedLayout(container, layoutSig.currentUntracked())
+            } else {
+                scopeHandles += chronicle.subscribeBinding(nextBindingId("keyed.layout.${typed.id.value}")) {
+                    applyKeyedLayout(container, layoutSig.value)
+                }
+            }
+        }
         class MountedKeyedItem(
             val signal: KeyedSignal<Any?>,
             val element: Element,
@@ -2656,7 +2868,7 @@ class SurgicalDomMount<Store, I : Any, E : Any> private constructor(
                     entry.element.parentNode?.removeChild(entry.element)
                 }
 
-                emptyEl.hidden = currentItems.isNotEmpty()
+                emptyEl?.hidden = currentItems.isNotEmpty()
 
                 // Create, hydrate, or update items in O(1), then atomically position in exact order with moveBefore()
                 var anchor: Node? = null

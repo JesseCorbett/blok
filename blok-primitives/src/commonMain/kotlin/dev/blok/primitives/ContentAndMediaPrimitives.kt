@@ -5,6 +5,9 @@ package dev.blok.primitives
 import dev.blok.BlokInternal
 import dev.blok.chronicle.NodeId
 import dev.blok.chronicle.Signal
+import dev.blok.chronicle.asSignal
+import dev.blok.chronicle.combine
+import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.isConstant
 import dev.blok.chronicle.map
 import dev.blok.contract.Bound
@@ -18,7 +21,9 @@ import dev.blok.style.OverflowPolicy
 import dev.blok.style.Radii
 import dev.blok.style.RadiusToken
 import dev.blok.style.StyleModifier
+import dev.blok.style.SurfaceTone
 import dev.blok.style.applyTo
+import dev.blok.style.cssTokens
 import dev.blok.topology.BlokTopologyDsl
 import dev.blok.topology.PrimitiveElementNode
 import dev.blok.topology.SvgNode
@@ -87,6 +92,7 @@ enum class TextEmphasis {
  * @param text Reactive heading text signal.
  * @param tone Foreground color tone token.
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  */
 fun TopologyScope.heading(
     id: String,
@@ -94,11 +100,12 @@ fun TopologyScope.heading(
     text: Signal<String>,
     tone: TextTone = TextTone.Primary,
     modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
 ) {
     val clamped = level.coerceIn(1, 6)
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf("color" to tone.cssVar)
-    modifier.applyTo(attrs, styles)
+    applyModifierWithDynamic(modifier, dynamicModifier, attrs, styles)
     val (resolvedSurface, dynamicSurface) = resolveTextSurfaceContext(tone)
     val tier = if (clamped <= 2) ApcaContrastTier.LargeHeading else ApcaContrastTier.UiControlOrHeading
 
@@ -113,6 +120,7 @@ fun TopologyScope.heading(
             surfaceContext = resolvedSurface,
             dynamicSurfaceContext = dynamicSurface,
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
             contrastTier = tier,
         ),
     )
@@ -127,6 +135,7 @@ fun TopologyScope.heading(
  * @param emphasis Typographic scale/weight preset.
  * @param tag HTML element tag (defaults to `p`).
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  */
 fun TopologyScope.text(
     id: String,
@@ -135,6 +144,7 @@ fun TopologyScope.text(
     emphasis: TextEmphasis = TextEmphasis.Body,
     tag: String = "p",
     modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
 ) {
     emitTextNode(
         id = id,
@@ -143,6 +153,7 @@ fun TopologyScope.text(
         emphasis = emphasis,
         tag = tag,
         modifier = modifier,
+        dynamicModifier = dynamicModifier,
         boundHandleId = null,
     )
 }
@@ -158,6 +169,7 @@ fun TopologyScope.text(
  * @param emphasis Typographic scale/weight preset.
  * @param tag HTML element tag (defaults to `p`).
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
 fun <T> TopologyScope.text(
@@ -167,6 +179,7 @@ fun <T> TopologyScope.text(
     emphasis: TextEmphasis = TextEmphasis.Body,
     tag: String = "p",
     modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
 ): Bound<ReadoutHandle<T>> {
     val nodeId = emitTextNode(
         id = id,
@@ -175,6 +188,7 @@ fun <T> TopologyScope.text(
         emphasis = emphasis,
         tag = tag,
         modifier = modifier,
+        dynamicModifier = dynamicModifier,
         boundHandleId = handle.id,
     )
     recordBoundHandle(handle.id, nodeId)
@@ -188,13 +202,14 @@ private fun TopologyScope.emitTextNode(
     emphasis: TextEmphasis,
     tag: String,
     modifier: StyleModifier,
+    dynamicModifier: Signal<StyleModifier>?,
     boundHandleId: HandleId?,
 ): NodeId {
     val nodeId = NodeId(id)
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf("color" to tone.cssVar)
     applyTextEmphasis(emphasis, styles)
-    modifier.applyTo(attrs, styles)
+    applyModifierWithDynamic(modifier, dynamicModifier, attrs, styles)
     val (resolvedSurface, dynamicSurface) = resolveTextSurfaceContext(tone)
     val tier = contrastTierForText(tone, emphasis, resolvedSurface.tone)
 
@@ -210,6 +225,7 @@ private fun TopologyScope.emitTextNode(
             dynamicSurfaceContext = dynamicSurface,
             boundHandleId = boundHandleId,
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
             contrastTier = tier,
         ),
     )
@@ -802,6 +818,7 @@ class SvgBuilder internal constructor() {
  * @param inlineSize Optional logical inline width token.
  * @param blockSize Optional logical block height token.
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @param builder DSL block populating child SVG shapes and gradients.
  * @throws IllegalArgumentException if [viewBox] is blank.
  */
@@ -812,6 +829,7 @@ fun TopologyScope.svg(
     inlineSize: LengthToken? = null,
     blockSize: LengthToken? = null,
     modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
     builder: SvgBuilder.() -> Unit,
 ) {
     require(viewBox.isNotBlank()) { "svg '$id' viewBox must not be blank" }
@@ -838,6 +856,119 @@ fun TopologyScope.svg(
             shapes = svgBuilder.build(),
             surfaceContext = surfaceContext,
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
+        ),
+    )
+}
+
+/**
+ * Chromeless semantic progress bar (`role="progressbar"`, `.blok-prim-progress-track` +
+ * `.blok-prim-progress-fill`) without any duplicate header label row.
+ *
+ * Emits `aria-valuemin="0"`, reactive `aria-valuemax`, reactive `aria-valuenow`, and mandatory
+ * `aria-label` so assistive technologies and `SemanticAuditor` observe exact progress values while
+ * callers compose their own surrounding layout (such as inline checklist completion headers).
+ *
+ * @param id Stable node identifier (`"$id.fill"` is used for the inner fill element).
+ * @param value Reactive progress value signal clamped into `[0, max]`.
+ * @param max Reactive positive maximum bound signal (defaults to `100.0`).
+ * @param accessibleLabel Mandatory non-blank reactive `aria-label` describing what is progressing.
+ * @param tone Reactive semantic [SurfaceTone] driving the fill bar color when [customTone] is `null`.
+ * @param customTone Optional reactive custom tone name registered in `ThemeSpec.customTones`
+ *   (overrides fill color with `--blok-ct-<name>-accent` when non-blank).
+ * @param height Logical CSS block-size length for the track (`--blok-progress-height`, defaults to `"0.4375rem"`).
+ * @param modifier Token-governed [StyleModifier] overrides applied to the track container.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
+ * @throws IllegalArgumentException if [accessibleLabel] is constant and blank or [height] is blank/unsafe.
+ */
+fun TopologyScope.progressTrack(
+    id: String,
+    value: Signal<Double>,
+    max: Signal<Double> = 100.0.asSignal,
+    accessibleLabel: Signal<String>,
+    tone: Signal<SurfaceTone> = SurfaceTone.Accent.asSignal,
+    customTone: Signal<String?> = constSignal(null),
+    height: String = "0.4375rem",
+    modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
+) {
+    requireNonBlankIfConstant(accessibleLabel) { "progressTrack '$id' must provide a non-blank accessibleLabel" }
+    val safeHeight = validateSafeCssLength(height, "progressTrack '$id' height")
+
+    fun computeProgress(rawVal: Double, rawMax: Double): Triple<Double, Double, Double> {
+        val safeMax = if (rawMax.isFinite() && rawMax > 0.0) rawMax else 100.0
+        val safeVal = if (rawVal.isFinite()) rawVal.coerceIn(0.0, safeMax) else 0.0
+        val pct = ((safeVal / safeMax) * 100.0).coerceIn(0.0, 100.0)
+        return Triple(safeVal, safeMax, pct)
+    }
+
+    val progressTriple: Signal<Triple<Double, Double, Double>> = if (value.isConstant && max.isConstant) {
+        constSignal(computeProgress(value.currentUntracked(), max.currentUntracked()))
+    } else {
+        combine(value, max) { v, m -> computeProgress(v, m) }
+    }
+
+    val normalizedCustomTone: Signal<String?> = if (customTone.isConstant) {
+        constSignal(customTone.currentUntracked()?.trim()?.takeIf { it.isNotEmpty() })
+    } else {
+        customTone.map { it?.trim()?.takeIf { s -> s.isNotEmpty() } }
+    }
+
+    fun resolveFillBg(t: SurfaceTone, ct: String?): String = when {
+        ct != null -> "var(--blok-ct-$ct-accent)"
+        t == SurfaceTone.BrandSolid -> t.cssTokens().bg
+        else -> t.cssTokens().accent
+    }
+
+    val fillBgSignal: Signal<String?> = if (tone.isConstant && normalizedCustomTone.isConstant) {
+        constSignal(resolveFillBg(tone.currentUntracked(), normalizedCustomTone.currentUntracked()))
+    } else {
+        combine(tone, normalizedCustomTone) { t, ct -> resolveFillBg(t, ct) }
+    }
+
+    val trackAttrs = linkedMapOf("aria-valuemin" to "0")
+    val trackDynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("aria-valuemax", progressTriple.map { formatFiniteDouble(it.second) }, trackAttrs, trackDynamicAttrs)
+    bindAttr("aria-valuenow", progressTriple.map { formatFiniteDouble(it.first) }, trackAttrs, trackDynamicAttrs)
+    bindAttr("aria-label", accessibleLabel.map { it }, trackAttrs, trackDynamicAttrs)
+
+    val trackStyles = linkedMapOf("--blok-progress-height" to safeHeight)
+    applyModifierWithDynamic(modifier, dynamicModifier, trackAttrs, trackStyles)
+
+    val fillStyles = linkedMapOf<String, String>()
+    val fillDynamicStyles = linkedMapOf<String, Signal<String?>>()
+    bindStyle("inline-size", progressTriple.map { "${formatFiniteDouble(it.third)}%" }, fillStyles, fillDynamicStyles)
+    bindStyle("--blok-progress-fill-bg", fillBgSignal, fillStyles, fillDynamicStyles)
+
+    val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
+    val fillNode = PrimitiveElementNode(
+        id = NodeId("$id.fill"),
+        tag = "div",
+        classes = listOf("blok-prim-progress-fill"),
+        staticAttrs = mapOf("aria-hidden" to "true"),
+        inlineStyles = fillStyles,
+        dynamicStyles = fillDynamicStyles,
+        surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
+        contrastTier = ApcaContrastTier.NonText,
+    )
+
+    addNode(
+        PrimitiveElementNode(
+            id = NodeId(id),
+            tag = "div",
+            role = "progressbar",
+            classes = listOf("blok-prim-progress-track"),
+            staticAttrs = trackAttrs,
+            dynamicAttrs = trackDynamicAttrs,
+            inlineStyles = trackStyles,
+            surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
+            accessibleLabel = accessibleLabel.currentUntracked(),
+            modifier = modifier,
+            dynamicModifier = dynamicModifier,
+            children = listOf(fillNode),
+            contrastTier = ApcaContrastTier.NonText,
         ),
     )
 }

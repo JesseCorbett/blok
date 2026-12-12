@@ -784,6 +784,30 @@ private fun toneSurfaceContext(
 )
 
 /**
+ * Resolves a [SurfaceContext] for a named [CustomToneSpec] registered in [BlokTheme.customTones],
+ * preserving exact OKLCH background, foreground, and accent colors for headless contrast auditing.
+ *
+ * @param name Custom tone identifier declared in [BlokTheme.customTones].
+ * @param layer Semantic stacking tier for the resulting context.
+ * @return Resolved [SurfaceContext] backed by the custom tone's OKLCH colors.
+ * @throws IllegalArgumentException if [name] is not registered in [BlokTheme.customTones].
+ */
+fun BlokTheme.contextForCustomTone(
+    name: String,
+    layer: SurfaceLayer = SurfaceLayer.Base,
+): SurfaceContext {
+    val spec = customTones[name]
+        ?: throw IllegalArgumentException("Unknown custom tone '$name' in theme '${this.name}'. Registered: ${customTones.keys}")
+    return SurfaceContext(
+        tone = SurfaceTone.Neutral,
+        background = spec.bg,
+        foreground = spec.fg,
+        accent = spec.accent,
+        layer = layer,
+    )
+}
+
+/**
  * Computes signed APCA `Lc` perceptual lightness contrast for [textColor] against this surface's
  * [SurfaceContext.background].
  *

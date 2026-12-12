@@ -97,6 +97,8 @@ enum class SurfaceElevation {
  * @property stateRules Interactive pseudo-class / ancestor-group [StateStyleRule] overrides.
  * @property mediaRules Responsive `@media` [MediaStyleRule] overrides.
  * @property containerRules Responsive `@container` [ContainerStyleRule] overrides.
+ * @property baseOverride Optional unconditional [StyleOverride] applying sizing, flex, positioning,
+ *   display, borders, ring/blur, typography, custom OKLCH tones, and 2-stop gradients via scoped CSS.
  * @throws IllegalArgumentException if [colSpan] is `< 1`, [containerName] is blank, or
  *   [viewTransitionName] / [groupName] is not a valid CSS identifier.
  */
@@ -116,6 +118,7 @@ data class StyleModifier(
     val stateRules: List<StateStyleRule> = emptyList(),
     val mediaRules: List<MediaStyleRule> = emptyList(),
     val containerRules: List<ContainerStyleRule> = emptyList(),
+    val baseOverride: StyleOverride = StyleOverride.Empty,
 ) {
     init {
         colSpan?.let { span ->
@@ -136,6 +139,7 @@ data class StyleModifier(
      * Returns `true` when every modifier property and rule list is unset/empty, allowing renderers
      * to skip emitting redundant attributes and inline custom properties.
      */
+    @OptIn(BlokInternal::class)
     @BlokInternal
     val isEmpty: Boolean
         get() = padding == null &&
@@ -151,7 +155,8 @@ data class StyleModifier(
             groupName == null &&
             stateRules.isEmpty() &&
             mediaRules.isEmpty() &&
-            containerRules.isEmpty()
+            containerRules.isEmpty() &&
+            baseOverride.isEmpty
 
     /**
      * Returns `true` when this modifier requires scoped stylesheet emission in [ScopedStyleCollector]
@@ -161,12 +166,18 @@ data class StyleModifier(
     @OptIn(BlokInternal::class)
     @BlokInternal
     val hasScopedRules: Boolean
-        get() = transition != null ||
+        get() = padding != null ||
+            gap != null ||
+            elevation != null ||
+            colSpan != null ||
+            density != null ||
+            transition != null ||
             (animation != null && !animation.isUncustomizedPreset()) ||
             scrollMotion != null ||
             stateRules.isNotEmpty() ||
             mediaRules.isNotEmpty() ||
-            containerRules.isNotEmpty()
+            containerRules.isNotEmpty() ||
+            !baseOverride.isEmpty
 
     /**
      * Returns a copy of this modifier with [padding] set to [token].
@@ -505,6 +516,175 @@ data class StyleModifier(
         stateRules = stateRules + StateStyleRule(state, StyleOverrideBuilder().apply(block).build()),
     )
 
+    private fun withBase(transform: StyleOverride.() -> StyleOverride): StyleModifier =
+        copy(baseOverride = baseOverride.transform())
+
+    /**
+     * Merges a batch of unconditional base [StyleOverride] declarations configured via [block].
+     *
+     * @param block Override configuration block.
+     * @return Updated [StyleModifier].
+     */
+    fun base(block: StyleOverrideBuilder.() -> Unit): StyleModifier =
+        copy(baseOverride = baseOverride.merge(StyleOverrideBuilder().apply(block).build()))
+
+    /** Applies a named OKLCH [CustomToneSpec] registered in `ThemeSpec.customTones`. */
+    fun customTone(name: String): StyleModifier = withBase { copy(customTone = name) }
+
+    /** Sets a direct OKLCH background color override. */
+    fun customBg(color: Oklch): StyleModifier = withBase { copy(customBg = color) }
+
+    /** Sets a direct OKLCH foreground color override. */
+    fun customFg(color: Oklch): StyleModifier = withBase { copy(customFg = color) }
+
+    /** Sets a direct OKLCH border color override. */
+    fun customBorderColor(color: Oklch): StyleModifier = withBase { copy(borderColor = color) }
+
+    /** Sets a direct OKLCH border color override (alias for [customBorderColor]). */
+    fun borderColor(color: Oklch): StyleModifier = withBase { copy(borderColor = color) }
+
+    /** Sets a direct OKLCH accent color override (`accent-color` / `--blok-surface-accent`). */
+    fun customAccent(color: Oklch): StyleModifier = withBase { copy(customAccent = color) }
+
+    /** Sets a 2-stop OKLCH `linear-gradient` background image. */
+    fun linearGradient(start: Oklch, end: Oklch, angleDeg: Int = 180): StyleModifier =
+        withBase { copy(linearGradient = LinearGradientSpec(start = start, end = end, angleDeg = angleDeg)) }
+
+    /** Sets logical `inline-size` (rejects raw `vw`/`vh`). */
+    fun inlineSize(value: String): StyleModifier = withBase { copy(inlineSize = value) }
+
+    /** Sets logical `min-inline-size` (rejects raw `vw`/`vh`). */
+    fun minInlineSize(value: String): StyleModifier = withBase { copy(minInlineSize = value) }
+
+    /** Sets logical `max-inline-size` (rejects raw `vw`/`vh`). */
+    fun maxInlineSize(value: String): StyleModifier = withBase { copy(maxInlineSize = value) }
+
+    /** Sets logical `block-size` (use `dvh`, never raw `vh`). */
+    fun blockSize(value: String): StyleModifier = withBase { copy(blockSize = value) }
+
+    /** Sets logical `min-block-size` (rejects raw `vw`/`vh`). */
+    fun minBlockSize(value: String): StyleModifier = withBase { copy(minBlockSize = value) }
+
+    /** Sets logical `max-block-size` (rejects raw `vw`/`vh`). */
+    fun maxBlockSize(value: String): StyleModifier = withBase { copy(maxBlockSize = value) }
+
+    /** Sets CSS `flex` shorthand (e.g., `"1 1 auto"` or `"1"`). */
+    fun flex(value: String): StyleModifier = withBase { copy(flex = value) }
+
+    /** Sets CSS `flex-grow` (`>= 0`). */
+    fun flexGrow(value: Int): StyleModifier = withBase { copy(flexGrow = value) }
+
+    /** Sets CSS `flex-shrink` (`>= 0`). */
+    fun flexShrink(value: Int): StyleModifier = withBase { copy(flexShrink = value) }
+
+    /** Sets CSS `flex-wrap` (`true` -> `wrap`, `false` -> `nowrap`). */
+    fun flexWrap(wrap: Boolean = true): StyleModifier = withBase { copy(flexWrap = wrap) }
+
+    /** Sets CSS `align-self` alignment value. */
+    fun alignSelf(value: String): StyleModifier = withBase { copy(alignSelf = value) }
+
+    /** Sets logical `margin-inline-start` (e.g., `"auto"`). */
+    fun marginInlineStart(value: String): StyleModifier = withBase { copy(marginInlineStart = value) }
+
+    /** Sets logical `margin-inline` (e.g., `"auto"` for horizontal centering). */
+    fun marginInline(value: String): StyleModifier = withBase { copy(marginInline = value) }
+
+    /** Enables or disables `overflow: clip` (never `overflow: hidden`). */
+    fun overflowClip(clip: Boolean = true): StyleModifier = withBase { copy(overflowClip = clip) }
+
+    /** Enables or disables block-axis auto scrolling (`overflow-block: auto; overscroll-behavior: contain; min-block-size: 0`). */
+    fun overflowBlockAuto(auto: Boolean = true): StyleModifier = withBase { copy(overflowBlockAuto = auto) }
+
+    /** Sets CSS `position` scheme. */
+    fun position(value: CssPosition): StyleModifier = withBase { copy(position = value) }
+
+    /** Sets logical `inset-block-start`. */
+    fun insetBlockStart(value: String): StyleModifier = withBase { copy(insetBlockStart = value) }
+
+    /** Sets logical `inset-block-end`. */
+    fun insetBlockEnd(value: String): StyleModifier = withBase { copy(insetBlockEnd = value) }
+
+    /** Sets logical `inset-inline-start`. */
+    fun insetInlineStart(value: String): StyleModifier = withBase { copy(insetInlineStart = value) }
+
+    /** Sets logical `inset-inline-end`. */
+    fun insetInlineEnd(value: String): StyleModifier = withBase { copy(insetInlineEnd = value) }
+
+    /** Sets CSS `z-index`. */
+    fun zIndex(value: Int): StyleModifier = withBase { copy(zIndex = value) }
+
+    /** Sets CSS `display` mode. */
+    fun display(value: CssDisplay): StyleModifier = withBase { copy(display = value) }
+
+    /** Sets CSS flex/grid `order`. */
+    fun order(value: Int): StyleModifier = withBase { copy(order = value) }
+
+    /** Sets CSS `border-style`. */
+    fun borderStyle(value: CssBorderStyle): StyleModifier = withBase { copy(borderStyle = value) }
+
+    /** Sets CSS `border-width`. */
+    fun borderWidth(value: String): StyleModifier = withBase { copy(borderWidth = value) }
+
+    /** Sets logical `border-inline-start-width`. */
+    fun borderInlineStartWidth(value: String): StyleModifier = withBase { copy(borderInlineStartWidth = value) }
+
+    /** Sets logical `border-inline-start-color`. */
+    fun borderInlineStartColor(color: Oklch): StyleModifier = withBase { copy(borderInlineStartColor = color) }
+
+    /** Sets logical `border-inline-end-width`. */
+    fun borderInlineEndWidth(value: String): StyleModifier = withBase { copy(borderInlineEndWidth = value) }
+
+    /** Sets logical `border-block-end-width`. */
+    fun borderBlockEndWidth(value: String): StyleModifier = withBase { copy(borderBlockEndWidth = value) }
+
+    /** Sets outer selection/focus ring width rendered via `box-shadow`. */
+    fun ringWidth(value: String): StyleModifier = withBase { copy(ringWidth = value) }
+
+    /** Sets OKLCH color for the outer ring rendered by [ringWidth]. */
+    fun ringColor(color: Oklch): StyleModifier = withBase { copy(ringColor = color) }
+
+    /** Sets `backdrop-filter: blur(...)` length. */
+    fun backdropBlur(value: String): StyleModifier = withBase { copy(backdropBlur = value) }
+
+    /** Sets CSS `font-size` length. */
+    fun fontSize(value: String): StyleModifier = withBase { copy(fontSize = value) }
+
+    /** Sets numeric CSS `font-weight` (`100..900`). */
+    fun fontWeight(value: Int): StyleModifier = withBase { copy(fontWeight = value) }
+
+    /** Sets CSS `letter-spacing` length. */
+    fun letterSpacing(value: String): StyleModifier = withBase { copy(letterSpacing = value) }
+
+    /** Sets CSS `text-transform`. */
+    fun textTransform(value: CssTextTransform): StyleModifier = withBase { copy(textTransform = value) }
+
+    /** Sets CSS `text-decoration`. */
+    fun textDecoration(value: CssTextDecoration): StyleModifier = withBase { copy(textDecoration = value) }
+
+    /** Clamps text to at most [lines] visible lines using `-webkit-line-clamp` and `overflow: clip`. */
+    fun lineClamp(lines: Int): StyleModifier = withBase { copy(lineClamp = lines) }
+
+    /** Sets border radius from [RadiusScale]. */
+    fun radius(value: RadiusScale): StyleModifier = withBase { copy(radius = value) }
+
+    /** Sets elevation drop shadow from [ShadowToken]. */
+    fun shadow(value: ShadowToken): StyleModifier = withBase { copy(shadow = value) }
+
+    /** Sets element opacity in `0.0..1.0`. */
+    fun opacity(value: Double): StyleModifier = withBase { copy(opacity = value) }
+
+    /** Sets logical text alignment from [TextAlign]. */
+    fun textAlign(value: TextAlign): StyleModifier = withBase { copy(textAlign = value) }
+
+    /** Sets semantic [SurfaceTone] override. */
+    fun surfaceTone(value: SurfaceTone): StyleModifier = withBase { copy(surfaceTone = value) }
+
+    /** Sets inline-axis translation offset. */
+    fun translateInline(value: MotionOffset): StyleModifier = withBase { copy(translateInline = value) }
+
+    /** Sets block-axis translation offset. */
+    fun translateBlock(value: MotionOffset): StyleModifier = withBase { copy(translateBlock = value) }
+
     /**
      * Composes two modifiers, preferring non-null properties from [other] over `this` and
      * concatenating state, media, and container override rules in cascade order.
@@ -527,6 +707,7 @@ data class StyleModifier(
         stateRules = this.stateRules + other.stateRules,
         mediaRules = this.mediaRules + other.mediaRules,
         containerRules = this.containerRules + other.containerRules,
+        baseOverride = this.baseOverride.merge(other.baseOverride),
     )
 
     companion object {
@@ -594,6 +775,9 @@ fun StyleModifier.applyTo(
         if (anim is AnimationSpec.Preset && anim.isUncustomizedPreset()) {
             attrs["data-blok-motion"] = anim.preset.kebabName
         }
+    }
+    baseOverride.customTone?.let { toneName ->
+        attrs["data-blok-custom-tone"] = toneName
     }
     if (hasScopedRules) {
         attrs["data-blok-s"] = "b_${ScopedStyleCollector.styleScopeHash(this)}"

@@ -104,6 +104,22 @@ object ScopedStyleCollector {
             }
         }
 
+        fun collectFromNodeModifier(
+            staticMod: StyleModifier,
+            dynamicMod: dev.blok.chronicle.Signal<StyleModifier>?,
+        ) {
+            collectFromModifier(staticMod)
+            if (dynamicMod != null) {
+                val dynValue = if (chronicle != null) {
+                    chronicle.readNow { dynamicMod.value }
+                } else {
+                    dynamicMod.currentUntracked()
+                }
+                val effective = if (staticMod.isEmpty) dynValue else staticMod then dynValue
+                collectFromModifier(effective)
+            }
+        }
+
         fun visit(node: SemanticNode) {
             when (node) {
                 is DocumentRootNode -> node.children.forEach(::visit)
@@ -112,6 +128,7 @@ object ScopedStyleCollector {
                     node.content.forEach(::visit)
                 }
                 is KeyedListNode<*> -> {
+                    collectFromModifier(node.modifier)
                     @Suppress("UNCHECKED_CAST")
                     val typed = node as KeyedListNode<Any?>
                     val items = if (chronicle != null) {
@@ -126,19 +143,19 @@ object ScopedStyleCollector {
                     }
                 }
                 is PrimitiveElementNode -> {
-                    collectFromModifier(node.modifier)
+                    collectFromNodeModifier(node.modifier, node.dynamicModifier)
                     node.children.forEach(::visit)
                 }
                 is SvgNode -> {
-                    collectFromModifier(node.modifier)
+                    collectFromNodeModifier(node.modifier, node.dynamicModifier)
                     node.children.forEach(::visit)
                 }
                 is RawHtmlNode -> {
-                    collectFromModifier(node.modifier)
+                    collectFromNodeModifier(node.modifier, node.dynamicModifier)
                     node.children.forEach(::visit)
                 }
                 is SemanticIslandNode<*> -> {
-                    collectFromModifier(node.modifier)
+                    collectFromNodeModifier(node.modifier, node.dynamicModifier)
                     node.children.forEach(::visit)
                 }
             }
@@ -225,6 +242,11 @@ object ScopedStyleCollector {
             appendStateRule(selector, stateRule, motionRules)
         }
 
+        val effectiveBase = effectiveBaseOverride(modifier)
+        if (!effectiveBase.isEmpty) {
+            appendBaseOverrideRule(selector, effectiveBase, responsiveRules)
+        }
+
         for (mediaRule in modifier.mediaRules) {
             appendMediaRule(selector, mediaRule, theme.breakpoints, responsiveRules)
         }
@@ -232,6 +254,32 @@ object ScopedStyleCollector {
         for (containerRule in modifier.containerRules) {
             appendContainerRule(selector, containerRule, responsiveRules)
         }
+    }
+
+    private fun effectiveBaseOverride(modifier: StyleModifier): StyleOverride {
+        val topLevel = StyleOverride(
+            padding = modifier.padding,
+            gap = modifier.gap,
+            elevation = modifier.elevation,
+            colSpan = modifier.colSpan,
+            density = modifier.density,
+        )
+        return if (topLevel.isEmpty) modifier.baseOverride else topLevel.merge(modifier.baseOverride)
+    }
+
+    private fun appendBaseOverrideRule(
+        selector: String,
+        override: StyleOverride,
+        out: StringBuilder,
+    ) {
+        val (nonSpatial, spatial) = compileOverrideDeclarations(override, important = true)
+        val allDecls = nonSpatial + spatial
+        if (allDecls.isEmpty()) return
+        out.appendLine("  $selector {")
+        for (decl in allDecls) {
+            out.appendLine("    $decl")
+        }
+        out.appendLine("  }")
     }
 
     private fun appendTransitionRule(
@@ -402,7 +450,7 @@ object ScopedStyleCollector {
             is InteractiveState.GroupHover -> "[data-blok-group=\"${state.groupName}\"]:hover :is($selector)"
             is InteractiveState.GroupFocusWithin -> "[data-blok-group=\"${state.groupName}\"]:focus-within :is($selector)"
         }
-        val (nonSpatial, spatial) = compileOverrideDeclarations(rule.override, important = false)
+        val (nonSpatial, spatial) = compileOverrideDeclarations(rule.override, important = true)
         if (nonSpatial.isNotEmpty()) {
             out.appendLine("  $targetSelector {")
             for (decl in nonSpatial) {
@@ -519,8 +567,18 @@ object ScopedStyleCollector {
         override.opacity?.let { op ->
             nonSpatial.add("opacity: ${formatMotionNumber(op)}$imp;")
         }
-        override.shadow?.let { sh ->
-            nonSpatial.add("box-shadow: ${sh.cssValue}$imp;")
+        val ringDecl = override.ringWidth?.let { rw ->
+            val rc = override.ringColor?.toCss() ?: "var(--blok-focus-ring)"
+            "0 0 0 $rw $rc"
+        }
+        if (ringDecl != null && override.shadow != null && override.shadow != ShadowToken.None) {
+            nonSpatial.add("box-shadow: $ringDecl, ${override.shadow.cssValue}$imp;")
+        } else if (ringDecl != null) {
+            nonSpatial.add("box-shadow: $ringDecl$imp;")
+        } else {
+            override.shadow?.let { sh ->
+                nonSpatial.add("box-shadow: ${sh.cssValue}$imp;")
+            }
         }
         override.radius?.let { rad ->
             nonSpatial.add("border-radius: ${rad.cssValue}$imp;")
@@ -534,6 +592,155 @@ object ScopedStyleCollector {
             nonSpatial.add("background-color: ${tokens.bg}$imp;")
             nonSpatial.add("color: ${tokens.fg}$imp;")
             nonSpatial.add("border-color: ${tokens.border}$imp;")
+        }
+        override.customTone?.let { toneName ->
+            nonSpatial.add("--blok-surface-bg: var(--blok-ct-$toneName-bg)$imp;")
+            nonSpatial.add("--blok-surface-fg: var(--blok-ct-$toneName-fg)$imp;")
+            nonSpatial.add("--blok-surface-fg-secondary: var(--blok-ct-$toneName-fg)$imp;")
+            nonSpatial.add("--blok-surface-border: var(--blok-ct-$toneName-border)$imp;")
+            nonSpatial.add("--blok-surface-accent: var(--blok-ct-$toneName-accent)$imp;")
+            nonSpatial.add("background-color: var(--blok-ct-$toneName-bg)$imp;")
+            nonSpatial.add("background-image: var(--blok-ct-$toneName-bg-image, none)$imp;")
+            nonSpatial.add("color: var(--blok-ct-$toneName-fg)$imp;")
+            nonSpatial.add("border-color: var(--blok-ct-$toneName-border)$imp;")
+            nonSpatial.add("accent-color: var(--blok-ct-$toneName-accent)$imp;")
+        }
+        override.customBg?.let { bg ->
+            val css = bg.toCss()
+            nonSpatial.add("--blok-surface-bg: $css$imp;")
+            nonSpatial.add("background-color: $css$imp;")
+        }
+        override.customFg?.let { fg ->
+            val css = fg.toCss()
+            nonSpatial.add("--blok-surface-fg: $css$imp;")
+            nonSpatial.add("color: $css$imp;")
+        }
+        override.customAccent?.let { acc ->
+            val css = acc.toCss()
+            nonSpatial.add("--blok-surface-accent: $css$imp;")
+            nonSpatial.add("accent-color: $css$imp;")
+        }
+        override.linearGradient?.let { grad ->
+            nonSpatial.add("background-image: ${grad.cssValue}$imp;")
+        }
+        override.inlineSize?.let { v ->
+            nonSpatial.add("inline-size: $v$imp;")
+        }
+        override.minInlineSize?.let { v ->
+            nonSpatial.add("min-inline-size: $v$imp;")
+        }
+        override.maxInlineSize?.let { v ->
+            nonSpatial.add("max-inline-size: $v$imp;")
+        }
+        override.blockSize?.let { v ->
+            nonSpatial.add("block-size: $v$imp;")
+        }
+        override.minBlockSize?.let { v ->
+            nonSpatial.add("min-block-size: $v$imp;")
+        }
+        override.maxBlockSize?.let { v ->
+            nonSpatial.add("max-block-size: $v$imp;")
+        }
+        override.flex?.let { v ->
+            nonSpatial.add("flex: $v$imp;")
+        }
+        override.flexGrow?.let { v ->
+            nonSpatial.add("flex-grow: $v$imp;")
+        }
+        override.flexShrink?.let { v ->
+            nonSpatial.add("flex-shrink: $v$imp;")
+        }
+        override.alignSelf?.let { v ->
+            nonSpatial.add("align-self: $v$imp;")
+        }
+        override.marginInlineStart?.let { v ->
+            nonSpatial.add("margin-inline-start: $v$imp;")
+        }
+        override.marginInline?.let { v ->
+            nonSpatial.add("margin-inline: $v$imp;")
+        }
+        override.overflowClip?.let { clip ->
+            nonSpatial.add("overflow: ${if (clip) "clip" else "visible"}$imp;")
+        }
+        override.overflowBlockAuto?.let { auto ->
+            if (auto) {
+                nonSpatial.add("overflow-block: auto$imp;")
+                nonSpatial.add("overscroll-behavior: contain$imp;")
+                nonSpatial.add("min-block-size: 0$imp;")
+            } else {
+                nonSpatial.add("overflow-block: visible$imp;")
+            }
+        }
+        override.position?.let { pos ->
+            nonSpatial.add("position: ${pos.cssValue}$imp;")
+        }
+        override.insetBlockStart?.let { v ->
+            nonSpatial.add("inset-block-start: $v$imp;")
+        }
+        override.insetBlockEnd?.let { v ->
+            nonSpatial.add("inset-block-end: $v$imp;")
+        }
+        override.insetInlineStart?.let { v ->
+            nonSpatial.add("inset-inline-start: $v$imp;")
+        }
+        override.insetInlineEnd?.let { v ->
+            nonSpatial.add("inset-inline-end: $v$imp;")
+        }
+        override.zIndex?.let { z ->
+            nonSpatial.add("z-index: $z$imp;")
+        }
+        override.display?.let { disp ->
+            nonSpatial.add("display: ${disp.cssValue}$imp;")
+        }
+        override.borderStyle?.let { bs ->
+            nonSpatial.add("border-style: ${bs.cssValue}$imp;")
+        }
+        override.borderWidth?.let { bw ->
+            nonSpatial.add("border-width: $bw$imp;")
+        }
+        override.borderColor?.let { bc ->
+            nonSpatial.add("border-color: ${bc.toCss()}$imp;")
+        }
+        val edgeBorderStyle = override.borderStyle?.cssValue ?: "solid"
+        override.borderInlineStartWidth?.let { w ->
+            nonSpatial.add("border-inline-start-style: $edgeBorderStyle$imp;")
+            nonSpatial.add("border-inline-start-width: $w$imp;")
+        }
+        override.borderInlineStartColor?.let { c ->
+            nonSpatial.add("border-inline-start-color: ${c.toCss()}$imp;")
+        }
+        override.borderInlineEndWidth?.let { w ->
+            nonSpatial.add("border-inline-end-style: $edgeBorderStyle$imp;")
+            nonSpatial.add("border-inline-end-width: $w$imp;")
+        }
+        override.borderBlockEndWidth?.let { w ->
+            nonSpatial.add("border-block-end-style: $edgeBorderStyle$imp;")
+            nonSpatial.add("border-block-end-width: $w$imp;")
+        }
+        override.backdropBlur?.let { blur ->
+            nonSpatial.add("backdrop-filter: blur($blur)$imp;")
+            nonSpatial.add("-webkit-backdrop-filter: blur($blur)$imp;")
+        }
+        override.fontSize?.let { v ->
+            nonSpatial.add("font-size: $v$imp;")
+        }
+        override.fontWeight?.let { v ->
+            nonSpatial.add("font-weight: $v$imp;")
+        }
+        override.letterSpacing?.let { v ->
+            nonSpatial.add("letter-spacing: $v$imp;")
+        }
+        override.textTransform?.let { tt ->
+            nonSpatial.add("text-transform: ${tt.cssValue}$imp;")
+        }
+        override.textDecoration?.let { td ->
+            nonSpatial.add("text-decoration: ${td.cssValue}$imp;")
+        }
+        override.lineClamp?.let { lines ->
+            nonSpatial.add("display: -webkit-box$imp;")
+            nonSpatial.add("-webkit-box-orient: vertical$imp;")
+            nonSpatial.add("-webkit-line-clamp: $lines$imp;")
+            nonSpatial.add("overflow: clip$imp;")
         }
 
         if (override.translateInline != null || override.translateBlock != null) {

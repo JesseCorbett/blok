@@ -3,6 +3,7 @@ package dev.blok.components
 import dev.blok.chronicle.Signal
 import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.combine
+import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.isConstant
 import dev.blok.chronicle.map
 import dev.blok.components.builder.accentCssVar
@@ -27,9 +28,11 @@ import dev.blok.primitives.containerBox
 import dev.blok.primitives.descriptionList
 import dev.blok.primitives.divider
 import dev.blok.primitives.heading
+import dev.blok.primitives.iconButton
 import dev.blok.primitives.keyed
 import dev.blok.primitives.landmarkNav
 import dev.blok.primitives.list
+import dev.blok.primitives.richButton
 import dev.blok.primitives.row
 import dev.blok.primitives.selectField
 import dev.blok.primitives.showWhen
@@ -37,15 +40,18 @@ import dev.blok.primitives.surface
 import dev.blok.primitives.svg
 import dev.blok.primitives.text
 import dev.blok.primitives.visuallyHidden
+import dev.blok.style.CssDisplay
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexDirection
 import dev.blok.style.FlexJustify
 import dev.blok.style.LengthToken
 import dev.blok.style.Px
 import dev.blok.style.Radii
+import dev.blok.style.RadiusScale
 import dev.blok.style.Space
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceTone
+import dev.blok.style.TextAlign
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.TopologyScope
 import kotlin.math.roundToInt
@@ -326,6 +332,135 @@ fun <I : Any> TopologyScope.emptyState(
     }
 }
 
+/**
+ * Lightweight centered empty-state view composed strictly from `:blok-primitives` [column],
+ * optional decorative [illustration], [heading] or prominent [text] title, optional reactive
+ * [subtitle], and an optional Handle-First primary CTA ([button] or [richButton] when
+ * [actionContent] is supplied).
+ *
+ * Unlike [emptyState], [emptyStateView] does not wrap its content in a bordered `<section>` card
+ * or force a heading rank, allowing it to sit cleanly inside list panes, editor backdrops,
+ * drawers, or cards without introducing redundant borders or heading-sequence conflicts.
+ *
+ * @param id Non-blank stable node identifier.
+ * @param title Non-blank reactive empty-state headline.
+ * @param subtitle Optional reactive supporting copy rendered beneath [title] (omitted when blank).
+ * @param illustration Optional decorative illustration or icon builder rendered above [title].
+ * @param headingLevel Optional semantic heading rank (`1..6`). When `null` (default), renders
+ *   [title] as bold [TextEmphasis.Lead] paragraph copy so heading hierarchy stays undisturbed.
+ * @param actionHandle Optional contract [ActionHandle] bound to the recovery CTA button.
+ * @param actionLabel Reactive non-blank label for [actionHandle] (required when [actionHandle] is
+ *   non-null; used as visible button text or `aria-label` when [actionContent] is provided).
+ * @param actionVariant Reactive [ButtonVariant] applied to the CTA button (defaults to [ButtonVariant.Primary]).
+ * @param actionModifier Token-governed [StyleModifier] overrides applied to the CTA button.
+ * @param actionContent Optional rich topology builder rendered inside a [richButton] for the CTA
+ *   (for example a leading plus icon paired with text); when `null`, renders a standard [button].
+ * @param modifier Token-governed [StyleModifier] overrides applied to the outer centered [column].
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
+ * @throws IllegalArgumentException if [id] is blank, [title] is constant and blank, [headingLevel]
+ *   is outside `1..6`, or [actionHandle] is provided without a valid non-blank [actionLabel].
+ */
+fun TopologyScope.emptyStateView(
+    id: String,
+    title: Signal<String>,
+    subtitle: Signal<String>? = null,
+    illustration: (TopologyScope.() -> Unit)? = null,
+    headingLevel: Int? = null,
+    actionHandle: ActionHandle<*>? = null,
+    actionLabel: Signal<String>? = null,
+    actionVariant: Signal<ButtonVariant> = ButtonVariant.Primary.asSignal,
+    actionModifier: StyleModifier = StyleModifier.Empty,
+    actionContent: (TopologyScope.() -> Unit)? = null,
+    modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
+) {
+    require(id.isNotBlank()) { "emptyStateView id must not be blank" }
+    requireNonBlankIfConstant(title) { "emptyStateView '$id' title must not be blank" }
+    if (headingLevel != null) {
+        require(headingLevel in 1..6) {
+            "emptyStateView '$id' headingLevel must be in 1..6, got $headingLevel"
+        }
+    }
+    if (actionHandle != null) {
+        require(actionLabel != null) {
+            "emptyStateView '$id' actionLabel must not be null when actionHandle is provided"
+        }
+        requireNonBlankIfConstant(actionLabel) {
+            "emptyStateView '$id' actionLabel must not be blank when actionHandle is provided"
+        }
+    }
+
+    val containerModifier = StyleModifier.Empty
+        .maxInlineSize("22rem")
+        .marginInline("auto")
+        .textAlign(TextAlign.Center)
+        .then(modifier)
+
+    column(
+        id = id,
+        gap = Space.Sm,
+        align = FlexAlign.Center,
+        justify = FlexJustify.Center,
+        padding = Space.Lg,
+        modifier = containerModifier,
+        dynamicModifier = dynamicModifier,
+    ) {
+        illustration?.invoke(this)
+        if (headingLevel != null) {
+            heading(
+                id = "$id.title",
+                level = headingLevel,
+                text = title,
+                tone = TextTone.Primary,
+            )
+        } else {
+            text(
+                id = "$id.title",
+                content = title,
+                tone = TextTone.Primary,
+                emphasis = TextEmphasis.Lead,
+                tag = "p",
+                modifier = StyleModifier.Empty.fontWeight(700),
+            )
+        }
+        if (subtitle != null) {
+            showWhen(
+                id = "$id.subtitle.show",
+                condition = subtitle.map { it.isNotBlank() },
+                flat = true,
+            ) {
+                text(
+                    id = "$id.subtitle",
+                    content = subtitle,
+                    tone = TextTone.Secondary,
+                    emphasis = TextEmphasis.Body,
+                    tag = "p",
+                )
+            }
+        }
+        if (actionHandle != null && actionLabel != null) {
+            if (actionContent != null) {
+                richButton(
+                    id = "$id.action",
+                    handle = actionHandle,
+                    accessibleLabel = actionLabel,
+                    variant = actionVariant,
+                    modifier = actionModifier,
+                    content = actionContent,
+                )
+            } else {
+                button(
+                    id = "$id.action",
+                    handle = actionHandle,
+                    label = actionLabel,
+                    variant = actionVariant,
+                    modifier = actionModifier,
+                )
+            }
+        }
+    }
+}
+
 // -----------------------------------------------------------------------------
 // Filter Chip Bar
 // -----------------------------------------------------------------------------
@@ -514,6 +649,239 @@ private fun <I : Any> TopologyScope.renderFilterChipPill(
                 variant = ButtonVariant.Ghost.asSignal,
                 accessibleLabel = label.map { "Remove $it" },
             )
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Tag Chip
+// -----------------------------------------------------------------------------
+
+/**
+ * Versatile zero-privilege colored pill chip supporting static display, selectable filter toggle,
+ * removable editor tag, or combined selectable + removable modes, composed strictly from
+ * `:blok-primitives` [surface], [richButton], [iconButton], [row], [text], and [svg].
+ *
+ * Rendering modes:
+ * - **Selectable filter chip** (`onClick != null && onRemove == null`): binds [onClick] directly
+ *   via a pill-shaped `richButton(compact = true, pressed = selected)` carrying [label] and
+ *   optional trailing [count].
+ * - **Removable tag pill** (`onClick == null && onRemove != null`): renders a pill [surface]
+ *   containing [label], optional trailing [count], and a WCAG-compliant `>= 24px` compact
+ *   [iconButton] bound to [onRemove].
+ * - **Selectable + removable pill** (`onClick != null && onRemove != null`): renders a pill
+ *   [surface] hosting a compact [richButton] (`"$id.select"`, `pressed = selected`) alongside a
+ *   sibling compact [iconButton] (`"$id.remove"`), avoiding nested `<button>` elements.
+ * - **Static pill badge** (`onClick == null && onRemove == null`): renders a non-interactive pill
+ *   [surface] displaying [label] and optional trailing [count].
+ *
+ * @param id Non-blank stable node identifier.
+ * @param label Non-blank reactive chip text (for example `"#weekend"`).
+ * @param count Optional trailing reactive badge text (for example `"3"`), omitted when blank.
+ * @param customTone Optional reactive custom tone key registered in `ThemeSpec.customTones`
+ *   (takes visual precedence over [tone] when non-null).
+ * @param tone Reactive semantic [SurfaceTone] used when [customTone] is `null` (defaults to
+ *   [SurfaceTone.Surface2], automatically upgrading to [SurfaceTone.Accent] while [selected] is `true`).
+ * @param selected Reactive selected/pressed state bound to `aria-pressed` when [onClick] is provided.
+ * @param onClick Optional contract [ActionHandle] making this chip a toggleable filter button.
+ * @param onRemove Optional contract [ActionHandle] adding a compact `>= 24px` remove [iconButton].
+ * @param removeAccessibleLabel Optional reactive `aria-label` for the remove button (defaults to `"Remove <label>"`).
+ * @param removeEnabled Reactive enabled gate combined with [onRemove]'s contract guards (defaults to `true`).
+ * @param modifier Token-governed [StyleModifier] overrides applied to the outer chip element.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
+ * @throws IllegalArgumentException if [id] is blank or [label] / [removeAccessibleLabel] is constant and blank.
+ */
+fun TopologyScope.tagChip(
+    id: String,
+    label: Signal<String>,
+    count: Signal<String>? = null,
+    customTone: Signal<String?> = constSignal(null),
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface2.asSignal,
+    selected: Signal<Boolean> = constSignal(false),
+    onClick: ActionHandle<*>? = null,
+    onRemove: ActionHandle<*>? = null,
+    removeAccessibleLabel: Signal<String>? = null,
+    removeEnabled: Signal<Boolean> = constSignal(true),
+    modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
+) {
+    require(id.isNotBlank()) { "tagChip id must not be blank" }
+    requireNonBlankIfConstant(label) { "tagChip '$id' label must not be blank" }
+    if (onRemove != null && removeAccessibleLabel != null) {
+        requireNonBlankIfConstant(removeAccessibleLabel) {
+            "tagChip '$id' removeAccessibleLabel must not be blank"
+        }
+    }
+
+    val effectiveTone: Signal<SurfaceTone> = if (selected.isConstant && !selected.currentUntracked()) {
+        tone
+    } else {
+        combine(tone, selected) { baseTone, isSelected ->
+            if (isSelected && baseTone == SurfaceTone.Surface2) SurfaceTone.Accent else baseTone
+        }
+    }
+
+    val clickAccessibleLabel: Signal<String> = if (count == null) {
+        label
+    } else {
+        combine(label, count) { lbl, cnt ->
+            if (cnt.isBlank()) lbl else "$lbl ($cnt)"
+        }
+    }
+
+    if (onClick != null && onRemove == null) {
+        if (customTone.isConstant && dynamicModifier == null) {
+            val toneName = customTone.currentUntracked()?.takeIf { it.isNotBlank() }
+            val staticButtonMod = StyleModifier.Empty
+                .radius(RadiusScale.Pill)
+                .let { if (toneName != null) it.customTone(toneName) else it }
+                .then(modifier)
+            richButton(
+                id = id,
+                handle = onClick,
+                accessibleLabel = clickAccessibleLabel,
+                variant = ButtonVariant.Secondary.asSignal,
+                tone = effectiveTone,
+                pressed = selected,
+                compact = true,
+                modifier = staticButtonMod,
+            ) {
+                renderTagChipLabelAndCount(id = id, label = label, count = count)
+            }
+        } else {
+            val mergedDynamicMod = combine(
+                customTone,
+                dynamicModifier ?: constSignal(StyleModifier.Empty),
+            ) { toneName, dyn ->
+                val trimmed = toneName?.takeIf { it.isNotBlank() }
+                StyleModifier.Empty
+                    .radius(RadiusScale.Pill)
+                    .let { if (trimmed != null) it.customTone(trimmed) else it }
+                    .then(modifier)
+                    .then(dyn)
+            }
+            richButton(
+                id = id,
+                handle = onClick,
+                accessibleLabel = clickAccessibleLabel,
+                variant = ButtonVariant.Secondary.asSignal,
+                tone = effectiveTone,
+                pressed = selected,
+                compact = true,
+                dynamicModifier = mergedDynamicMod,
+            ) {
+                renderTagChipLabelAndCount(id = id, label = label, count = count)
+            }
+        }
+        return
+    }
+
+    val surfaceCustomTone: Signal<String?>? = if (customTone.isConstant && customTone.currentUntracked().isNullOrBlank()) {
+        null
+    } else {
+        customTone
+    }
+    val pillModifier = StyleModifier.Empty
+        .display(CssDisplay.InlineFlex)
+        .then(modifier)
+
+    surface(
+        id = id,
+        tone = effectiveTone,
+        customTone = surfaceCustomTone,
+        padding = Space.Xs,
+        radius = Radii.Pill,
+        bordered = true,
+        tag = "span",
+        modifier = pillModifier,
+        dynamicModifier = dynamicModifier,
+    ) {
+        row(
+            id = "$id.inner",
+            gap = Space.Xs,
+            align = FlexAlign.Center,
+            wrap = false,
+        ) {
+            if (onClick != null) {
+                richButton(
+                    id = "$id.select",
+                    handle = onClick,
+                    accessibleLabel = clickAccessibleLabel,
+                    variant = ButtonVariant.Ghost.asSignal,
+                    pressed = selected,
+                    compact = true,
+                    modifier = StyleModifier.Empty.radius(RadiusScale.Pill),
+                ) {
+                    renderTagChipLabelAndCount(id = id, label = label, count = count)
+                }
+            } else {
+                renderTagChipLabelAndCount(id = id, label = label, count = count)
+            }
+            if (onRemove != null) {
+                val resolvedRemoveLabel = removeAccessibleLabel ?: label.map { "Remove $it" }
+                iconButton(
+                    id = "$id.remove",
+                    handle = onRemove,
+                    accessibleLabel = resolvedRemoveLabel,
+                    variant = ButtonVariant.Ghost.asSignal,
+                    enabled = removeEnabled,
+                    compact = true,
+                    modifier = StyleModifier.Empty.radius(RadiusScale.Pill),
+                ) {
+                    svg(
+                        id = "$id.remove.icon",
+                        viewBox = "0 0 16 16",
+                        accessibleLabel = null,
+                        inlineSize = Px(12),
+                        blockSize = Px(12),
+                    ) {
+                        path(
+                            d = "M 4 4 L 12 12 M 12 4 L 4 12",
+                            fill = "none",
+                            stroke = "currentColor",
+                            strokeWidth = "2",
+                            strokeLinecap = "round",
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun TopologyScope.renderTagChipLabelAndCount(
+    id: String,
+    label: Signal<String>,
+    count: Signal<String>?,
+) {
+    row(
+        id = "$id.content",
+        gap = Space.Xs,
+        align = FlexAlign.Center,
+        wrap = false,
+    ) {
+        text(
+            id = "$id.label",
+            content = label,
+            tone = TextTone.Primary,
+            emphasis = TextEmphasis.Label,
+            tag = "span",
+        )
+        if (count != null) {
+            showWhen(
+                id = "$id.count.show",
+                condition = count.map { it.isNotBlank() },
+                flat = true,
+            ) {
+                text(
+                    id = "$id.count",
+                    content = count,
+                    tone = TextTone.Primary,
+                    emphasis = TextEmphasis.Label,
+                    tag = "span",
+                    modifier = StyleModifier.Empty.opacity(0.78),
+                )
+            }
         }
     }
 }

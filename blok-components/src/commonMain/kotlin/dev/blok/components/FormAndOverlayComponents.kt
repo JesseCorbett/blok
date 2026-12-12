@@ -4,6 +4,7 @@ import dev.blok.chronicle.Signal
 import dev.blok.chronicle.SimulationVerdict
 import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.combine
+import dev.blok.chronicle.constSignal
 import dev.blok.chronicle.isConstant
 import dev.blok.chronicle.map
 import dev.blok.components.builder.SemanticTone
@@ -31,6 +32,7 @@ import dev.blok.primitives.dialog
 import dev.blok.primitives.divider
 import dev.blok.primitives.form
 import dev.blok.primitives.heading
+import dev.blok.primitives.iconButton
 import dev.blok.primitives.keyed
 import dev.blok.primitives.liveRegion
 import dev.blok.primitives.popover
@@ -43,11 +45,15 @@ import dev.blok.primitives.svg
 import dev.blok.primitives.switchToggle
 import dev.blok.primitives.text
 import dev.blok.primitives.visuallyHidden
+import dev.blok.style.CssPosition
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexJustify
 import dev.blok.style.MotionPreset
+import dev.blok.style.Px
 import dev.blok.style.Radii
+import dev.blok.style.RadiusScale
 import dev.blok.style.Rem
+import dev.blok.style.ShadowToken
 import dev.blok.style.Space
 import dev.blok.style.StyleModifier
 import dev.blok.style.SurfaceLayer
@@ -773,6 +779,184 @@ fun <I : Any> TopologyScope.notificationRegion(
             dismissLabel = dismissLabel,
             emptyText = emptyText,
         )
+    }
+}
+
+/**
+ * Fixed-position bottom-right toast overlay composed strictly from `:blok-primitives`
+ * [liveRegion] (`role="status"`, `aria-live="polite"`, `aria-atomic="true"`), [showWhen],
+ * [surface], [row], [text], optional Handle-First action [button] (e.g. `"Undo"`), and optional
+ * compact dismiss [iconButton].
+ *
+ * The polite [liveRegion] stays mounted out-of-flow (`position: fixed`) so assistive technologies
+ * reliably announce newly appearing messages when [visible] transitions from `false` to `true`,
+ * while any bound [actionHandle] and [dismissHandle] remain registered in the topology graph even
+ * while hidden.
+ *
+ * @param id Non-blank stable node identifier for the toast surface (`"$id.live"` for the polite
+ *   live region, `"$id.show"` for the visibility branch, `"$id.message"` for copy, `"$id.action"`
+ *   for the optional CTA, and `"$id.dismiss"` for the optional dismiss trigger).
+ * @param visible Reactive boolean signal controlling whether the floating toast is visible.
+ * @param message Reactive notification message displayed inside the toast.
+ * @param customTone Optional reactive custom tone key registered in `ThemeSpec.customTones`
+ *   (for example a dark inverse toast tone). Takes precedence over [tone] when non-null.
+ * @param tone Reactive semantic [SurfaceTone] fallback when [customTone] is `null` (defaults to
+ *   [SurfaceTone.Elevated]).
+ * @param actionLabel Optional reactive non-blank label for [actionHandle] (required when
+ *   [actionHandle] is non-null, e.g. `"Undo"`).
+ * @param actionHandle Optional contract [ActionHandle] bound to an inline toast CTA button.
+ * @param showAction Reactive boolean gating visibility of the inline CTA button while keeping
+ *   [actionHandle] bound in the topology (defaults to `true`).
+ * @param dismissHandle Optional contract [ActionHandle] bound to a compact `>= 24px` dismiss
+ *   [iconButton].
+ * @param dismissAccessibleLabel Non-blank reactive `aria-label` for [dismissHandle]
+ *   (defaults to `"Dismiss notification"`).
+ * @param leadingContent Optional leading topology builder (for example a colored status dot or SVG icon).
+ * @param actionModifier Token-governed [StyleModifier] overrides applied to the inline CTA button.
+ * @param modifier Token-governed [StyleModifier] overrides layered over the default bottom-right
+ *   fixed positioning, elevation shadow, and entrance motion on the toast [surface].
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
+ * @throws IllegalArgumentException if [id] is blank, [actionHandle] is provided with a `null` or
+ *   constant-blank [actionLabel], or [dismissHandle] is provided with a constant-blank [dismissAccessibleLabel].
+ */
+fun TopologyScope.floatingToast(
+    id: String,
+    visible: Signal<Boolean>,
+    message: Signal<String>,
+    customTone: Signal<String?> = constSignal(null),
+    tone: Signal<SurfaceTone> = SurfaceTone.Elevated.asSignal,
+    actionLabel: Signal<String>? = null,
+    actionHandle: ActionHandle<*>? = null,
+    showAction: Signal<Boolean> = constSignal(true),
+    dismissHandle: ActionHandle<*>? = null,
+    dismissAccessibleLabel: Signal<String> = constSignal("Dismiss notification"),
+    leadingContent: (TopologyScope.() -> Unit)? = null,
+    actionModifier: StyleModifier = StyleModifier.Empty,
+    modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
+) {
+    require(id.isNotBlank()) { "floatingToast id must not be blank" }
+    if (actionHandle != null) {
+        require(actionLabel != null) {
+            "floatingToast '$id' actionLabel must not be null when actionHandle is provided"
+        }
+        requireNonBlankIfConstant(actionLabel) {
+            "floatingToast '$id' actionLabel must not be blank when actionHandle is provided"
+        }
+    }
+    if (dismissHandle != null) {
+        requireNonBlankIfConstant(dismissAccessibleLabel) {
+            "floatingToast '$id' dismissAccessibleLabel must not be blank"
+        }
+    }
+
+    val surfaceCustomTone: Signal<String?>? = if (customTone.isConstant && customTone.currentUntracked().isNullOrBlank()) {
+        null
+    } else {
+        customTone
+    }
+    val toastSurfaceModifier = StyleModifier.Empty
+        .position(CssPosition.Fixed)
+        .insetBlockEnd("1.25rem")
+        .insetInlineEnd("1.25rem")
+        .zIndex(60)
+        .maxInlineSize("min(26rem, calc(100% - 2.5rem))")
+        .shadow(ShadowToken.Lg)
+        .animate(MotionPreset.SlideUp)
+        .then(modifier)
+
+    liveRegion(
+        id = "$id.live",
+        politeness = LivePoliteness.Polite,
+        atomic = true,
+        modifier = StyleModifier.Empty
+            .position(CssPosition.Fixed)
+            .insetBlockEnd("0")
+            .insetInlineEnd("0")
+            .zIndex(60),
+    ) {
+        showWhen(
+            id = "$id.show",
+            condition = visible,
+            flat = true,
+        ) {
+            surface(
+                id = id,
+                tone = tone,
+                customTone = surfaceCustomTone,
+                layer = SurfaceLayer.Overlay,
+                padding = Space.Sm,
+                radius = Radii.Lg,
+                bordered = true,
+                tag = "div",
+                modifier = toastSurfaceModifier,
+                dynamicModifier = dynamicModifier,
+            ) {
+                row(
+                    id = "$id.row",
+                    gap = Space.Sm,
+                    align = FlexAlign.Center,
+                    wrap = false,
+                ) {
+                    leadingContent?.invoke(this)
+                    text(
+                        id = "$id.message",
+                        content = message,
+                        tone = TextTone.Primary,
+                        emphasis = TextEmphasis.Label,
+                        tag = "span",
+                        modifier = StyleModifier.Empty.flex("1 1 auto"),
+                    )
+                    if (actionHandle != null && actionLabel != null) {
+                        showWhen(
+                            id = "$id.action.show",
+                            condition = showAction,
+                            flat = true,
+                        ) {
+                            button(
+                                id = "$id.action",
+                                handle = actionHandle,
+                                label = actionLabel,
+                                variant = ButtonVariant.Ghost.asSignal,
+                                compact = true,
+                                modifier = StyleModifier.Empty
+                                    .radius(RadiusScale.Pill)
+                                    .flexShrink(0)
+                                    .then(actionModifier),
+                            )
+                        }
+                    }
+                    if (dismissHandle != null) {
+                        iconButton(
+                            id = "$id.dismiss",
+                            handle = dismissHandle,
+                            accessibleLabel = dismissAccessibleLabel,
+                            variant = ButtonVariant.Ghost.asSignal,
+                            compact = true,
+                            modifier = StyleModifier.Empty
+                                .radius(RadiusScale.Pill)
+                                .flexShrink(0),
+                        ) {
+                            svg(
+                                id = "$id.dismiss.icon",
+                                viewBox = "0 0 16 16",
+                                accessibleLabel = null,
+                                inlineSize = Px(12),
+                                blockSize = Px(12),
+                            ) {
+                                path(
+                                    d = "M 4 4 L 12 12 M 12 4 L 4 12",
+                                    fill = "none",
+                                    stroke = "currentColor",
+                                    strokeWidth = "2",
+                                    strokeLinecap = "round",
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

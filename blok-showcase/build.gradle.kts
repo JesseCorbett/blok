@@ -18,7 +18,13 @@ kotlin {
                 enabled = false
             }
         }
-        nodejs()
+        nodejs {
+            testTask {
+                useMocha {
+                    timeout = "15s"
+                }
+            }
+        }
         binaries.executable()
     }
     wasmJs {

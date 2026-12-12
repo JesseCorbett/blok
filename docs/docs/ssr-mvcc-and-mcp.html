@@ -125,9 +125,9 @@
             </thead>
             <tbody>
               <tr>
-                <td><code>renderDocument(session, scriptSrc, includeSnapshotScript, runtimeMode)</code></td>
-                <td>Full <code>&lt;!DOCTYPE html&gt;</code> document with <code>&lt;div id="blok-app"&gt;</code> and client script tag</td>
-                <td>Ktor SSR routes (<code>/</code>, <code>/overview</code>, <code>/workstreams</code>, <code>/quorum</code>)</td>
+                <td><code>renderDocument(session, scriptSrc, includeSnapshotScript, runtimeMode, faviconHref)</code></td>
+                <td>Full <code>&lt;!DOCTYPE html&gt;</code> document with optional <code>&lt;link rel="icon"&gt;</code>, <code>&lt;div id="blok-app"&gt;</code> (default <code>.blok-shell</code>/<code>.blok-main</code> or full-bleed <code>.blok-root</code> when <code>BlokDefinition(fullBleedShell = true)</code>), and client script tag</td>
+                <td>Ktor SSR routes (including custom full-bleed <code>100dvh</code> workspaces that own their own <code>&lt;main&gt;</code> &amp; <code>&lt;h1&gt;</code>)</td>
               </tr>
               <tr>
                 <td><code>renderEmbed(session, tagName, projectionId, includeStyles)</code></td>

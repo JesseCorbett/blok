@@ -15,18 +15,35 @@ import kotlinx.serialization.Serializable
  * and `:blok-primitives` `keyed`).
  */
 @Serializable
-enum class LayoutKind {
+sealed interface LayoutKind {
     /** Vertical single-column flex stack (`.blok-stack`). */
-    Stack,
+    @Serializable
+    data object Stack : LayoutKind
 
     /** Wrapping horizontal flex row (`.blok-row`). */
-    Row,
+    @Serializable
+    data object Row : LayoutKind
 
     /** Responsive auto-fit CSS Grid (`.blok-split-grid`). */
-    SplitGrid,
+    @Serializable
+    data object SplitGrid : LayoutKind
 
     /** Auto-fill card grid with CSS `subgrid` row alignment (`.blok-card-subgrid-host`). */
-    AutoCardSubgrid,
+    @Serializable
+    data object AutoCardSubgrid : LayoutKind
+
+    /**
+     * Fixed-count equal-width CSS Grid (`grid-template-columns: repeat(count, minmax(0, 1fr))`).
+     *
+     * @property count Number of equal-width columns (`>= 1`).
+     * @throws IllegalArgumentException if [count] is `< 1`.
+     */
+    @Serializable
+    data class Columns(val count: Int) : LayoutKind {
+        init {
+            require(count >= 1) { "LayoutKind.Columns.count must be >= 1, got $count" }
+        }
+    }
 }
 
 /**
@@ -96,6 +113,8 @@ data class KeyedItemAuditResult(
  * @property projectionId Identifier of the projection that produced this document (e.g., desktop vs. mobile).
  * @property boundHandles Map from each bound [HandleId] to the list of [NodeId]s wired to it.
  * @property mountedContractScopes Nested [MountedContractScope]s registered by mounted SubBloks.
+ * @property fullBleedShell When `true`, renderers omit the default `.blok-main` wrapper and
+ *   auto-prepended `<h1 id="blok-main-heading">`, rendering a full-bleed `<div class="blok-root">`.
  */
 data class DocumentRootNode @BlokInternal constructor(
     override val id: NodeId,
@@ -107,6 +126,7 @@ data class DocumentRootNode @BlokInternal constructor(
     val boundHandles: Map<HandleId, List<NodeId>> = emptyMap(),
     @property:BlokInternal
     val mountedContractScopes: List<MountedContractScope> = emptyList(),
+    val fullBleedShell: Boolean = false,
 ) : SemanticNode
 
 /**
@@ -130,6 +150,11 @@ data class DocumentRootNode @BlokInternal constructor(
  *   when [containerTag] is `"tbody"` (defaults to `999` when omitted).
  * @property viewTransition Whether item additions, removals, and reorders participate in CSS
  *   View Transitions (`document.startViewTransition`) when supported and motion is allowed.
+ * @property layoutSignal Optional reactive [Signal] of [LayoutKind] overriding [layout] dynamically
+ *   (for example, toggling between `LayoutKind.Stack` and `LayoutKind.Columns(2)` without remounting items).
+ * @property suppressEmptyText When `true`, omits the default empty-state `<p class="blok-subtitle">`
+ *   / `<tr class="blok-empty-row">` fallback element so callers can supply custom empty-state UI.
+ * @property modifier Token-governed [StyleModifier] applied to the list container element.
  */
 @BlokInternal
 data class KeyedListNode<T>(
@@ -144,6 +169,9 @@ data class KeyedListNode<T>(
     val containerTag: String = "div",
     val emptyColSpan: Int? = null,
     val viewTransition: Boolean = false,
+    val layoutSignal: Signal<LayoutKind>? = null,
+    val suppressEmptyText: Boolean = false,
+    val modifier: StyleModifier = StyleModifier.Empty,
 ) : SemanticNode
 
 /**
@@ -156,6 +184,8 @@ data class KeyedListNode<T>(
  * @property content Child [SemanticNode]s rendered while [condition] is `true`.
  * @property keepAlive Whether to keep child DOM nodes and subscriptions alive while hidden.
  * @property viewTransition Whether branch toggles participate in CSS View Transitions when supported.
+ * @property flat When `true`, emits `class="blok-contents"` (`display: contents`) instead of
+ *   `class="blok-stack"` so conditional children participate directly in parent flex/grid layouts.
  */
 @BlokInternal
 data class ConditionalNode(
@@ -164,6 +194,7 @@ data class ConditionalNode(
     val content: List<SemanticNode>,
     val keepAlive: Boolean = false,
     val viewTransition: Boolean = false,
+    val flat: Boolean = false,
 ) : SemanticNode
 
 /**
@@ -180,6 +211,7 @@ data class ConditionalNode(
  * @property children Optional semantic slot children projected into the island host.
  * @property modifier Token-governed [StyleModifier] applied to the island host container.
  * @property isolation [IslandIsolation] mode selecting Shadow DOM or Light DOM encapsulation.
+ * @property dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  */
 data class SemanticIslandNode<Props> @BlokInternal constructor(
     override val id: NodeId,
@@ -189,4 +221,5 @@ data class SemanticIslandNode<Props> @BlokInternal constructor(
     val children: List<SemanticNode> = emptyList(),
     val modifier: StyleModifier = StyleModifier.Empty,
     val isolation: IslandIsolation = IslandIsolation.Shadow,
+    val dynamicModifier: Signal<StyleModifier>? = null,
 ) : SemanticNode

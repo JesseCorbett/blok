@@ -837,9 +837,36 @@ data class ContrastAuditEntry(
 )
 
 /**
+ * Product-specific OKLCH custom tone palette entry registered on [ThemeSpec.customTones]
+ * (for example, pastel note themes, notebook color badges, cycling tag chip palettes, or brand
+ * gradient CTAs).
+ *
+ * All custom tones are audited by [ThemeSpec.auditAllTokenContrasts] against WCAG 2.1 (`>= 4.5:1`)
+ * and APCA (`|Lc| >= 60`) contrast thresholds, and synthesized by `CssSynthesizer` into
+ * `--blok-ct-<name>-bg`, `--blok-ct-<name>-fg`, `--blok-ct-<name>-border`, `--blok-ct-<name>-accent`,
+ * and optional `--blok-ct-<name>-bg-end` / `--blok-ct-<name>-bg-image` CSS custom properties.
+ *
+ * @property bg Primary resting OKLCH background color (and gradient start stop when [bgGradientEnd] is set).
+ * @property fg Foreground text/icon OKLCH color verified legible against [bg] (and [bgGradientEnd] when set).
+ * @property border Border/divider OKLCH color paired with this tone.
+ * @property accent Accent/highlight/progress-fill OKLCH color paired with this tone.
+ * @property bgGradientEnd Optional second OKLCH gradient stop producing a 2-stop CSS `linear-gradient`.
+ * @property gradientAngleDeg Angle in degrees for the 2-stop `linear-gradient` (defaults to `180`, top-to-bottom).
+ */
+@Serializable
+data class CustomToneSpec(
+    val bg: Oklch,
+    val fg: Oklch,
+    val border: Oklch,
+    val accent: Oklch,
+    val bgGradientEnd: Oklch? = null,
+    val gradientAngleDeg: Int = 180,
+)
+
+/**
  * Complete dual-mode design-system theme specification uniting contrast-verified [dark] and
  * [light] OKLCH [ThemePalette]s with full typography, corner shape, spatial rhythm, elevation,
- * motion, interaction delta, and touch-target density specifications.
+ * motion, interaction delta, touch-target density, and optional named [customTones] specifications.
  *
  * Construct custom themes via [ThemeSpec.synthesize] or one of the built-in archetype presets
  * ([ThemeSpec.precision], [ThemeSpec.editorial], [ThemeSpec.saasClean], [ThemeSpec.touchKiosk]),
@@ -858,7 +885,10 @@ data class ContrastAuditEntry(
  * @property motion [MotionSpec] governing transition durations, easing, and View Transitions.
  * @property interaction [InteractionSpec] governing hover/active lightness shifts and focus rings.
  * @property breakpoints [BreakpointSpec] governing responsive viewport breakpoint thresholds.
- * @throws IllegalArgumentException if [borderWidthPx] is not in `1..2`.
+ * @property customTones Optional named OKLCH [CustomToneSpec] palettes keyed by valid CSS identifiers
+ *   (emitted as `--blok-ct-<name>-*` custom properties and audited for contrast).
+ * @throws IllegalArgumentException if [borderWidthPx] is not in `1..2` or any key in [customTones]
+ *   is not a valid CSS identifier.
  */
 @Serializable
 data class ThemeSpec(
@@ -875,12 +905,24 @@ data class ThemeSpec(
     val motion: MotionSpec = MotionSpec(),
     val interaction: InteractionSpec = InteractionSpec(),
     val breakpoints: BreakpointSpec = BreakpointSpec(),
+    val customTones: Map<String, CustomToneSpec> = emptyMap(),
 ) {
     init {
         require(borderWidthPx in 1..2) {
             "ThemeSpec.borderWidthPx must be in 1..2, got $borderWidthPx"
         }
+        for (toneName in customTones.keys) {
+            requireValidCssIdent(toneName, "ThemeSpec.customTones key")
+        }
     }
+
+    /**
+     * Looks up a named [CustomToneSpec] registered in [customTones], or returns `null` if absent.
+     *
+     * @param name Custom tone identifier.
+     * @return Matching [CustomToneSpec], or `null`.
+     */
+    fun customToneOrNull(name: String): CustomToneSpec? = customTones[name]
 
     /**
      * Returns the [ThemePalette] corresponding to [mode].
@@ -937,6 +979,13 @@ data class ThemeSpec(
                 entries.add(checkPair(palette.mode, "tone.${tone.name}.ink/surfaceHover", pair.ink, pair.surfaceHover, 4.5, 60.0))
                 entries.add(checkPair(palette.mode, "tone.${tone.name}.ink/surfaceActive", pair.ink, pair.surfaceActive, 4.5, 60.0))
                 entries.add(checkPair(palette.mode, "tone.${tone.name}.border/surface1", pair.border, palette.surface1, 3.0, 30.0))
+            }
+        }
+        for ((toneName, spec) in customTones) {
+            val auditMode = if (spec.bg.l >= 0.5) ThemeMode.Light else ThemeMode.Dark
+            entries.add(checkPair(auditMode, "customTone.$toneName.fg/bg", spec.fg, spec.bg, 4.5, 60.0))
+            spec.bgGradientEnd?.let { endBg ->
+                entries.add(checkPair(auditMode, "customTone.$toneName.fg/bgGradientEnd", spec.fg, endBg, 4.5, 60.0))
             }
         }
         return entries
@@ -1010,6 +1059,7 @@ data class ThemeSpec(
          * @param targetDensity Minimum interactive target density preset (`>= 24px` floor enforced).
          * @param borderWidthPx Base border width in pixels (`1..2`, defaulting to [SurfaceStyle.defaultBorderWidthPx]).
          * @param breakpoints [BreakpointSpec] governing responsive viewport breakpoint thresholds.
+         * @param customTones Optional named OKLCH [CustomToneSpec] palettes synthesized into `--blok-ct-*` tokens.
          * @return Verified dual-mode [ThemeSpec].
          */
         fun synthesize(
@@ -1024,6 +1074,7 @@ data class ThemeSpec(
             targetDensity: TargetDensity = TargetDensity.Standard,
             borderWidthPx: Int = surfaceStyle.defaultBorderWidthPx,
             breakpoints: BreakpointSpec = BreakpointSpec(),
+            customTones: Map<String, CustomToneSpec> = emptyMap(),
         ): ThemeSpec {
             val dark = buildPalette(ThemeMode.Dark, colors, surfaceStyle, interaction)
             val light = buildPalette(ThemeMode.Light, colors, surfaceStyle, interaction)
@@ -1041,6 +1092,7 @@ data class ThemeSpec(
                 motion = motion,
                 interaction = interaction,
                 breakpoints = breakpoints,
+                customTones = customTones,
             )
         }
 

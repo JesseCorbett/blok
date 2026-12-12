@@ -119,7 +119,7 @@ private fun createPrimWcDefinition(): BlokDefinition<PrimWcStore, PrimWcIntent, 
                         tag = "button",
                         role = "button",
                         classes = listOf("blok-prim-button", "primary"),
-                        staticAttrs = mapOf("type" to "button", "data-kind" to "cta"),
+                        staticAttrs = mapOf("type" to "button", "data-kind" to "cta", "data-blok-surface" to "surface1"),
                         dynamicAttrs = mapOf("data-tier" to optBadgeAttr),
                         inlineStyles = mapOf("font-weight" to "700"),
                         dynamicStyles = mapOf("background-color" to dynBg),
@@ -502,11 +502,12 @@ class RuntimePrimitivesAndWcTest {
                         surfaceContext = theme.contextFor(SurfaceTone.Info),
                     ),
                 )
-                // dynamicSurfaceContext emits --blok-surface-fg-secondary & data-blok-surface
+                // dynamicSurfaceContext with explicit data-blok-surface emits --blok-surface-fg-secondary & data-blok-surface
                 addNode(
                     PrimitiveElementNode(
                         id = NodeId("sec.dynamic"),
                         tag = "section",
+                        dynamicAttrs = mapOf("data-blok-surface" to toneCell.map { it.tone.name.lowercase() }),
                         surfaceContext = theme.contextFor(SurfaceTone.Info),
                         dynamicSurfaceContext = toneCell,
                     ),

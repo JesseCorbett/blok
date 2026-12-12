@@ -118,4 +118,5 @@ Consult these files in the repo root for deeper context and the active implement
 - `SUGGESTIONS.md` — V2 engineering evaluation, remaining kernel seams, and the full `ThemeSpec` expansion roadmap.
 - `PRIMITIVES_RECOMMENDATIONS.md` — Prioritized mandatory and recommended `BlokContract` handles and `:blok-primitives` additions.
 - `COMPONENTS_RECOMMENDATIONS.md` — Prioritized mandatory and recommended zero-privilege `:blok-components` additions.
+- `gaps/` — Formal engineering specifications for deferred framework gaps discovered during real-world UI stress tests (starting with Mochi Notes `GAP-001` through `GAP-005`).
 - `skills/` — Repo-local agent skills and workflows (check `skills/system/` before creating new conventions).

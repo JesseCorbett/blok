@@ -80,10 +80,10 @@ sealed interface ContractHandle {
     val description: String
 
     /**
-     * Internal flag indicating whether a single projection is permitted to bind this handle
-     * to more than one UI node (for example, displaying the same [ReadoutHandle] in multiple places).
+     * Flag indicating whether a single projection is permitted to bind this handle to more than one
+     * UI node (for example, displaying the same [ReadoutHandle] in multiple places or declaring a
+     * shared CTA [ActionHandle] with `allowMultipleBindings = true`).
      */
-    @BlokInternal
     val allowMultipleBindings: Boolean get() = false
 }
 
@@ -110,6 +110,9 @@ sealed interface ContractHandle {
  *   [dev.blok.chronicle.Chronicle.dryRun] when attached to a [dev.blok.spec.BlokDefinition].
  * @property required Whether every projection must bind this handle.
  * @property description Human-readable description of this action.
+ * @property allowMultipleBindings When `true`, explicitly permits binding this shared action handle
+ *   to multiple UI triggers in the same projection without triggering `contract.duplicate` in
+ *   `SemanticAuditor` (defaults to `false` for strict 1:1 bijection).
  */
 class ActionHandle<out I : Any>(
     override val id: HandleId,
@@ -121,6 +124,7 @@ class ActionHandle<out I : Any>(
     val autoGuard: Boolean = true,
     override val required: Boolean = true,
     override val description: String = "",
+    override val allowMultipleBindings: Boolean = false,
 ) : ContractHandle {
     /**
      * Reactive [SimulationVerdict] derived via MVCC dry-run simulation, or `null` if [autoGuard]
@@ -548,7 +552,6 @@ class ReadoutHandle<T>(
     override val required: Boolean = false,
     override val description: String = "",
 ) : ContractHandle {
-    @BlokInternal
     override val allowMultipleBindings: Boolean = true
 }
 
@@ -746,6 +749,8 @@ open class BlokContract {
      * @param autoGuard Whether to automatically derive a `SimulatedGuard` via `Chronicle.dryRun`.
      * @param required Whether every projection must bind this handle.
      * @param description Human-readable description of the action.
+     * @param allowMultipleBindings When `true`, explicitly allows this shared CTA handle to bind
+     *   in multiple UI locations within one projection without failing `contract.duplicate`.
      * @param intent Factory producing the intent to dispatch on activation.
      * @return The registered [ActionHandle].
      */
@@ -758,6 +763,7 @@ open class BlokContract {
         autoGuard: Boolean = true,
         required: Boolean = true,
         description: String = "",
+        allowMultipleBindings: Boolean = false,
         intent: () -> I,
     ): ActionHandle<I> = register(
         ActionHandle(
@@ -770,6 +776,7 @@ open class BlokContract {
             autoGuard = autoGuard,
             required = required,
             description = description,
+            allowMultipleBindings = allowMultipleBindings,
         ),
     )
 

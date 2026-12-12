@@ -8,6 +8,8 @@ import dev.blok.chronicle.Signal
 import dev.blok.chronicle.asSignal
 import dev.blok.chronicle.isConstant
 import dev.blok.chronicle.map
+import dev.blok.contract.ActionHandle
+import dev.blok.contract.Bound
 import dev.blok.style.ApcaContrastTier
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexJustify
@@ -17,6 +19,7 @@ import dev.blok.style.Radii
 import dev.blok.style.RadiusToken
 import dev.blok.style.Space
 import dev.blok.style.StyleModifier
+import dev.blok.style.SurfaceElevation
 import dev.blok.style.SurfaceLayer
 import dev.blok.style.SurfaceTone
 import dev.blok.style.TrackSize
@@ -54,6 +57,10 @@ enum class ScrollAxis {
  * @param tag HTML element tag for the surface container (defaults to `section`).
  * @param ariaLabel Optional reactive accessible label attached as `aria-label`.
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param customTone Optional reactive custom tone name registered in `ThemeSpec.customTones`
+ *   (emits `data-blok-custom-tone` and resolves OKLCH surface context & `--blok-ct-*` tokens when non-null).
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier]
+ *   and swapped in place without remounting children.
  * @param content Child topology builder executing with the resolved [dev.blok.style.SurfaceContext].
  * @return Result returned by [content].
  */
@@ -67,6 +74,8 @@ fun <R> TopologyScope.surface(
     tag: String = "section",
     ariaLabel: Signal<String>? = null,
     modifier: StyleModifier = StyleModifier.Empty,
+    customTone: Signal<String?>? = null,
+    dynamicModifier: Signal<StyleModifier>? = null,
     content: TopologyScope.() -> R,
 ): R {
     val attrs = linkedMapOf(
@@ -89,6 +98,7 @@ fun <R> TopologyScope.surface(
         dynamicAttrs = dynamicAttrs,
         styles = styles,
         dynamicStyles = dynamicStyles,
+        customTone = customTone,
     )
     if (ariaLabel != null) {
         bindAttr(
@@ -98,7 +108,7 @@ fun <R> TopologyScope.surface(
             dynamicAttrs = dynamicAttrs,
         )
     }
-    modifier.applyTo(attrs, styles)
+    applyModifierWithDynamic(modifier, dynamicModifier, attrs, styles, preserveCustomToneAttr = customTone != null)
 
     val (children, result) = buildChildNodesWithResult(childSurface, childSurfaceSignal, content)
     addNode(
@@ -113,11 +123,141 @@ fun <R> TopologyScope.surface(
             dynamicSurfaceContext = childSurfaceSignal.takeUnless { it.isConstant },
             accessibleLabel = ariaLabel?.currentUntracked()?.takeIf { it.isNotBlank() },
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
             children = children,
             contrastTier = ApcaContrastTier.NonText,
         ),
     )
     return result
+}
+
+/**
+ * Handle-First clickable and keyboard-activatable semantic surface container (such as a selectable
+ * note card or list item) bound to an [ActionHandle].
+ *
+ * Emits `tabindex="0"`, reactive `aria-label`, `ignoreNestedInteractiveClicks = true`, and
+ * `activateOnEnterOrSpace = true` so clicking or pressing `Enter`/`Space` on the card dispatches
+ * [ActionHandle.intent] while clicks inside nested buttons, checkboxes, or links never bubble up
+ * to trigger card selection.
+ *
+ * @param I Intent type produced by [handle].
+ * @param id Stable node identifier.
+ * @param handle Contract [ActionHandle] dispatched when the surface is activated.
+ * @param accessibleLabel Mandatory non-blank reactive `aria-label` describing the surface action.
+ * @param tag HTML element tag for the surface container (defaults to `"article"`).
+ * @param tone Reactive semantic surface tone resolved against the active theme.
+ * @param customTone Optional reactive custom tone name registered in `ThemeSpec.customTones`.
+ * @param layer Semantic stacking tier recorded via `data-blok-layer`.
+ * @param padding Logical block and inline padding inside the surface.
+ * @param radius Corner radius token.
+ * @param bordered Whether to render a token-backed border around the surface.
+ * @param elevation Optional [SurfaceElevation] applied to the surface when [modifier] has no elevation override.
+ * @param role Explicit ARIA role (defaults to `"button"` for assistive technology and target-size measurement).
+ * @param guarded When `true` (defaulting to [ActionHandle.autoGuard]), attaches [ActionHandle.guard]
+ *   (or derives a fallback `SimulatedGuard` from the enclosing [TopologyScope]).
+ * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
+ * @param content Child topology builder executing with the resolved [dev.blok.style.SurfaceContext].
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [accessibleLabel] is constant and blank.
+ */
+fun <I : Any> TopologyScope.interactiveSurface(
+    id: String,
+    handle: ActionHandle<I>,
+    accessibleLabel: Signal<String>,
+    tag: String = "article",
+    tone: Signal<SurfaceTone> = SurfaceTone.Surface1.asSignal,
+    customTone: Signal<String?>? = null,
+    layer: SurfaceLayer = SurfaceLayer.Base,
+    padding: LengthToken = Space.Md,
+    radius: RadiusToken = Radii.Md,
+    bordered: Boolean = true,
+    elevation: SurfaceElevation? = null,
+    role: String? = "button",
+    guarded: Boolean = handle.autoGuard,
+    modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
+    content: TopologyScope.() -> Unit,
+): Bound<ActionHandle<I>> {
+    requireNonBlankIfConstant(accessibleLabel) { "interactiveSurface '$id' must have a non-blank accessibleLabel" }
+    val nodeId = NodeId(id)
+    val effectiveStaticMod = if (elevation != null && modifier.elevation == null) {
+        modifier.elevation(elevation)
+    } else {
+        modifier
+    }
+    val attrs = linkedMapOf(
+        "tabindex" to "0",
+        "data-blok-layer" to layer.cssLayerName,
+    )
+    val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("aria-label", accessibleLabel.map { it }, attrs, dynamicAttrs)
+    handle.pending?.let { pendingSig ->
+        bindAttr("aria-busy", pendingSig.map { if (it) "true" else null }, attrs, dynamicAttrs)
+    }
+
+    val styles = linkedMapOf(
+        "padding-block" to padding.cssValue,
+        "padding-inline" to padding.cssValue,
+        "border-radius" to radius.cssValue,
+        "min-inline-size" to "0",
+        "cursor" to "pointer",
+    )
+    val dynamicStyles = linkedMapOf<String, Signal<String?>>()
+
+    val (childSurface, childSurfaceSignal) = applySurfaceTone(
+        tone = tone,
+        layer = layer,
+        bordered = bordered,
+        attrs = attrs,
+        dynamicAttrs = dynamicAttrs,
+        styles = styles,
+        dynamicStyles = dynamicStyles,
+        customTone = customTone,
+    )
+    applyModifierWithDynamic(
+        modifier = effectiveStaticMod,
+        dynamicModifier = dynamicModifier,
+        attrs = attrs,
+        styles = styles,
+        preserveCustomToneAttr = customTone != null,
+    )
+
+    val disabledSignal = combineActionDisabled(handle.additionalEnabled, handle.pending)
+    val simulatedGuard = if (guarded) {
+        handle.guard ?: guardFor(id) { handle.intent() }
+    } else {
+        null
+    }
+
+    addNode(
+        PrimitiveElementNode(
+            id = nodeId,
+            tag = tag,
+            role = role,
+            classes = listOf("blok-prim-interactive-surface"),
+            staticAttrs = attrs,
+            dynamicAttrs = dynamicAttrs,
+            inlineStyles = styles,
+            dynamicStyles = dynamicStyles,
+            disabled = disabledSignal,
+            guard = simulatedGuard,
+            onClick = { handle.intent() },
+            ignoreNestedInteractiveClicks = true,
+            activateOnEnterOrSpace = true,
+            surfaceContext = childSurface,
+            dynamicSurfaceContext = childSurfaceSignal.takeUnless { it.isConstant },
+            boundHandleId = handle.id,
+            interactive = true,
+            accessibleLabel = accessibleLabel.currentUntracked(),
+            modifier = effectiveStaticMod,
+            dynamicModifier = dynamicModifier,
+            children = buildChildNodes(childSurface, childSurfaceSignal, content),
+            contrastTier = ApcaContrastTier.NonText,
+        ),
+    )
+    recordBoundHandle(handle.id, nodeId)
+    return Bound(handle.id)
 }
 
 /**
@@ -133,6 +273,7 @@ fun <R> TopologyScope.surface(
  * @param padding Optional logical padding around the row.
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
  * @return Result returned by [content].
  */
@@ -145,6 +286,7 @@ fun <R> TopologyScope.row(
     padding: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
     content: TopologyScope.() -> R,
 ): R {
     val attrs = linkedMapOf<String, String>()
@@ -158,7 +300,7 @@ fun <R> TopologyScope.row(
         "min-inline-size" to "0",
     )
     applyLogicalPadding(padding, styles)
-    modifier.applyTo(attrs, styles)
+    applyModifierWithDynamic(modifier, dynamicModifier, attrs, styles)
 
     val (children, result) = buildChildNodesWithResult(surfaceContext, surfaceContextSignal, content)
     addNode(
@@ -170,6 +312,7 @@ fun <R> TopologyScope.row(
             surfaceContext = surfaceContext,
             dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
             children = children,
         ),
     )
@@ -188,6 +331,7 @@ fun <R> TopologyScope.row(
  * @param padding Optional logical padding around the column.
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
  * @return Result returned by [content].
  */
@@ -199,6 +343,7 @@ fun <R> TopologyScope.column(
     padding: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
     content: TopologyScope.() -> R,
 ): R {
     val attrs = linkedMapOf<String, String>()
@@ -211,7 +356,7 @@ fun <R> TopologyScope.column(
         "min-inline-size" to "0",
     )
     applyLogicalPadding(padding, styles)
-    modifier.applyTo(attrs, styles)
+    applyModifierWithDynamic(modifier, dynamicModifier, attrs, styles)
 
     val (children, result) = buildChildNodesWithResult(surfaceContext, surfaceContextSignal, content)
     addNode(
@@ -223,6 +368,7 @@ fun <R> TopologyScope.column(
             surfaceContext = surfaceContext,
             dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
             children = children,
         ),
     )
@@ -241,6 +387,7 @@ fun <R> TopologyScope.column(
  * @param padding Optional logical padding around the grid.
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
  * @return Result returned by [content].
  * @throws IllegalArgumentException if [columns] is empty.
@@ -254,6 +401,7 @@ fun <R> TopologyScope.grid(
     padding: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
     content: TopologyScope.() -> R,
 ): R {
     require(columns.isNotEmpty()) { "grid '$id' requires at least one column TrackSize" }
@@ -267,6 +415,7 @@ fun <R> TopologyScope.grid(
         padding = padding,
         tag = tag,
         modifier = modifier,
+        dynamicModifier = dynamicModifier,
         content = content,
     )
 }
@@ -284,6 +433,7 @@ fun <R> TopologyScope.grid(
  * @param padding Optional logical padding around the grid.
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
  * @return Result returned by [content].
  */
@@ -296,6 +446,7 @@ fun <R> TopologyScope.grid(
     padding: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
     content: TopologyScope.() -> R,
 ): R = grid(
     id = id,
@@ -306,6 +457,7 @@ fun <R> TopologyScope.grid(
     padding = padding,
     tag = tag,
     modifier = modifier,
+    dynamicModifier = dynamicModifier,
     content = content,
 )
 
@@ -322,6 +474,7 @@ fun <R> TopologyScope.grid(
  * @param padding Optional logical padding around the grid.
  * @param tag HTML element tag (defaults to `div`).
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
  * @return Result returned by [content].
  * @throws IllegalArgumentException if [columns] evaluates to an empty list.
@@ -335,6 +488,7 @@ fun <R> TopologyScope.grid(
     padding: LengthToken? = null,
     tag: String = "div",
     modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
     content: TopologyScope.() -> R,
 ): R = emitGridNode(
     id = id,
@@ -346,6 +500,7 @@ fun <R> TopologyScope.grid(
     padding = padding,
     tag = tag,
     modifier = modifier,
+    dynamicModifier = dynamicModifier,
     content = content,
 )
 
@@ -359,6 +514,7 @@ private fun <R> TopologyScope.emitGridNode(
     padding: LengthToken?,
     tag: String,
     modifier: StyleModifier,
+    dynamicModifier: Signal<StyleModifier>?,
     content: TopologyScope.() -> R,
 ): R {
     val attrs = linkedMapOf<String, String>()
@@ -377,7 +533,7 @@ private fun <R> TopologyScope.emitGridNode(
         styles["gap"] = gap.cssValue
     }
     applyLogicalPadding(padding, styles)
-    modifier.applyTo(attrs, styles)
+    applyModifierWithDynamic(modifier, dynamicModifier, attrs, styles)
 
     val dynamicStyles = linkedMapOf<String, Signal<String?>>()
     if (reactiveColumns != null) {
@@ -403,6 +559,7 @@ private fun <R> TopologyScope.emitGridNode(
             surfaceContext = surfaceContext,
             dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
             children = children,
         ),
     )
@@ -463,33 +620,41 @@ fun <R> TopologyScope.subgrid(
 }
 
 /**
- * Bounded scrollable container that uses logical `overflow-block: auto` / `overflow-inline: auto`
- * (never `overflow: hidden`) and `overscroll-behavior: contain` to prevent scroll chaining.
+ * Scrollable container that uses logical `overflow-block: auto` / `overflow-inline: auto`
+ * (never `overflow: hidden`), `min-block-size: 0`, and `overscroll-behavior: contain` to prevent
+ * scroll chaining.
+ *
+ * When [maxBlockSize] is `null` (default), no hardcoded height cap is applied so the scroll box
+ * can fill and independently scroll inside a flex or grid track (such as a `100dvh` pane).
  *
  * @param R Result type returned by [content].
  * @param id Stable node identifier.
- * @param maxBlockSize Maximum logical block size before scrolling activates.
+ * @param maxBlockSize Optional maximum logical block size before scrolling activates (`null` for flex/grid-bounded panes).
  * @param axis Scroll axis policy.
  * @param padding Optional logical padding inside the scroll viewport.
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @param content Child topology builder inheriting the ambient [dev.blok.style.SurfaceContext].
  * @return Result returned by [content].
  */
 fun <R> TopologyScope.scrollBox(
     id: String,
-    maxBlockSize: LengthToken,
+    maxBlockSize: LengthToken? = null,
     axis: ScrollAxis = ScrollAxis.Block,
     padding: LengthToken? = null,
     modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
     content: TopologyScope.() -> R,
 ): R {
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf(
-        "max-block-size" to maxBlockSize.cssValue,
         "overscroll-behavior" to "contain",
         "min-inline-size" to "0",
         "min-block-size" to "0",
     )
+    if (maxBlockSize != null) {
+        styles["max-block-size"] = maxBlockSize.cssValue
+    }
     val overflowAuto = OverflowPolicy.ScrollAuto.cssValue
     when (axis) {
         ScrollAxis.Block -> styles["overflow-block"] = overflowAuto
@@ -497,7 +662,7 @@ fun <R> TopologyScope.scrollBox(
         ScrollAxis.Both -> styles["overflow"] = overflowAuto
     }
     applyLogicalPadding(padding, styles)
-    modifier.applyTo(attrs, styles)
+    applyModifierWithDynamic(modifier, dynamicModifier, attrs, styles)
 
     val (children, result) = buildChildNodesWithResult(surfaceContext, surfaceContextSignal, content)
     addNode(
@@ -510,6 +675,7 @@ fun <R> TopologyScope.scrollBox(
             surfaceContext = surfaceContext,
             dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
             children = children,
         ),
     )
@@ -585,11 +751,13 @@ fun <R> TopologyScope.containerBox(
  * @param id Stable node identifier.
  * @param vertical Whether to render a vertical divider inside a flex/grid row.
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  */
 fun TopologyScope.divider(
     id: String,
     vertical: Boolean = false,
     modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
 ) {
     val attrs = linkedMapOf<String, String>()
     val styles = linkedMapOf<String, String>()
@@ -611,7 +779,7 @@ fun TopologyScope.divider(
         styles["margin-block"] = Space.Xs.cssValue
         styles["inline-size"] = "100%"
     }
-    modifier.applyTo(attrs, styles)
+    applyModifierWithDynamic(modifier, dynamicModifier, attrs, styles)
 
     addNode(
         PrimitiveElementNode(
@@ -623,6 +791,7 @@ fun TopologyScope.divider(
             surfaceContext = surfaceContext,
             dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
             contrastTier = ApcaContrastTier.NonText,
         ),
     )

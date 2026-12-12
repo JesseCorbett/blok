@@ -62,6 +62,21 @@ import dev.blok.style.SurfaceContext
  * @property contrastTier Optional explicit [ApcaContrastTier] guiding font-size-aware APCA
  *   contrast enforcement in [dev.blok.spec.SemanticAuditor]. When `null`, the auditor infers
  *   the tier from [tag], interactivity, and text presence.
+ * @property readOnly Optional reactive `readonly` state for form inputs and textareas.
+ * @property onEnter Optional callback dispatched when the user presses `Enter` inside a text input
+ *   (preventing default form submission and stopping event propagation).
+ * @property ignoreNestedInteractiveClicks When `true`, clicks whose event target lies inside a
+ *   nested interactive element (`button`, `a`, `input`, `select`, `textarea`, `label`, `[role="button"]`,
+ *   etc.) are ignored by this element's [onClick] handler so nested card actions never bubble.
+ * @property activateOnEnterOrSpace When `true`, pressing `Enter` or `Space` while this element has
+ *   focus invokes [onClick] (used for keyboard-accessible clickable surfaces/cards).
+ * @property minTargetPx Optional explicit minimum interactive target size in CSS pixels audited by
+ *   [dev.blok.spec.SemanticAuditor] instead of the theme's default `TargetDensity` (for compact
+ *   WCAG-compliant `>= 24px` icon/swatch targets).
+ * @property secondaryBoundHandleIds Optional additional contract [HandleId]s satisfied by this
+ *   element (for example, an `onEnterAction` handle bound alongside a `TextFieldHandle`).
+ * @property dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier],
+ *   dynamically injecting scoped rules and updating `data-blok-s` in place.
  */
 @BlokInternal
 data class PrimitiveElementNode(
@@ -97,6 +112,13 @@ data class PrimitiveElementNode(
     val onFilesSelected: ((List<SelectedFileMeta>) -> Any)? = null,
     val interceptSpaNavigation: Boolean = false,
     val dynamicSurfaceContext: Signal<SurfaceContext>? = null,
+    val readOnly: Signal<Boolean>? = null,
+    val onEnter: (() -> Any)? = null,
+    val ignoreNestedInteractiveClicks: Boolean = false,
+    val activateOnEnterOrSpace: Boolean = false,
+    val minTargetPx: Int? = null,
+    val secondaryBoundHandleIds: List<HandleId> = emptyList(),
+    val dynamicModifier: Signal<StyleModifier>? = null,
 ) : SemanticNode
 
 /**
@@ -132,6 +154,7 @@ data class SvgShapeNode(
  * @property surfaceContext Resolved OKLCH [SurfaceContext] active at this node.
  * @property modifier Token-governed [StyleModifier] applied to the `<svg>` container.
  * @property children Optional nested semantic children (e.g., `<foreignObject>` content).
+ * @property dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  */
 @BlokInternal
 data class SvgNode(
@@ -145,6 +168,7 @@ data class SvgNode(
     val modifier: StyleModifier = StyleModifier.Empty,
     val children: List<SemanticNode> = emptyList(),
     val dynamicAccessibleLabel: Signal<String?>? = null,
+    val dynamicModifier: Signal<StyleModifier>? = null,
 ) : SemanticNode
 
 /**
@@ -277,6 +301,7 @@ sealed interface RawHtmlBinding {
  * @property children Optional nested [SemanticNode] children.
  * @property renderHtml Optional SSR re-render callback evaluated inside a [ReadScope] by `HtmlRenderer`
  *   to emit fresh `TagConsumer` HTML directly from current signal values without regex string mutation.
+ * @property dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  */
 @BlokInternal
 data class RawHtmlNode(
@@ -290,4 +315,5 @@ data class RawHtmlNode(
     val modifier: StyleModifier = StyleModifier.Empty,
     val children: List<SemanticNode> = emptyList(),
     val renderHtml: (ReadScope.() -> String)? = null,
+    val dynamicModifier: Signal<StyleModifier>? = null,
 ) : SemanticNode

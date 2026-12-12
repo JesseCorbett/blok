@@ -209,8 +209,12 @@ object SemanticAuditor {
             )
             is PrimitiveElementNode -> {
                 val resolvedText = node.text?.value ?: node.inputValue?.value
-                val resolvedValueText = if (node.tag.equals("meter", ignoreCase = true)) {
+                val inferredRole = node.role ?: inferPrimitiveRole(node)
+                val resolvedValueText = if (node.tag.equals("meter", ignoreCase = true) || inferredRole.equals("progressbar", ignoreCase = true)) {
                     node.dynamicAttrs["aria-valuetext"]?.value
+                        ?: node.staticAttrs["aria-valuetext"]
+                        ?: node.dynamicAttrs["aria-valuenow"]?.value
+                        ?: node.staticAttrs["aria-valuenow"]
                         ?: node.dynamicAttrs["value"]?.value
                         ?: node.staticAttrs["value"]
                         ?: resolvedText
@@ -218,11 +222,15 @@ object SemanticAuditor {
                     resolvedText
                 }
                 val resolvedAccName = resolvePrimitiveAccessibleName(node)
-                val inferredRole = node.role ?: inferPrimitiveRole(node)
                 val verdict = node.guard?.value
                 val isDisabled = (node.disabled?.value ?: false) || (verdict != null && !verdict.isAllowed)
                 val headingRank = parseHeadingRank(node.tag)
                 val effectiveSurface = node.dynamicSurfaceContext?.value ?: node.surfaceContext
+                val effectiveMinTargetPx = if (isPrimitiveInteractive(node)) {
+                    node.minTargetPx ?: targetDensity.minTargetPx
+                } else {
+                    null
+                }
                 listOf(
                     EvaluatedSemanticNode(
                         id = node.id.value,
@@ -236,7 +244,7 @@ object SemanticAuditor {
                         guardReason = (verdict as? SimulationVerdict.Blocked)?.primaryReason,
                         predictedImpact = (verdict as? SimulationVerdict.Allowed)?.summary,
                         tone = effectiveSurface?.tone?.name,
-                        minTargetPx = if (isPrimitiveInteractive(node)) targetDensity.minTargetPx else null,
+                        minTargetPx = effectiveMinTargetPx,
                         children = node.children.flatMap { evalNode(it, targetDensity) },
                     ),
                 )
@@ -318,7 +326,8 @@ object SemanticAuditor {
             node.onChange != null ||
             node.onSubmit != null ||
             node.onCheckedChange != null ||
-            node.onFilesSelected != null
+            node.onFilesSelected != null ||
+            node.onEnter != null
         ) {
             return true
         }
@@ -772,6 +781,8 @@ object SemanticAuditor {
                         }
                     }
                     is KeyedListNode<*> -> {
+                        auditNodeMotion(node.id.value, node.modifier, activeGroups, insideStatusOrHidden)
+                        val listGroups = node.modifier.groupName?.let { activeGroups + it } ?: activeGroups
                         @Suppress("UNCHECKED_CAST")
                         val typed = node as KeyedListNode<Any?>
                         for (item in typed.items.value) {
@@ -788,7 +799,7 @@ object SemanticAuditor {
                                     node = itemAudit.rootNode,
                                     activeContract = itemAudit.itemContract,
                                     mountedByRootId = indexMountedScopes(itemAudit.mountedScopes),
-                                    activeGroups = activeGroups,
+                                    activeGroups = listGroups,
                                     insideStatusOrHidden = insideStatusOrHidden,
                                 )
                             } else {
@@ -796,7 +807,7 @@ object SemanticAuditor {
                                     node = typed.renderItem(key, dev.blok.chronicle.constSignal(item)),
                                     activeContract = effectiveContract,
                                     mountedByRootId = effectiveMounted,
-                                    activeGroups = activeGroups,
+                                    activeGroups = listGroups,
                                     insideStatusOrHidden = insideStatusOrHidden,
                                 )
                             }
@@ -810,8 +821,11 @@ object SemanticAuditor {
                             )
                         }
                         val nextStatusOrHidden = insideStatusOrHidden || islandRole == "status" || islandRole == "progressbar"
-                        auditNodeMotion(node.id.value, node.modifier, activeGroups, nextStatusOrHidden)
-                        val nextGroups = node.modifier.groupName?.let { activeGroups + it } ?: activeGroups
+                        val effectiveIslandMod = node.dynamicModifier?.value?.let { dyn ->
+                            if (node.modifier.isEmpty) dyn else node.modifier then dyn
+                        } ?: node.modifier
+                        auditNodeMotion(node.id.value, effectiveIslandMod, activeGroups, nextStatusOrHidden)
+                        val nextGroups = effectiveIslandMod.groupName?.let { activeGroups + it } ?: activeGroups
                         node.children.forEach {
                             auditRawNode(it, effectiveContract, effectiveMounted, nextGroups, nextStatusOrHidden)
                         }
@@ -834,8 +848,11 @@ object SemanticAuditor {
                             ariaHidden ||
                             effectiveRole == "status" ||
                             effectiveRole == "progressbar"
-                        auditNodeMotion(node.id.value, node.modifier, activeGroups, nextStatusOrHidden)
-                        val nextGroups = node.modifier.groupName?.let { activeGroups + it } ?: activeGroups
+                        val effectiveMod = node.dynamicModifier?.value?.let { dyn ->
+                            if (node.modifier.isEmpty) dyn else node.modifier then dyn
+                        } ?: node.modifier
+                        auditNodeMotion(node.id.value, effectiveMod, activeGroups, nextStatusOrHidden)
+                        val nextGroups = effectiveMod.groupName?.let { activeGroups + it } ?: activeGroups
                         val isPureDisclosureChrome = lowerTag in setOf("details", "summary") &&
                             node.onClick == null && node.onInput == null && node.onChange == null && node.onClose == null
                         val isNonMutatingExternalLink = lowerTag == "a" &&
@@ -875,6 +892,18 @@ object SemanticAuditor {
                                         severity = AuditSeverity.Error,
                                     ),
                                 )
+                            }
+                            for (secondaryId in node.secondaryBoundHandleIds) {
+                                if (secondaryId !in effectiveContract.handles) {
+                                    violations.add(
+                                        AuditViolation(
+                                            ruleId = "contract.unregistered-interactive",
+                                            nodeId = node.id.value,
+                                            message = "Interactive primitive <${node.tag}> '${node.id.value}' references secondary handle '${secondaryId.value}' which is not registered on the active BlokContract.",
+                                            severity = AuditSeverity.Error,
+                                        ),
+                                    )
+                                }
                             }
                         }
                         if (lowerTag == "picture") {
@@ -919,16 +948,22 @@ object SemanticAuditor {
                         }
                     }
                     is SvgNode -> {
-                        auditNodeMotion(node.id.value, node.modifier, activeGroups, insideStatusOrHidden)
-                        val nextGroups = node.modifier.groupName?.let { activeGroups + it } ?: activeGroups
+                        val effectiveSvgMod = node.dynamicModifier?.value?.let { dyn ->
+                            if (node.modifier.isEmpty) dyn else node.modifier then dyn
+                        } ?: node.modifier
+                        auditNodeMotion(node.id.value, effectiveSvgMod, activeGroups, insideStatusOrHidden)
+                        val nextGroups = effectiveSvgMod.groupName?.let { activeGroups + it } ?: activeGroups
                         checkSurfaceContrast(node.id.value, node.surfaceContext, ApcaContrastTier.NonText)
                         node.children.forEach {
                             auditRawNode(it, effectiveContract, effectiveMounted, nextGroups, insideStatusOrHidden)
                         }
                     }
                     is RawHtmlNode -> {
-                        auditNodeMotion(node.id.value, node.modifier, activeGroups, insideStatusOrHidden)
-                        val nextGroups = node.modifier.groupName?.let { activeGroups + it } ?: activeGroups
+                        val effectiveRawMod = node.dynamicModifier?.value?.let { dyn ->
+                            if (node.modifier.isEmpty) dyn else node.modifier then dyn
+                        } ?: node.modifier
+                        auditNodeMotion(node.id.value, effectiveRawMod, activeGroups, insideStatusOrHidden)
+                        val nextGroups = effectiveRawMod.groupName?.let { activeGroups + it } ?: activeGroups
                         if (effectiveContract != null) {
                             for (binding in node.bindings) {
                                 val interactiveBinding: Pair<String, HandleId?>? = when (binding) {

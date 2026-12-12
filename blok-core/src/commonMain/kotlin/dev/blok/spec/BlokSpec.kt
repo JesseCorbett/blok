@@ -194,6 +194,9 @@ private fun <S> noOpTopology(): TopologyScope.(S) -> Unit =
  * @property contractFactory Optional factory creating the [BlokContract] whose handles must be bijectively bound by every projection.
  * @property projections Named multi-projection topology builders (e.g. desktop, mobile, markup) sharing the same store and contract.
  * @property defaultProjection The [ProjectionId] chosen by [instantiate] when no explicit initial projection is requested.
+ * @property fullBleedShell When `true`, omits the default `<main class="blok-main">` container padding/centering
+ *   and auto-prepended `<h1 id="blok-main-heading">`, rendering a clean full-bleed `<div class="blok-root">`
+ *   so multi-pane applications can own their own `<main>` landmark and `<h1>` heading.
  */
 class BlokDefinition<Store, I : Any, E : Any>(
     val id: String,
@@ -212,6 +215,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
     val contractFactory: ((Store) -> BlokContract)? = null,
     val projections: Map<ProjectionId, TopologyScope.(Store) -> Unit> = emptyMap(),
     val defaultProjection: ProjectionId = ProjectionId.Default,
+    val fullBleedShell: Boolean = false,
 ) {
     /**
      * Resolves the effective map of all available projections, combining [buildTopology] (when
@@ -295,6 +299,7 @@ class BlokDefinition<Store, I : Any, E : Any>(
             themeMode = themeModeSignal(store),
             guardFactory = guardFactory,
             media = media,
+            fullBleedShell = fullBleedShell,
         )
         scope.projection(store)
         return scope.buildDocument()

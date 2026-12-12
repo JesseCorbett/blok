@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zero-Privilege Components — Blok Docs</title>
-  <meta name="description" content="Explore all 44 zero-privilege :blok-components composed 100% from :blok-primitives with zero BlokInternal access: appShell, topNavBar, sideNav, tabs, breadcrumbs, formCard, confirmDialog, semantic dataTable, commandPalette, drawerSheet, toastStack, pure-SVG sparkline/barList/donutMeter, heroSection, and more.">
+  <meta name="description" content="Explore all 47 zero-privilege :blok-components composed 100% from :blok-primitives with zero BlokInternal access: appShell, topNavBar, sideNav, tabs, breadcrumbs, formCard, confirmDialog, semantic dataTable, commandPalette, drawerSheet, floatingToast, tagChip, emptyStateView, toastStack, pure-SVG sparkline/barList/donutMeter, heroSection, and more.">
   <script>
     (function () {
       try {
@@ -99,7 +99,7 @@
           <div class="docs-prose__kicker">UI &amp; Styling · :blok-components</div>
           <h1>Zero-Privilege Components</h1>
           <p class="docs-prose__lead">
-            <code>:blok-components</code> ships <strong>44 composite components</strong> composed 100% from public
+            <code>:blok-components</code> ships <strong>47 composite components</strong> composed 100% from public
             <code>:blok-primitives</code> APIs and typed <code>BlokContract</code> handles&mdash;with
             <strong>zero</strong> <code>@OptIn(BlokInternal::class)</code> usages, zero custom Semantic IR nodes,
             and zero privileged DOM hooks. Your own product components enjoy the exact same power and audit guarantees.
@@ -297,6 +297,11 @@
                 <td><code>id</code>, <code>handle: OverlayHandle&lt;I&gt;</code>, <code>title</code>, <code>subtitle</code>, <code>placement: DrawerPlacement</code> (<code>End</code>, <code>Start</code>, <code>Bottom</code>), <code>closeAction</code>, <code>footer</code>, <code>content</code>. Returns <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code>.</td>
                 <td>Slide-over sheet or mobile bottom sheet built on native <code>dialog</code> with named CSS container (<code>.container("drawer-end|start|bottom")</code>) triggering pure-CSS <code>@starting-style</code> directional transitions in <code>@layer blok.overlays</code> and a <code>72dvh</code>-bounded <code>scrollBox</code> body (zero raw <code>vh</code>).</td>
               </tr>
+              <tr>
+                <td><code>floatingToast</code></td>
+                <td><code>id</code>, <code>visible: Signal&lt;Boolean&gt;</code>, <code>message: Signal&lt;String&gt;</code>, <code>customTone</code>, <code>tone = Elevated</code>, <code>actionLabel</code>, <code>actionHandle</code>, <code>showAction</code>, <code>dismissHandle</code>, <code>dismissAccessibleLabel</code>, <code>leadingContent</code>, <code>actionModifier</code>, <code>modifier</code>, <code>dynamicModifier</code></td>
+                <td>Fixed bottom-right toast overlay (<code>CssPosition.Fixed</code>, <code>MotionPreset.SlideUp</code>) inside a polite <code>liveRegion</code> with <code>showWhen(flat = true)</code> visibility, optional conditional Undo CTA, and a compact <code>&gt;= 24px</code> dismiss <code>iconButton</code>.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -322,6 +327,11 @@
                 <td><code>statusBadge</code></td>
                 <td><code>id</code>, <code>label: Signal&lt;String&gt;</code>, <code>tone: Signal&lt;BadgeTone&gt; = BadgeTone.Neutral.asSignal</code> (<code>Neutral</code>, <code>Info</code>, <code>Success</code>, <code>Warning</code>, <code>Danger</code>)</td>
                 <td>Pill-shaped <code>&lt;span&gt;</code> badge resolving theme surface, ink, and border tokens reactively.</td>
+              </tr>
+              <tr>
+                <td><code>tagChip</code></td>
+                <td><code>id</code>, <code>label: Signal&lt;String&gt;</code>, <code>count: Signal&lt;String&gt;?</code>, <code>customTone</code>, <code>tone = Surface2</code>, <code>selected</code>, <code>onClick: ActionHandle&lt;*&gt;?</code>, <code>onRemove: ActionHandle&lt;*&gt;?</code>, <code>removeAccessibleLabel</code>, <code>removeEnabled</code>, <code>modifier</code>, <code>dynamicModifier</code></td>
+                <td>Static pill, clickable filter chip (<code>richButton(compact = true, pressed = selected)</code>), removable tag pill (<code>surface</code> + compact <code>&gt;= 24px</code> <code>iconButton</code>), or combined selectable + removable pill (sibling buttons, never nested <code>&lt;button&gt;</code>).</td>
               </tr>
               <tr>
                 <td><code>metricCard</code></td>
@@ -353,9 +363,9 @@
                 <td><code>landmarkNav</code> bar pairing live range readout, optional <code>selectField</code> page-size selector, and auto-guarded Prev/Next buttons.</td>
               </tr>
               <tr>
-                <td><code>emptyState</code></td>
-                <td><code>id</code>, <code>title: Signal&lt;String&gt;</code>, <code>description: Signal&lt;String&gt;</code>, optional <code>primaryAction</code>/<code>primaryLabel</code>, <code>secondaryAction</code>/<code>secondaryLabel</code>, <code>icon</code>, <code>tone: Signal&lt;SurfaceTone&gt;</code>, <code>headingLevel = 2</code></td>
-                <td>Centered zero-data panel with optional decorative icon and contract-bound recovery CTA buttons.</td>
+                <td><code>emptyState</code> &amp; <code>emptyStateView</code></td>
+                <td><code>emptyState</code>: boxed panel with <code>title</code>, <code>description</code>, <code>primaryAction</code>, <code>secondaryAction</code>, <code>icon</code>, <code>tone</code>, <code>headingLevel = 2</code>. <code>emptyStateView</code>: frameless centered layout with <code>title</code>, optional <code>subtitle</code>, <code>illustration</code>, <code>headingLevel: Int? = null</code>, <code>actionHandle</code>, <code>actionLabel</code>, <code>actionVariant</code>, <code>actionModifier</code>, <code>actionContent</code>, <code>modifier</code>, <code>dynamicModifier</code>.</td>
+                <td>Zero-data states (framed panel or frameless workspace empty view) with optional SVG illustration and contract-bound recovery CTA buttons.</td>
               </tr>
               <tr>
                 <td><code>filterChipBar</code></td>

@@ -32,6 +32,7 @@ object CssSynthesizer {
         val darkVars = emitTokenBlock(theme.dark, theme.colors, theme.surfaceStyle)
         val lightVars = emitTokenBlock(theme.light, theme.colors, theme.surfaceStyle)
         val sharedVars = emitSharedDesignTokens(theme)
+        val customToneSurfaceRules = emitCustomToneSurfaceRules(theme)
         val highContrastDarkBorder = theme.dark.borderSubtle.ensureContrast(theme.dark.surface1, 3.0).toCss()
         val highContrastLightBorder = theme.light.borderSubtle.ensureContrast(theme.light.surface1, 3.0).toCss()
         val disableViewTransitionsBlock = if (!theme.motion.enableViewTransitions) {
@@ -198,6 +199,12 @@ $lightVars
     cursor: not-allowed;
     opacity: 0.62;
   }
+  .blok-prim-button-compact {
+    min-block-size: 24px;
+    min-inline-size: 24px;
+    padding-inline: var(--blok-space-1);
+    padding-block: var(--blok-space-1);
+  }
   .blok-prim-input {
     min-block-size: var(--blok-target-min, 36px);
     padding-inline: var(--blok-control-pad-inline, var(--blok-space-3));
@@ -237,6 +244,11 @@ $lightVars
   .blok-prim-checkbox input[type="checkbox"]:disabled {
     cursor: not-allowed;
     opacity: 0.62;
+  }
+  .blok-prim-checkbox-strikethrough input[type="checkbox"]:checked + span,
+  .blok-prim-checkbox-strikethrough:has(input[type="checkbox"]:checked) > span {
+    text-decoration: line-through;
+    opacity: 0.65;
   }
   .blok-prim-switch {
     display: inline-flex;
@@ -314,6 +326,59 @@ $lightVars
       field-sizing: content;
       max-block-size: 24rem;
     }
+    .blok-prim-textarea.blok-prim-textarea-uncapped,
+    .blok-prim-textarea-uncapped {
+      max-block-size: none;
+    }
+  }
+  .blok-prim-textarea.blok-prim-textarea-uncapped,
+  .blok-prim-textarea-uncapped {
+    max-block-size: none;
+  }
+  .blok-prim-swatch-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: safe center;
+    gap: var(--blok-space-1);
+  }
+  .blok-prim-swatch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 24px;
+    min-block-size: 24px;
+    inline-size: 24px;
+    block-size: 24px;
+    padding: 0;
+    border-radius: 9999px;
+    border: 2px solid var(--blok-swatch-border, var(--blok-border-strong));
+    background-color: var(--blok-swatch-bg, var(--blok-surface-2));
+    cursor: pointer;
+    transition: transform var(--blok-duration-fast) var(--blok-ease-standard),
+                box-shadow var(--blok-duration-fast) var(--blok-ease-standard);
+  }
+  .blok-prim-swatch[aria-checked="true"] {
+    box-shadow: 0 0 0 2px var(--blok-elevated), 0 0 0 4px var(--blok-swatch-ring, var(--blok-focus-ring));
+  }
+  .blok-prim-swatch:disabled,
+  .blok-prim-swatch[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .blok-prim-progress-track {
+    position: relative;
+    inline-size: 100%;
+    block-size: var(--blok-progress-height, 7px);
+    border-radius: 9999px;
+    background-color: var(--blok-progress-track-bg, var(--blok-surface-2));
+    overflow: clip;
+  }
+  .blok-prim-progress-fill {
+    block-size: 100%;
+    border-radius: 9999px;
+    background-color: var(--blok-progress-fill-bg, var(--blok-surface-accent, var(--blok-focus-ring)));
+    background-image: var(--blok-progress-fill-image, none);
+    transition: inline-size var(--blok-duration-normal) var(--blok-ease-standard);
   }
   .blok-prim-select {
     min-block-size: var(--blok-target-min, 36px);
@@ -331,6 +396,33 @@ $lightVars
   .blok-prim-select:disabled {
     cursor: not-allowed;
     opacity: 0.62;
+  }
+  .blok-prim-input.blok-prim-input-unstyled,
+  .blok-prim-input-unstyled,
+  .blok-prim-textarea.blok-prim-textarea-unstyled,
+  .blok-prim-textarea-unstyled,
+  .blok-prim-select.blok-prim-select-unstyled,
+  .blok-prim-select-unstyled {
+    border: none;
+    background: transparent;
+    padding-inline: 0;
+    padding-block: 0;
+    border-radius: 0;
+    min-block-size: auto;
+    box-shadow: none;
+  }
+  .blok-prim-select.blok-prim-select-unstyled,
+  .blok-prim-select-unstyled {
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  .blok-prim-input.blok-prim-input-unstyled:focus-visible,
+  .blok-prim-input-unstyled:focus-visible,
+  .blok-prim-textarea.blok-prim-textarea-unstyled:focus-visible,
+  .blok-prim-textarea-unstyled:focus-visible,
+  .blok-prim-select.blok-prim-select-unstyled:focus-visible,
+  .blok-prim-select-unstyled:focus-visible {
+    outline: none;
   }
   .blok-prim-link {
     display: inline-flex;
@@ -467,7 +559,7 @@ $lightVars
     min-block-size: 0;
   }
   .blok-prim-dialog {
-    inline-size: min(calc(100% - 2rem), 38rem);
+    inline-size: min(calc(100% - 2rem), var(--blok-dialog-max-inline, 38rem));
     max-block-size: 88dvh;
     overflow: auto;
     overscroll-behavior: contain;
@@ -516,6 +608,23 @@ $lightVars
     min-block-size: 100dvh;
     inline-size: 100%;
   }
+  .blok-root {
+    min-block-size: 100dvh;
+    inline-size: 100%;
+  }
+  .blok-contents {
+    display: contents;
+  }
+  .blok-contents[hidden] {
+    display: none !important;
+  }
+  .blok-cols-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--blok-grid-cols, 2), minmax(0, 1fr));
+    gap: var(--blok-space-4);
+    padding: 0;
+    min-inline-size: 0;
+  }
   .blok-header {
     position: sticky;
     inset-block-start: 0;
@@ -547,8 +656,8 @@ $lightVars
   .blok-stack {
     display: flex;
     flex-direction: column;
-    gap: var(--blok-gap, var(--blok-space-4));
-    padding: var(--blok-pad, 0);
+    gap: var(--blok-space-4);
+    padding: 0;
     min-inline-size: 0;
   }
   .blok-row {
@@ -556,8 +665,8 @@ $lightVars
     flex-flow: row wrap;
     flex-wrap: balance;
     align-items: safe center;
-    gap: var(--blok-gap, var(--blok-space-3));
-    padding: var(--blok-pad, 0);
+    gap: var(--blok-space-3);
+    padding: 0;
     min-inline-size: 0;
   }
   .blok-stack[hidden],
@@ -571,27 +680,27 @@ $lightVars
   .blok-split-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--blok-min-col, 14rem)), 1fr));
-    gap: var(--blok-gap, var(--blok-space-4));
-    padding: var(--blok-pad, 0);
+    gap: var(--blok-space-4);
+    padding: 0;
     min-inline-size: 0;
   }
   .blok-card-subgrid-host {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
     grid-auto-rows: auto;
-    gap: var(--blok-gap, var(--blok-space-4));
-    padding: var(--blok-pad, 0);
+    gap: var(--blok-space-4);
+    padding: 0;
     min-inline-size: 0;
   }
   .blok-subgrid-card {
     container: card / inline-size;
     display: grid;
     grid-template-rows: auto 1fr auto;
-    gap: var(--blok-gap, var(--blok-space-3));
+    gap: var(--blok-space-3);
     background: var(--blok-elev-bg, var(--blok-surface-1));
     border: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
     border-radius: var(--blok-radius-surface, var(--blok-radius-lg));
-    padding: var(--blok-pad, var(--blok-space-4));
+    padding: var(--blok-space-4);
     box-shadow: var(--blok-shadow-sm);
     min-inline-size: 0;
   }
@@ -619,8 +728,8 @@ $lightVars
   .blok-section {
     display: flex;
     flex-direction: column;
-    gap: var(--blok-gap, var(--blok-space-4));
-    padding: var(--blok-pad, 0);
+    gap: var(--blok-space-4);
+    padding: 0;
     min-inline-size: 0;
   }
   .blok-section-header {
@@ -635,8 +744,8 @@ $lightVars
   .blok-island {
     display: flex;
     flex-direction: column;
-    gap: var(--blok-gap, var(--blok-space-3));
-    padding: var(--blok-pad, var(--blok-space-3));
+    gap: var(--blok-space-3);
+    padding: var(--blok-space-3);
     background: var(--blok-elev-bg, var(--blok-surface-1));
     border: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
     border-radius: var(--blok-radius-md);
@@ -720,9 +829,12 @@ $lightVars
     background: var(--blok-elev-bg, var(--blok-surface-1));
     border: var(--blok-border-width, 1px) solid var(--blok-border-subtle);
     border-radius: var(--blok-radius-surface, var(--blok-radius-lg));
-    padding: var(--blok-pad, var(--blok-space-4));
+    padding: var(--blok-space-4);
     box-shadow: var(--blok-shadow-sm);
     min-inline-size: 0;
+  }
+  .blok-panel[data-blok-pad] {
+    padding: var(--blok-pad);
   }
   .blok-metric {
     background: var(--blok-surface-1);
@@ -963,9 +1075,9 @@ $lightVars
     --blok-tone-surface-active: var(--blok-tone-cortex-surface-active);
     --blok-tone-ink: var(--blok-tone-cortex-ink);
     --blok-tone-border: var(--blok-tone-cortex-border);
-  }
+  }$customToneSurfaceRules
   @media (pointer: coarse) {
-    .blok-btn, .blok-prim-button, .blok-segmented-btn {
+    .blok-btn, .blok-prim-button:not(.blok-prim-button-compact), .blok-segmented-btn {
       min-block-size: 44px;
       min-inline-size: 44px;
     }
@@ -974,7 +1086,7 @@ $lightVars
 
 @layer blok.overlays {
   dialog.blok-dialog {
-    inline-size: min(calc(100% - 2rem), 38rem);
+    inline-size: min(calc(100% - 2rem), var(--blok-dialog-max-inline, 38rem));
     max-block-size: 88dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -1415,7 +1527,44 @@ $lightVars
         sb.appendLine("    --blok-focus-width: ${interaction.focusRingWidthPx}px;")
         sb.appendLine("    --blok-focus-offset: ${focusOffsetPx}px;")
 
+        // Custom OKLCH tone palettes (ThemeSpec.customTones)
+        for ((toneName, spec) in theme.customTones) {
+            sb.appendLine("    --blok-ct-$toneName-bg: ${spec.bg.toCss()};")
+            sb.appendLine("    --blok-ct-$toneName-fg: ${spec.fg.toCss()};")
+            sb.appendLine("    --blok-ct-$toneName-border: ${spec.border.toCss()};")
+            sb.appendLine("    --blok-ct-$toneName-accent: ${spec.accent.toCss()};")
+            spec.bgGradientEnd?.let { endColor ->
+                sb.appendLine("    --blok-ct-$toneName-bg-end: ${endColor.toCss()};")
+                sb.appendLine(
+                    "    --blok-ct-$toneName-bg-image: linear-gradient(${spec.gradientAngleDeg}deg, ${spec.bg.toCss()}, ${endColor.toCss()});",
+                )
+            }
+        }
+
         return sb.toString().trimEnd()
+    }
+
+    private fun emitCustomToneSurfaceRules(theme: ThemeSpec): String {
+        if (theme.customTones.isEmpty()) return ""
+        val sb = StringBuilder()
+        for ((toneName, spec) in theme.customTones) {
+            sb.appendLine()
+            sb.appendLine("  [data-blok-custom-tone=\"$toneName\"] {")
+            sb.appendLine("    --blok-surface-bg: var(--blok-ct-$toneName-bg);")
+            sb.appendLine("    --blok-surface-fg: var(--blok-ct-$toneName-fg);")
+            sb.appendLine("    --blok-surface-fg-secondary: var(--blok-ct-$toneName-fg);")
+            sb.appendLine("    --blok-surface-border: var(--blok-ct-$toneName-border);")
+            sb.appendLine("    --blok-surface-accent: var(--blok-ct-$toneName-accent);")
+            sb.appendLine("    background-color: var(--blok-ct-$toneName-bg);")
+            if (spec.bgGradientEnd != null) {
+                sb.appendLine("    background-image: var(--blok-ct-$toneName-bg-image);")
+            }
+            sb.appendLine("    color: var(--blok-ct-$toneName-fg);")
+            sb.appendLine("    border-color: var(--blok-ct-$toneName-border);")
+            sb.appendLine("    accent-color: var(--blok-ct-$toneName-accent);")
+            sb.append("  }")
+        }
+        return sb.toString()
     }
 
     private data class ShadowSet(

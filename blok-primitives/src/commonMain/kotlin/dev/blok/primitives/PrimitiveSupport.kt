@@ -22,6 +22,7 @@ import dev.blok.style.ThemeMode
 import dev.blok.style.Tone
 import dev.blok.style.applyTo
 import dev.blok.style.contextFor
+import dev.blok.style.contextForCustomTone
 import dev.blok.style.cssTokens
 import dev.blok.style.usesPrimaryForSecondaryText
 import dev.blok.topology.KeyedItemAuditResult
@@ -83,10 +84,58 @@ internal fun applyLogicalPadding(
     }
 }
 
+private val FORBIDDEN_VIEWPORT_UNIT_REGEX = Regex(
+    pattern = "(?:^|[^a-zA-Z])(vw|vh)(?:$|[^a-zA-Z])",
+    option = RegexOption.IGNORE_CASE,
+)
+
 /**
- * Resolves and applies surface CSS tokens (`data-blok-surface`, `--blok-surface-*`, `background`,
- * `color`, and optional border) for a [Signal] of [SurfaceTone], fast-pathing constant tones to
- * static attributes and inline styles while supporting reactive surface transitions.
+ * Validates a CSS length string supplied to primitives (such as `dialog.maxInlineSize` or
+ * `progressTrack.height`), rejecting blank strings, raw `vw`/`vh` viewport units, and CSS
+ * injection delimiter characters.
+ */
+internal fun validateSafeCssLength(raw: String, paramName: String): String {
+    val trimmed = raw.trim()
+    require(trimmed.isNotEmpty()) { "$paramName must not be blank" }
+    require(!FORBIDDEN_VIEWPORT_UNIT_REGEX.containsMatchIn(trimmed)) {
+        "$paramName must not use raw 'vw' or 'vh' units (use dvh, svh, rem, %, or cqi instead): '$raw'"
+    }
+    require(trimmed.none { it == ';' || it == '{' || it == '}' || it == '\n' || it == '\r' }) {
+        "$paramName contains disallowed CSS characters: '$raw'"
+    }
+    return trimmed
+}
+
+/**
+ * Applies [modifier] to [attrs] and [styles], stripping static `data-blok-s` and
+ * `data-blok-custom-tone` markers when [dynamicModifier] is attached so `HtmlRenderer` and
+ * `SurgicalDomMount` emit the merged (`modifier then dynamicModifier`) hash and custom tone.
+ */
+internal fun applyModifierWithDynamic(
+    modifier: StyleModifier,
+    dynamicModifier: Signal<StyleModifier>?,
+    attrs: MutableMap<String, String>,
+    styles: MutableMap<String, String>,
+    preserveCustomToneAttr: Boolean = false,
+) {
+    val existingCustomTone = if (preserveCustomToneAttr) attrs["data-blok-custom-tone"] else null
+    modifier.applyTo(attrs, styles)
+    if (dynamicModifier != null) {
+        attrs.remove("data-blok-s")
+        if (!preserveCustomToneAttr) {
+            attrs.remove("data-blok-custom-tone")
+        }
+    }
+    if (existingCustomTone != null && modifier.baseOverride.customTone == null) {
+        attrs["data-blok-custom-tone"] = existingCustomTone
+    }
+}
+
+/**
+ * Resolves and applies surface CSS tokens (`data-blok-surface`, optional `data-blok-custom-tone`,
+ * `--blok-surface-*`, background, color, and optional border) for a [Signal] of [SurfaceTone] and
+ * optional [customTone], fast-pathing constant tones to static attributes and inline styles while
+ * supporting reactive surface and custom-tone transitions.
  */
 internal fun TopologyScope.applySurfaceTone(
     tone: Signal<SurfaceTone>,
@@ -96,37 +145,127 @@ internal fun TopologyScope.applySurfaceTone(
     dynamicAttrs: MutableMap<String, Signal<String?>>,
     styles: MutableMap<String, String>,
     dynamicStyles: MutableMap<String, Signal<String?>>,
+    customTone: Signal<String?>? = null,
 ): Pair<SurfaceContext, Signal<SurfaceContext>> {
     val initialTone = tone.currentUntracked()
-    val initialSurface = theme.contextFor(initialTone, layer, themeMode.currentUntracked())
-    val surfaceSignal: Signal<SurfaceContext> = if (tone.isConstant && themeMode.isConstant) {
-        constSignal(initialSurface)
-    } else {
-        combine(tone, themeMode) { t, m -> theme.contextFor(t, layer, m) }
+    if (customTone == null) {
+        val initialSurface = theme.contextFor(initialTone, layer, themeMode.currentUntracked())
+        val surfaceSignal: Signal<SurfaceContext> = if (tone.isConstant && themeMode.isConstant) {
+            constSignal(initialSurface)
+        } else {
+            combine(tone, themeMode) { t, m -> theme.contextFor(t, layer, m) }
+        }
+
+        if (tone.isConstant) {
+            val tokens = initialTone.cssTokens()
+            attrs["data-blok-surface"] = initialTone.name.lowercase()
+            styles["background"] = tokens.bg
+            styles["color"] = tokens.fg
+            styles["--blok-surface-bg"] = tokens.bg
+            styles["--blok-surface-fg"] = tokens.fg
+            styles["--blok-surface-fg-secondary"] = tokens.fgSecondary
+            styles["--blok-surface-accent"] = tokens.accent
+            if (bordered) {
+                styles["border"] = "var(--blok-border-width, 1px) solid ${tokens.border}"
+            }
+        } else {
+            dynamicAttrs["data-blok-surface"] = tone.map { it.name.lowercase() }
+            dynamicStyles["background"] = tone.map { it.cssTokens().bg }
+            dynamicStyles["color"] = tone.map { it.cssTokens().fg }
+            dynamicStyles["--blok-surface-bg"] = tone.map { it.cssTokens().bg }
+            dynamicStyles["--blok-surface-fg"] = tone.map { it.cssTokens().fg }
+            dynamicStyles["--blok-surface-fg-secondary"] = tone.map { it.cssTokens().fgSecondary }
+            dynamicStyles["--blok-surface-accent"] = tone.map { it.cssTokens().accent }
+            if (bordered) {
+                dynamicStyles["border"] = tone.map { "var(--blok-border-width, 1px) solid ${it.cssTokens().border}" }
+            }
+        }
+
+        return initialSurface to surfaceSignal
     }
 
-    if (tone.isConstant) {
-        val tokens = initialTone.cssTokens()
-        attrs["data-blok-surface"] = initialTone.name.lowercase()
-        styles["background"] = tokens.bg
-        styles["color"] = tokens.fg
-        styles["--blok-surface-bg"] = tokens.bg
-        styles["--blok-surface-fg"] = tokens.fg
-        styles["--blok-surface-fg-secondary"] = tokens.fgSecondary
-        styles["--blok-surface-accent"] = tokens.accent
-        if (bordered) {
-            styles["border"] = "var(--blok-border-width, 1px) solid ${tokens.border}"
+    val normalizedCustomTone: Signal<String?> = if (customTone.isConstant) {
+        constSignal(customTone.currentUntracked()?.trim()?.takeIf { it.isNotEmpty() })
+    } else {
+        customTone.map { it?.trim()?.takeIf { s -> s.isNotEmpty() } }
+    }
+
+    fun resolveSurface(t: SurfaceTone, ct: String?, m: ThemeMode): SurfaceContext =
+        if (ct != null && theme.customToneOrNull(ct) != null) {
+            theme.contextForCustomTone(ct, layer)
+        } else {
+            theme.contextFor(t, layer, m)
+        }
+
+    val initialCustomTone = normalizedCustomTone.currentUntracked()
+    val initialSurface = resolveSurface(initialTone, initialCustomTone, themeMode.currentUntracked())
+    val surfaceSignal: Signal<SurfaceContext> =
+        if (tone.isConstant && normalizedCustomTone.isConstant && themeMode.isConstant) {
+            constSignal(initialSurface)
+        } else {
+            combine(
+                combine(tone, normalizedCustomTone) { t, ct -> t to ct },
+                themeMode,
+            ) { (t, ct), m -> resolveSurface(t, ct, m) }
+        }
+
+    bindAttr("data-blok-custom-tone", normalizedCustomTone, attrs, dynamicAttrs)
+
+    if (tone.isConstant && normalizedCustomTone.isConstant) {
+        if (initialCustomTone != null) {
+            attrs["data-blok-surface"] = initialTone.name.lowercase()
+            styles["background-color"] = "var(--blok-ct-$initialCustomTone-bg)"
+            styles["background-image"] = "var(--blok-ct-$initialCustomTone-bg-image, none)"
+            styles["color"] = "var(--blok-ct-$initialCustomTone-fg)"
+            styles["--blok-surface-bg"] = "var(--blok-ct-$initialCustomTone-bg)"
+            styles["--blok-surface-fg"] = "var(--blok-ct-$initialCustomTone-fg)"
+            styles["--blok-surface-fg-secondary"] = "var(--blok-ct-$initialCustomTone-fg)"
+            styles["--blok-surface-accent"] = "var(--blok-ct-$initialCustomTone-accent)"
+            if (bordered) {
+                styles["border"] = "var(--blok-border-width, 1px) solid var(--blok-ct-$initialCustomTone-border)"
+            }
+        } else {
+            val tokens = initialTone.cssTokens()
+            attrs["data-blok-surface"] = initialTone.name.lowercase()
+            styles["background"] = tokens.bg
+            styles["color"] = tokens.fg
+            styles["--blok-surface-bg"] = tokens.bg
+            styles["--blok-surface-fg"] = tokens.fg
+            styles["--blok-surface-fg-secondary"] = tokens.fgSecondary
+            styles["--blok-surface-accent"] = tokens.accent
+            if (bordered) {
+                styles["border"] = "var(--blok-border-width, 1px) solid ${tokens.border}"
+            }
         }
     } else {
+        val combined = combine(tone, normalizedCustomTone) { t, ct -> t to ct }
         dynamicAttrs["data-blok-surface"] = tone.map { it.name.lowercase() }
-        dynamicStyles["background"] = tone.map { it.cssTokens().bg }
-        dynamicStyles["color"] = tone.map { it.cssTokens().fg }
-        dynamicStyles["--blok-surface-bg"] = tone.map { it.cssTokens().bg }
-        dynamicStyles["--blok-surface-fg"] = tone.map { it.cssTokens().fg }
-        dynamicStyles["--blok-surface-fg-secondary"] = tone.map { it.cssTokens().fgSecondary }
-        dynamicStyles["--blok-surface-accent"] = tone.map { it.cssTokens().accent }
+        dynamicStyles["background-color"] = combined.map { (t, ct) ->
+            if (ct != null) "var(--blok-ct-$ct-bg)" else t.cssTokens().bg
+        }
+        dynamicStyles["background-image"] = normalizedCustomTone.map { ct ->
+            if (ct != null) "var(--blok-ct-$ct-bg-image, none)" else "none"
+        }
+        dynamicStyles["color"] = combined.map { (t, ct) ->
+            if (ct != null) "var(--blok-ct-$ct-fg)" else t.cssTokens().fg
+        }
+        dynamicStyles["--blok-surface-bg"] = combined.map { (t, ct) ->
+            if (ct != null) "var(--blok-ct-$ct-bg)" else t.cssTokens().bg
+        }
+        dynamicStyles["--blok-surface-fg"] = combined.map { (t, ct) ->
+            if (ct != null) "var(--blok-ct-$ct-fg)" else t.cssTokens().fg
+        }
+        dynamicStyles["--blok-surface-fg-secondary"] = combined.map { (t, ct) ->
+            if (ct != null) "var(--blok-ct-$ct-fg)" else t.cssTokens().fgSecondary
+        }
+        dynamicStyles["--blok-surface-accent"] = combined.map { (t, ct) ->
+            if (ct != null) "var(--blok-ct-$ct-accent)" else t.cssTokens().accent
+        }
         if (bordered) {
-            dynamicStyles["border"] = tone.map { "var(--blok-border-width, 1px) solid ${it.cssTokens().border}" }
+            dynamicStyles["border"] = combined.map { (t, ct) ->
+                val borderExpr = if (ct != null) "var(--blok-ct-$ct-border)" else t.cssTokens().border
+                "var(--blok-border-width, 1px) solid $borderExpr"
+            }
         }
     }
 
@@ -374,6 +513,7 @@ internal fun TopologyScope.emitFieldContainer(
     id: String,
     modifier: StyleModifier,
     children: List<SemanticNode>,
+    dynamicModifier: Signal<StyleModifier>? = null,
 ) {
     val fieldAttrs = linkedMapOf<String, String>()
     val fieldStyles = linkedMapOf(
@@ -382,7 +522,7 @@ internal fun TopologyScope.emitFieldContainer(
         "gap" to Space.Xs.cssValue,
         "min-inline-size" to "0",
     )
-    modifier.applyTo(fieldAttrs, fieldStyles)
+    applyModifierWithDynamic(modifier, dynamicModifier, fieldAttrs, fieldStyles)
 
     addNode(
         PrimitiveElementNode(
@@ -394,6 +534,7 @@ internal fun TopologyScope.emitFieldContainer(
             surfaceContext = surfaceContext,
             dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
             children = children,
             contrastTier = ApcaContrastTier.NonText,
         ),

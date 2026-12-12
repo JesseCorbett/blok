@@ -28,6 +28,7 @@ import dev.blok.contract.SelectedFileMeta
 import dev.blok.contract.TextFieldHandle
 import dev.blok.style.ApcaContrastTier
 import dev.blok.style.FlexDirection
+import dev.blok.style.Oklch
 import dev.blok.style.Radii
 import dev.blok.style.Space
 import dev.blok.style.StyleModifier
@@ -37,6 +38,7 @@ import dev.blok.style.SurfaceTone
 import dev.blok.style.ThemeMode
 import dev.blok.style.applyTo
 import dev.blok.style.contextFor
+import dev.blok.style.cssTokens
 import dev.blok.topology.KeyedListNode
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.PrimitiveElementNode
@@ -165,13 +167,54 @@ private fun buttonVariantCss(variant: ButtonVariant): ButtonVariantCss = when (v
     )
 }
 
+private fun buttonToneCss(tone: SurfaceTone): ButtonVariantCss {
+    val tokens = tone.cssTokens()
+    return when (tone) {
+        SurfaceTone.BrandSolid -> ButtonVariantCss(
+            bg = tokens.bg,
+            bgHover = "var(--blok-brand-solid-surface-hover)",
+            bgActive = "var(--blok-brand-solid-surface-active)",
+            fg = tokens.fg,
+            border = tokens.border,
+        )
+        SurfaceTone.Neutral,
+        SurfaceTone.Accent,
+        SurfaceTone.Info,
+        SurfaceTone.Success,
+        SurfaceTone.Warning,
+        SurfaceTone.Danger,
+        SurfaceTone.Cortex,
+        -> {
+            val key = tone.name.lowercase()
+            ButtonVariantCss(
+                bg = tokens.bg,
+                bgHover = "var(--blok-tone-$key-surface-hover)",
+                bgActive = "var(--blok-tone-$key-surface-active)",
+                fg = tokens.fg,
+                border = tokens.border,
+            )
+        }
+        SurfaceTone.Canvas,
+        SurfaceTone.Surface1,
+        SurfaceTone.Surface2,
+        SurfaceTone.Elevated,
+        -> ButtonVariantCss(
+            bg = tokens.bg,
+            bgHover = "var(--blok-surface-1-hover)",
+            bgActive = "var(--blok-surface-1-active)",
+            fg = tokens.fg,
+            border = tokens.border,
+        )
+    }
+}
+
 /**
  * Handle-First native `<button>` bound to an [ActionHandle]. Wires click dispatch to
  * [ActionHandle.intent], derives `aria-disabled` state from [ActionHandle.guard],
  * [ActionHandle.additionalEnabled], and [ActionHandle.pending], surfaces `aria-description` /
  * `data-blok-impact` and optional `.blok-guard-hint` when [ActionHandle.showGuardHint] is enabled,
- * enforces `min-block-size: var(--blok-target-min, 36px)`, records the handle binding on
- * [TopologyScope], and returns a [Bound] receipt.
+ * enforces `min-block-size: var(--blok-target-min, 36px)` (or `24px` when [compact] is `true`),
+ * records the handle binding on [TopologyScope], and returns a [Bound] receipt.
  *
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier.
@@ -186,6 +229,11 @@ private fun buttonVariantCss(variant: ButtonVariant): ButtonVariantCss = when (v
  *   disambiguated screen-reader announcements.
  * @param anchorId Optional CSS Anchor Positioning identifier declaring `anchor-name: --blok-anchor-<anchorId>`
  *   so a [popover] referencing the same [anchorId] tethers directly to this button.
+ * @param pressed Optional reactive toggle state bound to `aria-pressed="true"|"false"`.
+ * @param submit When `true`, emits `type="submit"` instead of `type="button"`.
+ * @param compact When `true`, applies `.blok-prim-button-compact` with a WCAG-compliant `24px`
+ *   minimum touch target (`minTargetPx = 24`).
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
 fun <I : Any> TopologyScope.button(
@@ -197,24 +245,32 @@ fun <I : Any> TopologyScope.button(
     guarded: Boolean = handle.autoGuard,
     accessibleLabel: Signal<String>? = null,
     anchorId: String? = null,
+    pressed: Signal<Boolean>? = null,
+    submit: Boolean = false,
+    compact: Boolean = false,
+    dynamicModifier: Signal<StyleModifier>? = null,
 ): Bound<ActionHandle<I>> {
     val nodeId = NodeId(id)
     val initialVariant = variant.currentUntracked()
     val attrs = linkedMapOf(
-        "type" to "button",
+        "type" to if (submit) "submit" else "button",
     )
     val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
     bindAttr("data-variant", variant.map { it.name.lowercase() }, attrs, dynamicAttrs)
     accessibleLabel?.let { accSig ->
         bindAttr("aria-label", accSig.map { it }, attrs, dynamicAttrs)
     }
+    pressed?.let { pressedSig ->
+        bindAttr("aria-pressed", pressedSig.map { if (it) "true" else "false" }, attrs, dynamicAttrs)
+    }
     handle.pending?.let { pendingSig ->
         bindAttr("aria-busy", pendingSig.map { if (it) "true" else null }, attrs, dynamicAttrs)
     }
 
+    val minSize = if (compact) "24px" else "var(--blok-target-min, 36px)"
     val styles = linkedMapOf(
-        "min-block-size" to "var(--blok-target-min, 36px)",
-        "min-inline-size" to "var(--blok-target-min, 36px)",
+        "min-block-size" to minSize,
+        "min-inline-size" to minSize,
     )
     val dynamicStyles = linkedMapOf<String, Signal<String?>>()
     if (!anchorId.isNullOrBlank()) {
@@ -247,7 +303,7 @@ fun <I : Any> TopologyScope.button(
             }
         }
 
-    modifier.applyTo(attrs, styles)
+    applyModifierWithDynamic(modifier, dynamicModifier, attrs, styles)
 
     val disabledSignal = combineActionDisabled(handle.additionalEnabled, handle.pending)
     val simulatedGuard = if (guarded) {
@@ -256,11 +312,17 @@ fun <I : Any> TopologyScope.button(
         null
     }
 
+    val classes = buildList {
+        add("blok-prim-button")
+        add("blok-prim-button-${initialVariant.name.lowercase()}")
+        if (compact) add("blok-prim-button-compact")
+    }
+
     addNode(
         PrimitiveElementNode(
             id = nodeId,
             tag = "button",
-            classes = listOf("blok-prim-button", "blok-prim-button-${initialVariant.name.lowercase()}"),
+            classes = classes,
             staticAttrs = attrs,
             dynamicAttrs = dynamicAttrs,
             inlineStyles = styles,
@@ -275,6 +337,8 @@ fun <I : Any> TopologyScope.button(
             boundHandleId = handle.id,
             interactive = true,
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
+            minTargetPx = if (compact) 24 else null,
             contrastTier = ApcaContrastTier.UiControlOrHeading,
         ),
     )
@@ -283,22 +347,253 @@ fun <I : Any> TopologyScope.button(
 }
 
 /**
+ * Handle-First native `<button>` supporting arbitrary child [content] (such as SVG icons, color
+ * dots, labels, and badge pills) with a mandatory non-blank [accessibleLabel] bound to `aria-label`.
+ *
+ * Mirrors [button]'s contract-bound guard, pending, `aria-pressed`, `type="submit"`, and compact
+ * `24px` touch-target semantics while propagating the button's resolved [SurfaceContext] to its
+ * [content] children for accurate headless contrast auditing.
+ *
+ * @param I Intent type produced by [handle].
+ * @param id Stable node identifier.
+ * @param handle Contract [ActionHandle] bound by this button.
+ * @param accessibleLabel Mandatory non-blank reactive `aria-label` announcing this button's action.
+ * @param variant Reactive visual button variant signal (used when [tone] is `null`).
+ * @param tone Optional reactive [SurfaceTone] override styling the button with semantic tone tokens.
+ * @param enabled Optional extra reactive enabled gate combined with [ActionHandle.additionalEnabled] and [ActionHandle.pending].
+ * @param guarded When `true` (defaulting to [ActionHandle.autoGuard]), attaches [ActionHandle.guard]
+ *   (or derives a fallback `SimulatedGuard` from the enclosing [TopologyScope]).
+ * @param pressed Optional reactive toggle state bound to `aria-pressed="true"|"false"`.
+ * @param submit When `true`, emits `type="submit"` instead of `type="button"`.
+ * @param compact When `true`, applies `.blok-prim-button-compact` with `minTargetPx = 24`.
+ * @param anchorId Optional CSS Anchor Positioning identifier matching a tethered [popover].
+ * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
+ * @param content Child topology builder populating the button interior (icons, dots, text, badges).
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [accessibleLabel] is constant and blank.
+ */
+fun <I : Any> TopologyScope.richButton(
+    id: String,
+    handle: ActionHandle<I>,
+    accessibleLabel: Signal<String>,
+    variant: Signal<ButtonVariant> = ButtonVariant.Secondary.asSignal,
+    tone: Signal<SurfaceTone>? = null,
+    enabled: Signal<Boolean>? = null,
+    guarded: Boolean = handle.autoGuard,
+    pressed: Signal<Boolean>? = null,
+    submit: Boolean = false,
+    compact: Boolean = false,
+    anchorId: String? = null,
+    modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
+    content: TopologyScope.() -> Unit,
+): Bound<ActionHandle<I>> {
+    requireNonBlankIfConstant(accessibleLabel) { "richButton '$id' must have a non-blank accessibleLabel" }
+    val nodeId = NodeId(id)
+    val initialVariant = variant.currentUntracked()
+    val attrs = linkedMapOf(
+        "type" to if (submit) "submit" else "button",
+    )
+    val dynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("data-variant", variant.map { it.name.lowercase() }, attrs, dynamicAttrs)
+    bindAttr("aria-label", accessibleLabel.map { it }, attrs, dynamicAttrs)
+    pressed?.let { pressedSig ->
+        bindAttr("aria-pressed", pressedSig.map { if (it) "true" else "false" }, attrs, dynamicAttrs)
+    }
+    handle.pending?.let { pendingSig ->
+        bindAttr("aria-busy", pendingSig.map { if (it) "true" else null }, attrs, dynamicAttrs)
+    }
+
+    val minSize = if (compact) "24px" else "var(--blok-target-min, 36px)"
+    val styles = linkedMapOf(
+        "min-block-size" to minSize,
+        "min-inline-size" to minSize,
+    )
+    val dynamicStyles = linkedMapOf<String, Signal<String?>>()
+    if (!anchorId.isNullOrBlank()) {
+        val anchorIdent = cssAnchorIdent(anchorId)
+        attrs["data-blok-anchor-name"] = anchorIdent
+        styles["anchor-name"] = anchorIdent
+        styles["--blok-anchor-name"] = anchorIdent
+    }
+
+    if (tone != null) {
+        bindStyle("--blok-btn-bg", tone.map { buttonToneCss(it).bg }, styles, dynamicStyles)
+        bindStyle("--blok-btn-bg-hover", tone.map { buttonToneCss(it).bgHover }, styles, dynamicStyles)
+        bindStyle("--blok-btn-bg-active", tone.map { buttonToneCss(it).bgActive }, styles, dynamicStyles)
+        bindStyle("--blok-btn-fg", tone.map { buttonToneCss(it).fg }, styles, dynamicStyles)
+        bindStyle("--blok-btn-border", tone.map { buttonToneCss(it).border }, styles, dynamicStyles)
+    } else {
+        bindStyle("--blok-btn-bg", variant.map { buttonVariantCss(it).bg }, styles, dynamicStyles)
+        bindStyle("--blok-btn-bg-hover", variant.map { buttonVariantCss(it).bgHover }, styles, dynamicStyles)
+        bindStyle("--blok-btn-bg-active", variant.map { buttonVariantCss(it).bgActive }, styles, dynamicStyles)
+        bindStyle("--blok-btn-fg", variant.map { buttonVariantCss(it).fg }, styles, dynamicStyles)
+        bindStyle("--blok-btn-border", variant.map { buttonVariantCss(it).border }, styles, dynamicStyles)
+    }
+
+    fun resolveRichButtonSurface(
+        v: ButtonVariant,
+        t: SurfaceTone?,
+        ambient: SurfaceContext,
+        mode: ThemeMode,
+    ): SurfaceContext = when {
+        t != null -> theme.contextFor(t, ambient.layer, mode)
+        v == ButtonVariant.Primary -> theme.contextFor(SurfaceTone.BrandSolid, ambient.layer, mode)
+        v == ButtonVariant.Danger -> theme.contextFor(SurfaceTone.Danger, ambient.layer, mode)
+        else -> ambient
+    }
+
+    val initialButtonSurface = resolveRichButtonSurface(
+        initialVariant,
+        tone?.currentUntracked(),
+        surfaceContext,
+        themeMode.currentUntracked(),
+    )
+    val effectiveSurfaceSignal: Signal<SurfaceContext> = if (
+        variant.isConstant &&
+        (tone == null || tone.isConstant) &&
+        surfaceContextSignal.isConstant &&
+        themeMode.isConstant
+    ) {
+        constSignal(initialButtonSurface)
+    } else if (tone != null) {
+        combine(tone, combine(surfaceContextSignal, themeMode) { s, m -> s to m }) { t, (s, m) ->
+            resolveRichButtonSurface(initialVariant, t, s, m)
+        }
+    } else {
+        combine(variant, combine(surfaceContextSignal, themeMode) { s, m -> s to m }) { v, (s, m) ->
+            resolveRichButtonSurface(v, null, s, m)
+        }
+    }
+
+    applyModifierWithDynamic(modifier, dynamicModifier, attrs, styles)
+
+    val disabledSignal = combineActionDisabled(handle.additionalEnabled, handle.pending, enabled)
+    val simulatedGuard = if (guarded) {
+        handle.guard ?: guardFor(id) { handle.intent() }
+    } else {
+        null
+    }
+
+    val classes = buildList {
+        add("blok-prim-button")
+        add("blok-prim-button-${initialVariant.name.lowercase()}")
+        if (compact) add("blok-prim-button-compact")
+    }
+
+    val children = buildChildNodes(initialButtonSurface, effectiveSurfaceSignal, content)
+    addNode(
+        PrimitiveElementNode(
+            id = nodeId,
+            tag = "button",
+            classes = classes,
+            staticAttrs = attrs,
+            dynamicAttrs = dynamicAttrs,
+            inlineStyles = styles,
+            dynamicStyles = dynamicStyles,
+            disabled = disabledSignal,
+            guard = simulatedGuard,
+            showGuardHint = handle.showGuardHint && simulatedGuard != null,
+            onClick = { handle.intent() },
+            surfaceContext = initialButtonSurface,
+            dynamicSurfaceContext = effectiveSurfaceSignal.takeUnless { it.isConstant },
+            boundHandleId = handle.id,
+            interactive = true,
+            accessibleLabel = accessibleLabel.currentUntracked(),
+            modifier = modifier,
+            dynamicModifier = dynamicModifier,
+            minTargetPx = if (compact) 24 else null,
+            children = children,
+            contrastTier = ApcaContrastTier.UiControlOrHeading,
+        ),
+    )
+    recordBoundHandle(handle.id, nodeId)
+    return Bound(handle.id)
+}
+
+/**
+ * Convenience Handle-First icon-only `<button>` wrapper over [richButton] defaulting to
+ * [ButtonVariant.Ghost] and `compact = true` (`.blok-prim-button-compact`, `minTargetPx = 24`).
+ *
+ * @param I Intent type produced by [handle].
+ * @param id Stable node identifier.
+ * @param handle Contract [ActionHandle] bound by this icon button.
+ * @param accessibleLabel Mandatory non-blank reactive `aria-label` announcing this icon action.
+ * @param variant Reactive visual button variant signal (defaults to [ButtonVariant.Ghost]).
+ * @param tone Optional reactive [SurfaceTone] override.
+ * @param enabled Optional extra reactive enabled gate combined with [handle].
+ * @param guarded When `true` (defaulting to [ActionHandle.autoGuard]), attaches a `SimulatedGuard`.
+ * @param pressed Optional reactive toggle state bound to `aria-pressed="true"|"false"`.
+ * @param submit When `true`, emits `type="submit"` instead of `type="button"`.
+ * @param compact When `true` (default), applies `.blok-prim-button-compact` with `minTargetPx = 24`.
+ * @param anchorId Optional CSS Anchor Positioning identifier matching a tethered [popover].
+ * @param modifier Token-governed [StyleModifier] overrides.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
+ * @param content Child topology builder emitting the icon (typically [svg]).
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [accessibleLabel] is constant and blank.
+ */
+fun <I : Any> TopologyScope.iconButton(
+    id: String,
+    handle: ActionHandle<I>,
+    accessibleLabel: Signal<String>,
+    variant: Signal<ButtonVariant> = ButtonVariant.Ghost.asSignal,
+    tone: Signal<SurfaceTone>? = null,
+    enabled: Signal<Boolean>? = null,
+    guarded: Boolean = handle.autoGuard,
+    pressed: Signal<Boolean>? = null,
+    submit: Boolean = false,
+    compact: Boolean = true,
+    anchorId: String? = null,
+    modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
+    content: TopologyScope.() -> Unit,
+): Bound<ActionHandle<I>> = richButton(
+    id = id,
+    handle = handle,
+    accessibleLabel = accessibleLabel,
+    variant = variant,
+    tone = tone,
+    enabled = enabled,
+    guarded = guarded,
+    pressed = pressed,
+    submit = submit,
+    compact = compact,
+    anchorId = anchorId,
+    modifier = modifier,
+    dynamicModifier = dynamicModifier,
+    content = content,
+)
+
+/**
  * Handle-First semantic `<label>` + `<input>` field bound to a [TextFieldHandle].
  *
  * Automatically surfaces [TextFieldHandle.hint], reactive [TextFieldHandle.error] (`aria-invalid="true"`
  * and `aria-describedby`), [TextFieldHandle.requiredField] (`required` / `aria-required="true"`),
  * typed [TextFieldHandle.autocomplete], and mobile `inputmode` from [kind].
- * Records the binding on [TopologyScope] and returns a [Bound] receipt.
+ *
+ * When [hideLabel] is `true`, omits the stacked `.blok-field` / visible `<label>` wrapper and emits
+ * `<input>` directly with `aria-label` (still asserting non-blank [label] for accessibility).
+ * When [unstyled] is `true`, applies `.blok-prim-input-unstyled` for chromeless inline editors.
+ * When [onEnterAction] is provided, pressing `Enter` dispatches [ActionHandle.intent] and registers
+ * [ActionHandle.id] as a bound secondary handle for `SemanticAuditor`.
  *
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<input>` ID and `for` association.
  * @param handle Contract [TextFieldHandle] bound by this input.
- * @param label Reactive non-blank human-readable field label.
+ * @param label Reactive non-blank human-readable field label (rendered visibly or bound as `aria-label` when [hideLabel] is `true`).
  * @param placeholder Reactive optional placeholder hint.
  * @param kind Closed [InputKind] selecting HTML `type` and mobile `inputmode`.
- * @param modifier Token-governed [StyleModifier] overrides applied to the field container.
+ * @param modifier Token-governed [StyleModifier] overrides applied to the field container (or directly to `<input>` when [hideLabel] is `true`).
+ * @param hideLabel When `true`, omits the `.blok-field` wrapper and visible `<label>` and binds [label] to `aria-label`.
+ * @param unstyled When `true`, attaches `.blok-prim-input-unstyled` to remove default input chrome.
+ * @param readOnly Optional reactive `readonly` signal disabling edits and Enter submission when `true`.
+ * @param maxLength Optional positive HTML `maxlength` character limit (`>= 1`).
+ * @param onEnterAction Optional [ActionHandle] dispatched when the user presses `Enter` inside the input.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is constant and blank.
+ * @throws IllegalArgumentException if [label] is constant and blank or [maxLength] is `< 1`.
  */
 fun <I : Any> TopologyScope.textInput(
     id: String,
@@ -307,8 +602,15 @@ fun <I : Any> TopologyScope.textInput(
     placeholder: Signal<String> = "".asSignal,
     kind: InputKind = InputKind.Text,
     modifier: StyleModifier = StyleModifier.Empty,
+    hideLabel: Boolean = false,
+    unstyled: Boolean = false,
+    readOnly: Signal<Boolean>? = null,
+    maxLength: Int? = null,
+    onEnterAction: ActionHandle<*>? = null,
+    dynamicModifier: Signal<StyleModifier>? = null,
 ): Bound<TextFieldHandle<I>> {
     requireNonBlankIfConstant(label) { "textInput '$id' must have a non-blank label" }
+    maxLength?.let { require(it >= 1) { "textInput '$id' maxLength must be >= 1, got $it" } }
     val inputNodeId = NodeId(id)
 
     val hintSignal = handle.hint?.takeIf { it.isNotBlank() }?.asSignal
@@ -325,6 +627,7 @@ fun <I : Any> TopologyScope.textInput(
         inputAttrs["required"] = ""
         inputAttrs["aria-required"] = "true"
     }
+    maxLength?.let { inputAttrs["maxlength"] = it.toString() }
 
     val inputDynamicAttrs = linkedMapOf<String, Signal<String?>>()
     bindAttr(
@@ -339,44 +642,68 @@ fun <I : Any> TopologyScope.textInput(
         inputAttrs,
         inputDynamicAttrs,
     )
-    bindAttr(
-        "aria-describedby",
-        describedBySignal(hintId, hintSignal, errorId, handle.error),
-        inputAttrs,
-        inputDynamicAttrs,
-    )
-
-    val fieldChildren = mutableListOf(buildFieldLabelNode(id, label))
-    if (hintId != null && hintSignal != null) {
-        fieldChildren.add(buildFieldHintNode(hintId, hintSignal))
+    if (hideLabel) {
+        bindAttr("aria-label", label.map { it }, inputAttrs, inputDynamicAttrs)
+    } else {
+        bindAttr(
+            "aria-describedby",
+            describedBySignal(hintId, hintSignal, errorId, handle.error),
+            inputAttrs,
+            inputDynamicAttrs,
+        )
     }
 
-    fieldChildren.add(
-        PrimitiveElementNode(
-            id = inputNodeId,
-            tag = "input",
-            classes = listOf("blok-prim-input"),
-            staticAttrs = inputAttrs,
-            dynamicAttrs = inputDynamicAttrs,
-            inlineStyles = mapOf(
-                "min-block-size" to "var(--blok-target-min, 36px)",
-                "inline-size" to "100%",
-                "min-inline-size" to "0",
-            ),
-            inputValue = handle.value,
-            disabled = handle.enabled?.map { !it },
-            onInput = { value -> handle.onInput(value) },
-            surfaceContext = surfaceContext,
-            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
-            boundHandleId = handle.id,
-            interactive = true,
-            accessibleLabel = label.currentUntracked(),
-        ),
-    )
-    fieldChildren.add(buildFieldErrorNode(errorId, handle.error))
+    val inputClasses = buildList {
+        add("blok-prim-input")
+        if (unstyled) add("blok-prim-input-unstyled")
+    }
+    val inputStyles = linkedMapOf<String, String>()
+    if (!unstyled) {
+        inputStyles["min-block-size"] = "var(--blok-target-min, 36px)"
+    }
+    inputStyles["inline-size"] = "100%"
+    inputStyles["min-inline-size"] = "0"
 
-    emitFieldContainer(id, modifier, fieldChildren)
+    if (hideLabel) {
+        applyModifierWithDynamic(modifier, dynamicModifier, inputAttrs, inputStyles)
+    }
+
+    val inputNode = PrimitiveElementNode(
+        id = inputNodeId,
+        tag = "input",
+        classes = inputClasses,
+        staticAttrs = inputAttrs,
+        dynamicAttrs = inputDynamicAttrs,
+        inlineStyles = inputStyles,
+        inputValue = handle.value,
+        disabled = handle.enabled?.map { !it },
+        readOnly = readOnly,
+        onInput = { value -> handle.onInput(value) },
+        onEnter = onEnterAction?.let { act -> { act.intent() } },
+        surfaceContext = surfaceContext,
+        dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
+        boundHandleId = handle.id,
+        secondaryBoundHandleIds = onEnterAction?.let { listOf(it.id) } ?: emptyList(),
+        interactive = true,
+        accessibleLabel = label.currentUntracked(),
+        modifier = if (hideLabel) modifier else StyleModifier.Empty,
+        dynamicModifier = if (hideLabel) dynamicModifier else null,
+    )
+
+    if (hideLabel) {
+        addNode(inputNode)
+    } else {
+        val fieldChildren = mutableListOf<dev.blok.topology.SemanticNode>(buildFieldLabelNode(id, label))
+        if (hintId != null && hintSignal != null) {
+            fieldChildren.add(buildFieldHintNode(hintId, hintSignal))
+        }
+        fieldChildren.add(inputNode)
+        fieldChildren.add(buildFieldErrorNode(errorId, handle.error))
+        emitFieldContainer(id, modifier, fieldChildren, dynamicModifier = dynamicModifier)
+    }
+
     recordBoundHandle(handle.id, inputNodeId)
+    onEnterAction?.let { recordBoundHandle(it.id, inputNodeId) }
     return Bound(handle.id)
 }
 
@@ -487,15 +814,22 @@ fun <I : Any> TopologyScope.form(
  * [BooleanFieldHandle].
  *
  * Enforces `min-block-size: var(--blok-target-min, 36px)` on the wrapping `<label>` hit area so
- * touch and pointer users never struggle to tap a small checkbox box.
+ * touch and pointer users never struggle to tap a small checkbox box. When [hideLabel] is `true`,
+ * emits `<input type="checkbox">` directly with `aria-label` and a WCAG-compliant `24px` hit target.
+ * When [strikethroughWhenChecked] is `true`, attaches `.blok-prim-checkbox-strikethrough` so checked
+ * items automatically style their label with `text-decoration: line-through`.
  *
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<input type="checkbox">` ID and `for` association.
  * @param handle Contract [BooleanFieldHandle] providing reactive `checked` state and `onToggle`.
- * @param label Reactive non-blank human-readable checkbox label.
+ * @param label Reactive non-blank human-readable checkbox label (rendered visibly or bound to `aria-label` when [hideLabel] is `true`).
  * @param hint Optional reactive helper text associated via `aria-describedby`.
  * @param error Optional reactive validation error message signal.
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer field container.
+ * @param modifier Token-governed [StyleModifier] overrides applied to the outer field container (or directly to `<input>` when [hideLabel] is `true`).
+ * @param hideLabel When `true`, omits the `.blok-field` / `<label>` wrapper and binds [label] to `aria-label`.
+ * @param readOnly Optional reactive `readonly` signal blocking toggles when `true`.
+ * @param strikethroughWhenChecked When `true`, applies `.blok-prim-checkbox-strikethrough` to strike through the label when checked.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @return [Bound] receipt confirming [handle] was bound to the topology.
  * @throws IllegalArgumentException if [label] is constant and blank.
  */
@@ -506,6 +840,10 @@ fun <I : Any> TopologyScope.checkbox(
     hint: Signal<String>? = null,
     error: Signal<String?>? = null,
     modifier: StyleModifier = StyleModifier.Empty,
+    hideLabel: Boolean = false,
+    readOnly: Signal<Boolean>? = null,
+    strikethroughWhenChecked: Boolean = false,
+    dynamicModifier: Signal<StyleModifier>? = null,
 ): Bound<BooleanFieldHandle<I>> {
     requireNonBlankIfConstant(label) { "checkbox '$id' must have a non-blank label" }
     val inputNodeId = NodeId(id)
@@ -522,8 +860,19 @@ fun <I : Any> TopologyScope.checkbox(
     if (error != null) {
         bindAttr("aria-invalid", error.map { if (!it.isNullOrBlank()) "true" else null }, inputAttrs, inputDynamicAttrs)
     }
-    if (hintId != null || error != null) {
+    if (hideLabel) {
+        bindAttr("aria-label", label.map { it }, inputAttrs, inputDynamicAttrs)
+    } else if (hintId != null || error != null) {
         bindAttr("aria-describedby", describedBySignal(hintId, hint, errorId, error), inputAttrs, inputDynamicAttrs)
+    }
+
+    val inputStyles = linkedMapOf<String, String>()
+    if (hideLabel) {
+        inputStyles["min-block-size"] = "24px"
+        inputStyles["min-inline-size"] = "24px"
+        inputStyles["accent-color"] = "var(--blok-surface-accent, var(--blok-focus-ring))"
+        inputStyles["cursor"] = "pointer"
+        applyModifierWithDynamic(modifier, dynamicModifier, inputAttrs, inputStyles)
     }
 
     val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
@@ -532,50 +881,65 @@ fun <I : Any> TopologyScope.checkbox(
         tag = "input",
         staticAttrs = inputAttrs,
         dynamicAttrs = inputDynamicAttrs,
+        inlineStyles = inputStyles,
         checked = handle.checked,
         disabled = handle.enabled?.map { !it },
-        onCheckedChange = { next -> handle.onToggle(next) },
+        readOnly = readOnly,
+        onCheckedChange = { next ->
+            if (readOnly?.currentUntracked() == true) Unit else handle.onToggle(next)
+        },
         surfaceContext = surfaceContext,
         dynamicSurfaceContext = dynamicSurface,
         boundHandleId = handle.id,
         interactive = true,
         accessibleLabel = label.currentUntracked(),
+        modifier = if (hideLabel) modifier else StyleModifier.Empty,
+        dynamicModifier = if (hideLabel) dynamicModifier else null,
+        minTargetPx = if (hideLabel) 24 else null,
         contrastTier = ApcaContrastTier.UiControlOrHeading,
     )
 
-    val textSpan = PrimitiveElementNode(
-        id = NodeId("$id.text"),
-        tag = "span",
-        text = label,
-        surfaceContext = surfaceContext,
-        dynamicSurfaceContext = dynamicSurface,
-        contrastTier = ApcaContrastTier.UiControlOrHeading,
-    )
+    if (hideLabel) {
+        addNode(inputNode)
+    } else {
+        val textSpan = PrimitiveElementNode(
+            id = NodeId("$id.text"),
+            tag = "span",
+            text = label,
+            surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
+            contrastTier = ApcaContrastTier.UiControlOrHeading,
+        )
 
-    val labelWrap = PrimitiveElementNode(
-        id = NodeId("$id.label"),
-        tag = "label",
-        classes = listOf("blok-prim-checkbox"),
-        staticAttrs = mapOf("for" to id),
-        inlineStyles = mapOf(
-            "min-block-size" to "var(--blok-target-min, 36px)",
-            "min-inline-size" to "var(--blok-target-min, 36px)",
-        ),
-        surfaceContext = surfaceContext,
-        dynamicSurfaceContext = dynamicSurface,
-        children = listOf(inputNode, textSpan),
-        contrastTier = ApcaContrastTier.UiControlOrHeading,
-    )
+        val labelClasses = buildList {
+            add("blok-prim-checkbox")
+            if (strikethroughWhenChecked) add("blok-prim-checkbox-strikethrough")
+        }
+        val labelWrap = PrimitiveElementNode(
+            id = NodeId("$id.label"),
+            tag = "label",
+            classes = labelClasses,
+            staticAttrs = mapOf("for" to id),
+            inlineStyles = mapOf(
+                "min-block-size" to "var(--blok-target-min, 36px)",
+                "min-inline-size" to "var(--blok-target-min, 36px)",
+            ),
+            surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
+            children = listOf(inputNode, textSpan),
+            contrastTier = ApcaContrastTier.UiControlOrHeading,
+        )
 
-    val children = mutableListOf(labelWrap)
-    if (hintId != null && hint != null) {
-        children.add(buildFieldHintNode(hintId, hint))
+        val children = mutableListOf<dev.blok.topology.SemanticNode>(labelWrap)
+        if (hintId != null && hint != null) {
+            children.add(buildFieldHintNode(hintId, hint))
+        }
+        if (error != null && errorId != null) {
+            children.add(buildFieldErrorNode(errorId, error))
+        }
+
+        emitFieldContainer(id, modifier, children, dynamicModifier = dynamicModifier)
     }
-    if (error != null && errorId != null) {
-        children.add(buildFieldErrorNode(errorId, error))
-    }
-
-    emitFieldContainer(id, modifier, children)
     recordBoundHandle(handle.id, inputNodeId)
     return Bound(handle.id)
 }
@@ -675,19 +1039,25 @@ fun <I : Any> TopologyScope.switchToggle(
 /**
  * Handle-First multi-line `<label>` + `<textarea>` bound to a [TextFieldHandle].
  *
- * Uses CSS logical sizing (`resize: block`, `max-block-size: 24rem`) with progressive
- * `field-sizing: content` support, and surfaces [TextFieldHandle.hint], [TextFieldHandle.error],
- * [TextFieldHandle.requiredField], and [TextFieldHandle.autocomplete].
+ * Uses CSS logical sizing (`resize: block`, `max-block-size: 24rem` unless [uncappedHeight] is `true`)
+ * with progressive `field-sizing: content` support, and surfaces [TextFieldHandle.hint],
+ * [TextFieldHandle.error], [TextFieldHandle.requiredField], and [TextFieldHandle.autocomplete].
  *
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<textarea>` ID and `for` association.
  * @param handle Contract [TextFieldHandle] bound by this textarea.
- * @param label Reactive non-blank human-readable field label.
+ * @param label Reactive non-blank human-readable field label (rendered visibly or bound as `aria-label` when [hideLabel] is `true`).
  * @param placeholder Reactive optional placeholder text.
  * @param rows Visible minimum line count (`>= 1`, defaults to `4`).
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer field container.
+ * @param modifier Token-governed [StyleModifier] overrides applied to the outer field container (or directly to `<textarea>` when [hideLabel] is `true`).
+ * @param hideLabel When `true`, omits the `.blok-field` wrapper and visible `<label>` and binds [label] to `aria-label`.
+ * @param unstyled When `true`, attaches `.blok-prim-textarea-unstyled` to remove default border/padding chrome.
+ * @param readOnly Optional reactive `readonly` signal disabling edits when `true`.
+ * @param maxLength Optional positive HTML `maxlength` character limit (`>= 1`).
+ * @param uncappedHeight When `true`, attaches `.blok-prim-textarea-uncapped` and omits the `24rem` `max-block-size` cap.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [label] is constant and blank or [rows] is less than `1`.
+ * @throws IllegalArgumentException if [label] is constant and blank, [rows] is `< 1`, or [maxLength] is `< 1`.
  */
 fun <I : Any> TopologyScope.textArea(
     id: String,
@@ -696,9 +1066,16 @@ fun <I : Any> TopologyScope.textArea(
     placeholder: Signal<String> = "".asSignal,
     rows: Int = 4,
     modifier: StyleModifier = StyleModifier.Empty,
+    hideLabel: Boolean = false,
+    unstyled: Boolean = false,
+    readOnly: Signal<Boolean>? = null,
+    maxLength: Int? = null,
+    uncappedHeight: Boolean = false,
+    dynamicModifier: Signal<StyleModifier>? = null,
 ): Bound<TextFieldHandle<I>> {
     requireNonBlankIfConstant(label) { "textArea '$id' must have a non-blank label" }
     require(rows >= 1) { "textArea '$id' rows must be >= 1, got $rows" }
+    maxLength?.let { require(it >= 1) { "textArea '$id' maxLength must be >= 1, got $it" } }
     val areaNodeId = NodeId(id)
 
     val hintSignal = handle.hint?.takeIf { it.isNotBlank() }?.asSignal
@@ -714,6 +1091,7 @@ fun <I : Any> TopologyScope.textArea(
         areaAttrs["required"] = ""
         areaAttrs["aria-required"] = "true"
     }
+    maxLength?.let { areaAttrs["maxlength"] = it.toString() }
 
     val areaDynamicAttrs = linkedMapOf<String, Signal<String?>>()
     bindAttr(
@@ -728,44 +1106,65 @@ fun <I : Any> TopologyScope.textArea(
         areaAttrs,
         areaDynamicAttrs,
     )
-    bindAttr(
-        "aria-describedby",
-        describedBySignal(hintId, hintSignal, errorId, handle.error),
-        areaAttrs,
-        areaDynamicAttrs,
-    )
-
-    val children = mutableListOf(buildFieldLabelNode(id, label))
-    if (hintId != null && hintSignal != null) {
-        children.add(buildFieldHintNode(hintId, hintSignal))
+    if (hideLabel) {
+        bindAttr("aria-label", label.map { it }, areaAttrs, areaDynamicAttrs)
+    } else {
+        bindAttr(
+            "aria-describedby",
+            describedBySignal(hintId, hintSignal, errorId, handle.error),
+            areaAttrs,
+            areaDynamicAttrs,
+        )
     }
 
-    children.add(
-        PrimitiveElementNode(
-            id = areaNodeId,
-            tag = "textarea",
-            classes = listOf("blok-prim-textarea"),
-            staticAttrs = areaAttrs,
-            dynamicAttrs = areaDynamicAttrs,
-            inlineStyles = mapOf(
-                "inline-size" to "100%",
-                "min-inline-size" to "0",
-                "resize" to "block",
-                "max-block-size" to "24rem",
-            ),
-            inputValue = handle.value,
-            disabled = handle.enabled?.map { !it },
-            onInput = { value -> handle.onInput(value) },
-            surfaceContext = surfaceContext,
-            dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
-            boundHandleId = handle.id,
-            interactive = true,
-            accessibleLabel = label.currentUntracked(),
-        ),
+    val areaClasses = buildList {
+        add("blok-prim-textarea")
+        if (unstyled) add("blok-prim-textarea-unstyled")
+        if (uncappedHeight) add("blok-prim-textarea-uncapped")
+    }
+    val areaStyles = linkedMapOf(
+        "inline-size" to "100%",
+        "min-inline-size" to "0",
+        "resize" to "block",
     )
-    children.add(buildFieldErrorNode(errorId, handle.error))
+    if (!uncappedHeight) {
+        areaStyles["max-block-size"] = "24rem"
+    }
+    if (hideLabel) {
+        applyModifierWithDynamic(modifier, dynamicModifier, areaAttrs, areaStyles)
+    }
 
-    emitFieldContainer(id, modifier, children)
+    val areaNode = PrimitiveElementNode(
+        id = areaNodeId,
+        tag = "textarea",
+        classes = areaClasses,
+        staticAttrs = areaAttrs,
+        dynamicAttrs = areaDynamicAttrs,
+        inlineStyles = areaStyles,
+        inputValue = handle.value,
+        disabled = handle.enabled?.map { !it },
+        readOnly = readOnly,
+        onInput = { value -> handle.onInput(value) },
+        surfaceContext = surfaceContext,
+        dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
+        boundHandleId = handle.id,
+        interactive = true,
+        accessibleLabel = label.currentUntracked(),
+        modifier = if (hideLabel) modifier else StyleModifier.Empty,
+        dynamicModifier = if (hideLabel) dynamicModifier else null,
+    )
+
+    if (hideLabel) {
+        addNode(areaNode)
+    } else {
+        val children = mutableListOf<dev.blok.topology.SemanticNode>(buildFieldLabelNode(id, label))
+        if (hintId != null && hintSignal != null) {
+            children.add(buildFieldHintNode(hintId, hintSignal))
+        }
+        children.add(areaNode)
+        children.add(buildFieldErrorNode(errorId, handle.error))
+        emitFieldContainer(id, modifier, children, dynamicModifier = dynamicModifier)
+    }
     recordBoundHandle(handle.id, areaNodeId)
     return Bound(handle.id)
 }
@@ -780,10 +1179,13 @@ fun <I : Any> TopologyScope.textArea(
  * @param I Intent type produced by [handle].
  * @param id Stable node identifier used as the `<select>` ID and `for` association.
  * @param handle Contract [ChoiceHandle] supplying options, active selection, and `onSelect`.
- * @param label Reactive non-blank human-readable field label.
+ * @param label Reactive non-blank human-readable field label (rendered visibly or bound as `aria-label` when [hideLabel] is `true`).
  * @param hint Optional reactive helper text associated via `aria-describedby`.
  * @param error Optional reactive validation error message signal.
- * @param modifier Token-governed [StyleModifier] overrides applied to the outer field container.
+ * @param modifier Token-governed [StyleModifier] overrides applied to the outer field container (or directly to `<select>` when [hideLabel] is `true`).
+ * @param hideLabel When `true`, omits the `.blok-field` wrapper and visible `<label>` and binds [label] to `aria-label`.
+ * @param unstyled When `true`, attaches `.blok-prim-select-unstyled` to remove default select chrome.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @return [Bound] receipt confirming [handle] was bound to the topology.
  * @throws IllegalArgumentException if [label] is constant and blank.
  */
@@ -794,6 +1196,9 @@ fun <T, I : Any> TopologyScope.selectField(
     hint: Signal<String>? = null,
     error: Signal<String?>? = null,
     modifier: StyleModifier = StyleModifier.Empty,
+    hideLabel: Boolean = false,
+    unstyled: Boolean = false,
+    dynamicModifier: Signal<StyleModifier>? = null,
 ): Bound<ChoiceHandle<T, I>> {
     requireNonBlankIfConstant(label) { "selectField '$id' must have a non-blank label" }
     val selectNodeId = NodeId(id)
@@ -807,7 +1212,9 @@ fun <T, I : Any> TopologyScope.selectField(
     if (error != null) {
         bindAttr("aria-invalid", error.map { if (!it.isNullOrBlank()) "true" else null }, selectAttrs, selectDynamicAttrs)
     }
-    if (hintId != null || error != null) {
+    if (hideLabel) {
+        bindAttr("aria-label", label.map { it }, selectAttrs, selectDynamicAttrs)
+    } else if (hintId != null || error != null) {
         bindAttr("aria-describedby", describedBySignal(hintId, hint, errorId, error), selectAttrs, selectDynamicAttrs)
     }
 
@@ -833,42 +1240,56 @@ fun <T, I : Any> TopologyScope.selectField(
         )
     }
 
-    val children = mutableListOf(buildFieldLabelNode(id, label))
-    if (hintId != null && hint != null) {
-        children.add(buildFieldHintNode(hintId, hint))
+    val selectClasses = buildList {
+        add("blok-prim-select")
+        if (unstyled) add("blok-prim-select-unstyled")
+    }
+    val selectStyles = linkedMapOf<String, String>()
+    if (!unstyled) {
+        selectStyles["min-block-size"] = "var(--blok-target-min, 36px)"
+        selectStyles["inline-size"] = "100%"
+    }
+    selectStyles["min-inline-size"] = "0"
+    if (hideLabel) {
+        applyModifierWithDynamic(modifier, dynamicModifier, selectAttrs, selectStyles)
     }
 
-    children.add(
-        PrimitiveElementNode(
-            id = selectNodeId,
-            tag = "select",
-            classes = listOf("blok-prim-select"),
-            staticAttrs = selectAttrs,
-            dynamicAttrs = selectDynamicAttrs,
-            inlineStyles = mapOf(
-                "min-block-size" to "var(--blok-target-min, 36px)",
-                "inline-size" to "100%",
-                "min-inline-size" to "0",
-            ),
-            inputValue = selectedKeySignal,
-            disabled = handle.enabled?.map { !it },
-            onChange = { rawKey ->
-                val matched = handle.options.firstOrNull { it.key == rawKey }
-                if (matched != null) handle.onSelect(matched.value) else Unit
-            },
-            surfaceContext = surfaceContext,
-            dynamicSurfaceContext = dynamicSurface,
-            boundHandleId = handle.id,
-            interactive = true,
-            accessibleLabel = label.currentUntracked(),
-            children = optionNodes,
-        ),
+    val selectNode = PrimitiveElementNode(
+        id = selectNodeId,
+        tag = "select",
+        classes = selectClasses,
+        staticAttrs = selectAttrs,
+        dynamicAttrs = selectDynamicAttrs,
+        inlineStyles = selectStyles,
+        inputValue = selectedKeySignal,
+        disabled = handle.enabled?.map { !it },
+        onChange = { rawKey ->
+            val matched = handle.options.firstOrNull { it.key == rawKey }
+            if (matched != null) handle.onSelect(matched.value) else Unit
+        },
+        surfaceContext = surfaceContext,
+        dynamicSurfaceContext = dynamicSurface,
+        boundHandleId = handle.id,
+        interactive = true,
+        accessibleLabel = label.currentUntracked(),
+        modifier = if (hideLabel) modifier else StyleModifier.Empty,
+        dynamicModifier = if (hideLabel) dynamicModifier else null,
+        children = optionNodes,
     )
-    if (error != null && errorId != null) {
-        children.add(buildFieldErrorNode(errorId, error))
-    }
 
-    emitFieldContainer(id, modifier, children)
+    if (hideLabel) {
+        addNode(selectNode)
+    } else {
+        val children = mutableListOf<dev.blok.topology.SemanticNode>(buildFieldLabelNode(id, label))
+        if (hintId != null && hint != null) {
+            children.add(buildFieldHintNode(hintId, hint))
+        }
+        children.add(selectNode)
+        if (error != null && errorId != null) {
+            children.add(buildFieldErrorNode(errorId, error))
+        }
+        emitFieldContainer(id, modifier, children, dynamicModifier = dynamicModifier)
+    }
     recordBoundHandle(handle.id, selectNodeId)
     return Bound(handle.id)
 }
@@ -1684,6 +2105,146 @@ fun <T, I : Any> TopologyScope.choiceGroup(
 }
 
 /**
+ * Color swatch option descriptor for [swatchPicker].
+ *
+ * @param V Domain value type represented by this swatch.
+ * @property value Domain value dispatched to [ChoiceHandle.onSelect] when selected.
+ * @property label Mandatory non-blank accessible label announced for this swatch (e.g., `"Butter Yellow"`).
+ * @property color Perceptual OKLCH fill color for the swatch circle.
+ * @property borderColor Optional OKLCH border and active-ring color overriding the default swatch border.
+ * @throws IllegalArgumentException if [label] is blank.
+ */
+data class SwatchOption<V>(
+    val value: V,
+    val label: String,
+    val color: Oklch,
+    val borderColor: Oklch? = null,
+) {
+    init {
+        require(label.isNotBlank()) { "SwatchOption.label must not be blank" }
+    }
+}
+
+/**
+ * Handle-First color swatch radio group (`role="radiogroup"`, `.blok-prim-swatch-group`) containing
+ * circular `<button role="radio">` swatches (`.blok-prim-swatch`, `aria-checked`, `aria-label`,
+ * `minTargetPx = 24`) bound to a [ChoiceHandle].
+ *
+ * Each swatch renders its [SwatchOption.color] via `StyleModifier.customBg` and `--blok-swatch-bg`
+ * (with optional [SwatchOption.borderColor] ring), records the [ChoiceHandle] binding cleanly for
+ * strict bijective auditing, and passes `SemanticAuditor` with zero warnings.
+ *
+ * @param V Domain value type of the color swatches.
+ * @param I Intent type produced by [handle].
+ * @param id Stable node identifier for the `role="radiogroup"` container.
+ * @param handle Contract [ChoiceHandle] providing `onSelect`, `options`, `selected`, and `enabled`.
+ * @param options Non-empty ordered list of [SwatchOption] descriptors defining each color swatch.
+ * @param selected Reactive signal holding the currently selected value (defaults to [ChoiceHandle.selected]).
+ * @param accessibleLabel Mandatory non-blank reactive `aria-label` describing the swatch group.
+ * @param disabled Reactive boolean signal disabling all swatches when `true` (combined with [ChoiceHandle.enabled]).
+ * @param modifier Token-governed [StyleModifier] overrides applied to the radiogroup container.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ * @throws IllegalArgumentException if [accessibleLabel] is constant and blank or [options] is empty.
+ */
+fun <V, I : Any> TopologyScope.swatchPicker(
+    id: String,
+    handle: ChoiceHandle<V, I>,
+    options: List<SwatchOption<V>>,
+    selected: Signal<V> = handle.selected,
+    accessibleLabel: Signal<String>,
+    disabled: Signal<Boolean> = false.asSignal,
+    modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
+): Bound<ChoiceHandle<V, I>> {
+    requireNonBlankIfConstant(accessibleLabel) { "swatchPicker '$id' must have a non-blank accessibleLabel" }
+    require(options.isNotEmpty()) { "swatchPicker '$id' requires at least one SwatchOption" }
+
+    val groupNodeId = NodeId(id)
+    val groupAttrs = linkedMapOf<String, String>()
+    val groupDynamicAttrs = linkedMapOf<String, Signal<String?>>()
+    bindAttr("aria-label", accessibleLabel.map { it }, groupAttrs, groupDynamicAttrs)
+
+    val groupStyles = linkedMapOf<String, String>()
+    applyModifierWithDynamic(modifier, dynamicModifier, groupAttrs, groupStyles)
+
+    val swatchDisabled: Signal<Boolean>? = when {
+        handle.enabled == null && disabled.isConstant && !disabled.currentUntracked() -> null
+        handle.enabled == null -> disabled
+        disabled.isConstant && !disabled.currentUntracked() -> handle.enabled!!.map { !it }
+        else -> combine(handle.enabled!!, disabled) { en, dis -> !en || dis }
+    }
+
+    val dynamicSurface = surfaceContextSignal.takeUnless { it.isConstant }
+    val swatchNodes = options.mapIndexed { index, opt ->
+        val key = handle.options.firstOrNull { it.value == opt.value }?.key
+            ?: sanitizeCssIdent(opt.label, "opt-$index")
+        val swatchMod = StyleModifier.Empty.customBg(opt.color).let { m ->
+            if (opt.borderColor != null) m.customBorderColor(opt.borderColor) else m
+        }
+        val swatchAttrs = linkedMapOf(
+            "type" to "button",
+            "aria-label" to opt.label,
+        )
+        val swatchStyles = linkedMapOf(
+            "--blok-swatch-bg" to opt.color.toCss(),
+        )
+        opt.borderColor?.let { border ->
+            val borderCss = border.toCss()
+            swatchStyles["--blok-swatch-border"] = borderCss
+            swatchStyles["--blok-swatch-ring"] = borderCss
+        }
+        swatchMod.applyTo(swatchAttrs, swatchStyles)
+
+        PrimitiveElementNode(
+            id = NodeId("$id.swatch.$key"),
+            tag = "button",
+            role = "radio",
+            classes = listOf("blok-prim-swatch"),
+            staticAttrs = swatchAttrs,
+            dynamicAttrs = mapOf(
+                "aria-checked" to selected.map { current ->
+                    if (current == opt.value) "true" else "false"
+                },
+            ),
+            inlineStyles = swatchStyles,
+            disabled = swatchDisabled,
+            onClick = { handle.onSelect(opt.value) },
+            surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
+            boundHandleId = handle.id,
+            interactive = true,
+            accessibleLabel = opt.label,
+            modifier = swatchMod,
+            minTargetPx = 24,
+            contrastTier = ApcaContrastTier.NonText,
+        )
+    }
+
+    addNode(
+        PrimitiveElementNode(
+            id = groupNodeId,
+            tag = "div",
+            role = "radiogroup",
+            classes = listOf("blok-prim-swatch-group"),
+            staticAttrs = groupAttrs,
+            dynamicAttrs = groupDynamicAttrs,
+            inlineStyles = groupStyles,
+            surfaceContext = surfaceContext,
+            dynamicSurfaceContext = dynamicSurface,
+            boundHandleId = handle.id,
+            accessibleLabel = accessibleLabel.currentUntracked(),
+            modifier = modifier,
+            dynamicModifier = dynamicModifier,
+            children = swatchNodes,
+            contrastTier = ApcaContrastTier.NonText,
+        ),
+    )
+    recordBoundHandle(handle.id, groupNodeId)
+    return Bound(handle.id)
+}
+
+/**
  * Handle-First native `<dialog>` bound to an [OverlayHandle]. Applies [SurfaceLayer.Modal]
  * surface context, sets `closedby="any"` when modal, wires `open` and `onClose`, records
  * the binding on [TopologyScope], and returns a [Bound] receipt.
@@ -1693,18 +2254,23 @@ fun <T, I : Any> TopologyScope.choiceGroup(
  * @param handle Contract [OverlayHandle] controlling open/close state.
  * @param title Reactive non-blank accessible dialog title.
  * @param modifier Token-governed [StyleModifier] overrides.
+ * @param maxInlineSize Optional CSS length overriding `--blok-dialog-max-inline` (default `38rem`; rejects raw `vw`/`vh`).
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of [modifier].
  * @param content Child topology builder executing in the modal [dev.blok.style.SurfaceContext].
  * @return [Bound] receipt confirming [handle] was bound to the topology.
- * @throws IllegalArgumentException if [title] is constant and blank.
+ * @throws IllegalArgumentException if [title] is constant and blank or [maxInlineSize] is blank/unsafe.
  */
 fun <I : Any> TopologyScope.dialog(
     id: String,
     handle: OverlayHandle<I>,
     title: Signal<String>,
     modifier: StyleModifier = StyleModifier.Empty,
+    maxInlineSize: String? = null,
+    dynamicModifier: Signal<StyleModifier>? = null,
     content: TopologyScope.() -> Unit,
 ): Bound<OverlayHandle<I>> {
     requireNonBlankIfConstant(title) { "dialog '$id' must have a non-blank title" }
+    val safeMaxInline = maxInlineSize?.let { validateSafeCssLength(it, "dialog '$id' maxInlineSize") }
     val nodeId = NodeId(id)
     val modalSurface = theme.contextFor(SurfaceTone.Elevated, SurfaceLayer.Modal, themeMode.currentUntracked())
     val modalSurfaceSignal = if (themeMode.isConstant) {
@@ -1734,7 +2300,10 @@ fun <I : Any> TopologyScope.dialog(
         "padding-block" to Space.Lg.cssValue,
         "padding-inline" to Space.Lg.cssValue,
     )
-    modifier.applyTo(attrs, styles)
+    if (safeMaxInline != null) {
+        styles["--blok-dialog-max-inline"] = safeMaxInline
+    }
+    applyModifierWithDynamic(modifier, dynamicModifier, attrs, styles)
 
     addNode(
         PrimitiveElementNode(
@@ -1751,6 +2320,7 @@ fun <I : Any> TopologyScope.dialog(
             boundHandleId = handle.id,
             accessibleLabel = title.currentUntracked(),
             modifier = modifier,
+            dynamicModifier = dynamicModifier,
             children = buildChildNodes(modalSurface, modalSurfaceSignal, content),
         ),
     )
@@ -1919,9 +2489,15 @@ fun <R> TopologyScope.disclosure(
  * @param id Stable node identifier.
  * @param handle Contract [ListHandle] supplying `items`, `keyOf`, and reactive `itemContract`.
  * @param layout Container [LayoutKind] CSS layout applied to the list wrapper.
- * @param emptyText Message displayed when the list is empty.
+ * @param emptyText Message displayed when the list is empty (ignored when [suppressEmptyText] is `true`).
  * @param viewTransition Whether item additions, removals, and reorders participate in CSS View
  *   Transitions when supported and reduced motion is not active.
+ * @param suppressEmptyText When `true`, omits the default empty-state fallback element so callers
+ *   can render custom empty-state UI.
+ * @param modifier Token-governed [StyleModifier] applied to the list container.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of the list.
+ *   When constant, folds directly into [KeyedListNode.modifier]; when reactive, wraps the list in
+ *   a host `<div>` (`"$id.host"`) carrying [dynamicModifier] without remounting items.
  * @param renderItem Child topology builder invoked per item with its stable key, reactive item signal, and typed contract.
  * @return [Bound] receipt confirming [handle] was bound to the topology.
  */
@@ -1931,6 +2507,73 @@ fun <T, ItemC : BlokContract> TopologyScope.keyed(
     layout: LayoutKind = LayoutKind.Stack,
     emptyText: String = "No items.",
     viewTransition: Boolean = false,
+    suppressEmptyText: Boolean = false,
+    modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
+    renderItem: TopologyScope.(key: String, item: Signal<T>, itemContract: ItemC) -> Unit,
+): Bound<ListHandle<T, ItemC>> = emitKeyedList(
+    id = id,
+    handle = handle,
+    staticLayout = layout,
+    reactiveLayout = null,
+    emptyText = emptyText,
+    viewTransition = viewTransition,
+    suppressEmptyText = suppressEmptyText,
+    modifier = modifier,
+    dynamicModifier = dynamicModifier,
+    renderItem = renderItem,
+)
+
+/**
+ * Reactive-layout [keyed] overload accepting a [Signal] of [LayoutKind] (for example, toggling
+ * between [LayoutKind.Stack] and [LayoutKind.Columns] `(2)` without remounting list items).
+ *
+ * @param T List item model type.
+ * @param ItemC Per-item [BlokContract] type exposed to [renderItem].
+ * @param id Stable node identifier.
+ * @param handle Contract [ListHandle] supplying `items`, `keyOf`, and reactive `itemContract`.
+ * @param layout Reactive [Signal] of [LayoutKind] switching the list container layout in place.
+ * @param emptyText Message displayed when the list is empty (ignored when [suppressEmptyText] is `true`).
+ * @param viewTransition Whether item additions, removals, and reorders participate in CSS View Transitions.
+ * @param suppressEmptyText When `true`, omits the default empty-state fallback element.
+ * @param modifier Token-governed [StyleModifier] applied to the list container.
+ * @param dynamicModifier Optional reactive [Signal] of [StyleModifier] layered on top of the list.
+ * @param renderItem Child topology builder invoked per item with its stable key, reactive item signal, and typed contract.
+ * @return [Bound] receipt confirming [handle] was bound to the topology.
+ */
+fun <T, ItemC : BlokContract> TopologyScope.keyed(
+    id: String,
+    handle: ListHandle<T, ItemC>,
+    layout: Signal<LayoutKind>,
+    emptyText: String = "No items.",
+    viewTransition: Boolean = false,
+    suppressEmptyText: Boolean = false,
+    modifier: StyleModifier = StyleModifier.Empty,
+    dynamicModifier: Signal<StyleModifier>? = null,
+    renderItem: TopologyScope.(key: String, item: Signal<T>, itemContract: ItemC) -> Unit,
+): Bound<ListHandle<T, ItemC>> = emitKeyedList(
+    id = id,
+    handle = handle,
+    staticLayout = layout.currentUntracked(),
+    reactiveLayout = layout.takeUnless { it.isConstant },
+    emptyText = emptyText,
+    viewTransition = viewTransition,
+    suppressEmptyText = suppressEmptyText,
+    modifier = modifier,
+    dynamicModifier = dynamicModifier,
+    renderItem = renderItem,
+)
+
+private fun <T, ItemC : BlokContract> TopologyScope.emitKeyedList(
+    id: String,
+    handle: ListHandle<T, ItemC>,
+    staticLayout: LayoutKind,
+    reactiveLayout: Signal<LayoutKind>?,
+    emptyText: String,
+    viewTransition: Boolean,
+    suppressEmptyText: Boolean,
+    modifier: StyleModifier,
+    dynamicModifier: Signal<StyleModifier>?,
     renderItem: TopologyScope.(key: String, item: Signal<T>, itemContract: ItemC) -> Unit,
 ): Bound<ListHandle<T, ItemC>> {
     val nodeId = NodeId(id)
@@ -1958,19 +2601,44 @@ fun <T, ItemC : BlokContract> TopologyScope.keyed(
         buildDocument().children
     }
 
-    addNode(
-        KeyedListNode(
-            id = nodeId,
-            items = handle.items,
-            keyOf = handle.keyOf,
-            layout = layout,
-            emptyMessage = emptyText,
-            renderItem = { key, itemSignal -> buildItemScoped(key, itemSignal).rootNode },
-            boundHandleId = handle.id,
-            itemContractAudit = { key, itemSignal -> buildItemScoped(key, itemSignal) },
-            viewTransition = viewTransition,
-        ),
+    val effectiveListModifier = if (dynamicModifier != null && dynamicModifier.isConstant) {
+        val dynVal = dynamicModifier.currentUntracked()
+        if (modifier.isEmpty) dynVal else modifier then dynVal
+    } else {
+        modifier
+    }
+
+    val listNode = KeyedListNode(
+        id = nodeId,
+        items = handle.items,
+        keyOf = handle.keyOf,
+        layout = staticLayout,
+        emptyMessage = emptyText,
+        renderItem = { key, itemSignal -> buildItemScoped(key, itemSignal).rootNode },
+        boundHandleId = handle.id,
+        itemContractAudit = { key, itemSignal -> buildItemScoped(key, itemSignal) },
+        viewTransition = viewTransition,
+        layoutSignal = reactiveLayout,
+        suppressEmptyText = suppressEmptyText,
+        modifier = effectiveListModifier,
     )
+
+    if (dynamicModifier != null && !dynamicModifier.isConstant) {
+        addNode(
+            PrimitiveElementNode(
+                id = NodeId("$id.host"),
+                tag = "div",
+                inlineStyles = mapOf("min-inline-size" to "0"),
+                surfaceContext = surfaceContext,
+                dynamicSurfaceContext = surfaceContextSignal.takeUnless { it.isConstant },
+                dynamicModifier = dynamicModifier,
+                children = listOf(listNode),
+                contrastTier = ApcaContrastTier.NonText,
+            ),
+        )
+    } else {
+        addNode(listNode)
+    }
     recordBoundHandle(handle.id, nodeId)
     return Bound(handle.id)
 }
@@ -2011,14 +2679,23 @@ private class NumberBoundDisabledSignal(
     }
 }
 
-private fun combineActionDisabled(
+internal fun combineActionDisabled(
     enabled: Signal<Boolean>?,
     pending: Signal<Boolean>?,
-): Signal<Boolean>? = when {
-    enabled == null && pending == null -> null
-    enabled != null && pending == null -> enabled.map { !it }
-    enabled == null && pending != null -> pending
-    else -> CombinedDisabledSignal(enabled!!, pending!!)
+    extraEnabled: Signal<Boolean>? = null,
+): Signal<Boolean>? {
+    val effectiveEnabled: Signal<Boolean>? = when {
+        enabled == null && extraEnabled == null -> null
+        enabled != null && extraEnabled == null -> enabled
+        enabled == null && extraEnabled != null -> extraEnabled
+        else -> combine(enabled!!, extraEnabled!!) { a, b -> a && b }
+    }
+    return when {
+        effectiveEnabled == null && pending == null -> null
+        effectiveEnabled != null && pending == null -> effectiveEnabled.map { !it }
+        effectiveEnabled == null && pending != null -> pending
+        else -> CombinedDisabledSignal(effectiveEnabled!!, pending!!)
+    }
 }
 
 private class CombinedDisabledSignal(

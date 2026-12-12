@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Layout, Media &amp; Controls — Blok Docs</title>
-  <meta name="description" content="Complete API reference for all 48 :blok-primitives, TokenAlgebra, StyleModifier motion/state/responsive DSLs, and opt-in View Transitions: safe CSS units, SurfaceContext, layout &amp; sticky containers, phantom-typed sections, landmarks, lists, semantic tables, responsive media, inline rich text, SVG builder, and 17 Handle-First controls.">
+  <meta name="description" content="Complete API reference for all 53 :blok-primitives, TokenAlgebra, expanded reactive StyleModifier (dynamicModifier, motion/state/responsive DSLs), and opt-in View Transitions: safe CSS units, SurfaceContext &amp; customTone, layout &amp; interactive surfaces, phantom-typed sections, landmarks, lists, semantic tables, responsive media, progressTrack, SVG builder, and 21 Handle-First controls.">
   <script>
     (function () {
       try {
@@ -99,10 +99,11 @@
           <div class="docs-prose__kicker">UI &amp; Styling · :blok-primitives</div>
           <h1>Layout, Media &amp; Controls</h1>
           <p class="docs-prose__lead">
-            <code>:blok-primitives</code> ships <strong>48 type-safe primitives</strong> across layout, phantom-typed
-            document sections, HTML5 landmarks, lists, semantic tables, accessible media, inline rich text, declarative
-            SVG, and 17 Handle-First interactive controls on <code>TopologyScope</code>&mdash;governed by
-            <code>TokenAlgebra</code> so classic CSS footguns cannot even be expressed.
+            <code>:blok-primitives</code> ships <strong>53 type-safe primitives</strong> across layout, interactive
+            surfaces, phantom-typed document sections, HTML5 landmarks, lists, semantic tables, accessible media,
+            progress tracks, inline rich text, declarative SVG, and 21 Handle-First interactive controls on
+            <code>TopologyScope</code>&mdash;governed by <code>TokenAlgebra</code> and reactive
+            <code>dynamicModifier</code> so classic CSS footguns cannot even be expressed.
           </p>
         </header>
 
@@ -294,13 +295,30 @@
                   <code>layer: SurfaceLayer = SurfaceLayer.Base</code>, <code>padding: LengthToken = Space.Md</code>,
                   <code>radius: RadiusToken = Radii.Md</code>, <code>bordered: Boolean = true</code>,
                   <code>tag: String = "section"</code>, <code>ariaLabel: Signal&lt;String&gt;? = null</code>,
-                  <code>modifier: StyleModifier = StyleModifier.Empty</code>, <code>content: TopologyScope.() -&gt; R</code> &rarr; <code>R</code>
+                  <code>modifier: StyleModifier = StyleModifier.Empty</code>, <code>customTone: Signal&lt;String?&gt;? = null</code>,
+                  <code>dynamicModifier: Signal&lt;StyleModifier&gt;? = null</code>, <code>content: TopologyScope.() -&gt; R</code> &rarr; <code>R</code>
                 </td>
                 <td>
-                  Resolves a reactive <code>SurfaceContext</code> from <code>theme.contextFor(tone, layer, themeMode)</code>,
-                  sets <code>data-blok-surface</code>, <code>data-blok-layer</code>, logical <code>padding-block/inline</code>,
-                  and scoped CSS variables (<code>--blok-surface-bg</code>, <code>--blok-surface-fg</code>,
-                  <code>--blok-surface-fg-secondary</code>, <code>--blok-surface-accent</code>).
+                  Resolves a reactive <code>SurfaceContext</code> from <code>theme.contextFor(tone, layer, themeMode)</code>
+                  (or <code>theme.contextForCustomTone</code> when <code>customTone</code> is registered), sets
+                  <code>data-blok-surface</code> / <code>data-blok-custom-tone</code>, <code>data-blok-layer</code>,
+                  logical <code>padding-block/inline</code>, and scoped CSS variables (<code>--blok-surface-*</code> /
+                  <code>--blok-ct-*</code> including 2-stop gradients).
+                </td>
+              </tr>
+              <tr>
+                <td><code>interactiveSurface</code></td>
+                <td>
+                  <code>id</code>, <code>handle: ActionHandle&lt;I&gt;</code>, <code>accessibleLabel: Signal&lt;String&gt;</code>,
+                  <code>tag = "article"</code>, <code>tone</code>, <code>customTone</code>, <code>layer</code>,
+                  <code>padding</code>, <code>radius</code>, <code>bordered</code>, <code>elevation: SurfaceElevation?</code>,
+                  <code>role = "button"</code>, <code>guarded</code>, <code>modifier</code>, <code>dynamicModifier</code>,
+                  <code>content</code> &rarr; <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code>
+                </td>
+                <td>
+                  Clickable and keyboard-activatable card/surface emitting <code>tabindex="0"</code>, reactive
+                  <code>aria-label</code>, <code>ignoreNestedInteractiveClicks = true</code>, and
+                  <code>activateOnEnterOrSpace = true</code> so nested buttons/checkboxes never bubble to card selection.
                 </td>
               </tr>
               <tr>
@@ -342,10 +360,10 @@
               <tr>
                 <td><code>scrollBox</code></td>
                 <td>
-                  <code>id</code>, <code>maxBlockSize: LengthToken</code>, <code>axis: ScrollAxis = ScrollAxis.Block</code>,
-                  <code>padding: LengthToken? = null</code>, <code>modifier</code>, <code>content</code>
+                  <code>id</code>, <code>maxBlockSize: LengthToken? = null</code>, <code>axis: ScrollAxis = ScrollAxis.Block</code>,
+                  <code>padding: LengthToken? = null</code>, <code>modifier</code>, <code>dynamicModifier</code>, <code>content</code>
                 </td>
-                <td>Bounded scroll viewport with <code>max-block-size</code>, <code>overscroll-behavior: contain</code>, and logical <code>overflow-block/inline: auto</code>.</td>
+                <td>Scroll viewport with optional <code>max-block-size</code> (omit for flex/grid-bounded <code>100dvh</code> panes), <code>min-block-size: 0</code>, <code>overscroll-behavior: contain</code>, and logical <code>overflow-block/inline: auto</code>.</td>
               </tr>
               <tr>
                 <td><code>containerBox</code></td>
@@ -477,8 +495,8 @@ containerBox(id = "deck.bounds", containerName = "deck", maxInlineSize = Rem(64.
               </tr>
               <tr>
                 <td><code>showWhen</code></td>
-                <td><code>id</code>, <code>condition: Signal&lt;Boolean&gt;</code> or <code>handle: ReadoutHandle&lt;Boolean&gt;</code> (returns <code>Bound</code>), <code>keepAlive = false</code>, <code>viewTransition = false</code>, <code>content</code></td>
-                <td>First-class reactive conditional backed by <code>ConditionalNode</code> (wrapping <code>whenTrue</code>); lazily mounts/disposes children by default or toggles HTML <code>hidden</code> when <code>keepAlive = true</code>, optionally wrapping DOM changes in <code>document.startViewTransition</code> when <code>viewTransition = true</code>.</td>
+                <td><code>id</code>, <code>condition: Signal&lt;Boolean&gt;</code> or <code>handle: ReadoutHandle&lt;Boolean&gt;</code> (returns <code>Bound</code>), <code>keepAlive = false</code>, <code>viewTransition = false</code>, <code>flat = false</code>, <code>content</code></td>
+                <td>First-class reactive conditional backed by <code>ConditionalNode</code> (wrapping <code>whenTrue</code>); lazily mounts/disposes children by default or toggles HTML <code>hidden</code> when <code>keepAlive = true</code>, emits <code>display: contents</code> (<code>.blok-contents</code>) when <code>flat = true</code>, and optionally wraps updates in <code>document.startViewTransition</code>.</td>
               </tr>
             </tbody>
           </table>
@@ -591,8 +609,13 @@ section(id = "sec.services", title = "Cluster Services".asSignal, tone = Surface
                 <td>Native semantic scalar gauge (<code>&lt;meter&gt;</code> + <code>&lt;label for&gt;</code> + optional monospace readout &amp; <code>aria-valuetext</code>) for quotas, saturation, and SLO health.</td>
               </tr>
               <tr>
+                <td><code>progressTrack</code></td>
+                <td><code>id</code>, <code>value: Signal&lt;Double&gt;</code>, <code>max: Signal&lt;Double&gt; = 100.0.asSignal</code>, <code>accessibleLabel: Signal&lt;String&gt;</code>, <code>tone: Signal&lt;SurfaceTone&gt; = Accent.asSignal</code>, <code>customTone: Signal&lt;String?&gt; = null.asSignal</code>, <code>height = "0.4375rem"</code>, <code>modifier</code>, <code>dynamicModifier</code></td>
+                <td>Chromeless <code>role="progressbar"</code> (<code>.blok-prim-progress-track</code> + <code>.blok-prim-progress-fill</code>) with <code>aria-valuemin="0"</code>, reactive <code>aria-valuemax</code>/<code>aria-valuenow</code>, and <code>aria-label</code> without a duplicate header row.</td>
+              </tr>
+              <tr>
                 <td><code>svg</code></td>
-                <td><code>id</code>, <code>viewBox: String</code>, <code>accessibleLabel: Signal&lt;String&gt;? = null</code>, <code>inlineSize: LengthToken? = null</code>, <code>blockSize: LengthToken? = null</code>, <code>modifier</code>, <code>builder: SvgBuilder.() -&gt; Unit</code></td>
+                <td><code>id</code>, <code>viewBox: String</code>, <code>accessibleLabel: Signal&lt;String&gt;? = null</code>, <code>inlineSize: LengthToken? = null</code>, <code>blockSize: LengthToken? = null</code>, <code>modifier</code>, <code>dynamicModifier</code>, <code>builder: SvgBuilder.() -&gt; Unit</code></td>
                 <td>Pure <code>commonMain</code> typed SVG builder (<code>path</code>, <code>rect</code>, <code>circle</code>, <code>line</code>, <code>polyline</code>, <code>polygon</code>, <code>svgText</code>, <code>group</code>, <code>defs</code>, <code>linearGradient</code>, <code>stop</code>) with reactive <code>accessibleLabel</code> and <code>attr(name, Signal&lt;String?&gt;)</code> bindings.</td>
               </tr>
             </tbody>
@@ -653,8 +676,14 @@ svg(
               <tr>
                 <td><code>button</code></td>
                 <td><code>ActionHandle&lt;out I&gt;</code> &rarr; <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code>, <code>variant: Signal&lt;ButtonVariant&gt; = ButtonVariant.Secondary.asSignal</code>, <code>modifier</code>, <code>guarded = handle.autoGuard</code>, <code>accessibleLabel: Signal&lt;String&gt;? = null</code>, <code>anchorId: String? = null</code></td>
-                <td>Sets <code>type="button"</code>, <code>aria-busy</code> while <code>pending</code>, consumes <code>handle.guard</code> automatically (<code>aria-disabled</code>, <code>aria-description</code>, <code>data-blok-impact</code>, <code>.blok-guard-hint</code>, polite live announcements), optional CSS Anchor Positioning <code>anchor-name: --blok-anchor-&lt;anchorId&gt;</code>, and <code>var(--blok-target-min, 36px)</code>.</td>
+                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code>, <code>variant: Signal&lt;ButtonVariant&gt; = Secondary.asSignal</code>, <code>modifier</code>, <code>guarded = handle.autoGuard</code>, <code>accessibleLabel</code>, <code>anchorId</code>, <code>pressed: Signal&lt;Boolean&gt;?</code>, <code>submit = false</code>, <code>compact = false</code>, <code>dynamicModifier</code></td>
+                <td>Sets <code>type="button"</code> (or <code>"submit"</code>), optional <code>aria-pressed</code>, <code>aria-busy</code> while <code>pending</code>, consumes <code>handle.guard</code> automatically, optional CSS Anchor Positioning, and <code>var(--blok-target-min, 36px)</code> (or <code>.blok-prim-button-compact</code> with <code>minTargetPx = 24</code> when <code>compact = true</code>).</td>
+              </tr>
+              <tr>
+                <td><code>richButton</code> &amp; <code>iconButton</code></td>
+                <td><code>ActionHandle&lt;out I&gt;</code> &rarr; <code>Bound&lt;ActionHandle&lt;I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>accessibleLabel: Signal&lt;String&gt;</code>, <code>variant</code>, <code>tone: Signal&lt;SurfaceTone&gt;?</code>, <code>enabled</code>, <code>guarded</code>, <code>pressed</code>, <code>submit</code>, <code>compact</code> (<code>iconButton</code> defaults <code>compact = true</code>, <code>variant = Ghost</code>), <code>anchorId</code>, <code>modifier</code>, <code>dynamicModifier</code>, <code>content</code></td>
+                <td>Native <code>&lt;button&gt;</code> with mandatory <code>aria-label</code> and arbitrary child topology (SVG icons, color dots, labels, badge pills) inheriting the button's resolved <code>SurfaceContext</code>.</td>
               </tr>
               <tr>
                 <td><code>form</code></td>
@@ -665,14 +694,14 @@ svg(
               <tr>
                 <td><code>textInput</code></td>
                 <td><code>TextFieldHandle&lt;out I&gt;</code> &rarr; <code>Bound&lt;TextFieldHandle&lt;I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code>, <code>placeholder: Signal&lt;String&gt; = "".asSignal</code>, <code>kind: InputKind = InputKind.Text</code> (<code>Text</code>, <code>Search</code>, <code>Email</code>, <code>Password</code>, <code>Url</code>, <code>Tel</code>, <code>Number</code>, <code>Date</code>, <code>Time</code>), <code>modifier</code></td>
-                <td>Pairs <code>&lt;label for&gt;</code> + <code>&lt;input&gt;</code> with mobile <code>inputmode</code>, typed <code>AutocompleteToken</code>, <code>required</code>/<code>aria-required</code>, above-input <code>hint</code>, reactive <code>error</code> (<code>role="alert"</code>), <code>aria-invalid</code>, and <code>aria-describedby</code>.</td>
+                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code>, <code>placeholder</code>, <code>kind: InputKind = Text</code>, <code>modifier</code>, <code>hideLabel = false</code>, <code>unstyled = false</code>, <code>readOnly: Signal&lt;Boolean&gt;?</code>, <code>maxLength: Int?</code>, <code>onEnterAction: ActionHandle&lt;*&gt;?</code>, <code>dynamicModifier</code></td>
+                <td>Pairs <code>&lt;label for&gt;</code> + <code>&lt;input&gt;</code> (or bare <code>&lt;input aria-label&gt;</code> when <code>hideLabel = true</code>) with <code>.blok-prim-input-unstyled</code>, reactive <code>readonly</code>, <code>maxlength</code>, <code>onEnter</code> dispatch + secondary handle binding, mobile <code>inputmode</code>, <code>AutocompleteToken</code>, <code>hint</code>, and <code>error</code>.</td>
               </tr>
               <tr>
                 <td><code>textArea</code></td>
                 <td><code>TextFieldHandle&lt;out I&gt;</code> &rarr; <code>Bound&lt;TextFieldHandle&lt;I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code>, <code>placeholder: Signal&lt;String&gt; = "".asSignal</code>, <code>rows: Int = 4</code>, <code>modifier</code></td>
-                <td>Multi-line <code>&lt;label&gt;</code> + <code>&lt;textarea&gt;</code> with logical <code>resize: block</code>, <code>max-block-size: 24rem</code>, and full <code>hint</code> / <code>error</code> / <code>AutocompleteToken</code> / <code>aria-invalid</code> wiring.</td>
+                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code>, <code>placeholder</code>, <code>rows = 4</code>, <code>modifier</code>, <code>hideLabel = false</code>, <code>unstyled = false</code>, <code>readOnly</code>, <code>maxLength</code>, <code>uncappedHeight = false</code>, <code>dynamicModifier</code></td>
+                <td>Multi-line <code>&lt;textarea&gt;</code> with logical <code>resize: block</code>, optional <code>.blok-prim-textarea-unstyled</code> &amp; <code>.blok-prim-textarea-uncapped</code> (removes <code>24rem</code> cap), <code>readOnly</code>, <code>maxLength</code>, and <code>hint</code>/<code>error</code> wiring.</td>
               </tr>
               <tr>
                 <td><code>numberInput</code></td>
@@ -689,8 +718,8 @@ svg(
               <tr>
                 <td><code>checkbox</code></td>
                 <td><code>BooleanFieldHandle&lt;out I&gt;</code> &rarr; <code>Bound&lt;BooleanFieldHandle&lt;I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code>, <code>hint: Signal&lt;String&gt;? = null</code>, <code>error: Signal&lt;String?&gt;? = null</code>, <code>modifier</code></td>
-                <td>Touch-target-safe wrapping <code>&lt;label&gt;</code> (<code>min-block-size: var(--blok-target-min)</code>) around <code>&lt;input type="checkbox"&gt;</code> with reactive <code>checked</code>, optional <code>hint</code>, and <code>error</code>.</td>
+                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code>, <code>hint</code>, <code>error</code>, <code>modifier</code>, <code>hideLabel = false</code>, <code>readOnly: Signal&lt;Boolean&gt;?</code>, <code>strikethroughWhenChecked = false</code>, <code>dynamicModifier</code></td>
+                <td>Touch-target-safe wrapping <code>&lt;label&gt;</code> around <code>&lt;input type="checkbox"&gt;</code> (or bare <code>24px</code> checkbox with <code>aria-label</code> when <code>hideLabel = true</code>), optional <code>readOnly</code> no-op guard, and <code>.blok-prim-checkbox-strikethrough</code> styling when checked.</td>
               </tr>
               <tr>
                 <td><code>switchToggle</code></td>
@@ -711,10 +740,16 @@ svg(
                 <td>Emits <code>&lt;fieldset&gt;</code> + <code>&lt;legend&gt;</code> + option <code>&lt;button&gt;</code>s with reactive <code>aria-pressed</code>.</td>
               </tr>
               <tr>
+                <td><code>swatchPicker</code></td>
+                <td><code>ChoiceHandle&lt;V, out I&gt;</code> &rarr; <code>Bound&lt;ChoiceHandle&lt;V, I&gt;&gt;</code></td>
+                <td><code>id</code>, <code>handle</code>, <code>options: List&lt;SwatchOption&lt;V&gt;&gt;</code> (<code>value</code>, <code>label</code>, <code>color: Oklch</code>, <code>borderColor: Oklch?</code>), <code>selected = handle.selected</code>, <code>accessibleLabel</code>, <code>disabled</code>, <code>modifier</code>, <code>dynamicModifier</code></td>
+                <td>Emits <code>role="radiogroup"</code> (<code>.blok-prim-swatch-group</code>) with circular <code>&lt;button role="radio"&gt;</code> swatches (<code>.blok-prim-swatch</code>, <code>aria-checked</code>, <code>aria-label</code>, <code>minTargetPx = 24</code>, OKLCH fill &amp; active ring).</td>
+              </tr>
+              <tr>
                 <td><code>selectField</code></td>
                 <td><code>ChoiceHandle&lt;T, out I&gt;</code> &rarr; <code>Bound&lt;ChoiceHandle&lt;T, I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code>, <code>hint: Signal&lt;String&gt;? = null</code>, <code>error: Signal&lt;String?&gt;? = null</code>, <code>modifier</code></td>
-                <td>Native <code>&lt;label&gt;</code> + <code>&lt;select&gt;</code> + <code>&lt;option&gt;</code> dropdown sharing the exact same <code>ChoiceHandle</code> contract as <code>choiceGroup</code> for larger option sets.</td>
+                <td><code>id</code>, <code>handle</code>, <code>label: Signal&lt;String&gt;</code>, <code>hint</code>, <code>error</code>, <code>modifier</code>, <code>hideLabel = false</code>, <code>unstyled = false</code>, <code>dynamicModifier</code></td>
+                <td>Native <code>&lt;label&gt;</code> + <code>&lt;select&gt;</code> + <code>&lt;option&gt;</code> dropdown (or chromeless <code>.blok-prim-select-unstyled</code> with <code>appearance: none</code> and <code>aria-label</code>) sharing the exact same <code>ChoiceHandle</code> contract as <code>choiceGroup</code>.</td>
               </tr>
               <tr>
                 <td><code>link</code></td>
@@ -731,8 +766,8 @@ svg(
               <tr>
                 <td><code>dialog</code></td>
                 <td><code>OverlayHandle&lt;out I&gt;</code> &rarr; <code>Bound&lt;OverlayHandle&lt;I&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>title: Signal&lt;String&gt;</code>, <code>modifier</code>, <code>content: TopologyScope.() -&gt; R</code> &rarr; <code>Bound</code></td>
-                <td>Native <code>&lt;dialog&gt;</code> in <code>SurfaceLayer.Modal</code> with <code>aria-modal</code>, <code>closedby="any"</code> when modal, <code>onClose</code> dismissal, and pure-CSS <code>@starting-style</code> + <code>transition-behavior: allow-discrete</code> + <code>overlay</code> enter/exit transitions.</td>
+                <td><code>id</code>, <code>handle</code>, <code>title: Signal&lt;String&gt;</code>, <code>modifier</code>, <code>maxInlineSize: String? = null</code>, <code>dynamicModifier</code>, <code>content</code> &rarr; <code>Bound</code></td>
+                <td>Native <code>&lt;dialog&gt;</code> in <code>SurfaceLayer.Modal</code> with <code>aria-modal</code>, <code>closedby="any"</code> when modal, optional <code>--blok-dialog-max-inline</code> width cap, <code>onClose</code> dismissal, and pure-CSS <code>@starting-style</code> + <code>transition-behavior: allow-discrete</code> + <code>overlay</code> enter/exit transitions.</td>
               </tr>
               <tr>
                 <td><code>popover</code></td>
@@ -749,8 +784,8 @@ svg(
               <tr>
                 <td><code>keyed</code></td>
                 <td><code>ListHandle&lt;T, ItemC&gt;</code> &rarr; <code>Bound&lt;ListHandle&lt;T, ItemC&gt;&gt;</code></td>
-                <td><code>id</code>, <code>handle</code>, <code>layout: LayoutKind = Stack</code>, <code>emptyText = "No items."</code>, <code>viewTransition = false</code>, <code>renderItem: TopologyScope.(key, item: Signal&lt;T&gt;, itemContract: ItemC) -&gt; Unit</code></td>
-                <td>Keyed list reconciliation preserving DOM identity per <code>handle.keyOf(item)</code> via <code>Element.moveBefore()</code>, propagating in-place <code>KeyedSignal&lt;T&gt;</code> updates into <code>itemContract</code>, optionally wrapping add/remove/reorder mutations in <code>document.startViewTransition</code> (<code>viewTransition = true</code>), and auditing every item contract strictly.</td>
+                <td><code>id</code>, <code>handle</code>, <code>layout: LayoutKind = Stack</code> (or reactive <code>Signal&lt;LayoutKind&gt;</code> incl. <code>LayoutKind.Columns(N)</code>), <code>emptyText = "No items."</code>, <code>viewTransition = false</code>, <code>suppressEmptyText = false</code>, <code>modifier</code>, <code>dynamicModifier</code>, <code>renderItem</code></td>
+                <td>Keyed list reconciliation preserving DOM identity per <code>handle.keyOf(item)</code> via <code>Element.moveBefore()</code>, reactive layout switching without remounting items, optional empty-text suppression, in-place <code>KeyedSignal&lt;T&gt;</code> item contract updates, and opt-in View Transitions.</td>
               </tr>
             </tbody>
           </table>
@@ -814,6 +849,13 @@ svg(
               </tr>
             </thead>
             <tbody>
+              <tr>
+                <td>Base Visual/Layout Overrides &amp; Reactive <code>dynamicModifier</code></td>
+                <td><code>.base { ... }</code>, <code>.customTone</code>, <code>.customBg</code>/<code>.customFg</code>/<code>.customBorderColor</code>/<code>.customAccent</code>, <code>.linearGradient</code>, <code>.inlineSize</code>/<code>.blockSize</code>/<code>.flex*</code>, <code>.overflowClip</code>/<code>.overflowBlockAuto</code>, <code>.position</code>/<code>.inset*</code>/<code>.display</code>, <code>.border*</code>/<code>.ringWidth</code>/<code>.ringColor</code>/<code>.backdropBlur</code>, <code>.fontSize</code>/<code>.fontWeight</code>/<code>.textDecoration</code>/<code>.lineClamp</code> + <code>dynamicModifier: Signal&lt;StyleModifier&gt;?</code></td>
+                <td>
+                  Compiled into deterministic scoped <code>data-blok-s</code> rules (rejecting raw <code>vw</code>/<code>vh</code> and CSS injection). Passing <code>dynamicModifier</code> on primitives swaps scoped style hashes in-place in SSR and <code>SurgicalDomMount</code> (<code>ScopedStyleRegistry</code>) without remounting DOM subtrees.
+                </td>
+              </tr>
               <tr>
                 <td>Transitions</td>
                 <td><code>.transition(spec: TransitionSpec)</code><br><code>.transition(vararg properties: TransitionProperty, duration, easing, delay, reducedMotion)</code></td>

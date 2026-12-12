@@ -244,6 +244,30 @@ private fun <ChildIntent : Any, ParentIntent : Any> liftSemanticNode(
                     (res as? ChildIntent)?.let(liftIntent) ?: res
                 }
             },
+            onSubmit = node.onSubmit?.let { fn ->
+                {
+                    val res = fn()
+                    (res as? ChildIntent)?.let(liftIntent) ?: res
+                }
+            },
+            onCheckedChange = node.onCheckedChange?.let { fn ->
+                { checked ->
+                    val res = fn(checked)
+                    (res as? ChildIntent)?.let(liftIntent) ?: res
+                }
+            },
+            onFilesSelected = node.onFilesSelected?.let { fn ->
+                { files ->
+                    val res = fn(files)
+                    (res as? ChildIntent)?.let(liftIntent) ?: res
+                }
+            },
+            onEnter = node.onEnter?.let { fn ->
+                {
+                    val res = fn()
+                    (res as? ChildIntent)?.let(liftIntent) ?: res
+                }
+            },
             children = node.children.map { liftSemanticNode(it, liftIntent) },
         )
         is SvgNode -> node.copy(

@@ -443,6 +443,16 @@ val catalog = AutoIntentCatalogBuilder&lt;AppStore, AppIntent&gt;(AppIntent.seri
             and <code>NonText</code> (<code>|Lc| &gt;= 30</code>).
           </li>
           <li>
+            <strong>Named OKLCH Custom Tones (<code>CustomToneSpec</code> &amp; <code>ThemeSpec.customTones</code>)</strong>:
+            Register application-specific OKLCH surface palettes via
+            <code>ThemeSpec.synthesize(..., customTones = mapOf("butter" to CustomToneSpec(bg, fg, border, accent, bgGradientEnd, gradientAngleDeg)))</code>.
+            <code>ThemeSpec.auditAllTokenContrasts()</code> verifies <code>fg/bg</code> (and <code>fg/bgGradientEnd</code>
+            when set) against WCAG <code>&gt;= 4.5:1</code> and APCA <code>|Lc| &gt;= 60</code>,
+            <code>theme.contextForCustomTone(name)</code> supplies exact headless <code>SurfaceContext</code> auditing,
+            and <code>CssSynthesizer</code> emits <code>--blok-ct-&lt;name&gt;-*</code> custom properties plus
+            <code>[data-blok-custom-tone="&lt;name&gt;"]</code> surface rules.
+          </li>
+          <li>
             <strong>8-Dimension <code>ThemeSpec</code> &amp; 4 Presets</strong>:
             <code>ThemeSpec.synthesize(...)</code> configures 8 <code>@Serializable</code> design-system
             dimensions—<code>ColorProfile</code> (including distinct <code>Tone.Info</code>, solid
@@ -616,12 +626,13 @@ assertEquals(0, session.chronicle.historySize())</code></pre>
                 <td>
                   Computes a deterministic platform-independent 64-bit FNV-1a lowercase hex hash over canonical
                   <code>StyleModifier</code> JSON (identical across JVM, JS, and WasmJS) when
-                  <code>hasScopedRules</code> is <code>true</code>. Walks both active and inactive
+                  <code>hasScopedRules</code> is <code>true</code> (including base visual/layout overrides and reactive
+                  <code>dynamicModifier: Signal&lt;StyleModifier&gt;?</code>). Walks both active and inactive
                   <code>ConditionalNode</code> branches and <code>KeyedListNode</code> items to emit deduplicated
                   <code>@keyframes</code>, <code>@layer blok.motion</code>, and
                   <code>@layer blok.responsive</code> rules. Inlined into Open Declarative Shadow DOM embeds
                   (<code>HtmlRenderer.renderEmbed</code>) and kept in sync dynamically by
-                  <code>SurgicalDomMount</code>.
+                  <code>SurgicalDomMount</code> (<code>ScopedStyleRegistry</code>).
                 </td>
               </tr>
             </tbody>
