@@ -60,21 +60,28 @@ import dev.blok.style.Space
 import dev.blok.style.SpaceToken
 import dev.blok.style.StyleModifier
 import dev.blok.style.TextAlign
+import dev.blok.style.border
+import dev.blok.style.borderBlockEnd
+import dev.blok.style.borderInlineEnd
+import dev.blok.style.centeredContainer
+import dev.blok.style.chromelessField
+import dev.blok.style.fillBlock
+import dev.blok.style.flexFill
+import dev.blok.style.hideAt
+import dev.blok.style.square
+import dev.blok.style.typography
+import dev.blok.style.uppercaseLabel
+import dev.blok.style.viewportPane
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.TopologyScope
 
 /** Muted cocoa ink used for icons/metadata (`--ink-muted` `#74625A`). */
 private val INK_MUTED: Oklch = Oklch(0.50, 0.025, 45.0)
 
-/** Explicit alpha=0 OKLCH background for chromeless inputs/selects inside paper pills. */
-private val TRANSPARENT_SURFACE_OKLCH: Oklch = Oklch(1.0, 0.0, 0.0, alpha = 0.0)
-
 /** `.search-box` / `.sort-select-wrap`: paper control shell with 1.5px warm border and focus ring. */
 private val CONTROL_SHELL_MOD: StyleModifier = StyleModifier.Empty
     .customTone(MochiCustomTones.PAPER_CARD)
-    .borderStyle(CssBorderStyle.Solid)
-    .borderWidth("1.5px")
-    .borderColor(MochiTheme.warmBorderOklch)
+    .border("1.5px", color = MochiTheme.warmBorderOklch)
     .radius(RadiusScale.Lg)
     .minBlockSize("42px")
     .onFocusWithin {
@@ -87,8 +94,7 @@ private val CONTROL_SHELL_MOD: StyleModifier = StyleModifier.Empty
 private val CARD_PILL_MOD: StyleModifier = StyleModifier.Empty
     .radius(RadiusScale.Pill)
     .padding(SpaceToken.Xs)
-    .fontSize("0.7rem")
-    .fontWeight(800)
+    .typography("0.7rem", weight = 800)
 
 /**
  * Middle note list pane (`<section id="note-list-pane">`): mobile top bar, list header with count
@@ -124,25 +130,23 @@ internal fun TopologyScope.NoteListPanel(store: MochiStore, contract: MochiContr
         radius = Radii.None,
         bordered = false,
         modifier = StyleModifier.Empty
-            .blockSize("100dvh")
+            .viewportPane()
             .flexShrink(0)
             .minInlineSize("0")
-            .overflowClip()
-            .borderColor(MochiTheme.warmBorderOklch)
-            .borderInlineEndWidth("1px"),
+            .borderInlineEnd("1px", MochiTheme.warmBorderOklch),
         dynamicModifier = paneModifier,
     ) {
         column(
             id = "note-list-pane.inner",
             gap = Space.None,
-            modifier = StyleModifier.Empty.blockSize("100%").minBlockSize("0"),
+            modifier = StyleModifier.Empty.fillBlock(),
         ) {
             mobileListBar(store, contract)
             listPaneHeader(store, contract)
             scrollBox(
                 id = "notes-scroll-area",
                 padding = Space.Lg,
-                modifier = StyleModifier.Empty.flex("1 1 auto"),
+                modifier = StyleModifier.Empty.flexFill(),
             ) {
                 column(id = "notes-scroll-area.groups", gap = Space.Lg) {
                     noteGroup(
@@ -194,9 +198,8 @@ private fun TopologyScope.mobileListBar(store: MochiStore, contract: MochiContra
         modifier = StyleModifier.Empty
             .flexShrink(0)
             .linearGradient(Oklch(0.975, 0.020, 68.0), Oklch(0.994, 0.008, 72.0), 180)
-            .borderColor(MochiTheme.warmBorderOklch)
-            .borderBlockEndWidth("1px")
-            .atBreakpoint(Breakpoint.Md) { display = CssDisplay.None },
+            .borderBlockEnd("1px", MochiTheme.warmBorderOklch)
+            .hideAt(Breakpoint.Md),
     ) {
         iconButton(
             id = "mobile-menu-btn",
@@ -205,8 +208,7 @@ private fun TopologyScope.mobileListBar(store: MochiStore, contract: MochiContra
             compact = false,
             modifier = StyleModifier.Empty
                 .customTone(MochiCustomTones.PAPER_CARD)
-                .borderStyle(CssBorderStyle.Solid)
-                .borderWidth("1px")
+                .border("1px")
                 .radius(RadiusScale.Lg),
         ) {
             menuIcon(id = "mobile-menu-btn.icon", size = Px(21))
@@ -217,14 +219,14 @@ private fun TopologyScope.mobileListBar(store: MochiStore, contract: MochiContra
             wrap = false,
             align = FlexAlign.Center,
             justify = FlexJustify.Center,
-            modifier = StyleModifier.Empty.flex("1 1 auto").minInlineSize("0"),
+            modifier = StyleModifier.Empty.flexFill(),
         ) {
             mochiMiniLogoSvg(id = "mobile-brand-pill.logo", inlineSize = Px(24), blockSize = Px(24))
             text(
                 id = "mobile-bar-title",
                 content = mobileTitle,
                 tag = "span",
-                modifier = StyleModifier.Empty.fontWeight(800).fontSize("1rem").lineClamp(1),
+                modifier = StyleModifier.Empty.typography("1rem", weight = 800).lineClamp(1),
             )
         }
         richButton(
@@ -235,8 +237,7 @@ private fun TopologyScope.mobileListBar(store: MochiStore, contract: MochiContra
             modifier = StyleModifier.Empty
                 .customTone(MochiCustomTones.CTA_BERRY)
                 .radius(RadiusScale.Pill)
-                .fontWeight(800)
-                .fontSize("0.84rem")
+                .typography("0.84rem", weight = 800)
                 .shadow(ShadowToken.Sm),
         ) {
             text(id = "mobile-new-note-btn.label", content = "+ New".asSignal, tag = "span")
@@ -256,8 +257,7 @@ private fun TopologyScope.listPaneHeader(store: MochiStore, contract: MochiContr
         tag = "header",
         modifier = StyleModifier.Empty
             .flexShrink(0)
-            .borderColor(MochiTheme.warmBorderOklch)
-            .borderBlockEndWidth("1px"),
+            .borderBlockEnd("1px", MochiTheme.warmBorderOklch),
     ) {
         row(
             id = "list-title-row",
@@ -271,10 +271,7 @@ private fun TopologyScope.listPaneHeader(store: MochiStore, contract: MochiContr
                     id = "list-heading",
                     level = 2,
                     text = store.listHeaderSummary.map { it.heading },
-                    modifier = StyleModifier.Empty
-                        .fontSize("1.38rem")
-                        .fontWeight(800)
-                        .letterSpacing("-0.02em"),
+                    modifier = StyleModifier.Empty.typography("1.38rem", weight = 800, letterSpacing = "-0.02em"),
                 )
                 text(
                     id = "list-count-badge",
@@ -299,8 +296,7 @@ private fun TopologyScope.listPaneHeader(store: MochiStore, contract: MochiContr
                         modifier = StyleModifier.Empty
                             .customTone(MochiCustomTones.NAV_ACTIVE)
                             .radius(RadiusScale.Pill)
-                            .fontSize("0.76rem")
-                            .fontWeight(800),
+                            .typography("0.76rem", weight = 800),
                     )
                 }
                 showWhen(
@@ -316,11 +312,9 @@ private fun TopologyScope.listPaneHeader(store: MochiStore, contract: MochiContr
                         compact = true,
                         modifier = StyleModifier.Empty
                             .customTone(MochiCustomTones.DANGER_PILL)
-                            .borderStyle(CssBorderStyle.Solid)
-                            .borderWidth("1px")
+                            .border("1px")
                             .radius(RadiusScale.Pill)
-                            .fontSize("0.76rem")
-                            .fontWeight(800),
+                            .typography("0.76rem", weight = 800),
                     )
                 }
             }
@@ -352,14 +346,10 @@ private fun TopologyScope.listPaneHeader(store: MochiStore, contract: MochiContr
                 hideLabel = true,
                 unstyled = true,
                 modifier = StyleModifier.Empty
-                    .borderStyle(CssBorderStyle.None)
-                    .customBg(TRANSPARENT_SURFACE_OKLCH)
-                    .padding(SpaceToken.None)
+                    .chromelessField()
                     .minBlockSize("auto")
-                    .flex("1 1 auto")
-                    .minInlineSize("0")
-                    .fontSize("0.9rem")
-                    .fontWeight(600),
+                    .flexFill()
+                    .typography("0.9rem", weight = 600),
             )
             showWhen(id = "search-clear-btn.show", condition = store.hasSearchQuery, flat = true) {
                 iconButton(
@@ -392,8 +382,7 @@ private fun TopologyScope.listPaneHeader(store: MochiStore, contract: MochiContr
                 padding = Space.Xs,
                 modifier = CONTROL_SHELL_MOD
                     .minBlockSize("36px")
-                    .flex("1 1 auto")
-                    .minInlineSize("0")
+                    .flexFill()
                     .maxInlineSize("15rem"),
             ) {
                 row(
@@ -411,15 +400,11 @@ private fun TopologyScope.listPaneHeader(store: MochiStore, contract: MochiContr
                     hideLabel = true,
                     unstyled = true,
                     modifier = StyleModifier.Empty
-                        .borderStyle(CssBorderStyle.None)
-                        .customBg(TRANSPARENT_SURFACE_OKLCH)
-                        .padding(SpaceToken.None)
+                        .chromelessField()
                         .minBlockSize("auto")
                         .customFg(MochiTheme.inkPrimaryOklch)
-                        .flex("1 1 auto")
-                        .minInlineSize("0")
-                        .fontSize("0.84rem")
-                        .fontWeight(700),
+                        .flexFill()
+                        .typography("0.84rem", weight = 700),
                 )
                 row(
                     id = "sort-select-wrap.chevron",
@@ -520,7 +505,7 @@ private fun TopologyScope.noteGroup(
                         content = label,
                         tag = "span",
                         tone = TextTone.Secondary,
-                        modifier = SECTION_LABEL_MOD,
+                        modifier = StyleModifier.Empty.uppercaseLabel(),
                     )
                 }
                 text(
@@ -609,9 +594,7 @@ private fun TopologyScope.noteCard(
                             radius = Radii.Pill,
                             bordered = false,
                             modifier = StyleModifier.Empty
-                                .inlineSize("7px")
-                                .blockSize("7px")
-                                .flexShrink(0)
+                                .square("7px")
                                 .display(CssDisplay.InlineFlex),
                             dynamicModifier = item.map { n ->
                                 StyleModifier.Empty.customBg(MochiTheme.paletteFor(n.notebook).accentOklch)
@@ -621,7 +604,7 @@ private fun TopologyScope.noteCard(
                             id = "$cardId.notebook.label",
                             content = item.map { it.notebook.label },
                             tag = "span",
-                            modifier = StyleModifier.Empty.fontSize("0.7rem").fontWeight(800),
+                            modifier = StyleModifier.Empty.typography("0.7rem", weight = 800),
                         )
                     }
                 }
@@ -678,9 +661,7 @@ private fun TopologyScope.noteCard(
                 content = item.map { it.title.trim().ifBlank { "Untitled Note" } },
                 tag = "h3",
                 modifier = StyleModifier.Empty
-                    .fontSize("0.98rem")
-                    .fontWeight(800)
-                    .letterSpacing("-0.01em")
+                    .typography("0.98rem", weight = 800, letterSpacing = "-0.01em")
                     .lineClamp(2),
             )
             text(
@@ -688,8 +669,7 @@ private fun TopologyScope.noteCard(
                 content = item.map { buildNoteExcerpt(it) },
                 tone = TextTone.Secondary,
                 modifier = StyleModifier.Empty
-                    .fontSize("0.84rem")
-                    .fontWeight(500)
+                    .typography("0.84rem", weight = 500)
                     .lineClamp(2),
             )
 
@@ -759,7 +739,7 @@ private fun TopologyScope.noteCard(
                                 id = "$cardId.checklist.text",
                                 content = item.map { n -> "${n.checklist.count { it.done }}/${n.checklist.size}" },
                                 tag = "span",
-                                modifier = StyleModifier.Empty.fontSize("0.7rem").fontWeight(800),
+                                modifier = StyleModifier.Empty.typography("0.7rem", weight = 800),
                             )
                         }
                     }
@@ -769,7 +749,7 @@ private fun TopologyScope.noteCard(
                         tag = "span",
                         tone = TextTone.Secondary,
                         emphasis = TextEmphasis.Caption,
-                        modifier = StyleModifier.Empty.fontSize("0.72rem").fontWeight(700),
+                        modifier = StyleModifier.Empty.typography("0.72rem", weight = 700),
                     )
                 }
             }
@@ -815,8 +795,7 @@ private fun TopologyScope.notesEmptyState(store: MochiStore, contract: MochiCont
             justify = FlexJustify.Center,
             padding = Space.Xl,
             modifier = StyleModifier.Empty
-                .maxInlineSize("22rem")
-                .marginInline("auto")
+                .centeredContainer("22rem")
                 .textAlign(TextAlign.Center),
         ) {
             notesEmptySvg(id = "notes-empty-state.art", inlineSize = Px(176), blockSize = Px(132))
@@ -824,13 +803,13 @@ private fun TopologyScope.notesEmptyState(store: MochiStore, contract: MochiCont
                 id = "notes-empty-title",
                 level = 3,
                 text = copy.map { it.title },
-                modifier = StyleModifier.Empty.fontSize("1.08rem").fontWeight(800),
+                modifier = StyleModifier.Empty.typography("1.08rem", weight = 800),
             )
             text(
                 id = "notes-empty-subtitle",
                 content = copy.map { it.subtitle },
                 tone = TextTone.Secondary,
-                modifier = StyleModifier.Empty.fontSize("0.86rem").fontWeight(500),
+                modifier = StyleModifier.Empty.typography("0.86rem", weight = 500),
             )
             showWhen(id = "empty-new-note-btn.show", condition = copy.map { it.showCta }, flat = true) {
                 richButton(

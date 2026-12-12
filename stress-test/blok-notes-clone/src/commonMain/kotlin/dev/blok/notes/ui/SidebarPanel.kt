@@ -40,7 +40,6 @@ import dev.blok.primitives.text
 import dev.blok.style.Breakpoint
 import dev.blok.style.CssDisplay
 import dev.blok.style.CssPosition
-import dev.blok.style.CssTextTransform
 import dev.blok.style.FlexAlign
 import dev.blok.style.FlexJustify
 import dev.blok.style.Px
@@ -51,6 +50,14 @@ import dev.blok.style.Space
 import dev.blok.style.SpaceToken
 import dev.blok.style.StyleModifier
 import dev.blok.style.TextAlign
+import dev.blok.style.borderInlineEnd
+import dev.blok.style.fillBlock
+import dev.blok.style.flexFill
+import dev.blok.style.hideAt
+import dev.blok.style.square
+import dev.blok.style.typography
+import dev.blok.style.uppercaseLabel
+import dev.blok.style.viewportPane
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.TopologyScope
 
@@ -58,21 +65,13 @@ import dev.blok.topology.TopologyScope
 // Shared sidebar style tokens (mirrors `.sidebar*`, `.nav-item*`, `.daily-summary-card` in styles.css)
 // -----------------------------------------------------------------------------
 
-/** `.sidebar-heading`: 0.72rem uppercase, 0.08em tracking, heavy cocoa-secondary label. */
-internal val SECTION_LABEL_MOD: StyleModifier = StyleModifier.Empty
-    .fontSize("0.72rem")
-    .fontWeight(800)
-    .letterSpacing("0.08em")
-    .textTransform(CssTextTransform.Uppercase)
-
 /** `.nav-count`: compact rounded count pill. */
 internal val COUNT_PILL_MOD: StyleModifier = StyleModifier.Empty
     .customTone(MochiCustomTones.PAPER_MUTED)
     .radius(RadiusScale.Pill)
     .padding(SpaceToken.Xs)
     .minInlineSize("1.6rem")
-    .fontSize("0.72rem")
-    .fontWeight(800)
+    .typography("0.72rem", weight = 800)
     .textAlign(TextAlign.Center)
     .flexShrink(0)
 
@@ -88,8 +87,7 @@ private val NAV_ITEM_MOD: StyleModifier = StyleModifier.Empty
     .inlineSize("100%")
     .minBlockSize("38px")
     .radius(RadiusScale.Lg)
-    .fontSize("0.9rem")
-    .fontWeight(700)
+    .typography("0.9rem", weight = 700)
 
 /** `.nav-item.is-active`: berry-blush active fill. */
 private val NAV_ACTIVE_MOD: StyleModifier = StyleModifier.Empty
@@ -111,11 +109,9 @@ private val NAV_IDLE_MOD: StyleModifier = StyleModifier.Empty
  */
 internal fun TopologyScope.SidebarPanel(store: MochiStore, contract: MochiContract) {
     val sidebarBase = StyleModifier.Empty
-        .blockSize("100dvh")
+        .viewportPane()
         .flexShrink(0)
-        .overflowClip()
-        .borderColor(MochiTheme.warmBorderOklch)
-        .borderInlineEndWidth("1px")
+        .borderInlineEnd("1px", MochiTheme.warmBorderOklch)
         .atBreakpoint(Breakpoint.Md) { inlineSize = "236px" }
         .atBreakpoint(Breakpoint.Lg) { inlineSize = "262px" }
 
@@ -147,7 +143,7 @@ internal fun TopologyScope.SidebarPanel(store: MochiStore, contract: MochiContra
             id = "sidebar.inner",
             gap = Space.Md,
             padding = Space.Lg,
-            modifier = StyleModifier.Empty.blockSize("100%").minBlockSize("0"),
+            modifier = StyleModifier.Empty.fillBlock(),
         ) {
             sidebarBrandHeader(contract)
 
@@ -171,13 +167,13 @@ internal fun TopologyScope.SidebarPanel(store: MochiStore, contract: MochiContra
                     id = "new-note-btn.label",
                     content = "New Note".asSignal,
                     tag = "span",
-                    modifier = StyleModifier.Empty.fontWeight(800).fontSize("0.95rem"),
+                    modifier = StyleModifier.Empty.typography("0.95rem", weight = 800),
                 )
             }
 
             scrollBox(
                 id = "sidebar.scroll",
-                modifier = StyleModifier.Empty.flex("1 1 auto"),
+                modifier = StyleModifier.Empty.flexFill(),
             ) {
                 column(id = "sidebar.sections", gap = Space.Lg) {
                     sidebarViewsSection(store, contract)
@@ -204,23 +200,20 @@ private fun TopologyScope.sidebarBrandHeader(contract: MochiContract) {
         column(
             id = "sidebar.brand.text",
             gap = Space.None,
-            modifier = StyleModifier.Empty.flex("1 1 auto").minInlineSize("0"),
+            modifier = StyleModifier.Empty.flexFill(),
         ) {
             heading(
                 id = "sidebar.brand.title",
                 level = 1,
                 text = "Mochi Notes".asSignal,
-                modifier = StyleModifier.Empty
-                    .fontSize("1.24rem")
-                    .fontWeight(800)
-                    .letterSpacing("-0.02em"),
+                modifier = StyleModifier.Empty.typography("1.24rem", weight = 800, letterSpacing = "-0.02em"),
             )
             text(
                 id = "sidebar.brand.subtitle",
                 content = "Sweet & cozy notes".asSignal,
                 tone = TextTone.Secondary,
                 emphasis = TextEmphasis.Caption,
-                modifier = StyleModifier.Empty.fontSize("0.78rem").fontWeight(600),
+                modifier = StyleModifier.Empty.typography("0.78rem", weight = 600),
             )
         }
         iconButton(
@@ -231,7 +224,7 @@ private fun TopologyScope.sidebarBrandHeader(contract: MochiContract) {
             modifier = StyleModifier.Empty
                 .radius(RadiusScale.Pill)
                 .flexShrink(0)
-                .atBreakpoint(Breakpoint.Md) { display = CssDisplay.None },
+                .hideAt(Breakpoint.Md),
         ) {
             closeIcon(id = "sidebar-close-btn.icon", size = Px(18))
         }
@@ -245,7 +238,7 @@ private fun TopologyScope.sidebarViewsSection(store: MochiStore, contract: Mochi
             level = 2,
             text = "Views".asSignal,
             tone = TextTone.Secondary,
-            modifier = SECTION_LABEL_MOD,
+            modifier = StyleModifier.Empty.uppercaseLabel(),
         )
         landmarkNav(id = "views-nav", ariaLabel = "Note views".asSignal) {
             column(id = "views-nav.items", gap = Space.Xs) {
@@ -294,7 +287,7 @@ private fun TopologyScope.sidebarNotebooksSection(store: MochiStore, contract: M
             level = 2,
             text = "Notebooks".asSignal,
             tone = TextTone.Secondary,
-            modifier = SECTION_LABEL_MOD,
+            modifier = StyleModifier.Empty.uppercaseLabel(),
         )
         landmarkNav(id = "notebooks-nav", ariaLabel = "Notebooks".asSignal) {
             column(id = "notebooks-nav.items", gap = Space.Xs) {
@@ -327,9 +320,7 @@ internal fun TopologyScope.notebookDot(id: String, notebook: NotebookId, size: S
         bordered = false,
         modifier = StyleModifier.Empty
             .customBg(MochiTheme.paletteFor(notebook).accentOklch)
-            .inlineSize(size)
-            .blockSize(size)
-            .flexShrink(0)
+            .square(size)
             .display(CssDisplay.InlineFlex),
     ) {}
 }
@@ -357,7 +348,7 @@ private fun <I : Any> TopologyScope.sidebarNavButton(
             content = label.asSignal,
             tag = "span",
             modifier = StyleModifier.Empty
-                .flex("1 1 auto")
+                .flexFill()
                 .textAlign(TextAlign.Start)
                 .fontWeight(700),
         )
@@ -385,7 +376,7 @@ private fun TopologyScope.sidebarTagsSection(store: MochiStore, contract: MochiC
                 level = 2,
                 text = "Tags".asSignal,
                 tone = TextTone.Secondary,
-                modifier = SECTION_LABEL_MOD,
+                modifier = StyleModifier.Empty.uppercaseLabel(),
             )
             showWhen(id = "clear-tag-filter-btn.show", condition = store.hasActiveTagFilter, flat = true) {
                 button(
@@ -396,8 +387,7 @@ private fun TopologyScope.sidebarTagsSection(store: MochiStore, contract: MochiC
                     compact = true,
                     modifier = StyleModifier.Empty
                         .customFg(MochiTheme.berryAccentOklch)
-                        .fontSize("0.78rem")
-                        .fontWeight(800)
+                        .typography("0.78rem", weight = 800)
                         .radius(RadiusScale.Pill),
                 )
             }
@@ -419,7 +409,7 @@ private fun TopologyScope.sidebarTagsSection(store: MochiStore, contract: MochiC
                 },
                 selected = selected,
                 onClick = itemContract.toggleFilter,
-                modifier = StyleModifier.Empty.fontSize("0.78rem").fontWeight(700),
+                modifier = StyleModifier.Empty.typography("0.78rem", weight = 700),
             )
         }
         showWhen(
@@ -465,7 +455,7 @@ private fun TopologyScope.dailyMochiJarCard(store: MochiStore, contract: MochiCo
                     content = "Daily Mochi Jar".asSignal,
                     tag = "span",
                     emphasis = TextEmphasis.Label,
-                    modifier = StyleModifier.Empty.fontWeight(800).fontSize("0.86rem"),
+                    modifier = StyleModifier.Empty.typography("0.86rem", weight = 800),
                 )
             }
             row(id = "daily-summary-card.stats", gap = Space.Lg, wrap = false) {
@@ -492,7 +482,7 @@ private fun TopologyScope.dailyMochiJarCard(store: MochiStore, contract: MochiCo
                 content = store.dailyJarSummary.map { it.caption },
                 tone = TextTone.Secondary,
                 emphasis = TextEmphasis.Caption,
-                modifier = StyleModifier.Empty.fontSize("0.76rem").fontWeight(600),
+                modifier = StyleModifier.Empty.typography("0.76rem", weight = 600),
             )
             // Machine/screen-reader summary bound to the contract readout (bijective accounting).
             text(
@@ -511,7 +501,7 @@ private fun TopologyScope.jarStat(id: String, value: Signal<String>, label: Stri
             id = id,
             content = value,
             tag = "strong",
-            modifier = StyleModifier.Empty.fontSize("1.12rem").fontWeight(800),
+            modifier = StyleModifier.Empty.typography("1.12rem", weight = 800),
         )
         text(
             id = "$id.label",
@@ -519,7 +509,7 @@ private fun TopologyScope.jarStat(id: String, value: Signal<String>, label: Stri
             tag = "span",
             tone = TextTone.Secondary,
             emphasis = TextEmphasis.Caption,
-            modifier = StyleModifier.Empty.fontSize("0.7rem").fontWeight(700),
+            modifier = StyleModifier.Empty.typography("0.7rem", weight = 700),
         )
     }
 }

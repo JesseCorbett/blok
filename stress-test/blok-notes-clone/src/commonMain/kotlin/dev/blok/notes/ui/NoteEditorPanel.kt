@@ -62,10 +62,18 @@ import dev.blok.style.ShadowToken
 import dev.blok.style.Space
 import dev.blok.style.SpaceToken
 import dev.blok.style.StyleModifier
+import dev.blok.style.border
+import dev.blok.style.borderBlockEnd
+import dev.blok.style.centeredContainer
+import dev.blok.style.chromelessField
+import dev.blok.style.fillBlock
+import dev.blok.style.flexFill
+import dev.blok.style.hideAt
+import dev.blok.style.square
+import dev.blok.style.typography
 import dev.blok.topology.LayoutKind
 import dev.blok.topology.TopologyScope
 
-private val TRANSPARENT_SURFACE_OKLCH: Oklch = Oklch(0.996, 0.002, 75.0, 0.0)
 private val TOOLBAR_GLASS_OKLCH: Oklch = Oklch(0.996, 0.004, 72.0, 0.56)
 private val TOOLBAR_SUBTLE_DIVIDER_OKLCH: Oklch = Oklch(0.30, 0.020, 40.0, 0.09)
 private val TOOLBAR_PILL_BORDER_OKLCH: Oklch = Oklch(0.30, 0.020, 40.0, 0.13)
@@ -106,8 +114,7 @@ internal fun TopologyScope.NoteEditorPanel(
         bordered = false,
         modifier = StyleModifier.Empty
             .inlineSize("100%")
-            .blockSize("100%")
-            .minBlockSize("0")
+            .fillBlock()
             .minInlineSize("0")
             .display(CssDisplay.Flex)
             .overflowClip(true)
@@ -148,10 +155,8 @@ private fun TopologyScope.EditorEmptyState(contract: MochiContract) {
         justify = FlexJustify.Center,
         modifier = StyleModifier.Empty
             .inlineSize("100%")
-            .blockSize("100%")
-            .minBlockSize("0")
-            .maxInlineSize("460px")
-            .marginInline("auto"),
+            .fillBlock()
+            .centeredContainer("460px"),
     ) {
         row(
             id = "editor-empty-top-mobile",
@@ -159,10 +164,7 @@ private fun TopologyScope.EditorEmptyState(contract: MochiContract) {
             align = FlexAlign.Center,
             modifier = StyleModifier.Empty
                 .inlineSize("100%")
-                .display(CssDisplay.None)
-                .belowBreakpoint(Breakpoint.Md) {
-                    display = CssDisplay.Flex
-                },
+                .hideAt(Breakpoint.Md),
         ) {
             richButton(
                 id = "editor-empty-back-btn",
@@ -174,8 +176,7 @@ private fun TopologyScope.EditorEmptyState(contract: MochiContract) {
                     .customTone(MochiCustomTones.PAPER_CARD)
                     .radius(RadiusScale.Pill)
                     .padding(SpaceToken.Sm)
-                    .fontSize("0.83rem")
-                    .fontWeight(700),
+                    .typography("0.83rem", weight = 700),
             ) {
                 row(id = "editor-empty-back-inner", gap = Space.Xs, align = FlexAlign.Center, wrap = false) {
                     backIcon(id = "editor-empty-back-icon", size = Px(15))
@@ -221,9 +222,7 @@ private fun TopologyScope.EditorEmptyState(contract: MochiContract) {
                     )
                 }
             },
-            modifier = StyleModifier.Empty
-                .maxInlineSize("420px")
-                .marginInline("auto"),
+            modifier = StyleModifier.Empty.centeredContainer("420px"),
         )
     }
 }
@@ -245,10 +244,8 @@ private fun TopologyScope.ActiveNoteSurface(
         customTone = editorToneKey,
         modifier = StyleModifier.Empty
             .inlineSize("100%")
-            .maxInlineSize("820px")
-            .blockSize("100%")
-            .minBlockSize("0")
-            .marginInline("auto")
+            .fillBlock()
+            .centeredContainer("820px")
             .display(CssDisplay.Flex)
             .overflowClip(true)
             .shadow(ShadowToken.Md)
@@ -291,10 +288,7 @@ private fun TopologyScope.EditorTrashBanner(
             modifier = StyleModifier.Empty
                 .inlineSize("100%")
                 .flexShrink(0)
-                .borderStyle(CssBorderStyle.Solid)
-                .borderWidth("0")
-                .borderBlockEndWidth("1.5px")
-                .borderColor(TRASH_BANNER_BORDER_OKLCH),
+                .borderBlockEnd("1.5px", TRASH_BANNER_BORDER_OKLCH),
         ) {
             row(
                 id = "trash-banner-row",
@@ -320,9 +314,7 @@ private fun TopologyScope.EditorTrashBanner(
                         tone = TextTone.Primary,
                         emphasis = TextEmphasis.Label,
                         tag = "span",
-                        modifier = StyleModifier.Empty
-                            .fontSize("0.84rem")
-                            .fontWeight(700),
+                        modifier = StyleModifier.Empty.typography("0.84rem", weight = 700),
                     )
                 }
 
@@ -343,8 +335,7 @@ private fun TopologyScope.EditorTrashBanner(
                             .customTone(MochiCustomTones.notePillTone(NoteColor.Mint))
                             .radius(RadiusScale.Pill)
                             .padding(SpaceToken.Sm)
-                            .fontSize("0.8rem")
-                            .fontWeight(800),
+                            .typography("0.8rem", weight = 800),
                     ) {
                         row(id = "restore-note-inner", gap = Space.Xs, align = FlexAlign.Center, wrap = false) {
                             restoreIcon(id = "restore-note-icon", size = Px(14))
@@ -354,7 +345,7 @@ private fun TopologyScope.EditorTrashBanner(
                                 tone = TextTone.Primary,
                                 emphasis = TextEmphasis.Label,
                                 tag = "span",
-                                modifier = StyleModifier.Empty.fontSize("0.8rem").fontWeight(800),
+                                modifier = StyleModifier.Empty.typography("0.8rem", weight = 800),
                             )
                         }
                     }
@@ -369,8 +360,7 @@ private fun TopologyScope.EditorTrashBanner(
                             .customTone(MochiCustomTones.DANGER_PILL)
                             .radius(RadiusScale.Pill)
                             .padding(SpaceToken.Sm)
-                            .fontSize("0.8rem")
-                            .fontWeight(800),
+                            .typography("0.8rem", weight = 800),
                     ) {
                         text(
                             id = "permanent-delete-label",
@@ -378,7 +368,7 @@ private fun TopologyScope.EditorTrashBanner(
                             tone = TextTone.Primary,
                             emphasis = TextEmphasis.Label,
                             tag = "span",
-                            modifier = StyleModifier.Empty.fontSize("0.8rem").fontWeight(800),
+                            modifier = StyleModifier.Empty.typography("0.8rem", weight = 800),
                         )
                     }
                 }
@@ -394,9 +384,7 @@ private fun TopologyScope.EditorToolbar(
     val notebookDotModifier: Signal<StyleModifier> = store.selectedNoteNotebook.map { notebook ->
         StyleModifier.Empty
             .customBg(MochiTheme.paletteFor(notebook).accentOklch)
-            .inlineSize("10px")
-            .blockSize("10px")
-            .flexShrink(0)
+            .square("10px")
             .radius(RadiusScale.Pill)
     }
 
@@ -443,10 +431,7 @@ private fun TopologyScope.EditorToolbar(
             .flexShrink(0)
             .customBg(TOOLBAR_GLASS_OKLCH)
             .backdropBlur("6px")
-            .borderStyle(CssBorderStyle.Solid)
-            .borderWidth("0")
-            .borderBlockEndWidth("1px")
-            .borderColor(TOOLBAR_SUBTLE_DIVIDER_OKLCH)
+            .borderBlockEnd("1px", TOOLBAR_SUBTLE_DIVIDER_OKLCH)
             .belowBreakpoint(Breakpoint.Sm) {
                 padding = SpaceToken.Sm
             },
@@ -479,14 +464,12 @@ private fun TopologyScope.EditorToolbar(
                     variant = ButtonVariant.Secondary.asSignal,
                     compact = true,
                     modifier = StyleModifier.Empty
-                        .display(CssDisplay.None)
                         .customTone(MochiCustomTones.PAPER_CARD)
                         .radius(RadiusScale.Pill)
                         .padding(SpaceToken.Sm)
-                        .fontSize("0.82rem")
-                        .fontWeight(700)
+                        .typography("0.82rem", weight = 700)
+                        .hideAt(Breakpoint.Md)
                         .belowBreakpoint(Breakpoint.Md) {
-                            display = CssDisplay.InlineFlex
                             order = 1
                         },
                 ) {
@@ -498,7 +481,7 @@ private fun TopologyScope.EditorToolbar(
                             tone = TextTone.Primary,
                             emphasis = TextEmphasis.Label,
                             tag = "span",
-                            modifier = StyleModifier.Empty.fontSize("0.82rem").fontWeight(700),
+                            modifier = StyleModifier.Empty.typography("0.82rem", weight = 700),
                         )
                     }
                 }
@@ -545,14 +528,10 @@ private fun TopologyScope.EditorToolbar(
                             hideLabel = true,
                             unstyled = true,
                             modifier = StyleModifier.Empty
-                                .borderStyle(CssBorderStyle.None)
-                                .borderWidth("0")
-                                .customBg(TRANSPARENT_SURFACE_OKLCH)
-                                .padding(SpaceToken.None)
+                                .chromelessField()
                                 .minBlockSize("24px")
                                 .blockSize("24px")
-                                .fontSize("0.82rem")
-                                .fontWeight(700)
+                                .typography("0.82rem", weight = 700)
                                 .inlineSize("auto")
                                 .minInlineSize("4.5rem")
                                 .customFg(MochiTheme.inkPrimaryOklch),
@@ -685,8 +664,7 @@ private fun toolbarIconModifier(
     activeTone: String,
     activeFg: Oklch,
 ): StyleModifier = StyleModifier.Empty
-    .inlineSize("36px")
-    .blockSize("36px")
+    .square("36px")
     .padding(SpaceToken.None)
     .radius(RadiusScale.Md)
     .borderWidth("1px")
@@ -723,7 +701,7 @@ private fun TopologyScope.EditorWritingCanvas(
         maxBlockSize = null,
         axis = ScrollAxis.Block,
         modifier = StyleModifier.Empty
-            .flex("1 1 auto")
+            .flexFill()
             .inlineSize("100%")
             .minBlockSize("0")
             .base {
@@ -753,9 +731,7 @@ private fun TopologyScope.EditorWritingCanvas(
                 readOnly = store.selectedNoteTrashed,
                 maxLength = MAX_NOTE_TITLE_LENGTH,
                 modifier = StyleModifier.Empty
-                    .fontSize("1.72rem")
-                    .fontWeight(800)
-                    .letterSpacing("-0.025em")
+                    .typography("1.72rem", weight = 800, letterSpacing = "-0.025em")
                     .customFg(MochiTheme.inkPrimaryOklch)
                     .belowBreakpoint(Breakpoint.Md) {
                         fontSize = "1.4rem"
@@ -768,10 +744,7 @@ private fun TopologyScope.EditorWritingCanvas(
                 tone = TextTone.Secondary,
                 emphasis = TextEmphasis.Caption,
                 tag = "p",
-                modifier = StyleModifier.Empty
-                    .fontSize("0.79rem")
-                    .fontWeight(700)
-                    .letterSpacing("0.01em"),
+                modifier = StyleModifier.Empty.typography("0.79rem", weight = 700, letterSpacing = "0.01em"),
             )
 
             textArea(
@@ -785,9 +758,7 @@ private fun TopologyScope.EditorWritingCanvas(
                 uncappedHeight = true,
                 readOnly = store.selectedNoteTrashed,
                 modifier = StyleModifier.Empty
-                    .borderStyle(CssBorderStyle.None)
-                    .customBg(TRANSPARENT_SURFACE_OKLCH)
-                    .padding(SpaceToken.None)
+                    .chromelessField()
                     .minBlockSize("185px")
                     .fontSize("1rem")
                     .customFg(MochiTheme.inkPrimaryOklch)
@@ -843,8 +814,7 @@ private fun TopologyScope.EditorChecklistSection(
         .blockSize("36px")
         .padding(SpaceToken.Sm)
         .radius(RadiusScale.Md)
-        .fontSize("0.83rem")
-        .fontWeight(800)
+        .typography("0.83rem", weight = 800)
         .flexShrink(0)
 
     val addButtonDynamicModifier: Signal<StyleModifier> = pillToneKey.map { tone ->
@@ -861,8 +831,7 @@ private fun TopologyScope.EditorChecklistSection(
 
     val checkboxAccentModifier: Signal<StyleModifier> = selectedColor.map { color ->
         StyleModifier.Empty
-            .flex("1 1 auto")
-            .minInlineSize("0")
+            .flexFill()
             .customAccent(MochiTheme.paletteFor(color).accentOklch)
     }
 
@@ -905,9 +874,7 @@ private fun TopologyScope.EditorChecklistSection(
                     level = 2,
                     text = "Checklist".asSignal,
                     tone = TextTone.Primary,
-                    modifier = StyleModifier.Empty
-                        .fontSize("0.88rem")
-                        .fontWeight(800),
+                    modifier = StyleModifier.Empty.typography("0.88rem", weight = 800),
                 )
 
                 surface(
@@ -932,9 +899,7 @@ private fun TopologyScope.EditorChecklistSection(
                         tone = TextTone.Primary,
                         emphasis = TextEmphasis.Label,
                         tag = "span",
-                        modifier = StyleModifier.Empty
-                            .fontSize("0.74rem")
-                            .fontWeight(800),
+                        modifier = StyleModifier.Empty.typography("0.74rem", weight = 800),
                     )
                 }
             }
@@ -986,9 +951,7 @@ private fun TopologyScope.EditorChecklistSection(
                             label = itemSig.map { it.text },
                             readOnly = store.selectedNoteTrashed,
                             strikethroughWhenChecked = true,
-                            modifier = StyleModifier.Empty
-                                .flex("1 1 auto")
-                                .minInlineSize("0"),
+                            modifier = StyleModifier.Empty.flexFill(),
                             dynamicModifier = checkboxAccentModifier,
                         )
 
@@ -999,11 +962,9 @@ private fun TopologyScope.EditorChecklistSection(
                             variant = ButtonVariant.Ghost.asSignal,
                             enabled = store.selectedNoteEditable,
                             modifier = StyleModifier.Empty
-                                .inlineSize("26px")
-                                .blockSize("26px")
+                                .square("26px")
                                 .padding(SpaceToken.None)
                                 .radius(RadiusScale.Sm)
-                                .flexShrink(0)
                                 .customFg(MochiTheme.inkSecondaryOklch)
                                 .onHover {
                                     customTone = MochiCustomTones.DANGER_PILL
@@ -1034,12 +995,9 @@ private fun TopologyScope.EditorChecklistSection(
                     maxLength = MAX_CHECKLIST_TEXT_LENGTH,
                     onEnterAction = contract.addChecklistItem,
                     modifier = StyleModifier.Empty
-                        .flex("1 1 auto")
-                        .minInlineSize("0")
+                        .flexFill()
                         .blockSize("36px")
-                        .borderStyle(CssBorderStyle.Dashed)
-                        .borderWidth("1.5px")
-                        .borderColor(MochiTheme.warmBorderOklch)
+                        .border("1.5px", CssBorderStyle.Dashed, MochiTheme.warmBorderOklch)
                         .radius(RadiusScale.Md)
                         .customBg(DASHED_INPUT_BG_OKLCH)
                         .fontSize("0.88rem"),
@@ -1060,9 +1018,7 @@ private fun TopologyScope.EditorChecklistSection(
                         tone = TextTone.Primary,
                         emphasis = TextEmphasis.Label,
                         tag = "span",
-                        modifier = StyleModifier.Empty
-                            .fontSize("0.83rem")
-                            .fontWeight(800),
+                        modifier = StyleModifier.Empty.typography("0.83rem", weight = 800),
                     )
                 }
             }
@@ -1119,9 +1075,7 @@ private fun TopologyScope.EditorTagsSection(
                     level = 2,
                     text = "Tags".asSignal,
                     tone = TextTone.Primary,
-                    modifier = StyleModifier.Empty
-                        .fontSize("0.88rem")
-                        .fontWeight(800),
+                    modifier = StyleModifier.Empty.typography("0.88rem", weight = 800),
                 )
             }
 
@@ -1151,8 +1105,7 @@ private fun TopologyScope.EditorTagsSection(
                         removeEnabled = store.selectedNoteEditable,
                         modifier = StyleModifier.Empty
                             .borderStyle(CssBorderStyle.None)
-                            .fontSize("0.81rem")
-                            .fontWeight(700),
+                            .typography("0.81rem", weight = 700),
                     )
                 }
 
@@ -1176,13 +1129,10 @@ private fun TopologyScope.EditorTagsSection(
                             .inlineSize("132px")
                             .minBlockSize("32px")
                             .blockSize("32px")
-                            .borderStyle(CssBorderStyle.Dashed)
-                            .borderWidth("1.5px")
-                            .borderColor(MochiTheme.warmBorderOklch)
+                            .border("1.5px", CssBorderStyle.Dashed, MochiTheme.warmBorderOklch)
                             .radius(RadiusScale.Pill)
                             .customBg(DASHED_INPUT_BG_OKLCH)
-                            .fontSize("0.8rem")
-                            .fontWeight(700),
+                            .typography("0.8rem", weight = 700),
                     )
 
                     richButton(
@@ -1196,8 +1146,7 @@ private fun TopologyScope.EditorTagsSection(
                             .blockSize("32px")
                             .padding(SpaceToken.Sm)
                             .radius(RadiusScale.Pill)
-                            .fontSize("0.78rem")
-                            .fontWeight(800),
+                            .typography("0.78rem", weight = 800),
                     ) {
                         text(
                             id = "tag-add-btn-label",
@@ -1205,9 +1154,7 @@ private fun TopologyScope.EditorTagsSection(
                             tone = TextTone.Primary,
                             emphasis = TextEmphasis.Label,
                             tag = "span",
-                            modifier = StyleModifier.Empty
-                                .fontSize("0.78rem")
-                                .fontWeight(800),
+                            modifier = StyleModifier.Empty.typography("0.78rem", weight = 800),
                         )
                     }
                 }

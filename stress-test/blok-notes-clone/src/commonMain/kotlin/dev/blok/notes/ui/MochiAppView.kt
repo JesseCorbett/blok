@@ -37,6 +37,12 @@ import dev.blok.style.ShadowToken
 import dev.blok.style.Space
 import dev.blok.style.StyleModifier
 import dev.blok.style.TextAlign
+import dev.blok.style.fillBlock
+import dev.blok.style.flexFill
+import dev.blok.style.hideAt
+import dev.blok.style.square
+import dev.blok.style.typography
+import dev.blok.style.viewportPane
 import dev.blok.topology.TopologyScope
 
 /** Toast Undo pill (`.toast-undo-btn`): butter-yellow fill with cocoa ink. */
@@ -67,8 +73,7 @@ internal fun TopologyScope.MochiAppView(store: MochiStore, contract: MochiContra
         modifier = StyleModifier.Empty
             .customTone(MochiCustomTones.APP_BG)
             .inlineSize("100%")
-            .blockSize("100dvh")
-            .overflowClip(),
+            .viewportPane(),
     ) {
         SidebarPanel(store, contract)
         NoteListPanel(store, contract)
@@ -95,10 +100,8 @@ private fun TopologyScope.editorPane(store: MochiStore, contract: MochiContract)
         radius = Radii.None,
         bordered = false,
         modifier = StyleModifier.Empty
-            .flex("1 1 auto")
-            .minInlineSize("0")
-            .blockSize("100dvh")
-            .overflowClip(),
+            .flexFill()
+            .viewportPane(),
         dynamicModifier = mobileVisibility,
     ) {
         NoteEditorPanel(store, contract)
@@ -124,7 +127,7 @@ private fun TopologyScope.drawerBackdrop(store: MochiStore, contract: MochiContr
                 .customBg(Oklch(0.25, 0.022, 35.0))
                 .opacity(0.38)
                 .backdropBlur("3px")
-                .atBreakpoint(Breakpoint.Md) { display = CssDisplay.None },
+                .hideAt(Breakpoint.Md),
         ) {}
     }
 }
@@ -154,10 +157,7 @@ private fun TopologyScope.deleteConfirmationModal(store: MochiStore, contract: M
                 padding = Space.None,
                 radius = Radii.Pill,
                 bordered = false,
-                modifier = StyleModifier.Empty
-                    .inlineSize("54px")
-                    .blockSize("54px")
-                    .flexShrink(0),
+                modifier = StyleModifier.Empty.square("54px"),
             ) {
                 row(
                     id = "delete-modal.badge.inner",
@@ -165,7 +165,7 @@ private fun TopologyScope.deleteConfirmationModal(store: MochiStore, contract: M
                     wrap = false,
                     align = FlexAlign.Center,
                     justify = FlexJustify.Center,
-                    modifier = StyleModifier.Empty.blockSize("100%"),
+                    modifier = StyleModifier.Empty.fillBlock(),
                 ) {
                     trashIcon(id = "delete-modal.badge.icon", size = Px(24))
                 }
@@ -174,13 +174,13 @@ private fun TopologyScope.deleteConfirmationModal(store: MochiStore, contract: M
                 id = "delete-modal-title",
                 level = 3,
                 text = store.deleteModalCopy.map { it.title },
-                modifier = StyleModifier.Empty.fontSize("1.18rem").fontWeight(800),
+                modifier = StyleModifier.Empty.typography("1.18rem", weight = 800),
             )
             text(
                 id = "delete-modal-message",
                 content = store.deleteModalCopy.map { it.body },
                 tone = TextTone.Secondary,
-                modifier = StyleModifier.Empty.fontSize("0.9rem").fontWeight(500),
+                modifier = StyleModifier.Empty.typography("0.9rem", weight = 500),
             )
             grid(
                 id = "delete-modal.actions",

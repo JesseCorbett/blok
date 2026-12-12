@@ -857,6 +857,13 @@ svg(
                 </td>
               </tr>
               <tr>
+                <td>Ergonomic Composite Extensions (<code>dev.blok.style</code>)</td>
+                <td><code>.flexFill()</code>, <code>.fillBlock()</code>, <code>.viewportPane()</code>, <code>.square(size)</code>, <code>.centeredContainer(maxInlineSize)</code>, <code>.typography(size, weight, letterSpacing, transform)</code>, <code>.uppercaseLabel(...)</code>, <code>.chromelessField()</code>, <code>.border(width, style, color)</code>, <code>.borderBlockEnd(width, color)</code>, <code>.borderInlineEnd(width, color)</code>, <code>.hideAt(breakpoint)</code></td>
+                <td>
+                  Zero-magic public extension functions in <code>StyleModifierExtensions.kt</code> bundling repeated safe-CSS groups (logical sizing, <code>100dvh</code> + <code>overflow: clip</code>, shrink-safe squares, centered containers, tracked uppercase labels, borderless inline fields, edge dividers, and breakpoint hiding) while preserving full validation and deterministic scoped CSS hashing.
+                </td>
+              </tr>
+              <tr>
                 <td>Transitions</td>
                 <td><code>.transition(spec: TransitionSpec)</code><br><code>.transition(vararg properties: TransitionProperty, duration, easing, delay, reducedMotion)</code></td>
                 <td>

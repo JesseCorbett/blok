@@ -626,7 +626,9 @@ assertEquals(0, session.chronicle.historySize())</code></pre>
                 <td>
                   Computes a deterministic platform-independent 64-bit FNV-1a lowercase hex hash over canonical
                   <code>StyleModifier</code> JSON (identical across JVM, JS, and WasmJS) when
-                  <code>hasScopedRules</code> is <code>true</code> (including base visual/layout overrides and reactive
+                  <code>hasScopedRules</code> is <code>true</code> (including base visual/layout overrides,
+                  composite ergonomic extensions such as <code>.flexFill()</code> / <code>.viewportPane()</code> /
+                  <code>.chromelessField()</code> / <code>.hideAt(...)</code>, and reactive
                   <code>dynamicModifier: Signal&lt;StyleModifier&gt;?</code>). Walks both active and inactive
                   <code>ConditionalNode</code> branches and <code>KeyedListNode</code> items to emit deduplicated
                   <code>@keyframes</code>, <code>@layer blok.motion</code>, and
